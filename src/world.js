@@ -55,6 +55,23 @@ export function buildZone(id, flags) {
   return zone;
 }
 
+// Rues d'un lieu, découpées en tronçons courts ; celles qui traverseraient un terrain réservé
+// (cfg.keepOut : un tumulus, un cimetière…) sont interrompues.
+function streetSegs(cfg) {
+  const out = [], keep = cfg.keepOut || [];
+  const add = (a, b, w, cut) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 12));
+    for (let i = 0; i < n; i++) {
+      const p = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], q = [a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n], mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
+      if (cut && keep.some((k) => Math.hypot(mx - k[0], mz - k[1]) < k[2] - 6)) continue;
+      out.push({ ax: p[0], az: p[1], bx: q[0], bz: q[1], w, street: true });
+    }
+  };
+  for (const q of cfg.paths || []) for (let i = 1; i < q.length; i++) add(q[i - 1], q[i], 3.4, q.generated); // les chemins écrits à la main restent entiers
+  for (const st of cfg.streets || []) add(st.a, st.b, st.w, true);
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Extérieur
 // ---------------------------------------------------------------------------
@@ -81,12 +98,8 @@ function buildOutdoor(id, cfg) {
     bark: new THREE.MeshLambertMaterial({ map: tex('bark', 1, 2) }), leaf: new THREE.MeshLambertMaterial({ color: 0xffffff }),
     river: new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.86 }), stone: new THREE.MeshLambertMaterial({ map: tex('stone', 1) }),
     water: new THREE.MeshLambertMaterial({ color: 0x26342c, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-  }, [...localRoads(place), ...cfg.paths.flatMap((q) => q.slice(1).map((b, i) => ({ ax: q[i][0], az: q[i][1], bx: b[0], bz: b[1], w: 3.4, street: true })))]) : null; // routes de la province + rues du lieu
-  const heightAt = stream ? (x, z) => {
-    let h = stream.heightAt(x, z);
-    if (hill) { const d2 = (x - hill.x) ** 2 + (z - hill.z) ** 2; h = lerp(h, hill.h, Math.exp(-d2 / hill.s)); }
-    return h;
-  } : (x, z) => {
+  }, [...localRoads(place), ...streetSegs(cfg)], (h, x, z) => (hill ? lerp(h, hill.h, Math.exp(-((x - hill.x) ** 2 + (z - hill.z) ** 2) / hill.s)) : h)) : null; // routes de la province + rues du lieu
+  const heightAt = stream ? (x, z) => stream.heightAt(x, z) : (x, z) => {
     const k = sstep(flat, flat + 46, Math.hypot(x, z));
     let h = (noise2(x * 0.028 + 5, z * 0.028 + 9) * 10 + noise2(x * 0.09, z * 0.09) * 2.2 - 3.5) * k * (0.6 + 0.4 * sstep(-40, 60, x));
     if (hill) { const d2 = (x - hill.x) ** 2 + (z - hill.z) ** 2; h = lerp(h, hill.h, Math.exp(-d2 / hill.s)); }

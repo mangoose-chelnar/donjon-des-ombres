@@ -299,7 +299,7 @@ function populate(zid, cfg, s) {
       cfg.npcs.push({ id: `${zid}:v${k}`, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: pick(R, ['Fermier', 'Bergère', 'Bûcheron', 'Lavandière', 'Charretier', 'Tisserande', 'Journalier']), role: 'villager', x: l.x + sx * 7.2, z: l.z + (R() - 0.5) * 4, art: { kind: 'model', model: 'rogue_hooded', tint: pick(R, ['#a08a60', '#8a9a80', '#b09080', '#9080a0']) }, face: face(R) });
     }
     extent = Math.max(core + 10, ...chosen.map((l) => Math.max(Math.abs(l.x), Math.abs(l.z)) + LOT));
-    for (const st of streets(town, extent)) { const k = st[0][0] === st[1][0] ? st[0][0] : st[0][1]; if (!authored.length || Math.abs(k) > core) cfg.paths.push(st); } // les rues neuves contournent le cœur écrit à la main
+    for (const st of streets(town, extent)) { const k = st[0][0] === st[1][0] ? st[0][0] : st[0][1]; if (!authored.length || Math.abs(k) > core) { st.generated = true; cfg.paths.push(st); } } // les rues neuves contournent le cœur écrit à la main
     if (cfg.spawns) cfg.spawns = cfg.spawns.filter((sp) => !chosen.some((l) => Math.hypot(l.x - sp[1], l.z - sp[2]) < 16)); // pas de créatures en pleine rue
     if (!cfg.plaza && !authored.length) cfg.plaza = { x: 0, z: 0, r: 9 };
     if (!authored.length && !cfg.buildings.some((b) => b.kind === 'well')) cfg.buildings.push({ kind: 'well', x: 0, z: 0 });

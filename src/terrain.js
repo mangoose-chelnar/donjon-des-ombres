@@ -65,7 +65,8 @@ function deckAt(gx, gz) { const r = riverNear(gx, gz); return r ? DECK_Y * (1 - 
 const WILD = { marsh: ['squelette', 'squelette', 'squelette_archer'], hills: ['pillard', 'brigand'], forest: ['brigand', 'brigand_tireur', 'brigand'], plain: ['brigand', 'brigand'] };
 
 // anchor : { gx, gz } en mètres · roads : tronçons locaux { ax, az, bx, bz, w } · mats : matériaux partagés
-export function createStreamer(anchor, group, mats, roads) {
+// shape(h, lx, lz) : retouche locale du relief par la zone (une colline dessinée à la main, par exemple)
+export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
   const ax = anchor.gx, az = anchor.gz, chunks = new Map(), fresh = [];
   const CAP = 5000;
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.34, 3, 6), mats.bark, CAP);
@@ -78,7 +79,7 @@ export function createStreamer(anchor, group, mats, roads) {
   function build(cx, cz) {
     const gx0 = cx * CHUNK, gz0 = cz * CHUNK, lx0 = gx0 - ax, lz0 = gz0 - az;
     const places = placesNear(gx0 + CHUNK / 2, gz0 + CHUNK / 2, 900);
-    const H = (lx, lz) => height(lx + ax, lz + az, places);
+    const H = (lx, lz) => shape(height(lx + ax, lz + az, places), lx, lz);
     const c = { cx, cz, places, trees: [], objs: [], H };
     // sol
     const n = RES + 1, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
@@ -182,7 +183,7 @@ export function createStreamer(anchor, group, mats, roads) {
     chunkAt,
     // Sur un pont, on marche sur le tablier ; ailleurs, sur le sol
     heightAt(lx, lz) {
-      const c = chunkAt(lx, lz), h = c ? c.H(lx, lz) : height(lx + ax, lz + az, placesNear(lx + ax, lz + az, 900));
+      const c = chunkAt(lx, lz), h = c ? c.H(lx, lz) : shape(height(lx + ax, lz + az, placesNear(lx + ax, lz + az, 900)), lx, lz);
       if (c && h < DECK_Y && c.roads.some((s) => segDist(lx, lz, s) < s.w / 2 + 0.5)) return Math.max(h, deckAt(lx + ax, lz + az));
       return h;
     },
