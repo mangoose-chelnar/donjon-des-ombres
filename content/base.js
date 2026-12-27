@@ -215,7 +215,17 @@ const roles = {
   } },
   merchant: { talk: (api, npc) => ({ text: '« Tout ce qu\'il faut pour la route, et le reste se commande à Wurtbad. »', options: [{ label: 'Voir les marchandises', go: () => api.shop('general', npc.name) }] }) },
   smith: { talk: (api, npc) => ({ text: '« Lames, fers et clous. Si c\'est en métal, je le fais ou je le répare. »', options: [{ label: 'Voir les armes et armures', go: () => api.shop('forge', npc.name) }] }) },
-  groom: { talk: (api) => ({ text: '« Les bêtes sont louées ou réquisitionnées, mais j\'ai de quoi garnir vos besaces pour la route. »', options: [{ label: 'Acheter une ration de route (4 co)', go: () => api.buyFood(4) }] }) },
+  groom: { talk: (api) => {
+    const lines = api.coach.lines();
+    const fmt = (m) => (m < 600 ? `${Math.round(m / 60)} h` : `${Math.ceil(m / 1440)} jour${m >= 2880 ? 's' : ''}`);
+    return { text: lines.length ? '« La diligence part quand elle est pleine. Grande route, relais et couvert compris. »' : '« Pas de diligence ici : elle ne s\'arrête que dans les villes. J\'ai de quoi garnir vos besaces pour la route. »', options: [
+      ...lines.map((l) => ({ label: `Diligence pour ${l.to.name} : ${Math.round(l.km)} km, ${fmt(l.minutes)} (${l.price} co)`, go: () => api.coach.take(l.to.id) })),
+      { label: 'Acheter une ration de route (4 co)', go: () => api.buyFood(4) },
+    ] };
+  } },
+  miller: { talk: (api) => ({ text: '« Tant que le vent souffle, la meule tourne. Farine, pain, galettes de route : servez-vous. »', options: [{ label: 'Acheter une ration (3 co)', go: () => api.buyFood(3) }] }) },
+  farmer: { talk: (api) => ({ text: '« On est loin de tout, ici. Si vous payez, il y a de la soupe et une place dans le foin. »', options: [{ label: 'Dormir dans la grange (4 co)', go: () => api.inn(4) }, { label: 'Acheter une ration (3 co)', go: () => api.buyFood(3) }] }) },
+  abbot: { talk: (api) => ({ text: '« La règle nous commande d\'accueillir le voyageur. Reposez-vous, soignez-vous, et laissez ce que vous pouvez pour les pauvres. »', options: [{ label: 'Demander l\'hospitalité pour la nuit (5 co)', go: () => api.inn(5) }, { label: 'Demander des soins (10 co)', go: () => api.heal(10) }] }) },
   priest: { talk: (api) => ({ text: '« Que Sigmar vous garde. Les routes du Stirland ne sont plus sûres pour personne. »', options: [{ label: 'Demander des soins pour la compagnie (15 co)', go: () => api.heal(15) }] }) },
   villager: { talk: (api, npc) => {
     const here = api.here(), pop = here ? api.province.gamePop(here) : 0;

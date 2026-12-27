@@ -12,7 +12,7 @@ let panel = null; // nom du panneau ouvert
 let mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
 
 export function initUI() {
-  Object.assign(G.ui, { log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel });
+  Object.assign(G.ui, { log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close() });
   $('panel').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('buttons').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('title').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
@@ -123,6 +123,7 @@ function minimap() {
     for (const k in z.thin || {}) { const s = z.thin[k].s; g.beginPath(); g.moveTo(X(s[0]), Y(s[1])); g.lineTo(X(s[2]), Y(s[3])); g.stroke(); }
     g.fillStyle = '#ffe060'; for (const n of z.npcs) g.fillRect(X(n.x) - 2, Y(n.z) - 2, 4, 4);
   } else {
+    g.strokeStyle = '#c8b080'; for (const r of z.roadsOut || []) { g.lineWidth = r.w * 0.8; g.beginPath(); g.moveTo(X(r.x), Y(r.z)); g.lineTo(X(r.fx), Y(r.fz)); g.stroke(); }
     g.strokeStyle = '#b89a68'; g.lineWidth = 3;
     for (const p of z.cfg.paths) { g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.stroke(); }
     g.fillStyle = '#7a4a30'; for (const a of z.aabbs) g.fillRect(X(a.x0), Y(a.z0), (a.x1 - a.x0) * sc, (a.z1 - a.z0) * sc);
@@ -168,15 +169,16 @@ function journalPanel() {
 }
 function mapPanel() {
   const here = Game.currentSettlement(), sel = Prov.settlement(mapSel);
-  let info = 'Cliquez une localité pour voir la distance et le temps de route. Les points clairs sont à portée d\'étape.';
+  let info = 'Cliquez un lieu pour voir la distance par la route. On peut y aller à pied en suivant les routes, ou y revenir par la carte une fois le lieu connu.';
   if (sel) {
-    const pop = Prov.gamePop(sel), j = here && here !== sel ? Prov.journey(here, sel) : null;
-    info = `<b>${esc(sel.name)}</b> · ${Prov.kindOf(pop)}, ${pop} habitants`;
+    const pop = Prov.gamePop(sel), j = here && here !== sel ? Prov.journey(here, sel) : null, known = G.flags.visited?.[sel.id];
+    info = `<b>${esc(sel.name)}</b> · ${Prov.kindOf(sel)}, ${pop} habitants`;
     if (sel === here) info += ' · vous y êtes';
-    else if (j) info += ` · ${Math.round(j.km)} km, ${j.days} jour${j.days > 1 ? 's' : ''} de marche, ${j.rations} ration${j.rations > 1 ? 's' : ''} ` + (j.km <= Prov.REACH_KM ? `<button data-a="travel" data-v="${sel.id}">Prendre la route</button>` : '<em>(trop loin pour une étape)</em>');
+    else if (j) info += ` · ${j.km < 10 ? j.km.toFixed(1).replace('.', ',') : Math.round(j.km)} km par la route, ${j.days} jour${j.days > 1 ? 's' : ''} de marche ` + (!known ? '<em>(lieu inconnu : allez-y à pied)</em>' : j.km <= Prov.REACH_KM ? `<button data-a="travel" data-v="${sel.id}">Y retourner par la carte (${j.rations} ration${j.rations > 1 ? 's' : ''})</button>` : '<em>(trop loin pour une étape)</em>');
   }
-  return `${head('Le Stirland')}<canvas id="worldmap" width="900" height="560"></canvas><p class="hint" id="mapinfo">${info}</p><p class="hint">Échelle 1/2 : distances et populations divisées par deux. ${DB.province.list.length} localités.</p>`;
+  return `${head('Le Stirland')}<canvas id="worldmap" width="900" height="560"></canvas><p class="hint" id="mapinfo">${info}</p><p class="hint">Échelle 1/2. ${DB.province.list.length} lieux, dont ${DB.province.list.filter((s) => s.type).length} fermes, hameaux, moulins et monastères. Trait épais : grande route, desservie par la diligence.</p>`;
 }
+
 function menuPanel() {
   const ext = DB.extensions.map((e) => `${esc(e.name)} ${esc(e.version)}`).join(' · ');
   return `${head('Menu')}<div class="menu"><button data-a="close">Reprendre</button><button data-a="save">Sauvegarder</button>${confirmNew ? '<button data-a="restart" class="danger">Confirmer : tout recommencer</button>' : '<button data-a="asknew">Nouvelle partie</button>'}</div>
@@ -214,14 +216,21 @@ function drawMap(cv) {
   g.textAlign = 'center'; g.font = 'italic 14px Georgia'; g.fillStyle = 'rgba(70,50,20,.6)';
   const lab = (t, lon, lat) => g.fillText(t, X({ lon, lat }), Y({ lon, lat }));
   lab('Talabecland', 4.2, 51.25); lab('Reikland', 0.75, 49.4); lab('Averland', 3.6, 46.9); lab('Le Moot', 7.0, 47.3); lab('Sylvanie', 10.3, 49.3); lab('Ostermark', 8.6, 51.15);
+  // routes
+  g.lineCap = 'round';
+  for (const e of DB.province.edges) { g.strokeStyle = e.cls === 'grande' ? '#6a4a24' : 'rgba(106,74,36,.55)'; g.lineWidth = e.cls === 'grande' ? 2.4 : e.cls === 'route' ? 1.1 : 0.6; g.beginPath(); g.moveTo(X(e.a), Y(e.a)); g.lineTo(X(e.b), Y(e.b)); g.stroke(); }
   const here = Game.currentSettlement();
   mapPts = L.map((s) => ({ s, x: X(s), y: Y(s) }));
   for (const { s, x, y } of mapPts) {
-    const pop = Prov.gamePop(s), near = here && here !== s && Prov.distKm(here, s) <= Prov.REACH_KM;
-    g.fillStyle = s === here ? '#a02c20' : near ? '#f4ecd0' : '#5a4a30'; g.strokeStyle = '#2a1c0c'; g.lineWidth = 1;
-    g.beginPath(); g.arc(x, y, pop >= 5000 ? 6 : pop >= 1000 ? 4.5 : pop >= 250 ? 3 : 2, 0, 7); g.fill(); if (near || s === here) g.stroke();
-    if (s === here || s.id === mapSel) { g.strokeStyle = s === here ? '#e8b820' : '#a02c20'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 10, 0, 7); g.stroke(); }
-    if (pop >= 1000 || s === here || s.id === mapSel || (near && pop >= 150)) { g.font = `${pop >= 1000 ? 'bold ' : ''}12px Georgia`; g.fillStyle = '#1a1008'; g.textAlign = 'center'; g.fillText(s.name, x, y - 8); }
+    const pop = Prov.gamePop(s), known = G.flags.visited?.[s.id], show = s === here || s.id === mapSel;
+    g.fillStyle = s === here ? '#a02c20' : known ? '#f4ecd0' : s.type ? '#7a6a48' : '#4a3a24'; g.strokeStyle = '#2a1c0c'; g.lineWidth = 1;
+    g.beginPath();
+    if (s.type === 'monastery') { g.rect(x - 1, y - 4, 2, 8); g.rect(x - 3, y - 2, 6, 2); } // croix
+    else if (s.type) g.rect(x - 1.3, y - 1.3, 2.6, 2.6);
+    else g.arc(x, y, pop >= 5000 ? 6 : pop >= 1000 ? 4.5 : pop >= 250 ? 3 : 2, 0, 7);
+    g.fill(); if (known || s === here) g.stroke();
+    if (show) { g.strokeStyle = s === here ? '#e8b820' : '#a02c20'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 10, 0, 7); g.stroke(); }
+    if (pop >= 1000 || show) { g.font = `${pop >= 1000 ? 'bold ' : ''}12px Georgia`; g.fillStyle = '#1a1008'; g.textAlign = 'center'; g.fillText(s.name, x, y - 8); }
   }
   g.font = 'bold 30px Georgia'; g.fillStyle = '#2a1c0c'; g.textAlign = 'left'; g.fillText('Stirland', 24, 44);
   cv.onclick = (e) => {

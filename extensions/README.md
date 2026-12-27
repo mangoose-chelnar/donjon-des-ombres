@@ -29,25 +29,33 @@ Les extensions sont chargées dans l'ordre du manifeste, après le jeu de base. 
 | `hooks` | Crochets : `kill(api, monstre)`, `zoneEnter(api, idZone)`, `relic(api)` |
 | `startZone`, `heroes` | Remplacent la zone de départ ou la compagnie initiale |
 
-## La province et ses localités
+## La province : lieux, routes et terrain continu
 
 Le jeu connaît les 396 localités du Stirland (`content/stirland-localites.js`), à l'échelle 1/2 :
-distances et populations divisées par deux. Une localité sans zone écrite à la main est générée
-quand on y arrive : nombre de bâtiments tiré de sa population, services selon sa taille (auberge,
-échoppe, forge, écurie, chapelle), habitants et intérieurs. Le plan est toujours le même pour un
-nom donné.
+distances et populations divisées par deux. Autour d'elles, il ajoute environ 400 lieux-dits
+(fermes isolées, hameaux, moulins, monastères) et relie le tout par des chemins, des routes et
+des grandes routes desservies par la diligence.
 
-Pour écrire une localité à la main, enregistrez une zone extérieure et rattachez-la :
+Le terrain est continu : on marche d'un lieu à l'autre. Relief, milieux (plaine, forêt, collines,
+marais), arbres et routes dépendent de la position sur la carte, et sont construits par parcelles
+autour de la compagnie. Un lieu sans zone écrite à la main est généré quand on s'en approche :
+bâtiments selon sa population, services selon sa taille, champs autour (clos de haies, de murets
+ou ouverts selon le milieu), habitants et intérieurs. En ville, les maisons sont mitoyennes, à
+encorbellement ou à balcon. Le plan est toujours le même pour un nom donné.
+
+Pour écrire un lieu à la main, enregistrez une zone extérieure et rattachez-la :
 
 ```js
 zones: { hirtenfeld: { kind: 'outdoor', settlement: 'hirtenfeld', name: 'Hirtenfeld', ... } }
 ```
 
-Vos bâtiments, habitants et quêtes forment alors le cœur du bourg, et le générateur ajoute autour
+Vos bâtiments, habitants et quêtes forment alors le cœur du lieu, et le générateur ajoute autour
 les maisons qui manquent pour atteindre sa population. `keepOut: [[x, z, rayon]]` et
-`sector: (x, z) => ...` réservent des terrains où il ne construit pas. La clé `roles` définit les
-dialogues par métier des habitants générés (`innkeeper`, `merchant`, `smith`, `groom`, `priest`,
-`villager`).
+`sector: (x, z) => ...` réservent des terrains où il ne construit pas. Sur un bâtiment :
+`mill: true` (moulin à vent), `jetty: true` (encorbellement), `balcony: true`. Sur une zone :
+`enclosure: { x, z, w, d }` (mur d'enceinte), `fields: [{ x, z, w, d, crop, edge }]`.
+La clé `roles` définit les dialogues par métier des habitants générés (`innkeeper`, `merchant`,
+`smith`, `groom`, `priest`, `miller`, `farmer`, `abbot`, `villager`).
 
 ## Ajouter ou retoucher
 

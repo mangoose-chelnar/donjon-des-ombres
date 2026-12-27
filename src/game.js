@@ -5,7 +5,7 @@ import { buildZone, canvasTex } from './world.js';
 import { glow } from './art.js';
 import { createActor } from './models.js';
 import { rand, clamp, xpForLevel } from './data.js';
-import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM } from './province.js';
+import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes } from './province.js';
 
 const SAVE_KEY = 'donjon-des-ombres-save-v1';
 const EYE = 1.7;
@@ -14,7 +14,7 @@ export const G = {
   started: false, paused: true, zone: null,
   pos: { x: 0, z: 0 }, yaw: 0, pitch: 0, bob: 0,
   party: [], bag: [], gold: 0, food: 0, time: 8 * 60, sel: 0,
-  quests: {}, flags: { dead: {}, doors: {}, chests: {}, relic: false, explored: {} },
+  quests: {}, flags: { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {} },
   buffs: { bless: 0, shield: 0 },
   monsters: [], projectiles: [], fx: [], target: null, targetT: 0, prompt: null,
   ui: {}, // rempli par ui.js : log, refresh, hurt, banner, dialogue, death, closePanel
@@ -40,7 +40,7 @@ export function newGame() {
     return ch;
   });
   Object.assign(G, { bag: ['potion_soin', 'potion_soin', 'potion_magie'], gold: 60, food: 4, time: 8 * 60, sel: 0, quests: {}, buffs: { bless: 0, shield: 0 } });
-  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {} };
+  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {} };
   start(DB.startZone);
   log('Votre compagnie arrive à Leicheberg, aux confins orientaux du Stirland.', 'good');
   log('Entrez dans les bâtiments et parlez aux habitants : approchez-vous et appuyez sur E.');
@@ -64,7 +64,7 @@ export function loadGame(d) {
   G.party = d.party.filter((c) => DB.classes[c.cls]);
   for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; }
   Object.assign(G, { bag: d.bag.filter(ok), gold: d.gold, food: d.food, time: d.time, sel: d.sel || 0, quests: d.quests || {}, buffs: d.buffs || { bless: 0, shield: 0 } });
-  G.flags = Object.assign({ dead: {}, doors: {}, chests: {}, relic: false, explored: {} }, d.flags);
+  G.flags = Object.assign({ dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {} }, d.flags);
   const z = resolveZone(d.zone) ? d.zone : DB.startZone;
   start(z, z === d.zone ? { x: d.pos.x, z: d.pos.z, yaw: d.yaw } : null);
   log('Partie chargée.', 'good');
@@ -97,8 +97,24 @@ export const api = {
   heal(cost) { if (api.pay(cost)) { restore(1); log('Les prières du prêtre referment vos plaies.', 'good'); } },
   travel: (zone, at) => enterZone(zone, at),
   here: () => currentSettlement(),
+  coach: { lines: () => (currentSettlement() ? coachLines(currentSettlement()) : []), take: (id) => (coachTo(id) ? 'close' : undefined) },
   province: { nearest, gamePop, distKm, journey, settlement },
 };
+// En chemin : créatures des terres sauvages, et changement d'ancre à l'approche d'un autre lieu
+let roamT = 0;
+function roam(dt) {
+  const z = G.zone;
+  for (const sp of z.stream.takeSpawns()) if (!G.flags.dead[sp.id] && DB.monsters[sp.type] && G.monsters.length < 18) { spawn(sp); G.monsters[G.monsters.length - 1].wild = true; }
+  roamT += dt; if (roamT < 1) return; roamT = 0;
+  for (const m of G.monsters) if (m.wild && m.state !== 'chase' && distTo(m) > 340) { scene.remove(m.sprite); m.gone = true; }
+  G.monsters = G.monsters.filter((m) => !m.gone);
+  const gx = z.place.gx + G.pos.x, gz = z.place.gz + G.pos.z, np = nearestPlace(gx, gz);
+  if (np && np.s !== z.place && np.d + 150 < Math.hypot(G.pos.x, G.pos.z) && !G.monsters.some((m) => m.state === 'chase' && !m.dying)) {
+    const pitch = G.pitch;
+    enterZone(zoneOf(np.s), { x: gx - np.s.gx, z: gz - np.s.gz, yaw: G.yaw }, true);
+    G.pitch = pitch;
+  }
+}
 // La localité où se trouve la compagnie (y compris dans un intérieur ou un donjon qui en dépend)
 export function currentSettlement() {
   const cfg = G.zone && (DB.zones[G.zone.id.split('~')[0]] || G.zone.cfg);
@@ -111,6 +127,7 @@ export function travelTo(id) {
   if (G.zone.indoor) { log('Sortez d\'abord à l\'air libre pour prendre la route.', 'bad'); return false; }
   if (G.monsters.some((m) => !m.dying && m.state === 'chase')) { log('Impossible de partir : des ennemis vous poursuivent.', 'bad'); return false; }
   const j = journey(from, to);
+  if (!G.flags.visited?.[to.id]) { log(`Vous ne connaissez pas encore ${to.name} : il faut s'y rendre à pied une première fois.`, 'bad'); return false; }
   if (j.km > REACH_KM) { log(`${to.name} est trop loin pour une seule étape.`, 'bad'); return false; }
   const eaten = Math.min(G.food, j.rations); G.food -= eaten; G.time += j.minutes;
   if (eaten < j.rations) for (const c of G.party) if (alive(c)) c.hp = Math.max(1, Math.round(c.hp * 0.7));
@@ -118,6 +135,16 @@ export function travelTo(id) {
   enterZone(zoneOf(to));
   log(`Vous arrivez à ${to.name} après ${Math.round(j.km)} km de route (${j.days} jour${j.days > 1 ? 's' : ''}${eaten ? `, ${eaten} ration${eaten > 1 ? 's' : ''}` : ''}).`, 'good');
   if (eaten < j.rations) log('Les vivres ont manqué en chemin : la compagnie arrive affaiblie.', 'bad');
+  return true;
+}
+// Diligence : d'une ville à une autre par la grande route, contre des couronnes
+export function coachTo(id) {
+  const from = currentSettlement(), line = from && coachLines(from).find((l) => l.to.id === id);
+  if (!line) return false;
+  if (!api.pay(line.price)) return false;
+  G.time += line.minutes; G.paused = false; G.ui.closePanel?.();
+  enterZone(zoneOf(line.to));
+  log(`La diligence vous dépose à ${line.to.name} après ${Math.round(line.km)} km de grande route.`, 'good');
   return true;
 }
 const hook = (ev, ...a) => { for (const h of DB.hooks) try { h[ev]?.(api, ...a); } catch (e) { console.error(e); } };
@@ -204,7 +231,11 @@ export function enterZone(id, at, quiet) {
   if (z.indoor) {
     scene.background = new THREE.Color(0x000000); scene.fog.color.set(0x000000); scene.fog.near = 10; scene.fog.far = 60;
     hemi.intensity = 0.3 + z.ambient * 1.6; sun.intensity = 0; torch.intensity = 20;
-  } else { torch.intensity = 0; scene.fog.near = 45; scene.fog.far = 210; scene.background = new THREE.Color(); }
+  } else {
+    torch.intensity = 0; scene.fog.near = z.cfg.biome === 'marsh' ? 12 : 45; scene.fog.far = z.cfg.biome === 'marsh' ? 130 : 210; scene.background = new THREE.Color();
+    if (z.stream) z.stream.update(G.pos.x, G.pos.z, true); // tout le terrain autour, d'un coup
+    if (z.place) (G.flags.visited = G.flags.visited || {})[z.place.id] = 1;
+  }
   G.ui.banner?.(z.cfg.name, z.cfg.sub);
   hook('zoneEnter', id);
   if (!quiet) sfx('door');
@@ -623,7 +654,8 @@ export function frame(now) {
     }
     updateMonsters(dt, t, light);
     updateProjectiles(dt);
-    G.zone.update(dt, t);
+    G.zone.update(dt, t, G.pos);
+    if (G.zone.stream) roam(dt);
     if (G.zone.indoor) torch.intensity = (G.zone.ambient > 0.5 ? 6 : 20) + Math.sin(t * 9) * 1.5 + Math.sin(t * 23) * 0.8;
     G.prompt = nearestInteractable();
     G.targetT -= dt; if (G.targetT <= 0) G.target = null;

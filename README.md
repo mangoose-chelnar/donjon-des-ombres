@@ -41,16 +41,19 @@ Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, 
 
 ## La province à l'échelle 1/2
 
-Les 396 localités du Stirland sont sur la carte (touche M), avec distances et populations divisées
-par deux : environ 92 700 habitants et 12 500 bâtiments. On voyage d'étape en étape (45 km au plus),
-en payant en temps et en rations. Chaque localité est générée à l'arrivée d'après sa population ;
-celles écrites à la main (Leicheberg) sont complétées jusqu'à leur taille réelle.
+Tout le Stirland se parcourt à pied, distances et populations divisées par deux : 396 localités
+(environ 92 700 habitants) et 409 lieux-dits (fermes isolées, hameaux, moulins, monastères), reliés
+par 947 tronçons de chemins et de routes. Le terrain est continu et construit autour de la
+compagnie : plaine, forêt, collines, marais, champs clos de haies ou de murets. Chaque lieu est
+généré à l'approche d'après sa population ; ceux écrits à la main (Leicheberg) sont complétés
+jusqu'à leur taille. La carte (touche M) permet de revenir vers un lieu déjà visité, et la
+diligence relie les onze villes par les grandes routes.
 
 ## Organisation
 
 | Dossier | Rôle |
 | --- | --- |
-| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `interiors.js` (générateur d'intérieurs par type de lieu), `province.js` (localités, échelle, voyages, génération des bourgs), `ui.js`, `models.js` (modèles 3D animés et sprites), `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
+| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `interiors.js` (générateur d'intérieurs par type de lieu), `province.js` (lieux, routes, diligences, plan des bourgs), `terrain.js` (terrain continu par parcelles), `ui.js`, `models.js` (modèles 3D animés et sprites), `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
 | `content/base.js` | Jeu de base, écrit comme une extension |
 | `content/stirland-localites.js` | Les localités de la province (nom, position, population), d'après l'Atlas of the Old World |
 | `extensions/` | Extensions et leur manifeste ; voir `extensions/README.md` |

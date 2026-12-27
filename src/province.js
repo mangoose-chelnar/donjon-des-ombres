@@ -1,67 +1,176 @@
-// La province entière : localités, échelle, voyages, et génération des bourgs à la demande.
+// La province entière : localités et lieux-dits, routes, diligences, et plan de chaque lieu.
 //
 // Échelle : tout est à 1/2. Les distances de l'Atlas (1 unité de carte = 83,5 milles) sont divisées
-// par deux, les populations aussi. Une localité n'existe en 3D que lorsqu'on y entre : son plan est
+// par deux, les populations aussi. Un lieu n'existe en 3D que lorsqu'on s'en approche : son plan est
 // alors tiré de son nom (toujours le même) et de sa population. Les zones écrites à la main
 // (Leicheberg…) sont conservées comme cœur du bourg, et complétées jusqu'à la bonne taille.
 import { DB } from './registry.js';
 import { generateInteriors } from './interiors.js';
+import { biomeName } from './terrain.js';
 
 export const SCALE = 0.5;
-const KM_PER_UNIT = 83.5 * 1.60934, LAT0 = 48.5 * Math.PI / 180;
-const LOT = 11; // pas d'une parcelle, en mètres
+const KM_PER_UNIT = 83.5 * 1.60934, LAT0 = 48.5 * Math.PI / 180, KX = Math.cos(LAT0) * KM_PER_UNIT * SCALE, KY = KM_PER_UNIT * SCALE;
+const LOT = 11; // pas d'une parcelle bâtie, en mètres
 
 export const settlement = (id) => DB.province.byId[id];
-export const gamePop = (s) => Math.max(8, Math.round(s.pop * SCALE));
-// Position en km sur la carte du jeu (est, sud), à l'échelle 1/2
-export const posKm = (s) => ({ x: s.lon * Math.cos(LAT0) * KM_PER_UNIT * SCALE, y: -s.lat * KM_PER_UNIT * SCALE });
-export function distKm(a, b) { const p = posKm(a), q = posKm(b); return Math.hypot(p.x - q.x, p.y - q.y); }
+export const gamePop = (s) => Math.max(4, Math.round(s.pop * SCALE));
+export function distKm(a, b) { return Math.hypot(a.gx - b.gx, a.gz - b.gz) / 1000; }
 // Habitants par bâtiment : fermes au village, maisons à étages et à plusieurs foyers en ville
 export const perBuilding = (pop) => (pop < 500 ? 5 : pop < 2000 ? 8 : pop < 5000 ? 15 : 20);
 export const MAX_BUILDINGS = 260; // au-delà, il faudra découper la ville en quartiers
 export const buildingCount = (s) => Math.max(2, Math.min(MAX_BUILDINGS, Math.round(gamePop(s) / perBuilding(gamePop(s)))));
-export const kindOf = (pop) => (pop >= 5000 ? 'Cité' : pop >= 1000 ? 'Ville' : pop >= 250 ? 'Bourg' : pop >= 60 ? 'Village' : 'Hameau');
-
-export function initProvince(rows) {
-  const list = rows.map(([id, name, lon, lat, pop]) => ({ id, name, lon, lat, pop }));
-  DB.province = { list, byId: Object.fromEntries(list.map((s) => [s.id, s])) };
-  for (const [zid, z] of Object.entries(DB.zones)) { // zones écrites à la main rattachées à une localité
-    const s = DB.province.byId[z.settlement || z.place];
-    if (s && z.kind === 'outdoor') { s.zone = zid; z.settlement = s.id; }
-  }
-}
+const TYPES = { farm: 'Ferme isolée', hamlet: 'Hameau', mill: 'Moulin', monastery: 'Monastère' };
+export const kindOf = (s) => TYPES[s.type] || (gamePop(s) >= 5000 ? 'Cité' : gamePop(s) >= 1000 ? 'Ville' : gamePop(s) >= 250 ? 'Bourg' : gamePop(s) >= 60 ? 'Village' : 'Hameau');
+export const isTown = (s) => !s.type && gamePop(s) >= 1000;
 export const zoneOf = (s) => s.zone || 'bourg:' + s.id;
-export function nearest(s, n = 8) { return DB.province.list.filter((o) => o !== s).map((o) => ({ s: o, km: distKm(s, o) })).sort((a, b) => a.km - b.km).slice(0, n); }
 
-// Voyage à pied : 4 km/h, 10 h de marche par jour, une ration par jour entamé
-export function journey(a, b) {
-  const km = distKm(a, b), hours = km / 4, days = Math.ceil(hours / 10);
-  return { km, hours, days, minutes: Math.round((hours + Math.floor(hours / 10) * 14) * 60), rations: days };
-}
-export const REACH_KM = 45; // portée d'une étape
-
-// --------------------------------------------------------------------------- Génération
 const rngOf = (str) => { let a = 2166136261; for (const c of str) a = Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0; return () => (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296; };
 const pick = (R, l) => l[Math.floor(R() * l.length)];
 const FIRST = ['Albrecht', 'Bruno', 'Dieter', 'Emil', 'Fritz', 'Gerhard', 'Hans', 'Jorg', 'Karl', 'Lothar', 'Manfred', 'Oskar', 'Rolf', 'Udo', 'Werner', 'Anna', 'Berta', 'Clara', 'Elsa', 'Frieda', 'Gisela', 'Hilda', 'Ilse', 'Katrin', 'Marta', 'Ottilie', 'Sigrid', 'Ulrike'];
 const LAST = ['Baumann', 'Brauer', 'Fischer', 'Hoffmann', 'Kessler', 'Krüger', 'Lang', 'Müller', 'Richter', 'Schäfer', 'Schmied', 'Vogel', 'Weber', 'Zimmermann', 'Holzer', 'Steiner', 'Wirth', 'Kohl'];
 const INNS = ['Le Sanglier Noir', 'La Charrue', 'Le Cerf Blanc', 'Au Tonneau Percé', 'Le Corbeau', 'La Rose du Stir', 'Le Chariot', 'Le Marteau et la Chope', 'Les Trois Épis', 'Le Vieux Bac', 'La Lanterne', 'Le Loup Gris'];
+const HAM_A = ['Brun', 'Eich', 'Stein', 'Wald', 'Hasel', 'Moor', 'Kalt', 'Roth', 'Linden', 'Erlen', 'Birken', 'Krähen', 'Wolfs', 'Dachs', 'Ober', 'Nieder', 'Alt', 'Neu'];
+const HAM_B = ['dorf', 'bach', 'hof', 'feld', 'au', 'rode', 'weiler', 'brunn', 'hain', 'stedt'];
+const SAINTS = ['saint Ottokar', 'sainte Elsbeth', 'saint Helmut', 'sainte Clothilde', 'saint Anselme', 'sainte Griselda', 'saint Werner'];
 
+// --------------------------------------------------------------------------- Mise en place
+const CELL = 2000, grid = new Map(), gkey = (gx, gz) => Math.floor(gx / CELL) + ',' + Math.floor(gz / CELL);
+export function placesNear(gx, gz, r) {
+  const out = [], n = Math.ceil(r / CELL);
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) for (const p of grid.get(gkey(gx + i * CELL, gz + j * CELL)) || []) if (Math.hypot(p.gx - gx, p.gz - gz) < r + 400) out.push(p);
+  return out;
+}
+export function nearestPlace(gx, gz) {
+  let best = null, bd = 1e12;
+  for (const p of placesNear(gx, gz, 6000)) { const d = Math.hypot(p.gx - gx, p.gz - gz); if (d < bd) { bd = d; best = p; } }
+  return best ? { s: best, d: bd } : null;
+}
+
+export function initProvince(rows) {
+  const list = rows.map(([id, name, lon, lat, pop]) => ({ id, name, lon, lat, pop }));
+  for (const s of list) { s.gx = s.lon * KX * 1000; s.gz = -s.lat * KY * 1000; } // position absolue en mètres (est, sud)
+  // Lieux-dits autour des localités : fermes isolées, hameaux, moulins, monastères
+  const ids = new Set(list.map((s) => s.id)), all = [...list];
+  let abbeys = 0;
+  for (const s of list) {
+    const R = rngOf('lieux:' + s.id), pop = gamePop(s), n = pop < 100 ? (R() < 0.45 ? 1 : 0) : pop < 500 ? 1 + (R() < 0.5 ? 1 : 0) : pop < 2500 ? 2 + Math.floor(R() * 2) : 4;
+    for (let k = 0; k < n; k++) {
+      const t = R(), type = t < 0.42 ? 'farm' : t < 0.7 ? 'hamlet' : t < 0.93 || abbeys >= 16 ? (t < 0.93 ? 'mill' : 'farm') : 'monastery';
+      let gx, gz, ok = false;
+      for (let tries = 0; tries < 5 && !ok; tries++) {
+        const a = R() * Math.PI * 2, d = 1300 + R() * 4200;
+        gx = s.gx + Math.cos(a) * d; gz = s.gz + Math.sin(a) * d;
+        ok = !all.some((o) => Math.abs(o.gx - gx) < 1100 && Math.abs(o.gz - gz) < 1100);
+      }
+      if (!ok) continue;
+      if (type === 'monastery') abbeys++;
+      const last = pick(R, LAST);
+      const name = type === 'farm' ? `Ferme ${last}` : type === 'mill' ? `Moulin ${last}` : type === 'monastery' ? `Abbaye de ${pick(R, SAINTS)}` : pick(R, HAM_A) + pick(R, HAM_B);
+      let id = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      if (ids.has(id)) id += '-' + s.id; if (ids.has(id)) continue;
+      ids.add(id);
+      const p = { id, name, type, parent: s.id, gx, gz, lon: gx / 1000 / KX, lat: -gz / 1000 / KY, pop: 2 * (type === 'farm' ? 6 + Math.floor(R() * 8) : type === 'mill' ? 8 : type === 'monastery' ? 22 + Math.floor(R() * 20) : 14 + Math.floor(R() * 26)) };
+      all.push(p);
+    }
+  }
+  DB.province = { list: all, byId: Object.fromEntries(all.map((s) => [s.id, s])), edges: [], adj: new Map(), coach: [] };
+  grid.clear();
+  for (const p of all) { const k = gkey(p.gx, p.gz); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(p); }
+  for (const [zid, z] of Object.entries(DB.zones)) { // zones écrites à la main rattachées à une localité
+    const s = DB.province.byId[z.settlement || z.place];
+    if (s && z.kind === 'outdoor') { s.zone = zid; z.settlement = s.id; }
+  }
+  buildRoads(list, all);
+}
+
+// --------------------------------------------------------------------------- Routes
+// Chemins : chaque lieu-dit rejoint sa localité. Routes : arbre couvrant des localités, plus les
+// deux voisines les plus proches. Grandes routes : les trajets entre villes, que suit la diligence.
+function buildRoads(towns, all) {
+  const P = DB.province, edge = new Map();
+  const add = (a, b, cls) => {
+    const k = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id; if (edge.has(k)) return edge.get(k);
+    const e = { a, b, km: distKm(a, b), cls }; edge.set(k, e); P.edges.push(e);
+    for (const [u, v] of [[a, b], [b, a]]) { if (!P.adj.has(u.id)) P.adj.set(u.id, []); P.adj.get(u.id).push({ to: v, e }); }
+    return e;
+  };
+  const mst = (nodes, fn) => { // Prim
+    const inT = new Set([nodes[0]]), best = new Map(nodes.slice(1).map((n) => [n, { d: distKm(n, nodes[0]), from: nodes[0] }]));
+    while (best.size) {
+      let pickN = null, bd = 1e9; for (const [n, v] of best) if (v.d < bd) { bd = v.d; pickN = n; }
+      fn(best.get(pickN).from, pickN); best.delete(pickN); inT.add(pickN);
+      for (const [n, v] of best) { const d = distKm(n, pickN); if (d < v.d) { v.d = d; v.from = pickN; } }
+    }
+  };
+  const knn = (nodes, k, max, fn) => { for (const a of nodes) nodes.filter((b) => b !== a).map((b) => ({ b, d: distKm(a, b) })).sort((x, y) => x.d - y.d).slice(0, k).forEach((o) => { if (o.d < max) fn(a, o.b); }); };
+  mst(towns, (a, b) => add(a, b, 'route'));
+  knn(towns, 2, 30, (a, b) => add(a, b, 'route'));
+  for (const p of all) if (p.parent) add(p, P.byId[p.parent], 'chemin');
+  const big = towns.filter(isTown), lines = new Map();
+  const link = (a, b) => { const k = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id; if (!lines.has(k)) lines.set(k, [a, b]); };
+  mst(big, link); knn(big, 2, 120, link);
+  for (const [a, b] of lines.values()) {
+    const r = routes(a, 1e9, (e) => e.cls !== 'chemin').get(b.id); if (!r) continue;
+    for (const e of r.edges) e.cls = 'grande';
+    P.coach.push({ a, b, km: r.km });
+  }
+}
+// Plus courts chemins par la route depuis `from`, jusqu'à maxKm : id → { km, edges }
+export function routes(from, maxKm = 1e9, allow = () => true) {
+  const P = DB.province, out = new Map([[from.id, { km: 0, edges: [] }]]), todo = [from];
+  while (todo.length) {
+    todo.sort((a, b) => out.get(b.id).km - out.get(a.id).km);
+    const u = todo.pop(), cu = out.get(u.id);
+    for (const { to, e } of P.adj.get(u.id) || []) {
+      if (!allow(e)) continue;
+      const km = cu.km + e.km; if (km > maxKm) continue;
+      const old = out.get(to.id);
+      if (!old || km < old.km - 1e-9) { out.set(to.id, { km, edges: [...cu.edges, e] }); if (!todo.includes(to)) todo.push(to); }
+    }
+  }
+  return out;
+}
+export const REACH_KM = 45; // portée d'une étape à pied
+// Voyage à pied : 4 km/h, 10 h de marche par jour, une ration par jour entamé
+export function journey(a, b) {
+  const km = routes(a, 400).get(b.id)?.km ?? distKm(a, b) * 1.2, hours = km / 4, days = Math.ceil(hours / 10);
+  return { km, hours, days, minutes: Math.round((hours + Math.floor(hours / 10) * 14) * 60), rations: days };
+}
+// Diligences au départ d'une ville : 8 km/h, repas et relais compris dans le prix
+export function coachLines(s) {
+  return DB.province.coach.filter((l) => l.a === s || l.b === s).map((l) => ({ to: l.a === s ? l.b : l.a, km: l.km, price: Math.max(4, Math.round(l.km * 0.45)), minutes: Math.round(l.km / 8 * 60 + Math.floor(l.km / 80) * 14 * 60) })).sort((a, b) => a.km - b.km);
+}
+export function nearest(s, n = 8) { return DB.province.list.filter((o) => o !== s && !o.type).map((o) => ({ s: o, km: distKm(s, o) })).sort((a, b) => a.km - b.km).slice(0, n); }
+
+// Tronçons de route autour d'une ancre, en coordonnées locales, arrêtés à l'entrée des lieux
+export function localRoads(anchor, radius = 9000) {
+  const out = [];
+  for (const e of DB.province.edges) {
+    if (Math.min(Math.hypot(e.a.gx - anchor.gx, e.a.gz - anchor.gz), Math.hypot(e.b.gx - anchor.gx, e.b.gz - anchor.gz)) > radius) continue;
+    const len = e.km * 1000, ra = layoutOf(e.a).built + 5, rb = layoutOf(e.b).built + 5; if (len < ra + rb + 10) continue;
+    const dx = (e.b.gx - e.a.gx) / len, dz = (e.b.gz - e.a.gz) / len;
+    out.push({ ax: e.a.gx - anchor.gx + dx * ra, az: e.a.gz - anchor.gz + dz * ra, bx: e.b.gx - anchor.gx - dx * rb, bz: e.b.gz - anchor.gz - dz * rb, w: e.cls === 'grande' ? 5 : e.cls === 'route' ? 3.4 : 2.2, e });
+  }
+  return out;
+}
+
+// --------------------------------------------------------------------------- Plan d'un lieu
 // Rôles : quel bâtiment, quel occupant. Les dialogues sont dans DB.roles (contenu).
 export const ROLES = {
   tavern: { role: 'innkeeper', title: 'Aubergiste', art: { kind: 'model', model: 'barbarian', hold: ['Mug'], hide: ['Barbarian_Hat', 'Barbarian_Cape'], tint: '#e0d4c0' } },
   shop: { role: 'merchant', title: 'Marchand', art: { kind: 'model', model: 'rogue_hooded', tint: '#c8a0b0' } },
   forge: { role: 'smith', title: 'Forgeron', art: { kind: 'model', model: 'barbarian', hide: ['Barbarian_Hat', 'Barbarian_Cape'], tint: '#c0a088' } },
-  stable: { role: 'groom', title: 'Palefrenier', art: { kind: 'model', model: 'rogue_hooded', tint: '#b8a070' } },
+  stable: { role: 'groom', title: 'Maître de relais', art: { kind: 'model', model: 'rogue_hooded', tint: '#b8a070' } },
   temple: { role: 'priest', title: 'Prêtre de Sigmar', art: { kind: 'model', model: 'mage', hold: ['2H_Staff'], tint: '#f0e8d8' } },
+  mill: { role: 'miller', title: 'Meunier', art: { kind: 'model', model: 'barbarian', hide: ['Barbarian_Hat', 'Barbarian_Cape'], tint: '#f0ece0' } },
+  farm: { role: 'farmer', title: 'Fermier', art: { kind: 'model', model: 'rogue_hooded', tint: '#a08a60' } },
+  abbey: { role: 'abbot', title: 'Père abbé', art: { kind: 'model', model: 'mage', hold: ['2H_Staff'], tint: '#b0a898' } },
 };
-const VILLAGER = { role: 'villager', art: { kind: 'model', model: 'rogue_hooded' } };
 const face = (R) => ({ skin: pick(R, ['#e0b090', '#d8a888', '#ecc4a4']), hair: pick(R, ['#3a2a1a', '#8a4a20', '#b0b0b0', '#d8c070']), body: pick(R, ['#6a5a3a', '#7a3a3a', '#3a5a7a', '#5a6a40']) });
 
 // Services d'un bourg selon sa population (à l'échelle du jeu)
 function services(pop) {
-  const u = [];
-  const add = (use, n) => { for (let i = 0; i < n; i++) u.push(use); };
+  const u = [], add = (use, n) => { for (let i = 0; i < n; i++) u.push(use); };
   add('tavern', pop >= 40 ? Math.max(1, Math.round(pop / 600)) : 0);
   add('temple', pop >= 120 ? Math.max(1, Math.round(pop / 2500)) : 0);
   add('shop', Math.round(pop / 400) || (pop >= 150 ? 1 : 0));
@@ -69,82 +178,122 @@ function services(pop) {
   add('stable', pop >= 200 ? Math.max(1, Math.round(pop / 1500)) : 0);
   return u;
 }
-
-// Parcelles : îlots de 2 × 2 maisons séparés par des rues, classées de la plus proche du centre à la plus lointaine
-function lots(maxRing, ok) {
-  const out = [];
-  for (let j = -maxRing; j <= maxRing; j++) for (let i = -maxRing; i <= maxRing; i++) {
-    const a = ((i % 3) + 3) % 3, b = ((j % 3) + 3) % 3;
+// Parcelles classées de la plus proche du centre à la plus lointaine.
+// Village : îlots de 2 × 2 maisons séparées. Ville : rangées de maisons mitoyennes le long des rues.
+function lots(town, maxRing, ok) {
+  const out = [], pz = town ? 7 : LOT, every = town ? 7 : 3;
+  for (let j = -maxRing * (town ? 2 : 1); j <= maxRing * (town ? 2 : 1); j++) for (let i = -maxRing; i <= maxRing; i++) {
+    const a = ((i % 3) + 3) % 3, b = ((j % every) + every) % every;
     if (!a || !b) continue; // rue
-    const x = i * LOT, z = j * LOT;
+    const x = i * LOT, z = j * pz;
     if (ok(x, z)) out.push({ x, z, door: a === 1 ? 'w' : 'e', d: Math.hypot(x, z) });
   }
   return out.sort((p, q) => p.d - q.d);
 }
-function streets(extent) {
-  const p = [], n = Math.ceil(extent / LOT / 3) * 3;
-  for (let k = -n; k <= n; k += 3) { p.push([[k * LOT, -extent], [k * LOT, extent]]); p.push([[-extent, k * LOT], [extent, k * LOT]]); }
+function streets(town, extent) {
+  const p = [], pz = town ? 7 : LOT, every = town ? 7 : 3;
+  for (let k = -Math.ceil(extent / LOT / 3) * 3; k * LOT <= extent; k += 3) p.push([[k * LOT, -extent], [k * LOT, extent]]);
+  for (let k = -Math.ceil(extent / pz / every) * every; k * pz <= extent; k += every) p.push([[-extent, k * pz], [extent, k * pz]]);
   return p;
-}
-
-// Complète une zone (vide ou écrite à la main) jusqu'au nombre de bâtiments voulu.
-function populate(zid, cfg, s) {
-  const R = rngOf(s.id), pop = gamePop(s), want = buildingCount(s);
-  cfg.buildings = cfg.buildings || []; cfg.npcs = cfg.npcs || []; cfg.paths = cfg.paths || [];
-  const authored = cfg.buildings.filter((b) => b.kind === 'house' || b.kind === 'temple');
-  const core = authored.length ? 46 : 16; // rayon réservé au cœur écrit à la main, ou à la place
-  const keep = cfg.keepOut || []; // disques interdits : [x, z, rayon]
-  const pathNear = (x, z) => cfg.paths.some((p) => p.some((q, i) => i && segDist(x, z, p[i - 1], q) < 8));
-  const free = lots(14, (x, z) => Math.hypot(x, z) > core && !keep.some((k) => Math.hypot(x - k[0], z - k[1]) < k[2]) && (!cfg.sector || cfg.sector(x, z)) && (!authored.length || !pathNear(x, z)));
-  const need = Math.max(0, want - authored.length);
-  const chosen = free.slice(0, need);
-  const have = new Set(authored.map((b) => b.use || (b.kind === 'temple' ? 'temple' : 'house')));
-  const uses = services(pop).filter((u) => { if (have.has(u)) { have.delete(u); return false; } return true; }); // les services écrits à la main comptent
-  const innNames = [...INNS].sort(() => R() - 0.5);
-  chosen.forEach((l, k) => {
-    const use = uses[k] || 'house', big = use !== 'house';
-    const b = { kind: use === 'temple' ? 'temple' : 'house', id: 'g' + k, x: l.x, z: l.z, w: big ? 9 : 7 + Math.floor(R() * 2), d: big ? 8 : 6 + Math.floor(R() * 2), h: use === 'temple' ? 6.5 : pop >= 2000 ? 5.5 : 4 + R(), door: l.door, use,
-      floors: use === 'temple' ? 0 : pop >= 2000 ? 2 : pop >= 500 || big ? 1 : R() < 0.4 ? 1 : 0, cellar: use === 'tavern' || (use === 'house' && R() < 0.12) };
-    if (big) {
-      const first = pick(R, FIRST), id = `${zid}:k${k}`;
-      b.sign = use === 'tavern' ? innNames[k % innNames.length] : use === 'temple' ? 'Chapelle de Sigmar' : use === 'shop' ? `Échoppe ${pick(R, LAST)}` : use === 'forge' ? `Forge ${pick(R, LAST)}` : 'Écurie';
-      b.keeper = id;
-      cfg.npcs.push({ id, name: `${first} ${pick(R, LAST)}`, title: ROLES[use].title, role: ROLES[use].role, x: l.x, z: l.z, art: ROLES[use].art, face: face(R) });
-    }
-    cfg.buildings.push(b);
-  });
-  // Passants : un échantillon de la population, pas chaque habitant
-  const walkers = Math.min(10, Math.max(1, Math.round(pop / 80)));
-  for (let k = 0; k < walkers; k++) {
-    const l = chosen[Math.floor(R() * Math.max(1, chosen.length))] || { x: 0, z: 6, door: 'e' };
-    const sx = l.door === 'e' ? 1 : -1;
-    cfg.npcs.push({ id: `${zid}:v${k}`, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: pick(R, ['Fermier', 'Bergère', 'Bûcheron', 'Lavandière', 'Charretier', 'Tisserande', 'Journalier']), role: 'villager', x: l.x + sx * 7.2, z: l.z + (R() - 0.5) * 4, art: { ...VILLAGER.art, tint: pick(R, ['#a08a60', '#8a9a80', '#b09080', '#9080a0']) }, face: face(R) });
-  }
-  const extent = Math.max(core + 10, ...chosen.map((l) => Math.max(Math.abs(l.x), Math.abs(l.z)) + LOT));
-  for (const st of streets(extent)) { const k = st[0][0] === st[1][0] ? st[0][0] : st[0][1]; if (!authored.length || Math.abs(k) > core) cfg.paths.push(st); } // les rues neuves contournent le cœur écrit à la main
-  // Les créatures écrites à la main qui se retrouveraient en pleine rue sont retirées
-  if (cfg.spawns) cfg.spawns = cfg.spawns.filter((sp) => !chosen.some((l) => Math.hypot(l.x - sp[1], l.z - sp[2]) < 16));
-  cfg.size = Math.max(cfg.size || 0, Math.ceil(extent + 50));
-  cfg.flat = Math.max(34, extent + 8);
-  cfg.builtFor = { pop, buildings: cfg.buildings.filter((b) => b.kind === 'house' || b.kind === 'temple').length, want: Math.round(pop / perBuilding(pop)) };
 }
 function segDist(px, pz, a, b) {
   const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz || 1)));
   return Math.hypot(px - a[0] - t * dx, pz - a[1] - t * dz);
 }
+const keeperOf = (cfg, zid, k, use, R) => { const id = `${zid}:k${k}`; cfg.npcs.push({ id, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: ROLES[use].title, role: ROLES[use].role, x: 0, z: 0, art: ROLES[use].art, face: face(R) }); return id; };
 
-// Donne la fiche d'une zone, en la créant si c'est un bourg de la province ou un de ses intérieurs.
+// Complète une zone (vide ou écrite à la main) : bâtiments, habitants, champs, selon le type de lieu.
+function populate(zid, cfg, s) {
+  const R = rngOf(s.id), pop = gamePop(s), biome = biomeName(s.gx, s.gz), town = isTown(s);
+  cfg.buildings = cfg.buildings || []; cfg.npcs = cfg.npcs || []; cfg.paths = cfg.paths || [];
+  cfg.biome = biome;
+  const authored = cfg.buildings.filter((b) => b.kind === 'house' || b.kind === 'temple');
+  const keep = cfg.keepOut || []; // disques interdits : [x, z, rayon]
+  const allowed = (x, z) => !keep.some((k) => Math.hypot(x - k[0], z - k[1]) < k[2]) && (!cfg.sector || cfg.sector(x, z));
+  let extent = 20;
+  if (s.type === 'farm') {
+    const last = s.name.replace('Ferme ', '');
+    cfg.buildings.push({ kind: 'house', id: 'g0', x: -7, z: -4, w: 9, d: 7, h: 4.2, door: 'e', use: 'house', sign: s.name, keeper: keeperOf(cfg, zid, 0, 'farm', R), floors: 1, cellar: R() < 0.4 },
+      { kind: 'house', id: 'g1', x: 9, z: -3, w: 9, d: 8, h: 4.6, door: 'w', use: 'stable', sign: `Grange ${last}`, floors: 1 }, { kind: 'well', x: 1, z: 6 });
+    extent = 22;
+  } else if (s.type === 'mill') {
+    cfg.buildings.push({ kind: 'house', id: 'g0', x: 0, z: -9, w: 7, d: 7, h: 9, door: 's', use: 'mill', mill: true, sign: s.name, keeper: keeperOf(cfg, zid, 0, 'mill', R), floors: 1 },
+      { kind: 'house', id: 'g1', x: -12, z: 4, w: 8, d: 7, h: 4.2, door: 'e', use: 'house', sign: 'Maison du meunier', floors: 1 });
+    extent = 24;
+  } else if (s.type === 'monastery') {
+    cfg.enclosure = { x: 0, z: -4, w: 62, d: 58, gate: 's' };
+    cfg.buildings.push({ kind: 'temple', id: 'g0', x: 14, z: -14, w: 10, d: 14, h: 7, door: 'w', use: 'temple', sign: 'Abbatiale', keeper: keeperOf(cfg, zid, 0, 'abbey', R), cellar: { name: 'Crypte de l\'abbaye', label: 'Descendre à la crypte' } },
+      { kind: 'house', id: 'g1', x: -15, z: -16, w: 12, d: 8, h: 5, door: 'e', use: 'dormitory', sign: 'Dortoir des moines', floors: 1, cellar: true },
+      { kind: 'house', id: 'g2', x: -16, z: 6, w: 10, d: 7, h: 4.5, door: 'e', use: 'stable', sign: 'Grange de l\'abbaye', floors: 1 }, { kind: 'well', x: 0, z: -2 });
+    for (let k = 0; k < 3; k++) cfg.npcs.push({ id: `${zid}:v${k}`, name: `Frère ${pick(R, FIRST)}`, title: 'Moine', role: 'villager', x: -4 + k * 5, z: 4 + k * 3, art: { kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: '#8a7a68' }, face: face(R) });
+    extent = 38;
+  } else {
+    const want = s.type === 'hamlet' ? Math.max(3, Math.round(pop / 5)) : buildingCount(s);
+    const core = authored.length ? 46 : 16; // rayon réservé au cœur écrit à la main, ou à la place
+    const pathNear = (x, z) => cfg.paths.some((p) => p.some((q, i) => i && segDist(x, z, p[i - 1], q) < 8));
+    const free = lots(town, 14, (x, z) => Math.hypot(x, z) > core && allowed(x, z) && (!authored.length || !pathNear(x, z)));
+    const chosen = free.slice(0, Math.max(0, want - authored.length));
+    const have = new Set(authored.map((b) => b.use || (b.kind === 'temple' ? 'temple' : 'house')));
+    const uses = (s.type ? [] : services(pop)).filter((u) => { if (have.has(u)) { have.delete(u); return false; } return true; }); // les services écrits à la main comptent
+    const innNames = [...INNS].sort(() => R() - 0.5);
+    const millAt = !s.type && !town && pop >= 80 && chosen.length > 6 ? chosen.length - 1 : -1; // le moulin à l'écart, en bout de village
+    chosen.forEach((l, k) => {
+      const use = k === millAt ? 'mill' : uses[k] || 'house', big = use !== 'house';
+      const b = { kind: use === 'temple' ? 'temple' : 'house', id: 'g' + k, x: l.x, z: l.z, door: l.door, use,
+        w: town ? 9 : big ? 9 : 7 + Math.floor(R() * 2), d: town ? 7 : big ? 8 : 6 + Math.floor(R() * 2), h: use === 'temple' ? 6.5 : use === 'mill' ? 9 : town ? 5.4 + Math.floor(R() * 3) * 0.6 : 4 + R(),
+        floors: use === 'temple' ? 0 : town ? 2 : pop >= 500 || big ? 1 : R() < 0.4 ? 1 : 0, cellar: use === 'tavern' || (use === 'house' && R() < 0.12) };
+      if (use === 'mill') { b.mill = true; b.w = b.d = 7; }
+      if (town && b.kind === 'house') { b.row = true; b.jetty = R() < 0.65; b.balcony = !b.jetty && R() < 0.35; } // maisons mitoyennes, encorbellement ou balcon
+      if (big) {
+        b.sign = use === 'tavern' ? innNames[k % innNames.length] : use === 'temple' ? 'Chapelle de Sigmar' : use === 'shop' ? `Échoppe ${pick(R, LAST)}` : use === 'forge' ? `Forge ${pick(R, LAST)}` : use === 'mill' ? `Moulin ${pick(R, LAST)}` : town ? 'Relais de diligence' : 'Écurie';
+        b.keeper = keeperOf(cfg, zid, k, use, R);
+      }
+      cfg.buildings.push(b);
+    });
+    // Passants : un échantillon de la population, pas chaque habitant
+    for (let k = 0; k < Math.min(10, Math.max(1, Math.round(pop / 80))); k++) {
+      const l = chosen[Math.floor(R() * Math.max(1, chosen.length))] || { x: 0, z: 6, door: 'e' }, sx = l.door === 'e' ? 1 : -1;
+      cfg.npcs.push({ id: `${zid}:v${k}`, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: pick(R, ['Fermier', 'Bergère', 'Bûcheron', 'Lavandière', 'Charretier', 'Tisserande', 'Journalier']), role: 'villager', x: l.x + sx * 7.2, z: l.z + (R() - 0.5) * 4, art: { kind: 'model', model: 'rogue_hooded', tint: pick(R, ['#a08a60', '#8a9a80', '#b09080', '#9080a0']) }, face: face(R) });
+    }
+    extent = Math.max(core + 10, ...chosen.map((l) => Math.max(Math.abs(l.x), Math.abs(l.z)) + LOT));
+    for (const st of streets(town, extent)) { const k = st[0][0] === st[1][0] ? st[0][0] : st[0][1]; if (!authored.length || Math.abs(k) > core) cfg.paths.push(st); } // les rues neuves contournent le cœur écrit à la main
+    if (cfg.spawns) cfg.spawns = cfg.spawns.filter((sp) => !chosen.some((l) => Math.hypot(l.x - sp[1], l.z - sp[2]) < 16)); // pas de créatures en pleine rue
+    if (!cfg.plaza && !authored.length) cfg.plaza = { x: 0, z: 0, r: 9 };
+    if (!authored.length && !cfg.buildings.some((b) => b.kind === 'well')) cfg.buildings.push({ kind: 'well', x: 0, z: 0 });
+  }
+  // Champs autour du lieu : clos de haies (bocage), de murets (collines), ou ouverts (plaine) ; rares au marais
+  const edge = biome === 'hills' ? 'wall' : biome === 'forest' ? 'hedge' : biome === 'marsh' ? 'none' : R() < 0.5 ? 'hedge' : 'none';
+  const depth = biome === 'marsh' ? 30 : Math.min(110, 46 + Math.sqrt(pop) * 3), fields = [];
+  const out = Math.hypot(extent, extent) * 0.82 + 8;
+  for (let j = -9; j <= 9 && fields.length < 70; j++) for (let i = -9; i <= 9; i++) {
+    const w = 26, d = 20, x = i * (w + 5), z = j * (d + 5), r = Math.hypot(x, z);
+    if (r < out + 14 || r > out + depth || !allowed(x, z) || R() < (biome === 'marsh' ? 0.6 : biome === 'forest' ? 0.35 : 0.12)) continue;
+    fields.push({ x, z, w, d, crop: pick(R, ['ble', 'ble', 'vert', 'vert', 'jachere', 'choux']), edge });
+  }
+  cfg.fields = fields;
+  cfg.built = extent; cfg.flat = Math.max(40, out + depth + 10);
+  cfg.builtFor = { pop, buildings: cfg.buildings.filter((b) => b.kind === 'house' || b.kind === 'temple').length, want: s.type ? null : Math.round(pop / perBuilding(pop)) };
+}
+
+// Plan d'un lieu (bâtiments, emprise), calculé une fois. Ne crée pas les intérieurs.
+export function layoutOf(s) {
+  const zid = zoneOf(s);
+  let z = DB.zones[zid];
+  if (!z) {
+    const pop = gamePop(s);
+    z = DB.zones[zid] = { kind: 'outdoor', generated: true, name: s.name, sub: `${kindOf(s)} du Stirland · ${pop} habitants`, place: s.id, settlement: s.id, start: { x: 0, z: s.type ? 16 : 9, yaw: 0 }, buildings: [], npcs: [], spawns: [], paths: [] };
+  }
+  if (!z.builtFor) populate(zid, z, s);
+  return z;
+}
+// Donne la fiche d'une zone, en la créant si c'est un lieu de la province ou un de ses intérieurs.
 export function resolveZone(id) {
   if (!id) return null;
-  const z = DB.zones[id];
-  if (z) { if (z.kind === 'outdoor' && z.settlement && !z.builtFor) { populate(id, z, settlement(z.settlement)); generateInteriors(id); } return DB.zones[id]; }
   const outer = id.split('~')[0];
-  if (outer !== id) { resolveZone(outer); return DB.zones[id] || null; } // intérieur : on génère d'abord le bourg
-  if (id.startsWith('bourg:')) {
-    const s = settlement(id.slice(6)); if (!s) return null;
-    const pop = gamePop(s);
-    DB.zones[id] = { kind: 'outdoor', generated: true, name: s.name, sub: `${kindOf(pop)} du Stirland · ${pop} habitants`, place: s.id, settlement: s.id, start: { x: 0, z: 9, yaw: 0 }, plaza: { x: 0, z: 0, r: 9 }, buildings: [{ kind: 'well', x: 0, z: 0 }], npcs: [], spawns: [], paths: [] };
-    return resolveZone(id);
-  }
-  return null;
+  if (outer !== id) { resolveZone(outer); return DB.zones[id] || null; } // intérieur : on prépare d'abord le lieu
+  let z = DB.zones[id];
+  const s = z ? (z.kind === 'outdoor' && z.settlement ? settlement(z.settlement) : null) : id.startsWith('bourg:') ? settlement(id.slice(6)) : null;
+  if (!z && !s) return null;
+  if (s) { z = layoutOf(s); if (!z.interiorsDone) { z.interiorsDone = true; generateInteriors(zoneOf(s)); } }
+  return z;
 }

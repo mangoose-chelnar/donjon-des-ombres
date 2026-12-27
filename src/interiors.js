@@ -61,6 +61,24 @@ export const RECIPES = {
     },
     upper: { front: { name: 'Fenil', wall: ['hay_bale', 'hay_bale', 'sack', 'hay_bale'], center: ['hay_pile'], density: 0.75 } },
   },
+  mill: {
+    ground: {
+      front: { name: 'Salle des meules', wall: ['sack', 'sack', 'barrel', 'box_large', 'sack'], center: ['millstone'], counter: 'workbench', density: 0.7 },
+      back: [{ name: 'Réserve à grain', door: true, wall: ['sack', 'crates_stacked', 'sack', 'barrel'], density: 0.85 }], backDepth: 0.35,
+    },
+    upper: { front: { name: 'Étage des engrenages', wall: ['box_large', 'sack', 'trunk_large_A'], center: ['millstone'], density: 0.4 } },
+  },
+  dormitory: {
+    ground: {
+      front: { name: 'Réfectoire', wall: ['shelf_small', 'stool', 'candle_triple', 'barrel'], center: ['table_medium'], density: 0.4 },
+      back: [{ name: 'Cuisine', w: 1, wall: ['shelves', 'barrel', 'sack'] }, { name: 'Scriptorium', w: 1, door: true, wall: ['shelves', 'table_medium', 'chair', 'candle_triple'] }], backDepth: 0.4,
+    },
+    upper: {
+      front: { name: 'Couloir des cellules', wall: ['candle_triple'], density: 0.2 },
+      back: [{ name: 'Cellule', door: true, wall: ['bed_decorated', 'stool'] }, { name: 'Cellule', door: true, wall: ['bed_decorated', 'stool'] }, { name: 'Cellule', door: true, wall: ['bed_decorated', 'trunk_large_A'] }], backDepth: 0.6,
+    },
+    cellar: { front: { name: 'Cellier de l\'abbaye', wall: ['keg', 'barrel_large', 'keg', 'sack'], density: 0.8 } },
+  },
   temple: {
     ground: {
       front: { name: 'Nef', wall: ['candle_triple', 'stool', 'stool'], center: ['column'], altar: 'shrine_candles', density: 0.35 },

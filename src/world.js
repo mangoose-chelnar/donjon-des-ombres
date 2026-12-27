@@ -4,7 +4,8 @@ import { glow } from './art.js';
 import { createActor, prop, modelsOf } from './models.js';
 import { DB } from './registry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { ROLES } from './province.js';
+import { ROLES, settlement, localRoads, layoutOf } from './province.js';
+import { createStreamer } from './terrain.js';
 
 // ---------------------------------------------------------------------------
 const loader = new THREE.TextureLoader();
@@ -72,14 +73,27 @@ function buildOutdoor(id, cfg) {
   const pathDist = (x, z) => { let d = 1e9; for (const p of cfg.paths) for (let i = 0; i < p.length - 1; i++) d = Math.min(d, distSeg(x, z, p[i], p[i + 1])); return d; };
   const hill = cfg.hill;
   const flat = cfg.flat || 34; // rayon aplani autour du centre du bourg
-  const heightAt = (x, z) => {
+  // Lieu de la province : le sol vient du terrain continu, construit par parcelles autour du joueur
+  const place = cfg.settlement ? settlement(cfg.settlement) : null;
+  const stream = place ? createStreamer(place, group, {
+    ground: new THREE.MeshLambertMaterial({ map: tex('grass', 1), vertexColors: true }),
+    road: new THREE.MeshLambertMaterial({ map: tex('path', 1), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
+    bark: new THREE.MeshLambertMaterial({ map: tex('bark', 1, 2) }), leaf: new THREE.MeshLambertMaterial({ color: 0xffffff }),
+    water: new THREE.MeshLambertMaterial({ color: 0x26342c, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+  }, localRoads(place)) : null;
+  const heightAt = stream ? (x, z) => {
+    let h = stream.heightAt(x, z);
+    if (hill) { const d2 = (x - hill.x) ** 2 + (z - hill.z) ** 2; h = lerp(h, hill.h, Math.exp(-d2 / hill.s)); }
+    return h;
+  } : (x, z) => {
     const k = sstep(flat, flat + 46, Math.hypot(x, z));
     let h = (noise2(x * 0.028 + 5, z * 0.028 + 9) * 10 + noise2(x * 0.09, z * 0.09) * 2.2 - 3.5) * k * (0.6 + 0.4 * sstep(-40, 60, x));
     if (hill) { const d2 = (x - hill.x) ** 2 + (z - hill.z) ** 2; h = lerp(h, hill.h, Math.exp(-d2 / hill.s)); }
     return h;
   };
 
-  // Terrain
+  // Terrain d'un seul tenant (zones hors province)
+  if (!stream) {
   const N = 180, geo = new THREE.PlaneGeometry(B * 2 + 60, B * 2 + 60, N, N);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
@@ -92,6 +106,7 @@ function buildOutdoor(id, cfg) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.computeVertexNormals();
   group.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex('grass', 70), vertexColors: true })));
+  }
 
   // Chemins (rubans plaqués sur le terrain)
   const pmat = new THREE.MeshLambertMaterial({ map: tex('path', 1), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -150,11 +165,33 @@ function buildOutdoor(id, cfg) {
     const s = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] }[b.door || 's'];
     return { x: b.x + s[0] * (b.w / 2 + off), z: b.z + s[1] * (b.d / 2 + off), ax: s[0] !== 0 };
   };
+  const spinners = [];
   for (const b of cfg.buildings) {
     const y0 = heightAt(b.x, b.z);
-    if (b.kind === 'house' || b.kind === 'temple') {
+    const ds = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] }[b.door || 's'];
+    if (b.mill) { // moulin à vent : tour de pierre, toit conique, ailes qui tournent
+      const tw = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.5, b.h, 12), M.stone); tw.position.set(b.x, y0 + b.h / 2, b.z); group.add(tw);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(3.1, 2.6, 12), M.roof); cap.position.set(b.x, y0 + b.h + 1.3, b.z); group.add(cap);
+      const d = doorAt(b, -0.15); box(M.door, d.ax ? 0.3 : 1.5, 2.5, d.ax ? 1.5 : 0.3, d.x, y0 + 1.25, d.z);
+      const head = new THREE.Group(), wheel = new THREE.Group();
+      head.position.set(b.x + ds[0] * 3.2, y0 + b.h - 1.2, b.z + ds[1] * 3.2); head.rotation.y = Math.atan2(ds[0], ds[1]);
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, arm = new THREE.Mesh(new THREE.BoxGeometry(1, 6.4, 0.12), M.timber); arm.position.set(Math.sin(a) * 3.5, Math.cos(a) * 3.5, 0); arm.rotation.z = -a; wheel.add(arm); }
+      wheel.add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.9), M.timber));
+      head.add(wheel); group.add(head); spinners.push(wheel);
+      if (b.interiorId) { const e = doorAt(b, 1.3); interactables.push({ kind: 'enter', to: b.interiorId, x: e.x, z: e.z, r: 2.8, label: `Entrer : ${b.sign || 'le moulin'}` }); }
+      aabbs.push({ x0: b.x - b.w / 2 - 0.2, x1: b.x + b.w / 2 + 0.2, z0: b.z - b.d / 2 - 0.2, z1: b.z + b.d / 2 + 0.2 });
+    } else if (b.kind === 'house' || b.kind === 'temple') {
       const stone = b.kind === 'temple';
-      box(stone ? M.stone : M.plaster, b.w, b.h + 1, b.d, b.x, y0 + b.h / 2 - 0.5, b.z);
+      if (b.jetty) { // encorbellement : l'étage avance sur la rue
+        box(M.plaster, b.w, 3.6, b.d, b.x, y0 + 1.3, b.z);
+        box(M.plaster, b.w + Math.abs(ds[0]) * 0.7, b.h - 2.6, b.d + Math.abs(ds[1]) * 0.7, b.x + ds[0] * 0.35, y0 + 2.6 + (b.h - 2.6) / 2, b.z + ds[1] * 0.35);
+        box(M.timber, b.w + Math.abs(ds[0]) * 0.8 + 0.1, 0.26, b.d + Math.abs(ds[1]) * 0.8 + 0.1, b.x + ds[0] * 0.4, y0 + 2.6, b.z + ds[1] * 0.4);
+      } else box(stone ? M.stone : M.plaster, b.w, b.h + 1, b.d, b.x, y0 + b.h / 2 - 0.5, b.z);
+      if (b.balcony) { // balcon de bois sur la rue
+        const bx = b.x + ds[0] * (b.w / 2 + 0.5), bz = b.z + ds[1] * (b.d / 2 + 0.5);
+        box(M.timber, ds[0] ? 1 : 2.6, 0.12, ds[0] ? 2.6 : 1, bx, y0 + 2.9, bz);
+        box(M.timber, ds[0] ? 0.08 : 2.6, 0.8, ds[0] ? 2.6 : 0.08, bx + ds[0] * 0.46, y0 + 3.35, bz + ds[1] * 0.46);
+      }
       if (!stone) {
         const t = 0.28;
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(M.timber, t, b.h, t, b.x + sx * b.w / 2, y0 + b.h / 2, b.z + sz * b.d / 2);
@@ -199,14 +236,37 @@ function buildOutdoor(id, cfg) {
       interactables.push({ kind: 'enter', to: b.to, x: b.x, z: fz + 1.6, r: 3.6, label: 'Entrer dans le tumulus' });
     }
   }
-  for (const s of cfg.signs || []) {
+  // Enceinte (monastère) : murs de pierre, porte au sud
+  if (cfg.enclosure) {
+    const e = cfg.enclosure, x0 = e.x - e.w / 2, x1 = e.x + e.w / 2, z0 = e.z - e.d / 2, z1 = e.z + e.d / 2;
+    const wall = (xa, za, xb, zb) => { box(M.stone, Math.abs(xb - xa) + 0.9, 3.4, Math.abs(zb - za) + 0.9, (xa + xb) / 2, 1.7, (za + zb) / 2); aabbs.push({ x0: Math.min(xa, xb) - 0.65, x1: Math.max(xa, xb) + 0.65, z0: Math.min(za, zb) - 0.65, z1: Math.max(za, zb) + 0.65 }); };
+    wall(x0, z0, x1, z0); wall(x0, z0, x0, z1); wall(x1, z0, x1, z1); wall(x0, z1, e.x - 3, z1); wall(e.x + 3, z1, x1, z1);
+  }
+  // Routes qui partent du lieu : un poteau indicateur à chaque sortie
+  const roadsOut = stream ? localRoads(place).filter((r) => r.e.a === place || r.e.b === place).map((r) => { const out = r.e.a === place; return { x: out ? r.ax : r.bx, z: out ? r.az : r.bz, fx: out ? r.bx : r.ax, fz: out ? r.bz : r.az, to: out ? r.e.b : r.e.a, km: r.e.km, w: r.w }; }) : [];
+  const roadSigns = roadsOut.map((r) => { const l = Math.hypot(r.fx - r.x, r.fz - r.z) || 1; return { x: r.x - (r.fz - r.z) / l * (r.w / 2 + 1.2), z: r.z + (r.fx - r.x) / l * (r.w / 2 + 1.2), text: `${r.to.name} · ${r.km < 10 ? r.km.toFixed(1).replace('.', ',') : Math.round(r.km)} km` }; });
+  // Champs : parcelles cultivées, closes de haies, de murets, ou ouvertes
+  const CROPS = { ble: 0xc9b458, vert: 0x6f9a3c, jachere: 0x7a6248, choux: 0x4f7f4a }, cropMat = {};
+  const Mhedge = new THREE.MeshLambertMaterial({ color: 0x2f5a28 });
+  for (const f of cfg.fields || []) {
+    if (roadsOut.some((r) => distSeg(f.x, f.z, [0, 0], [r.fx, r.fz]) < 20)) continue; // la route passe
+    const m = (cropMat[f.crop] = cropMat[f.crop] || new THREE.MeshLambertMaterial({ color: CROPS[f.crop] || 0x6f9a3c, map: tex('path', 5), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.d), m); pl.rotation.x = -Math.PI / 2; pl.position.set(f.x, heightAt(f.x, f.z) + 0.07, f.z); group.add(pl);
+    if (f.edge === 'none') continue;
+    const hedge = f.edge === 'hedge', hh = hedge ? 1.4 : 0.9, th = hedge ? 1 : 0.5, x0 = f.x - f.w / 2, x1 = f.x + f.w / 2, z0 = f.z - f.d / 2, z1 = f.z + f.d / 2;
+    const seg = (xa, za, xb, zb) => { box(hedge ? Mhedge : M.stone, Math.abs(xb - xa) + th, hh, Math.abs(zb - za) + th, (xa + xb) / 2, hh / 2, (za + zb) / 2); aabbs.push({ x0: Math.min(xa, xb) - th / 2, x1: Math.max(xa, xb) + th / 2, z0: Math.min(za, zb) - th / 2, z1: Math.max(za, zb) + th / 2 }); };
+    const gate = Math.abs(f.x) > Math.abs(f.z) ? (f.x > 0 ? 'w' : 'e') : (f.z > 0 ? 'n' : 's'); // barrière du côté du village
+    const side = (k, xa, za, xb, zb) => { if (k !== gate) return seg(xa, za, xb, zb); const mx = (xa + xb) / 2, mz = (za + zb) / 2, ux = Math.sign(xb - xa) * 1.8, uz = Math.sign(zb - za) * 1.8; seg(xa, za, mx - ux, mz - uz); seg(mx + ux, mz + uz, xb, zb); };
+    side('n', x0, z0, x1, z0); side('s', x0, z1, x1, z1); side('w', x0, z0, x0, z1); side('e', x1, z0, x1, z1);
+  }
+  for (const s of [...(cfg.signs || []), ...roadSigns]) {
     const y = heightAt(s.x, s.z);
     box(M.timber, 0.2, 2.4, 0.2, s.x, y + 1.2, s.z); box(M.timber, 1.6, 0.5, 0.12, s.x, y + 2.1, s.z);
     interactables.push({ kind: 'sign', text: s.text, to: s.to, at: s.at, x: s.x, z: s.z, r: 3.5, label: s.to ? s.text : 'Lire le panneau' });
   }
 
   const solidAt = (x, z, los) => {
-    if (Math.abs(x) > B - 2 || Math.abs(z) > B - 2) return true;
+    if (stream ? stream.solidAt(x, z, los) : Math.abs(x) > B - 2 || Math.abs(z) > B - 2) return true;
     for (const a of aabbs) if (x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1) return true;
     const l = grid.get(Math.floor(x / cell) + ',' + Math.floor(z / cell));
     if (l) for (const c of l) { if (los && c.r < 1) continue; if ((x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r) return true; }
@@ -227,7 +287,8 @@ function buildOutdoor(id, cfg) {
     }
   });
 
-  // Arbres (instanciés)
+  // Arbres (instanciés) : seulement hors province, le terrain continu plante les siens
+  if (!stream) {
   const trees = [];
   for (let i = 0; i < 2600 && trees.length < 620; i++) {
     const x = (hash(i, 1.3) * 2 - 1) * (B + 20), z = (hash(i, 7.7) * 2 - 1) * (B + 20);
@@ -254,6 +315,7 @@ function buildOutdoor(id, cfg) {
     addCircle(t.x, t.z, 0.45);
   });
   group.add(trunk, fol1, fol2);
+  }
 
   // PNJ
   for (const n of cfg.npcs || []) {
@@ -277,7 +339,8 @@ function buildOutdoor(id, cfg) {
   }
   for (const [m, list] of batches) { const g = mergeGeometries(list); if (g) group.add(new THREE.Mesh(g, m)); }
 
-  return { group, indoor: false, heightAt, solidAt, spawns, npcs, interactables, aabbs, start: cfg.start, lights: [], update() {} };
+  return { group, indoor: false, heightAt, solidAt, spawns, npcs, interactables, aabbs, start: cfg.start, lights: [], stream, place, roadsOut,
+    update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); } };
 }
 
 // ---------------------------------------------------------------------------
