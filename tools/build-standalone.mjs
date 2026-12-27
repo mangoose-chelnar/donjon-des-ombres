@@ -1,4 +1,5 @@
-// Fabrique jouer.html : tout le jeu en un seul fichier, qui s'ouvre par double-clic (sans serveur).
+// Facultatif. Fabrique jouer.html : tout le jeu en un seul fichier, qui s'ouvre par double-clic sans
+// serveur (pratique pour l'envoyer à quelqu'un). Le fichier n'est pas suivi par git.
 // Usage : node tools/build-standalone.mjs      (dépendance : npm i esbuild)
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, readdirSync, unlinkSync } from 'node:fs';

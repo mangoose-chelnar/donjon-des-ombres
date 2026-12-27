@@ -8,18 +8,16 @@ Projet de fan non officiel et non commercial. Warhammer et son univers appartien
 
 ## Jouer
 
-**Le plus simple : double-cliquez sur `jouer.html`.** Ce fichier contient tout le jeu et s'ouvre
-dans n'importe quel navigateur récent, sans rien installer.
+Le jeu est fait de fichiers séparés (code, contenu, textures, modèles). Un navigateur refuse de les
+charger par simple double-clic sur `index.html` (`file://`) : il faut les lui servir par un petit
+serveur local, fourni avec le jeu.
 
-`index.html` est la version de développement, en modules séparés. Les navigateurs refusent de la
-charger depuis un dossier (`file://`) : il lui faut un petit serveur local.
+- **Windows** : double-cliquez sur `jouer.bat`. Une fenêtre s'ouvre, puis le navigateur. Rien à
+  installer ; fermez la fenêtre pour arrêter.
+- **macOS, Linux** : lancez `./jouer.sh` (Python 3), puis ouvrez `http://localhost:8000`.
 
-```bash
-python3 -m http.server 8000
-```
-
-Puis ouvrir `http://localhost:8000`. Après une modification du code ou du contenu, `jouer.html`
-se reconstruit avec `node tools/build-standalone.mjs` (dépendance : `npm i esbuild`).
+Pour obtenir malgré tout le jeu en un seul fichier (à envoyer à quelqu'un, par exemple) :
+`node tools/build-standalone.mjs` fabrique `jouer.html` (dépendance : `npm i esbuild`).
 
 | Touche | Action |
 | --- | --- |

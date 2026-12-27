@@ -36,7 +36,7 @@ function bootError(msg) { var b = document.getElementById('boot'); if (b) b.text
 addEventListener('error', function (e) { bootError(e.message || 'erreur de chargement d\'un fichier'); });
 addEventListener('unhandledrejection', function (e) { bootError((e.reason && e.reason.message) || String(e.reason)); });
 // Ouvert depuis le disque (double-clic), le navigateur refuse de charger les scripts : on renvoie vers la version en un seul fichier.
-if (location.protocol === 'file:') document.getElementById('boot').innerHTML = 'Cette page ne peut pas démarrer depuis un dossier de votre ordinateur. Ouvrez plutôt <a href="jouer.html">jouer.html</a>, dans le même dossier : elle contient tout le jeu en un seul fichier.';
+if (location.protocol === 'file:') document.getElementById('boot').textContent = 'Cette page ne peut pas démarrer par double-clic : le navigateur refuse de charger les scripts depuis un dossier. Lancez plutôt jouer.bat (Windows) ou jouer.sh (macOS, Linux), dans le même dossier.';
 else setTimeout(function () { var b = document.getElementById('boot'); if (b && b.textContent.indexOf('Chargement du Stirland') === 0) bootError('les scripts ne se sont pas chargés (navigateur trop ancien ou fichiers bloqués).'); }, 20000);
 </script>
 <script type="module" src="src/main.js"></script>
