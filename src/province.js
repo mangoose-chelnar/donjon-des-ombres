@@ -18,9 +18,9 @@ export const gamePop = (s) => Math.max(4, Math.round(s.pop * SCALE));
 export function distKm(a, b) { return Math.hypot(a.gx - b.gx, a.gz - b.gz) / 1000; }
 // Habitants par bâtiment : fermes au village, maisons à étages et à plusieurs foyers en ville
 export const perBuilding = (pop) => (pop < 500 ? 5 : pop < 2000 ? 8 : pop < 5000 ? 15 : 20);
-export const MAX_BUILDINGS = 260; // au-delà, il faudra découper la ville en quartiers
+export const MAX_BUILDINGS = 700; // garde-fou : aucune ville du Stirland n'atteint ce nombre
 export const buildingCount = (s) => Math.max(2, Math.min(MAX_BUILDINGS, Math.round(gamePop(s) / perBuilding(gamePop(s)))));
-const TYPES = { farm: 'Ferme isolée', hamlet: 'Hameau', mill: 'Moulin', monastery: 'Monastère' };
+const TYPES = { farm: 'Ferme isolée', hamlet: 'Hameau', mill: 'Moulin', monastery: 'Monastère', castle: 'Château' };
 export const kindOf = (s) => TYPES[s.type] || (gamePop(s) >= 5000 ? 'Cité' : gamePop(s) >= 1000 ? 'Ville' : gamePop(s) >= 250 ? 'Bourg' : gamePop(s) >= 60 ? 'Village' : 'Hameau');
 export const isTown = (s) => !s.type && gamePop(s) >= 1000;
 export const zoneOf = (s) => s.zone || 'bourg:' + s.id;
@@ -59,7 +59,7 @@ export function initProvince(rows) {
   for (const s of list) {
     const R = rngOf('lieux:' + s.id), pop = gamePop(s), n = pop < 100 ? (R() < 0.45 ? 1 : 0) : pop < 500 ? 1 + (R() < 0.5 ? 1 : 0) : pop < 2500 ? 2 + Math.floor(R() * 2) : 4;
     for (let k = 0; k < n; k++) {
-      const t = R(), type = t < 0.42 ? 'farm' : t < 0.7 ? 'hamlet' : t < 0.93 || abbeys >= 16 ? (t < 0.93 ? 'mill' : 'farm') : 'monastery';
+      const t = R(), type = k === 0 && pop >= 1000 ? 'castle' : t < 0.42 ? 'farm' : t < 0.7 ? 'hamlet' : t < 0.93 || abbeys >= 16 ? (t < 0.93 ? 'mill' : 'farm') : 'monastery';
       let gx, gz, ok = false;
       for (let tries = 0; tries < 5 && !ok; tries++) {
         const a = R() * Math.PI * 2, d = 1300 + R() * 4200;
@@ -69,11 +69,11 @@ export function initProvince(rows) {
       if (!ok) continue;
       if (type === 'monastery') abbeys++;
       const last = pick(R, LAST);
-      const name = type === 'farm' ? `Ferme ${last}` : type === 'mill' ? `Moulin ${last}` : type === 'monastery' ? `Abbaye de ${pick(R, SAINTS)}` : pick(R, HAM_A) + pick(R, HAM_B);
+      const name = type === 'castle' ? `Château de ${s.name}` : type === 'farm' ? `Ferme ${last}` : type === 'mill' ? `Moulin ${last}` : type === 'monastery' ? `Abbaye de ${pick(R, SAINTS)}` : pick(R, HAM_A) + pick(R, HAM_B);
       let id = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       if (ids.has(id)) id += '-' + s.id; if (ids.has(id)) continue;
       ids.add(id);
-      const p = { id, name, type, parent: s.id, gx, gz, lon: 0, lat: 0, pop: 2 * (type === 'farm' ? 6 + Math.floor(R() * 8) : type === 'mill' ? 8 : type === 'monastery' ? 22 + Math.floor(R() * 20) : 14 + Math.floor(R() * 26)) };
+      const p = { id, name, type, parent: s.id, gx, gz, lon: 0, lat: 0, pop: 2 * (type === 'castle' ? 40 + Math.floor(R() * 30) : type === 'farm' ? 6 + Math.floor(R() * 8) : type === 'mill' ? 8 : type === 'monastery' ? 22 + Math.floor(R() * 20) : 14 + Math.floor(R() * 26)) };
       [p.lon, p.lat] = toLonLat(gx, gz); ashore(p, 70);
       all.push(p);
     }
@@ -207,6 +207,7 @@ export const ROLES = {
   temple: { role: 'priest', title: 'Prêtre de Sigmar', art: { kind: 'model', model: 'mage', hold: ['2H_Staff'], tint: '#f0e8d8' } },
   mill: { role: 'miller', title: 'Meunier', art: { kind: 'model', model: 'barbarian', hide: ['Barbarian_Hat', 'Barbarian_Cape'], tint: '#f0ece0' } },
   farm: { role: 'farmer', title: 'Fermier', art: { kind: 'model', model: 'rogue_hooded', tint: '#a08a60' } },
+  keep: { role: 'steward', title: 'Intendant', art: { kind: 'model', model: 'knight', hold: [], tint: '#c8c0b0' } },
   abbey: { role: 'abbot', title: 'Père abbé', art: { kind: 'model', model: 'mage', hold: ['2H_Staff'], tint: '#b0a898' } },
 };
 const face = (R) => ({ skin: pick(R, ['#e0b090', '#d8a888', '#ecc4a4']), hair: pick(R, ['#3a2a1a', '#8a4a20', '#b0b0b0', '#d8c070']), body: pick(R, ['#6a5a3a', '#7a3a3a', '#3a5a7a', '#5a6a40']) });
@@ -233,6 +234,39 @@ function lots(town, maxRing, ok) {
   }
   return out.sort((p, q) => p.d - q.d);
 }
+// Ville : quatre quartiers autour des deux grandes rues, chacun avec sa condition. Quartier pauvre :
+// ruelles de 3 m, façades étroites, maisons hautes en surplomb. Quartier riche : rues larges, grandes
+// parcelles, jardins. Les maisons d'une rangée se touchent ; leur largeur varie de l'une à l'autre.
+const QUARTER = { poor: { st: 3.2, dep: 6.5, gap: 0.8, f: [4.2, 5.8], block: 34 }, mid: { st: 6, dep: 8, gap: 2.2, f: [5.5, 8], block: 46 }, rich: { st: 8.5, dep: 10.5, gap: 5, f: [8, 12], block: 60 } };
+function townPlan(R, ok) {
+  const cls = ['poor', 'mid', 'mid', 'rich'].sort(() => R() - 0.5), out = [], strips = [], MAX = 230, H = 4.5;
+  [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([sx, sz], qi) => {
+    const wealth = cls[qi], P = QUARTER[wealth], blocks = [];
+    for (let z = H; z < MAX; z += P.block + P.st) blocks.push([z, z + P.block]);
+    for (let x = H; x < MAX; x += 2 * P.dep + P.gap + P.st) {
+      for (const [k, xc] of [[0, x + P.dep / 2], [1, x + P.dep + P.gap + P.dep / 2]]) { // deux rangées dos à dos entre deux rues
+        const door = (k === 0) === (sx > 0) ? 'w' : 'e';
+        for (const [z0, z1] of blocks) {
+          let z = z0;
+          while (z1 - z > P.f[0]) {
+            let f = P.f[0] + R() * (P.f[1] - P.f[0]); if (z1 - z - f < P.f[0]) f = z1 - z;
+            const X = sx * xc, Z = sz * (z + f / 2);
+            if (ok(X, Z)) out.push({ x: X, z: Z, w: P.dep, d: f, door, wealth, dist: Math.hypot(X, Z) });
+            z += f;
+          }
+        }
+      }
+      strips.push({ q: [sx, sz], x: x + 2 * P.dep + P.gap + P.st / 2, w: P.st });
+    }
+    for (const [, z1] of blocks) strips.push({ q: [sx, sz], z: z1 + P.st / 2, w: P.st });
+  });
+  out.sort((a, b) => a.dist - b.dist);
+  return { lots: out, streets(ext, main) {
+    const st = main ? [{ a: [-ext, 0], b: [ext, 0], w: 8 }, { a: [0, -ext], b: [0, ext], w: 8 }] : [];
+    for (const s of strips) { const [sx, sz] = s.q; if (s.x != null && s.x < ext) st.push({ a: [sx * s.x, sz * H], b: [sx * s.x, sz * ext], w: s.w }); if (s.z != null && s.z < ext) st.push({ a: [sx * H, sz * s.z], b: [sx * ext, sz * s.z], w: s.w }); }
+    return st;
+  } };
+}
 function streets(town, extent) {
   const p = [], pz = town ? 7 : LOT, every = town ? 7 : 3;
   for (let k = -Math.ceil(extent / LOT / 3) * 3; k * LOT <= extent; k += 3) p.push([[k * LOT, -extent], [k * LOT, extent]]);
@@ -251,6 +285,7 @@ function populate(zid, cfg, s) {
   cfg.buildings = cfg.buildings || []; cfg.npcs = cfg.npcs || []; cfg.paths = cfg.paths || [];
   cfg.biome = biome;
   const authored = cfg.buildings.filter((b) => b.kind === 'house' || b.kind === 'temple');
+  cfg.keepOut = cfg.keepOut || [];
   const keep = cfg.keepOut || []; // disques interdits : [x, z, rayon]
   const allowed = (x, z) => { const r = riverNear(s.gx + x, s.gz + z); return !(r && r.d < r.w + 16) && !keep.some((k) => Math.hypot(x - k[0], z - k[1]) < k[2]) && (!cfg.sector || cfg.sector(x, z)); };
   let extent = 20;
@@ -263,6 +298,14 @@ function populate(zid, cfg, s) {
     cfg.buildings.push({ kind: 'house', id: 'g0', x: 0, z: -9, w: 7, d: 7, h: 9, door: 's', use: 'mill', mill: true, sign: s.name, keeper: keeperOf(cfg, zid, 0, 'mill', R), floors: 1 },
       { kind: 'house', id: 'g1', x: -12, z: 4, w: 8, d: 7, h: 4.2, door: 'e', use: 'house', sign: 'Maison du meunier', floors: 1 });
     extent = 24;
+  } else if (s.type === 'castle') { // enceinte à tours rondes, donjon, logis, écuries, forge
+    cfg.enclosure = { x: 0, z: -6, w: 78, d: 72, gate: 's', towers: true };
+    cfg.buildings.push({ kind: 'keep', id: 'g0', x: 0, z: -22, w: 14, d: 14, door: 's', use: 'keep', sign: 'Donjon', floors: 3, cellar: { name: 'Cachots', label: 'Descendre aux cachots' }, keeper: keeperOf(cfg, zid, 0, 'keep', R) },
+      { kind: 'house', id: 'g1', x: -24, z: 2, w: 12, d: 10, door: 'e', use: 'house', shape: 'l', wall: 'pierre', roof: 'ardoise', sign: 'Logis seigneurial', floors: 1, cellar: true, wealth: 'rich' },
+      { kind: 'house', id: 'g2', x: 24, z: 6, w: 10, d: 8, door: 'w', use: 'stable', sign: 'Écuries', floors: 1 },
+      { kind: 'house', id: 'g3', x: 24, z: -16, w: 8, d: 7, door: 'w', use: 'forge', sign: 'Forge du château', keeper: keeperOf(cfg, zid, 3, 'forge', R) }, { kind: 'well', x: 4, z: 4 });
+    for (let k = 0; k < 4; k++) cfg.npcs.push({ id: `${zid}:v${k}`, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: 'Garde du château', role: 'villager', x: [-4, 4, -14, 14][k], z: [26, 26, -4, 10][k], art: { kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'], tint: '#b8c0b0' }, face: face(R) });
+    extent = 48;
   } else if (s.type === 'monastery') {
     cfg.enclosure = { x: 0, z: -4, w: 62, d: 58, gate: 's' };
     cfg.buildings.push({ kind: 'temple', id: 'g0', x: 14, z: -14, w: 10, d: 14, h: 7, door: 'w', use: 'temple', sign: 'Abbatiale', keeper: keeperOf(cfg, zid, 0, 'abbey', R), cellar: { name: 'Crypte de l\'abbaye', label: 'Descendre à la crypte' } },
@@ -274,7 +317,8 @@ function populate(zid, cfg, s) {
     const want = s.type === 'hamlet' ? Math.max(3, Math.round(pop / 5)) : buildingCount(s);
     const core = authored.length ? 46 : 16; // rayon réservé au cœur écrit à la main, ou à la place
     const pathNear = (x, z) => cfg.paths.some((p) => p.some((q, i) => i && segDist(x, z, p[i - 1], q) < 8));
-    const free = lots(town, 14, (x, z) => Math.hypot(x, z) > core && allowed(x, z) && (!authored.length || !pathNear(x, z)));
+    const okLot = (x, z) => Math.hypot(x, z) > core && allowed(x, z) && (!authored.length || !pathNear(x, z));
+    const tp = town ? townPlan(R, okLot) : null, free = tp ? tp.lots : lots(false, 14, okLot);
     const chosen = free.slice(0, Math.max(0, want - authored.length));
     const have = new Set(authored.map((b) => b.use || (b.kind === 'temple' ? 'temple' : 'house')));
     const uses = (s.type ? [] : services(pop)).filter((u) => { if (have.has(u)) { have.delete(u); return false; } return true; }); // les services écrits à la main comptent
@@ -286,7 +330,10 @@ function populate(zid, cfg, s) {
         w: town ? 9 : big ? 9 : 7 + Math.floor(R() * 2), d: town ? 7 : big ? 8 : 6 + Math.floor(R() * 2), h: use === 'temple' ? 6.5 : use === 'mill' ? 9 : town ? 5.4 + Math.floor(R() * 3) * 0.6 : 4 + R(),
         floors: use === 'temple' ? 0 : town ? 2 : pop >= 500 || big ? 1 : R() < 0.4 ? 1 : 0, cellar: use === 'tavern' || (use === 'house' && R() < 0.12) };
       if (use === 'mill') { b.mill = true; b.w = b.d = 7; }
-      if (town && b.kind === 'house') { b.row = true; b.jetty = R() < 0.65; b.balcony = !b.jetty && R() < 0.35; } // maisons mitoyennes, encorbellement ou balcon
+      if (l.wealth) { // maison de ville : mitoyenne, à la mesure de sa parcelle et de son quartier
+        b.w = l.w; b.d = l.d; b.wealth = l.wealth; b.row = b.kind === 'house';
+        b.floors = use === 'temple' ? 0 : l.wealth === 'poor' ? 2 + (R() < 0.5 ? 1 : 0) : l.wealth === 'mid' ? 1 + (R() < 0.5 ? 1 : 0) : 2;
+      } else { b.wealth = R() < 0.3 ? 'poor' : 'mid'; b.stone = biome === 'hills' ? 0.5 : 0.12; }
       if (big) {
         b.sign = use === 'tavern' ? innNames[k % innNames.length] : use === 'temple' ? 'Chapelle de Sigmar' : use === 'shop' ? `Échoppe ${pick(R, LAST)}` : use === 'forge' ? `Forge ${pick(R, LAST)}` : use === 'mill' ? `Moulin ${pick(R, LAST)}` : town ? 'Relais de diligence' : 'Écurie';
         b.keeper = keeperOf(cfg, zid, k, use, R);
@@ -295,12 +342,18 @@ function populate(zid, cfg, s) {
     });
     // Passants : un échantillon de la population, pas chaque habitant
     for (let k = 0; k < Math.min(10, Math.max(1, Math.round(pop / 80))); k++) {
-      const l = chosen[Math.floor(R() * Math.max(1, chosen.length))] || { x: 0, z: 6, door: 'e' }, sx = l.door === 'e' ? 1 : -1;
+      const l = chosen[Math.floor(R() * Math.max(1, chosen.length))] || { x: 0, z: 6, door: 'e' }, sx = (l.door === 'e' ? 1 : -1) * (l.w ? (l.w / 2 + 1.6) / 7.2 : 1);
       cfg.npcs.push({ id: `${zid}:v${k}`, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: pick(R, ['Fermier', 'Bergère', 'Bûcheron', 'Lavandière', 'Charretier', 'Tisserande', 'Journalier']), role: 'villager', x: l.x + sx * 7.2, z: l.z + (R() - 0.5) * 4, art: { kind: 'model', model: 'rogue_hooded', tint: pick(R, ['#a08a60', '#8a9a80', '#b09080', '#9080a0']) }, face: face(R) });
     }
-    extent = Math.max(core + 10, ...chosen.map((l) => Math.max(Math.abs(l.x), Math.abs(l.z)) + LOT));
-    for (const st of streets(town, extent)) { const k = st[0][0] === st[1][0] ? st[0][0] : st[0][1]; if (!authored.length || Math.abs(k) > core) { st.generated = true; cfg.paths.push(st); } } // les rues neuves contournent le cœur écrit à la main
+    extent = Math.max(core + 10, ...chosen.map((l) => Math.max(Math.abs(l.x) + (l.w || LOT) / 2, Math.abs(l.z) + (l.d || LOT) / 2) + 5));
+    if (tp) { cfg.streets = tp.streets(extent, !authored.length); if (authored.length) cfg.streetFree = [[0, 0, core + 4]]; }
+    else for (const st of streets(town, extent)) { const k = st[0][0] === st[1][0] ? st[0][0] : st[0][1]; if (!authored.length || Math.abs(k) > core) { st.generated = true; cfg.paths.push(st); } } // les rues neuves contournent le cœur écrit à la main
     if (cfg.spawns) cfg.spawns = cfg.spawns.filter((sp) => !chosen.some((l) => Math.hypot(l.x - sp[1], l.z - sp[2]) < 16)); // pas de créatures en pleine rue
+    if (town) { // la demeure du seigneur, au bout de la grande rue du nord : manoir, ou palais dans une cité
+      const big = pop >= 5000, pw = big ? 46 : 26, pd = big ? 24 : 16, pz = -(extent + pd / 2 + 10);
+      cfg.buildings.push({ kind: 'palace', id: 'palais', x: 0, z: pz, w: pw, d: pd, door: 's', use: big ? 'palace' : 'manor', sign: big ? `Palais de ${s.name}` : `Manoir de ${s.name}`, floors: big ? 2 : 1, cellar: true, wealth: 'rich', keeper: keeperOf(cfg, zid, 'p', 'keep', R) });
+      keep.push([0, pz, pw * 0.75]); extent = Math.max(extent, -pz + pd / 2 + 4);
+    }
     if (!cfg.plaza && !authored.length) cfg.plaza = { x: 0, z: 0, r: 9 };
     if (!authored.length && !cfg.buildings.some((b) => b.kind === 'well')) cfg.buildings.push({ kind: 'well', x: 0, z: 0 });
   }
@@ -315,7 +368,7 @@ function populate(zid, cfg, s) {
   }
   cfg.fields = fields;
   cfg.built = extent; cfg.flat = Math.max(40, out + depth + 10);
-  cfg.builtFor = { pop, buildings: cfg.buildings.filter((b) => b.kind === 'house' || b.kind === 'temple').length, want: s.type ? null : Math.round(pop / perBuilding(pop)) };
+  cfg.builtFor = { pop, buildings: cfg.buildings.filter((b) => ['house', 'temple', 'palace', 'keep'].includes(b.kind)).length, want: s.type ? null : Math.round(pop / perBuilding(pop)) };
 }
 
 // Plan d'un lieu (bâtiments, emprise), calculé une fois. Ne crée pas les intérieurs.

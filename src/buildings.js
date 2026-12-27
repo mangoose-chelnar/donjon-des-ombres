@@ -1,0 +1,208 @@
+// Bâtiments vus de dehors, assemblés par modules : volumes rectangulaires ou ronds, étages (en
+// encorbellement ou non), toits à deux pans, en pavillon, en appentis, coniques ou plats crénelés,
+// cheminées, lucarnes, colombages, fenêtres et volets placés au hasard, portes, enseignes.
+// La forme est tirée de l'identité du bâtiment : elle est toujours la même pour un bâtiment donné,
+// et deux maisons voisines ne se ressemblent pas. Une fiche peut imposer `wall`, `roof`, `shape`.
+//
+// Repère local : centre de l'emprise au sol, la façade (porte) regarde vers +z.
+import * as THREE from '../vendor/three.module.min.js';
+
+const rngOf = (str) => { let a = 2166136261; for (const c of str) a = Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0; return () => (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296; };
+const pick = (R, l) => l[Math.floor(R() * l.length)];
+const L = (o) => new THREE.MeshLambertMaterial(o);
+const M = {}; let tex = null;
+const mat = (key, make) => (M[key] = M[key] || make());
+const PLASTER = { creme: 0xe8dcc0, ocre: 0xd9b877, rose: 0xdcbfae, blanc: 0xeeeae0, gris: 0xb9b2a4, sale: 0x8f8573 };
+function wallMat(k) {
+  if (k === 'pierre') return mat('w:pierre', () => L({ map: tex('stone', 2) }));
+  if (k === 'brique') return mat('w:brique', () => L({ map: tex('cobble', 3), color: 0xb86a50 }));
+  if (k === 'bois') return mat('w:bois', () => L({ map: tex('planks', 2), color: 0x9a7a58 }));
+  return mat('w:' + k, () => L({ map: tex('plaster', 2), color: PLASTER[k] || PLASTER.creme }));
+}
+const roofMat = (k) => mat('r:' + k, () => L({ map: tex(k === 'chaume' ? 'path' : 'roof', 3), color: k === 'ardoise' ? 0x5c6672 : k === 'chaume' ? 0xc8ac62 : k === 'tuile_sombre' ? 0x9a7a70 : 0xffffff, side: THREE.DoubleSide }));
+const T = () => mat('timber', () => L({ map: tex('planks', 1), color: 0x4c3a2c }));
+const DOOR = () => mat('door', () => L({ map: tex('planks', 1), color: 0x5a4030 }));
+const GLASS = () => mat('glass', () => L({ color: 0x20272e }));
+const LIT = () => mat('lit', () => new THREE.MeshBasicMaterial({ color: 0xe8b850 }));
+const GOLD = () => mat('gold', () => new THREE.MeshBasicMaterial({ color: 0xe0b030 }));
+const SHUT = [0x5a2a22, 0x2f4a3a, 0x3a4660, 0x6a5a30, 0x4a3a2a];
+const shutter = (i) => mat('sh' + i, () => L({ color: SHUT[i] }));
+
+function box(g, m, w, h, d, x, y, z, rz = 0) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); if (rz) o.rotation.z = rz; g.add(o); return o; }
+// Prisme de toit : faîtage le long de z, sommet décalé de `apex` (0 = deux pans égaux, ±w/2 = appentis)
+function prism(w, d, h, apex = 0) {
+  const a = [-w / 2, 0, -d / 2], b = [w / 2, 0, -d / 2], c = [apex, h, -d / 2], dd = [-w / 2, 0, d / 2], e = [w / 2, 0, d / 2], f = [apex, h, d / 2], v = [], uv = [];
+  const quad = (p, q, r, s) => { v.push(...p, ...q, ...r, ...p, ...r, ...s); uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); };
+  quad(a, dd, f, c); quad(e, b, c, f);
+  v.push(...a, ...c, ...b, ...dd, ...e, ...f); uv.push(0, 0, 0.5, 1, 1, 0, 0, 0, 1, 0, 0.5, 1);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+  return g;
+}
+function roof(g, v, x, y, z, W, D, R) {
+  const rm = roofMat(v.roofMat), rh = v.rh || Math.min(W, D) * (0.42 + R() * 0.16);
+  let o;
+  if (v.roof === 'hip') { o = new THREE.Mesh(new THREE.ConeGeometry(1, rh, 4, 1).rotateY(Math.PI / 4), rm); o.scale.set(W / Math.SQRT2, 1, D / Math.SQRT2); o.position.set(x, y + rh / 2, z); }
+  else if (v.roof === 'flat') { // terrasse crénelée
+    box(g, wallMat(v.wall), W - 0.5, 0.3, D - 0.5, x, y + 0.15, z);
+    for (let i = -W / 2 + 0.6; i <= W / 2 - 0.5; i += 1.7) for (const s of [-1, 1]) box(g, wallMat(v.wall), 0.9, 0.9, 0.5, x + i, y + 0.75, z + s * (D / 2 - 0.5));
+    for (let i = -D / 2 + 0.6; i <= D / 2 - 0.5; i += 1.7) for (const s of [-1, 1]) box(g, wallMat(v.wall), 0.5, 0.9, 0.9, x + s * (W / 2 - 0.5), y + 0.75, z + i);
+    return rh;
+  } else if (v.ridge === 'x') { o = new THREE.Mesh(prism(D, W, rh, v.roof === 'lean' ? (v.lean || 1) * D / 2 : 0).rotateY(Math.PI / 2), rm); o.position.set(x, y, z); }
+  else { o = new THREE.Mesh(prism(W, D, rh, v.roof === 'lean' ? (v.lean || 1) * W / 2 : 0), rm); o.position.set(x, y, z); }
+  g.add(o);
+  return rh;
+}
+
+// Fenêtres d'une façade : nombre, place et taille varient ; jamais deux façades pareilles
+function windows(g, v, side, lo, hi, plane, y, R, ground) {
+  const len = hi - lo, n = Math.max(1, Math.round(len / (v.wealth === 'poor' ? 3 : 2.3)));
+  for (let i = 0; i < n; i++) {
+    if (R() < (v.wealth === 'poor' ? 0.4 : 0.14)) continue;
+    const p = lo + (i + 0.5) * len / n + (R() - 0.5) * 0.5;
+    if (ground && side === 'f' && v.doorX != null && Math.abs(p - v.doorX) < (v.doorW || 1.3) / 2 + 0.7) continue;
+    const shop = ground && side === 'f' && v.shop, ww = shop ? 1.5 : v.tall ? 0.8 : 0.65 + R() * 0.5, wh = v.tall ? v.sh * 0.5 : shop ? 1.2 : 0.85 + R() * 0.5, wy = y + v.sh * (v.tall ? 0.5 : 0.54) + (R() - 0.5) * 0.14;
+    const zAxis = side === 'l' || side === 'r', out = side === 'f' || side === 'r' ? 1 : -1;
+    const put = (m, w, h, t, off, along = 0) => (zAxis ? box(g, m, t, h, w, plane + out * off, wy, p + along) : box(g, m, w, h, t, p + along, wy, plane + out * off));
+    put(T(), ww + 0.18, wh + 0.18, 0.08, 0.02);
+    put(R() < 0.18 ? LIT() : GLASS(), ww, wh, 0.1, 0.03);
+    if (v.shutters && R() < 0.6) { const sm = shutter(v.shutters - 1); put(sm, ww * 0.5, wh, 0.06, 0.04, ww * 0.78); put(sm, ww * 0.5, wh, 0.06, 0.04, -ww * 0.78); }
+  }
+}
+// Colombage d'un étage : poteaux, sablières, potelets, et des croix de saint André dans certains pans
+function frame(g, v, w, d, cz, y, R) {
+  const t = 0.22, h = v.sh, f = cz + d / 2, bk = cz - d / 2, m = T();
+  for (const sx of [-1, 1]) { box(g, m, t, h, t, v.x + sx * w / 2, y + h / 2, f); box(g, m, t, h, t, v.x + sx * w / 2, y + h / 2, bk); }
+  for (const z of [f, bk]) { box(g, m, w + t, t, t * 0.8, v.x, y + h - t / 2, z); box(g, m, w + t, t * 0.7, t * 0.8, v.x, y + t / 2, z); }
+  const bays = Math.max(1, Math.round(w / (v.pattern === 'serre' ? 1.1 : 1.9))), bw = w / bays;
+  for (let i = 1; i < bays; i++) box(g, m, t * 0.7, h, d + 0.06, v.x - w / 2 + i * bw, y + h / 2, cz);
+  if (v.pattern === 'croix') for (let i = 0; i < bays; i++) if (R() < 0.45) { const a = Math.atan2(h * 0.9, bw * 0.9) * (R() < 0.5 ? 1 : -1); box(g, m, Math.hypot(bw, h) * 0.86, t * 0.6, 0.05, v.x - w / 2 + (i + 0.5) * bw, y + h / 2, f + 0.03, a); }
+  if (v.win.l || v.win.r) { for (const sx of [-1, 1]) box(g, m, t * 0.8, t, d + t, v.x + sx * w / 2, y + h - t / 2, cz); const sb = Math.max(1, Math.round(d / 2.2)); for (let i = 1; i < sb; i++) box(g, m, w + 0.06, h, t * 0.7, v.x, y + h / 2, cz - d / 2 + i * d / sb); }
+}
+
+function volume(g, v, R) {
+  let d = v.d, cz = v.z;
+  for (let s = 0; s < v.storeys; s++) {
+    const ext = (v.jetty || 0) * s, y = s * v.sh, wall = s === 0 && v.base ? v.base : v.wall, timbered = v.timber && !(s === 0 && v.base);
+    d = v.d + ext; cz = v.z + ext / 2;
+    box(g, wallMat(wall), v.w, v.sh, d, v.x, y + v.sh / 2, cz);
+    if (timbered) frame(g, v, v.w, d, cz, y, R);
+    if (s && v.jetty) box(g, T(), v.w + 0.12, 0.24, 0.34, v.x, y, cz + d / 2 - 0.12); // sablière saillante de l'encorbellement
+    const x0 = v.x - v.w / 2 + 0.45, x1 = v.x + v.w / 2 - 0.45, z0 = cz - d / 2 + 0.45, z1 = cz + d / 2 - 0.45;
+    if (v.win.f) windows(g, v, 'f', x0, x1, cz + d / 2, y, R, s === 0);
+    if (v.win.b) windows(g, v, 'b', x0, x1, cz - d / 2, y, R, s === 0);
+    if (v.win.l) windows(g, v, 'l', z0, z1, v.x - v.w / 2, y, R, s === 0);
+    if (v.win.r) windows(g, v, 'r', z0, z1, v.x + v.w / 2, y, R, s === 0);
+  }
+  const top = v.storeys * v.sh, W = v.w + (v.roof === 'flat' ? 0 : 0.7), D = d + (v.roof === 'flat' ? 0 : 0.7);
+  const rh = roof(g, v, v.x, top, cz, W, D, R);
+  if (v.chimney) box(g, wallMat(v.chimney === true ? 'brique' : v.chimney), 0.75, rh * 0.75 + 1.2, 0.75, v.x + (R() < 0.5 ? -1 : 1) * v.w * 0.28, top + (rh * 0.75 + 1.2) / 2, cz - d * 0.15);
+  if (v.dormers && v.ridge === 'x' && v.roof === 'gable') for (let i = 0, n = Math.max(1, Math.floor(v.w / 3.4)); i < n; i++) { // lucarnes sur le pan côté rue
+    const x = v.x - v.w / 2 + (i + 0.5) * v.w / n, z = cz + D * 0.27, y = top + rh * 0.28;
+    box(g, wallMat(v.wall), 1.1, 1, 1.1, x, y + 0.5, z); const p = new THREE.Mesh(prism(1.35, 1.3, 0.6), roofMat(v.roofMat)); p.position.set(x, y + 1, z); g.add(p);
+    box(g, GLASS(), 0.6, 0.6, 0.06, x, y + 0.5, z + 0.56);
+  }
+  if (v.posts) for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, T(), 0.22, v.sh, 0.22, v.x + sx * (v.w / 2 - 0.15), v.sh / 2, v.z + sz * (v.d / 2 - 0.15)); // auvent sur poteaux
+}
+function round(g, v, R) {
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(v.r, v.r * 1.04, v.h, 14), wallMat(v.wall)); o.position.set(v.x, v.h / 2, v.z); g.add(o);
+  if (v.roof === 'flat') { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; const m = box(g, wallMat(v.wall), 0.8, 0.9, 0.5, v.x + Math.sin(a) * (v.r - 0.2), v.h + 0.45, v.z + Math.cos(a) * (v.r - 0.2)); m.rotation.y = a; } }
+  else { const c = new THREE.Mesh(new THREE.ConeGeometry(v.r + 0.45, v.rh || v.r * 1.5, 14), roofMat(v.roofMat)); c.position.set(v.x, v.h + (v.rh || v.r * 1.5) / 2, v.z); g.add(c); }
+  for (let y = 2; y < v.h - 0.8; y += 2.9) { const a = R() * 6.28; const w = box(g, GLASS(), 0.3, 0.8, 0.12, v.x + Math.sin(a) * v.r, y, v.z + Math.cos(a) * v.r); w.rotation.y = a; } // meurtrières
+}
+
+// --------------------------------------------------------------------------- Formes
+function plan(b, F, Dp, R) {
+  const use = b.use || (b.kind === 'temple' ? 'temple' : 'house'), wealth = b.wealth || 'mid', storeys = Math.max(1, (b.floors ?? 0) + 1), sgn = R() < 0.5 ? 1 : -1;
+  const plaster = wealth === 'poor' ? pick(R, ['sale', 'gris', 'sale', 'ocre']) : wealth === 'rich' ? pick(R, ['blanc', 'creme', 'rose']) : pick(R, ['creme', 'ocre', 'rose', 'blanc', 'gris', 'creme']);
+  const wall = b.wall || (use === 'forge' ? 'pierre' : use === 'stable' ? 'bois' : wealth === 'rich' ? pick(R, ['pierre', 'brique', plaster]) : R() < (b.stone || 0.14) ? 'pierre' : R() < 0.1 ? 'bois' : plaster);
+  const base = { x: 0, z: 0, w: F, d: Dp, storeys, sh: wealth === 'poor' ? 2.5 : wealth === 'rich' ? 3 : 2.75, wall, timber: !!PLASTER[wall], pattern: pick(R, ['grille', 'croix', 'croix', 'serre']), wealth,
+    roof: 'gable', ridge: F >= Dp ? 'x' : 'z', roofMat: b.roof || (b.row ? (wealth === 'rich' ? pick(R, ['ardoise', 'ardoise', 'tuile']) : wealth === 'poor' ? pick(R, ['tuile_sombre', 'tuile_sombre', 'chaume']) : pick(R, ['tuile', 'tuile', 'tuile_sombre'])) : pick(R, ['chaume', 'tuile', 'tuile', 'chaume'])),
+    win: { f: true, b: true, l: !b.row, r: !b.row }, shutters: wealth !== 'poor' && R() < 0.6 ? 1 + Math.floor(R() * SHUT.length) : 0, chimney: R() < 0.7, doorX: 0, shop: use === 'shop' };
+  const V = [], Rd = [];
+  let door = { x: 0, z: Dp / 2, w: use === 'stable' ? 2.5 : 1.3, h: use === 'stable' ? 2.6 : 2.2 };
+  const shape = b.shape || (b.kind === 'palace' ? 'u' : b.kind === 'keep' ? 'keep' : use === 'temple' ? 'temple' : b.row ? 'row' : use === 'forge' ? 'forge' : use === 'tavern' ? 'l' : pick(R, ['simple', 'simple', 'l', 'l', 'annexe', 'tourelle', 'longere']));
+  if (shape === 'row') { // maison de ville, mitoyenne : pignon ou gouttereau sur rue, étages en saillie
+    const yard = wealth === 'rich' ? 0 : R() < 0.45 ? 1 + R() : 0, dx = (R() - 0.5) * Math.max(0, F - 2.4);
+    V.push({ ...base, z: yard / 2, d: Dp - yard, doorX: dx, ridge: R() < 0.55 ? 'z' : 'x', dormers: R() < 0.6, jetty: wealth === 'poor' ? 0.42 + R() * 0.12 : wealth === 'mid' ? (R() < 0.65 ? 0.32 : 0) : 0, base: wealth === 'rich' && PLASTER[wall] && R() < 0.6 ? 'pierre' : null, rh: (0.5 + R() * 0.35) * Math.min(F, 6) });
+    door.x = dx;
+  } else if (shape === 'l') { // corps sur rue et aile en retour
+    V.push({ ...base, z: Dp * 0.15, d: Dp * 0.7 }, { ...base, x: sgn * F * 0.22, z: -Dp * 0.32, w: F * 0.55, d: Dp * 0.36, storeys: Math.max(1, storeys - (R() < 0.5 ? 1 : 0)), ridge: 'z', win: { f: false, b: true, l: true, r: true }, chimney: false, doorX: null });
+  } else if (shape === 'annexe') { // maison et appentis de planches
+    V.push({ ...base, x: -sgn * F * 0.12, w: F * 0.76, doorX: -sgn * F * 0.12 }, { ...base, x: sgn * F * 0.38, z: -Dp * 0.1, w: F * 0.24, d: Dp * 0.7, storeys: 1, sh: 2.2, wall: 'bois', timber: false, roof: 'lean', ridge: 'z', lean: -sgn, rh: 1.1, chimney: false, shutters: 0, doorX: null, win: { f: R() < 0.5, b: false, l: false, r: false } });
+    door.x = -sgn * F * 0.12;
+  } else if (shape === 'tourelle') { // maison flanquée d'une tourelle ronde
+    V.push({ ...base });
+    Rd.push({ x: sgn * (F / 2 - 1.3), z: -Dp / 2 + 1.3, r: 1.5, h: storeys * base.sh + 1.6, wall: 'pierre', roofMat: base.roofMat === 'chaume' ? 'tuile' : base.roofMat });
+  } else if (shape === 'longere') { // longue maison basse, toit de chaume à quatre pans
+    V.push({ ...base, storeys: 1, sh: 2.6, roof: 'hip', roofMat: b.roof || 'chaume', rh: Math.min(F, Dp) * 0.6 });
+  } else if (shape === 'forge') { // atelier de pierre, grosse cheminée, auvent ouvert
+    V.push({ ...base, x: -sgn * F * 0.14, w: F * 0.72, wall: 'pierre', timber: false, chimney: 'pierre', doorX: -sgn * F * 0.14 }, { ...base, x: sgn * F * 0.36, z: Dp * 0.1, w: F * 0.28, d: Dp * 0.6, storeys: 1, sh: 2.6, wall: 'bois', timber: false, roof: 'lean', ridge: 'z', lean: -sgn, rh: 1, chimney: false, posts: true, open: true, doorX: null, win: { f: false, b: false, l: false, r: false } });
+    door.x = -sgn * F * 0.14;
+  } else if (shape === 'temple') { // nef, clocher carré en façade, abside ronde au chevet
+    const r = Math.min((F - 4.6) / 2 - 0.2, 3.2), nx = sgn * 2.2;
+    V.push({ ...base, x: nx, z: r / 2, w: F - 4.6, d: Dp - r, storeys: 1, sh: b.h || 6, wall: 'pierre', timber: false, ridge: 'z', roofMat: b.roof || 'tuile', tall: true, shutters: 0, chimney: false, doorX: nx, rh: 3.6 },
+      { ...base, x: -sgn * (F / 2 - 2.1), z: Dp / 2 - 2.1, w: 4, d: 4, storeys: 4, sh: 3.3, wall: 'pierre', timber: false, roof: 'hip', rh: 5, roofMat: b.roof || 'tuile', shutters: 0, chimney: false, doorX: null, win: { f: true, b: false, l: true, r: true } });
+    Rd.push({ x: nx, z: -Dp / 2 + r, r, h: (b.h || 6) * 0.8, wall: 'pierre', roofMat: b.roof || 'tuile', rh: r * 0.9 });
+    door = { x: nx, z: Dp / 2, w: 1.7, h: 2.8, emblem: true };
+  } else if (shape === 'u') { // palais ou manoir : corps de logis au fond, deux ailes, cour d'honneur, tours d'angle
+    const ww = Math.min(9, F * 0.22), cd = Dp * 0.5, w2 = b.wall || pick(R, ['pierre', 'brique', 'pierre']), st = Math.max(2, storeys), tw = Math.min(2.6, ww * 0.34);
+    const p = { ...base, wall: w2, timber: false, sh: 3.3, roofMat: b.roof || 'ardoise', shutters: 0, chimney: true, wealth: 'rich' };
+    V.push({ ...p, z: -Dp / 2 + cd / 2, d: cd, storeys: st, roof: 'hip', rh: 4.5 });
+    for (const s of [-1, 1]) V.push({ ...p, x: s * (F / 2 - ww / 2), z: cd / 2, w: ww, d: Dp - cd, storeys: Math.max(1, st - 1), ridge: 'z', doorX: null, win: { f: true, b: false, l: true, r: true } });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) Rd.push({ x: sx * (F / 2 - tw * 0.4), z: sz * (Dp / 2 - tw * 0.4), r: tw, h: st * 3.3 + 2.2, wall: w2, roofMat: p.roofMat, rh: tw * 2 });
+    door = { x: 0, z: -Dp / 2 + cd, w: 2.2, h: 3, emblem: true };
+  } else if (shape === 'keep') { // donjon : tour carrée crénelée, tourelle d'escalier
+    V.push({ ...base, storeys: Math.max(3, storeys), sh: 3.5, wall: 'pierre', timber: false, roof: 'flat', shutters: 0, chimney: false, wealth: 'poor' });
+    Rd.push({ x: sgn * (F / 2 - 0.6), z: -Dp / 2 + 0.6, r: 1.9, h: Math.max(3, storeys) * 3.5 + 3, wall: 'pierre', roof: 'flat' });
+    door = { x: 0, z: Dp / 2, w: 1.6, h: 2.6 };
+  } else V.push({ ...base });
+  for (const v of V) if (v.doorX != null) v.doorW = door.w;
+  return { V, Rd, door, use };
+}
+
+// --------------------------------------------------------------------------- Enseignes
+const ICONS = {
+  tavern(c) { c.fillRect(34, 30, 44, 46); c.clearRect(40, 36, 32, 34); c.fillRect(40, 44, 32, 26); c.lineWidth = 7; c.beginPath(); c.arc(82, 52, 13, -1.3, 1.3); c.stroke(); c.fillStyle = '#f4ecd0'; c.fillRect(38, 22, 36, 12); },
+  shop(c) { c.lineWidth = 5; c.beginPath(); c.moveTo(64, 18); c.lineTo(64, 78); c.moveTo(28, 30); c.lineTo(100, 30); c.stroke(); for (const x of [28, 100]) { c.beginPath(); c.moveTo(x, 30); c.lineTo(x - 14, 58); c.lineTo(x + 14, 58); c.closePath(); c.stroke(); c.beginPath(); c.arc(x, 58, 14, 0, Math.PI); c.fill(); } },
+  forge(c) { c.fillRect(30, 50, 62, 12); c.fillRect(48, 62, 26, 10); c.fillRect(38, 72, 46, 8); c.beginPath(); c.moveTo(92, 50); c.lineTo(112, 54); c.lineTo(92, 62); c.fill(); c.save(); c.translate(60, 30); c.rotate(-0.6); c.fillRect(-4, -6, 8, 34); c.fillRect(-14, -16, 28, 13); c.restore(); },
+  stable(c) { c.lineWidth = 11; c.beginPath(); c.arc(64, 46, 26, Math.PI * 0.85, Math.PI * 2.15); c.stroke(); },
+  mill(c) { c.lineWidth = 4; for (let k = 0; k < 3; k++) { const x = 44 + k * 20; c.beginPath(); c.moveTo(x, 82); c.lineTo(x, 26); c.stroke(); for (let y = 30; y < 62; y += 9) { c.beginPath(); c.ellipse(x - 6, y, 6, 3, 0.6, 0, 7); c.ellipse(x + 6, y, 6, 3, -0.6, 0, 7); c.fill(); } } },
+};
+function canvasMat(key, w, h, draw) {
+  return mat(key, () => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return L({ map: t, side: THREE.DoubleSide }); });
+}
+function sign(g, use, name, door, R) {
+  const z = door.z;
+  if (ICONS[use]) { // enseigne pendue à une potence, perpendiculaire à la rue
+    const sx = door.x + (R() < 0.5 ? -1 : 1) * (door.w / 2 + 0.7), col = pick(R, ['#7a2a20', '#274a36', '#2c3e5c', '#5a4a1c']);
+    box(g, T(), 0.1, 0.1, 1.2, sx, 3.25, z + 0.6); box(g, T(), 0.08, 0.5, 0.08, sx, 3.0, z + 0.25, 0);
+    const m = canvasMat('sign:' + use + col, 128, 96, (c) => { c.fillStyle = '#d8c79a'; c.fillRect(0, 0, 128, 96); c.strokeStyle = col; c.lineWidth = 8; c.strokeRect(4, 4, 120, 88); c.fillStyle = col; c.strokeStyle = col; ICONS[use](c); });
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.72), m); p.rotation.y = Math.PI / 2; p.position.set(sx, 2.78, z + 0.72); g.add(p);
+  }
+  if (name && use !== 'house') { // nom peint au-dessus de la porte
+    const w = Math.min(3.2, Math.max(1.6, name.length * 0.16));
+    const m = canvasMat('name:' + name, 512, 64, (c) => { c.fillStyle = '#3a2a1c'; c.fillRect(0, 0, 512, 64); c.fillStyle = '#e8d8a8'; c.font = 'bold 34px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, 256, 34, 490); });
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 8), m); p.position.set(door.x, door.h + 0.42, z + 0.09); g.add(p);
+  }
+}
+
+// Construit le bâtiment dans `group`. Renvoie la porte, le point d'entrée devant elle, et les emprises au sol.
+export function buildBuilding(env, b) {
+  tex = env.tex;
+  const R = rngOf(`${b.id || ''}:${Math.round(b.x)}:${Math.round(b.z)}:${b.use || b.kind}`), side = b.door || 's', along = side === 's' || side === 'n';
+  const F = along ? b.w : b.d, Dp = along ? b.d : b.w, turn = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[side];
+  const { V, Rd, door, use } = plan(b, F, Dp, R), g = new THREE.Group();
+  for (const v of V) volume(g, v, R);
+  for (const r of Rd) round(g, r, R);
+  box(g, DOOR(), door.w, door.h, 0.16, door.x, door.h / 2, door.z + 0.05);
+  box(g, T(), door.w + 0.3, 0.2, 0.2, door.x, door.h + 0.1, door.z + 0.06);
+  box(g, wallMat('pierre'), door.w + 0.6, 0.16, 0.7, door.x, 0.08, door.z + 0.4); // seuil
+  if (door.emblem) { box(g, GOLD(), 0.26, 1.9, 0.12, door.x, door.h + 2, door.z + 0.1); box(g, GOLD(), 1.1, 0.5, 0.14, door.x, door.h + 2.9, door.z + 0.1); } // marteau de Sigmar, ou armes du seigneur
+  sign(g, use, b.sign, door, R);
+  g.position.set(b.x, env.y, b.z); g.rotation.y = turn; g.updateMatrix();
+  for (const o of [...g.children]) { o.applyMatrix4(g.matrix); env.group.add(o); }
+  const c = Math.cos(turn), s = Math.sin(turn), W = (x, z) => ({ x: b.x + x * c + z * s, z: b.z - x * s + z * c });
+  const boxes = [...V.filter((v) => !v.open).map((v) => ({ x: v.x, z: v.z + (v.jetty || 0) * 0, w: v.w, d: v.d })), ...Rd.map((r) => ({ x: r.x, z: r.z, w: r.r * 2, d: r.r * 2 }))].map((v) => { const p = W(v.x, v.z), w = along ? v.w : v.d, d = along ? v.d : v.w; return { x0: p.x - w / 2 - 0.2, x1: p.x + w / 2 + 0.2, z0: p.z - d / 2 - 0.2, z1: p.z + d / 2 + 0.2 }; });
+  return { door: W(door.x, door.z), out: W(door.x, door.z + 1.4), boxes };
+}

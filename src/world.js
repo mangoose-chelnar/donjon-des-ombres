@@ -6,6 +6,7 @@ import { DB } from './registry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { ROLES, settlement, localRoads, roadExits } from './province.js';
 import { createStreamer } from './terrain.js';
+import { buildBuilding } from './buildings.js';
 
 // ---------------------------------------------------------------------------
 const loader = new THREE.TextureLoader();
@@ -58,7 +59,7 @@ export function buildZone(id, flags) {
 // Rues d'un lieu, découpées en tronçons courts ; celles qui traverseraient un terrain réservé
 // (cfg.keepOut : un tumulus, un cimetière…) sont interrompues.
 function streetSegs(cfg) {
-  const out = [], keep = cfg.keepOut || [];
+  const out = [], keep = [...(cfg.keepOut || []), ...(cfg.streetFree || [])];
   const add = (a, b, w, cut) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 12));
     for (let i = 0; i < n; i++) {
@@ -194,41 +195,10 @@ function buildOutdoor(id, cfg) {
       head.add(wheel); group.add(head); spinners.push(wheel);
       if (b.interiorId) { const e = doorAt(b, 1.3); interactables.push({ kind: 'enter', to: b.interiorId, x: e.x, z: e.z, r: 2.8, label: `Entrer : ${b.sign || 'le moulin'}` }); }
       aabbs.push({ x0: b.x - b.w / 2 - 0.2, x1: b.x + b.w / 2 + 0.2, z0: b.z - b.d / 2 - 0.2, z1: b.z + b.d / 2 + 0.2 });
-    } else if (b.kind === 'house' || b.kind === 'temple') {
-      const stone = b.kind === 'temple';
-      if (b.jetty) { // encorbellement : l'étage avance sur la rue
-        box(M.plaster, b.w, 3.6, b.d, b.x, y0 + 1.3, b.z);
-        box(M.plaster, b.w + Math.abs(ds[0]) * 0.7, b.h - 2.6, b.d + Math.abs(ds[1]) * 0.7, b.x + ds[0] * 0.35, y0 + 2.6 + (b.h - 2.6) / 2, b.z + ds[1] * 0.35);
-        box(M.timber, b.w + Math.abs(ds[0]) * 0.8 + 0.1, 0.26, b.d + Math.abs(ds[1]) * 0.8 + 0.1, b.x + ds[0] * 0.4, y0 + 2.6, b.z + ds[1] * 0.4);
-      } else box(stone ? M.stone : M.plaster, b.w, b.h + 1, b.d, b.x, y0 + b.h / 2 - 0.5, b.z);
-      if (b.balcony) { // balcon de bois sur la rue
-        const bx = b.x + ds[0] * (b.w / 2 + 0.5), bz = b.z + ds[1] * (b.d / 2 + 0.5);
-        box(M.timber, ds[0] ? 1 : 2.6, 0.12, ds[0] ? 2.6 : 1, bx, y0 + 2.9, bz);
-        box(M.timber, ds[0] ? 0.08 : 2.6, 0.8, ds[0] ? 2.6 : 0.08, bx + ds[0] * 0.46, y0 + 3.35, bz + ds[1] * 0.46);
-      }
-      if (!stone) {
-        const t = 0.28;
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(M.timber, t, b.h, t, b.x + sx * b.w / 2, y0 + b.h / 2, b.z + sz * b.d / 2);
-        for (const yy of [0.15, b.h * 0.55, b.h - 0.15]) { box(M.timber, b.w + t, t, b.d + 0.06, b.x, y0 + yy, b.z); box(M.timber, b.w + 0.06, t, b.d + t, b.x, y0 + yy, b.z); }
-        for (let i = 1; i < 3; i++) { box(M.timber, t * 0.8, b.h, b.d + 0.05, b.x - b.w / 2 + i * b.w / 3, y0 + b.h / 2, b.z); box(M.timber, b.w + 0.05, b.h, t * 0.8, b.x, y0 + b.h / 2, b.z - b.d / 2 + i * b.d / 3); }
-      }
-      const along = b.w >= b.d;
-      const r = new THREE.Mesh(roofGeo((along ? b.d : b.w) + 1.4, (along ? b.w : b.d) + 1.2, stone ? 4.5 : 3.2), M.roof);
-      r.position.set(b.x, y0 + b.h, b.z); if (along) r.rotation.y = Math.PI / 2; group.add(r);
-      const d = doorAt(b);
-      box(M.door, d.ax ? 0.2 : 1.5, 2.5, d.ax ? 1.5 : 0.2, d.x, y0 + 1.25, d.z);
-      for (const o of [-1, 1]) {
-        const wx = d.ax ? d.x : d.x + o * Math.min(3, b.w / 2 - 1.2), wz = d.ax ? d.z + o * Math.min(3, b.d / 2 - 1.2) : d.z;
-        box(M.win, d.ax ? 0.12 : 1, 1, d.ax ? 1 : 0.12, wx, y0 + (stone ? 3.2 : 2.2), wz);
-      }
-      if (stone) {
-        const tx = b.x + b.w / 2 - 2, tz = b.z - b.d / 2 + 2;
-        box(M.stone, 4, 13, 4, tx, y0 + 6.5, tz);
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(3.4, 5, 4), M.roof); cone.position.set(tx, y0 + 15.5, tz); cone.rotation.y = Math.PI / 4; group.add(cone);
-        box(M.gold, d.ax ? 0.15 : 0.3, 2.2, d.ax ? 0.3 : 0.15, d.x, y0 + 5.2, d.z); box(M.gold, d.ax ? 0.2 : 1.3, 0.6, d.ax ? 1.3 : 0.2, d.x, y0 + 6.2, d.z);
-      }
-      if (b.interiorId) { const e = doorAt(b, 1.3); interactables.push({ kind: 'enter', to: b.interiorId, x: e.x, z: e.z, r: 2.8, label: `Entrer : ${b.sign || (stone ? 'la chapelle' : 'la maison')}` }); }
-      aabbs.push({ x0: b.x - b.w / 2 - 0.2, x1: b.x + b.w / 2 + 0.2, z0: b.z - b.d / 2 - 0.2, z1: b.z + b.d / 2 + 0.2 });
+    } else if (['house', 'temple', 'palace', 'keep'].includes(b.kind)) {
+      const built = buildBuilding({ group, tex, y: y0 }, b); // forme, murs, toit, fenêtres, enseigne : voir buildings.js
+      if (b.interiorId) interactables.push({ kind: 'enter', to: b.interiorId, x: built.out.x, z: built.out.z, r: 2.8, label: `Entrer : ${b.sign || (b.kind === 'temple' ? 'la chapelle' : 'la maison')}` });
+      aabbs.push(...built.boxes);
     } else if (b.kind === 'well') {
       const w = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.3, 1.1, 12), M.stone); w.position.set(b.x, y0 + 0.55, b.z); group.add(w);
       box(M.timber, 0.18, 2.4, 0.18, b.x - 1.1, y0 + 1.6, b.z); box(M.timber, 0.18, 2.4, 0.18, b.x + 1.1, y0 + 1.6, b.z);
@@ -255,6 +225,15 @@ function buildOutdoor(id, cfg) {
     const e = cfg.enclosure, x0 = e.x - e.w / 2, x1 = e.x + e.w / 2, z0 = e.z - e.d / 2, z1 = e.z + e.d / 2;
     const wall = (xa, za, xb, zb) => { box(M.stone, Math.abs(xb - xa) + 0.9, 3.4, Math.abs(zb - za) + 0.9, (xa + xb) / 2, 1.7, (za + zb) / 2); aabbs.push({ x0: Math.min(xa, xb) - 0.65, x1: Math.max(xa, xb) + 0.65, z0: Math.min(za, zb) - 0.65, z1: Math.max(za, zb) + 0.65 }); };
     wall(x0, z0, x1, z0); wall(x0, z0, x0, z1); wall(x1, z0, x1, z1); wall(x0, z1, e.x - 3, z1); wall(e.x + 3, z1, x1, z1);
+    if (e.towers) { // château : tours rondes aux angles, châtelet d'entrée
+      for (const [tx, tz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.9, 9, 14), M.stone); t.position.set(tx, 4.5, tz); group.add(t);
+        const c = new THREE.Mesh(new THREE.ConeGeometry(4.2, 4.5, 14), M.roof); c.position.set(tx, 11.2, tz); group.add(c);
+        addCircle(tx, tz, 3.9);
+      }
+      for (const sx of [-1, 1]) { box(M.stone, 3, 7.5, 4, e.x + sx * 4.4, 3.75, z1); aabbs.push({ x0: e.x + sx * 4.4 - 1.7, x1: e.x + sx * 4.4 + 1.7, z0: z1 - 2.2, z1: z1 + 2.2 }); }
+      box(M.stone, 6, 2.2, 3.4, e.x, 6.4, z1);
+    }
   }
   // Routes qui partent du lieu : un poteau indicateur à chaque sortie
   const roadsOut = stream ? roadExits(place) : [];
@@ -512,7 +491,7 @@ function buildDungeon(id, cfg, flags) {
 export function zoneModels() {
   const out = ['chest', 'chest_gold'];
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
-  for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec)) for (const rm of [lvl.front, ...(lvl.back || [])]) out.push(...(rm.wall || []), ...(rm.center || []), rm.counter, rm.altar);
+  for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {
     for (const n of z.npcs || []) out.push(...modelsOf(n.art));
     for (const p of z.props || []) out.push(p.model);

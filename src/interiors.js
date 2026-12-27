@@ -79,6 +79,35 @@ export const RECIPES = {
     },
     cellar: { front: { name: 'Cellier de l\'abbaye', wall: ['keg', 'barrel_large', 'keg', 'sack'], density: 0.8 } },
   },
+  // plan: 'corridor' : un couloir central dessert des pièces des deux côtés (grands bâtiments).
+  // upper peut être une liste : un plan par étage.
+  manor: {
+    ground: { plan: 'corridor', hall: 'Vestibule', roomW: 3, rooms: [
+      { name: 'Grande salle', wall: ['chair', 'shelf_small', 'candle_triple'], center: ['table_medium'] }, { name: 'Cuisine', wall: ['shelves', 'barrel', 'sack', 'keg'] },
+      { name: 'Office', wall: ['shelves', 'box_large', 'trunk_large_A'] }, { name: 'Salon', wall: ['chair', 'chair', 'shelf_small', 'candle_triple'], center: ['table_medium'] }, { name: 'Bureau', wall: ['shelves', 'chair', 'trunk_large_A'], center: ['table_medium'] }] },
+    upper: { plan: 'corridor', roomW: 3, rooms: [{ name: 'Chambre du maître', wall: ['bed_decorated', 'trunk_large_A', 'chair', 'shelf_small'] }, { name: 'Chambre', wall: ['bed_decorated', 'trunk_large_A', 'stool'] }, { name: 'Garde-robe', wall: ['trunk_large_A', 'shelves', 'box_large'] }, { name: 'Chambre d\'hôte', wall: ['bed_decorated', 'chair'] }] },
+    cellar: { plan: 'corridor', roomW: 3, rooms: [{ name: 'Cave à vin', wall: ['keg', 'barrel_large', 'keg'], density: 0.8 }, { name: 'Garde-manger', wall: ['sack', 'barrel', 'shelves'], density: 0.8 }, { name: 'Resserre', wall: ['crates_stacked', 'box_large'], density: 0.7 }] },
+  },
+  palace: {
+    ground: { plan: 'corridor', hall: 'Vestibule d\'honneur', roomW: 4, rooms: [
+      { name: 'Salle d\'audience', wall: ['candle_triple', 'chair', 'candle_triple'], center: ['column'], density: 0.3 }, { name: 'Salle des gardes', wall: ['weaponrack', 'sword_shield', 'stool', 'weaponrack'], center: ['table_medium'] },
+      { name: 'Salle à manger', wall: ['shelf_small', 'chair', 'candle_triple'], center: ['table_medium'] }, { name: 'Cuisines', wall: ['shelves', 'barrel', 'keg', 'sack', 'shelves'], center: ['table_medium'] }, { name: 'Chancellerie', wall: ['shelves', 'shelves', 'chair', 'trunk_large_A'], center: ['table_medium'] },
+      { name: 'Antichambre', wall: ['chair', 'chair', 'candle_triple'] }, { name: 'Salle du trésor', door: true, wall: ['trunk_large_A', 'trunk_large_A', 'box_large'], density: 0.8 }, { name: 'Bibliothèque', wall: ['shelves', 'shelves', 'shelves', 'chair'], center: ['table_medium'], density: 0.8 }] },
+    upper: [
+      { plan: 'corridor', roomW: 4, rooms: [{ name: 'Appartements du comte', wall: ['bed_decorated', 'trunk_large_A', 'chair', 'shelf_small', 'candle_triple'] }, { name: 'Cabinet', wall: ['shelves', 'chair', 'trunk_large_A'], center: ['table_medium'] }, { name: 'Appartements de la comtesse', wall: ['bed_decorated', 'trunk_large_A', 'chair', 'candle_triple'] }, { name: 'Salon de musique', wall: ['chair', 'chair', 'stool', 'candle_triple'] }, { name: 'Chambre d\'apparat', wall: ['bed_decorated', 'chair', 'trunk_large_A'] }, { name: 'Galerie', wall: ['candle_triple', 'sword_shield', 'candle_triple'], density: 0.4 }] },
+      { plan: 'corridor', roomW: 3, rooms: [{ name: 'Chambre de courtisan', wall: ['bed_decorated', 'trunk_large_A', 'stool'] }, { name: 'Chambre de domestique', wall: ['bed_decorated', 'stool'] }, { name: 'Lingerie', wall: ['trunk_large_A', 'shelves', 'box_large'] }, { name: 'Chambre de page', wall: ['bed_decorated', 'trunk_large_A'] }] },
+    ],
+    cellar: { plan: 'corridor', roomW: 4, rooms: [{ name: 'Cave à vin', wall: ['keg', 'barrel_large', 'keg', 'keg'], density: 0.85 }, { name: 'Garde-manger', wall: ['sack', 'barrel', 'shelves', 'sack'], density: 0.8 }, { name: 'Cachot', door: true, wall: ['skull', 'stool'], density: 0.3 }, { name: 'Resserre', wall: ['crates_stacked', 'box_large', 'barrel'], density: 0.7 }] },
+  },
+  keep: {
+    ground: { front: { name: 'Salle des gardes', wall: ['weaponrack', 'sword_shield', 'stool', 'barrel'], center: ['table_medium'], counter: 'table_medium' }, back: [{ name: 'Armurerie', door: true, wall: ['weaponrack', 'weaponrack', 'sword_shield', 'box_large'], density: 0.85 }], backDepth: 0.35 },
+    upper: [
+      { front: { name: 'Grande salle', wall: ['candle_triple', 'chair', 'shelf_small'], center: ['table_medium'], altar: 'chair' }, back: [{ name: 'Chapelle', door: true, wall: ['candle_triple', 'stool'] }], backDepth: 0.3 },
+      { front: { name: 'Antichambre', wall: ['chair', 'trunk_large_A'], density: 0.4 }, back: [{ name: 'Chambre du seigneur', door: true, wall: ['bed_decorated', 'trunk_large_A', 'chair', 'shelf_small'] }, { name: 'Trésor', door: true, wall: ['trunk_large_A', 'box_large'] }], backDepth: 0.55 },
+      { front: { name: 'Chemin de ronde couvert', wall: ['weaponrack', 'stool', 'barrel'], density: 0.4 } },
+    ],
+    cellar: { front: { name: 'Cachots', wall: ['skull', 'ribcage', 'stool', 'barrel'], center: ['pillar'], density: 0.5 } },
+  },
   temple: {
     ground: {
       front: { name: 'Nef', wall: ['candle_triple', 'stool', 'stool'], center: ['column'], altar: 'shrine_candles', density: 0.35 },
@@ -102,6 +131,7 @@ function genLevel(spec, W, D, o, R) {
   const free = (c, r) => g[r]?.[c] === '.' && !avoid.has(K(c, r));
   const put = (ch, c, r) => { g[r][c] = ch; block(c, r); for (const [i, j] of N4) block(c + i, r + j); };
 
+  if (spec.plan === 'corridor') return corridorLevel(spec, W, D, o, R);
   // 1. Découpage : une pièce de devant sur toute la largeur, des pièces du fond côte à côte
   let backs = (spec.back || []).slice(0, Math.max(1, Math.floor(W / 2))), br = 0;
   if (backs.length && D >= 4) br = Math.max(2, Math.min(D - 2, Math.round(D * (spec.backDepth || 0.4)))); else backs = [];
@@ -149,7 +179,12 @@ function genLevel(spec, W, D, o, R) {
     for (let r = front.r0 + 1; r <= front.r1; r++) for (const c of [mx + k, mx - k - 1, mx + k + 1]) if (free(c, r)) { g[r][c] = ch; block(c, r); return; }
   });
 
-  // 4. Mobilier : contre les murs, face à la pièce ; au centre dans les grandes pièces
+  furnish(rooms, furn, free, R);
+  return { g, walls, doors, furn, npcs, rooms: rooms.map((r) => ({ name: r.name, box: [r.c0, r.r0, r.c1 + 1, r.r1 + 1] })) };
+}
+
+// Mobilier : contre les murs, face à la pièce ; au centre dans les grandes pièces
+function furnish(rooms, furn, free, R) {
   for (const rm of rooms) {
     const list = rm.wall || [];
     let wi = Math.floor(R() * (list.length || 1));
@@ -164,6 +199,43 @@ function genLevel(spec, W, D, o, R) {
       }
     }
   }
+}
+
+// Grand bâtiment : un couloir central sur toute la largeur, des pièces de part et d'autre, chacune avec sa porte.
+function corridorLevel(spec, W, D, o, R) {
+  const g = Array.from({ length: D + 2 }, (_, r) => Array.from({ length: W + 2 }, (_, c) => (r === 0 || c === 0 || r === D + 1 || c === W + 1 ? '#' : '.')));
+  const mx = Math.ceil(W / 2), rc = Math.ceil(D / 2), walls = [], doors = [], furn = [], rooms = [], npcs = [], avoid = new Set(), K = (c, r) => c + ',' + r;
+  const block = (c, r) => avoid.add(K(c, r)), free = (c, r) => g[r]?.[c] === '.' && !avoid.has(K(c, r));
+  const put = (ch, c, r) => { g[r][c] = ch; block(c, r); for (const [i, j] of N4) block(c + i, r + j); };
+  rooms.push({ name: 'Couloir', c0: 1, c1: W, r0: rc, r1: rc }); // nu : large de 2 m, un meuble le barrerait
+  const rw = spec.roomW || 3, list = spec.rooms || [{ name: 'Pièce' }];
+  let k = Math.floor(R() * list.length);
+  for (const [r0, r1, zw] of [[1, rc - 1, rc], [rc + 1, D, rc + 1]]) { // rangée du fond, puis rangée de devant
+    if (r1 < r0) continue;
+    const south = r0 > rc, gaps = [];
+    for (let c = 1; c <= W;) {
+      let n = Math.min(W - c + 1, rw + (R() < 0.35 ? 1 : 0)); if (W - c + 1 - n < 2) n = W - c + 1;
+      const hall = south && o.exit && mx >= c && mx < c + n; // la pièce où donne l'entrée : un vestibule ouvert sur le couloir
+      const room = hall ? { name: spec.hall || 'Vestibule', wall: ['chair', 'candle_triple'], density: 0.3 } : { ...list[k++ % list.length] };
+      Object.assign(room, { c0: c, c1: c + n - 1, r0, r1 });
+      rooms.push(room);
+      if (c > 1) walls.push([c, south ? zw : 1, c, south ? D + 1 : zw]);
+      if (hall) for (let x = c; x < c + n; x++) gaps.push(x);
+      else { const dc = Math.min(c + n - 1, Math.max(c, Math.floor((c + c + n - 1) / 2))); gaps.push(dc); block(dc, south ? r0 : r1); block(dc, rc); doors.push([dc, zw, dc + 1, zw]); }
+      c += n;
+    }
+    gaps.sort((a, b) => a - b);
+    let x = 1; for (const gc of gaps) { if (gc > x) walls.push([x, zw, gc, zw]); x = Math.max(x, gc + 1); }
+    if (x < W + 1) walls.push([x, zw, W + 1, zw]);
+  }
+  if (o.exit) put('<', mx, D);
+  if (o.up) put('+', 1, rc);
+  if (o.down) put('-', W, rc);
+  const hallRoom = rooms.find((r) => r.name === (spec.hall || 'Vestibule')) || rooms[0];
+  if (o.keeper) { const kc = [mx, mx + 1, mx - 1].find((c) => free(c, hallRoom.r0)) ?? mx; npcs.push({ ...o.keeper, x: kc + 0.5, z: hallRoom.r0 + 0.5, yaw: 0 }); block(kc, hallRoom.r0); }
+  if (o.chest) { const rm = rooms[rooms.length - 1], cc = [rm.c0, rm.c1].find((c) => free(c, rm.r0)); if (cc) put('C', cc, rm.r0); }
+  (o.spawns || []).forEach((ch, i) => { const c = [mx + 2 + i * 3, mx - 3 - i * 3].find((x) => free(x, rc)); if (c) { g[rc][c] = ch; block(c, rc); } });
+  furnish(rooms, furn, free, R);
   return { g, walls, doors, furn, npcs, rooms: rooms.map((r) => ({ name: r.name, box: [r.c0, r.r0, r.c1 + 1, r.r1 + 1] })) };
 }
 
@@ -189,13 +261,13 @@ export function generateInteriors(only) {
   for (const [zid, z] of Object.entries(DB.zones)) {
     if (z.kind !== 'outdoor' || (only && zid !== only)) continue;
     (z.buildings || []).forEach((b, i) => {
-      if ((b.kind !== 'house' && b.kind !== 'temple') || b.interior === false || b.interiorId) return;
+      if (!['house', 'temple', 'palace', 'keep'].includes(b.kind) || b.interior === false || b.interiorId) return;
       const side = b.door || 's', [sx, sz] = SIDES[side], along = side === 's' || side === 'n';
       const W = Math.max(3, Math.round((along ? b.w : b.d) * INSIDE / CELL)), D = Math.max(3, Math.round((along ? b.d : b.w) * INSIDE / CELL));
       const recipe = DB.interiors[b.use] || DB.interiors[b.kind === 'temple' ? 'temple' : 'house'];
-      const floors = recipe.upper ? (b.floors ?? (b.kind === 'house' ? 1 : 0)) : 0;
+      const floors = recipe.upper ? (b.floors ?? (b.kind === 'house' ? 1 : 0)) : 0, upperOf = (f) => (Array.isArray(recipe.upper) ? recipe.upper[Math.min(f, recipe.upper.length) - 1] : recipe.upper);
       const cellar = b.cellar && recipe.cellar ? (b.cellar === true ? {} : b.cellar) : null;
-      const name = b.sign || (b.kind === 'temple' ? 'Chapelle de Sigmar' : 'Maison'), lid = (n) => `${zid}~${b.id || 'b' + i}~${n}`; // `id` sur le bâtiment : identifiant stable
+      const name = b.sign || (b.kind === 'temple' ? 'Chapelle de Sigmar' : b.kind === 'palace' ? 'Palais' : b.kind === 'keep' ? 'Donjon' : 'Maison'), lid = (n) => `${zid}~${b.id || 'b' + i}~${n}`; // `id` sur le bâtiment : identifiant stable
       const R = rng(i * 97 + zid.length * 13 + 7);
       const common = { kind: 'dungeon', generated: true, place: z.place, cell: CELL, wallH: 3, sub: z.name };
       let keeper = null; // l'occupant quitte la rue pour son comptoir
@@ -213,7 +285,7 @@ export function generateInteriors(only) {
         const lk = { '-': { to: lid(f - 1), link: '+', label: f === 1 ? 'Descendre au rez-de-chaussée' : "Descendre d'un étage" } };
         if (f < floors) lk['+'] = { to: lid(f + 1), link: '-', label: "Monter à l'étage" };
         DB.zones[lid(f)] = { ...common, name: `${name}, ${f === 1 ? 'étage' : f + 'e étage'}`, skin: 'house', ambient: 0.85, links: lk, letters: {},
-          ...orient(genLevel(recipe.upper, W, D, { down: 'frontL', up: f < floors ? 'frontR' : null }, R), W, D, side) };
+          ...orient(genLevel(upperOf(f), W, D, { down: 'frontL', up: f < floors ? 'frontR' : null }, R), W, D, side) };
       }
       if (cellar) {
         const letters = {};

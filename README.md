@@ -41,6 +41,9 @@ Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, 
 ## Contenu actuel
 
 - **Leicheberg** et les Collines Hantées : village, habitants, boutique, taverne, chapelle, deux quêtes.
+- **Bâtiments modulaires** : formes, murs, toits et fenêtres varient d'une maison à l'autre ; maisons
+  mitoyennes à encorbellement, quartiers riches et pauvres en ville, enseignes de métier, manoirs,
+  palais (61 pièces à Wurtbad) et châteaux à donjon.
 - **Intérieurs** : chaque bâtiment se visite (rez-de-chaussée, étages, cave), avec des pièces
   réparties selon son usage : taverne, échoppe, chapelle, forge, écurie, maison.
 - **Tumulus des Ombres** : donjon avec portes, coffres, carte automatique et gardien final.
@@ -62,7 +65,7 @@ diligence relie les onze villes par les grandes routes.
 
 | Dossier | Rôle |
 | --- | --- |
-| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `interiors.js` (générateur d'intérieurs par type de lieu), `province.js` (lieux, routes, diligences, plan des bourgs), `terrain.js` (terrain continu par parcelles), `rivers.js` (cours d'eau), `ui.js`, `models.js` (modèles 3D animés et sprites), `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
+| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `buildings.js` (bâtiments assemblés par modules), `interiors.js` (générateur d'intérieurs par type de lieu), `province.js` (lieux, routes, diligences, plan des bourgs), `terrain.js` (terrain continu par parcelles), `rivers.js` (cours d'eau), `ui.js`, `models.js` (modèles 3D animés et sprites), `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
 | `content/base.js` | Jeu de base, écrit comme une extension |
 | `content/stirland-localites.js`, `stirland-rivieres.js` | Localités (nom, position, population) et cours d'eau de la province, d'après l'Atlas of the Old World |
 | `extensions/` | Extensions et leur manifeste ; voir `extensions/README.md` |

@@ -125,6 +125,7 @@ function minimap() {
     g.fillStyle = '#ffe060'; for (const n of z.npcs) g.fillRect(X(n.x) - 2, Y(n.z) - 2, 4, 4);
   } else {
     g.strokeStyle = '#c8b080'; for (const r of z.roadsOut || []) { g.lineWidth = r.w * 0.8; g.beginPath(); g.moveTo(X(r.x), Y(r.z)); g.lineTo(X(r.fx), Y(r.fz)); g.stroke(); }
+    g.strokeStyle = '#b89a68'; for (const st of z.cfg.streets || []) { g.lineWidth = Math.max(1, st.w * sc * 0.8); g.beginPath(); g.moveTo(X(st.a[0]), Y(st.a[1])); g.lineTo(X(st.b[0]), Y(st.b[1])); g.stroke(); }
     g.strokeStyle = '#b89a68'; g.lineWidth = 3;
     for (const p of z.cfg.paths) { g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.stroke(); }
     g.fillStyle = '#7a4a30'; for (const a of z.aabbs) g.fillRect(X(a.x0), Y(a.z0), (a.x1 - a.x0) * sc, (a.z1 - a.z0) * sc);

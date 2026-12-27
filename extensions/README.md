@@ -98,6 +98,26 @@ signs: [{ x: 3, z: -103, text: 'Reprendre la route de Leicheberg', to: 'leichebe
 Repères : `x` croît vers l'est, `z` vers le sud ; `yaw: 0` regarde au nord, `Math.PI` au sud.
 Une zone avec `place: 'idDuLieu'` apparaît comme ouverte sur la carte du Stirland.
 
+## Aspect des bâtiments
+
+Les bâtiments sont assemblés par modules (`src/buildings.js`) : volumes rectangulaires ou ronds,
+étages, toits, cheminées, lucarnes, colombages, fenêtres, enseignes. La forme est tirée de
+l'identité du bâtiment, donc stable, et deux voisins ne se ressemblent pas. Une fiche peut imposer :
+
+| Champ | Valeurs |
+| --- | --- |
+| `kind` | `house`, `temple`, `palace` (corps de logis, ailes, tours d'angle), `keep` (donjon crénelé) |
+| `shape` | `simple`, `l`, `annexe`, `tourelle`, `longere`, `row` (mitoyenne), `forge`, `temple`, `u`, `keep` |
+| `wall` | `pierre`, `brique`, `bois`, ou un enduit : `creme`, `ocre`, `rose`, `blanc`, `gris`, `sale` |
+| `roof` | `tuile`, `tuile_sombre`, `ardoise`, `chaume` |
+| `wealth` | `poor`, `mid`, `rich` : hauteur d'étage, encorbellements, volets, matériaux |
+| `floors`, `sign`, `use` | nombre d'étages, nom peint sur la façade, métier (qui donne l'enseigne) |
+
+En ville, quatre quartiers entourent les deux grandes rues, chacun avec sa condition : ruelles de
+3 m et hautes maisons en surplomb chez les pauvres, rues larges et grandes parcelles chez les
+riches. La demeure du seigneur (manoir, ou palais dans une cité) ferme la grande rue du nord. Les
+châteaux sont des lieux à part : enceinte à tours rondes, châtelet, donjon, logis, écuries, forge.
+
 ## Intérieurs des bâtiments
 
 Chaque maison (`kind: 'house'`) ou chapelle (`kind: 'temple'`) d'une zone extérieure reçoit
@@ -106,7 +126,7 @@ dehors. La fiche du bâtiment dit à quoi il sert et ce qu'il contient :
 
 ```js
 { kind: 'house', x: -16, z: -8, w: 12, d: 9, h: 5, door: 's', sign: 'Le Pendu Souriant',
-  use: 'tavern',                                // recette : house, tavern, shop, temple, forge, stable…
+  use: 'tavern',                                // recette : house, tavern, shop, temple, forge, stable, mill, dormitory, manor, palace, keep…
   id: 'taverne',                                // facultatif : identifiant stable de l'intérieur
   keeper: 'otto',                               // PNJ de la zone installé à l'intérieur, à son comptoir
   floors: 1,                                    // nombre d'étages (1 par défaut pour une maison)
@@ -140,6 +160,10 @@ des grandes pièces), `counter` (devant l'occupant), `altar` (pièce maîtresse 
 (0 à 1), et pour une pièce du fond `w` (largeur relative) et `door` (porte à ouvrir). Le générateur
 garde libres la porte d'entrée, les escaliers et les passages. Un bâtiment trop petit reçoit moins
 de pièces. Une recette sans niveau `upper` ou `cellar` n'en crée pas.
+
+Pour un grand bâtiment, `plan: 'corridor'` remplace devant/fond par un couloir central qui dessert
+des pièces des deux côtés : `{ plan: 'corridor', hall: 'Vestibule', roomW: 4, rooms: [{ name, wall,
+center, door }] }`. `upper` peut être une liste, un plan par étage.
 
 Les niveaux générés sont des zones comme les autres (identifiants `zone~b3~0`, `~1`, `~cave`) : une
 extension peut en remplacer un par un plan dessiné à la main en enregistrant une zone du même nom.

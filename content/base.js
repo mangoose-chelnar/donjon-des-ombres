@@ -223,6 +223,7 @@ const roles = {
       { label: 'Acheter une ration de route (4 co)', go: () => api.buyFood(4) },
     ] };
   } },
+  steward: { talk: (api, npc) => ({ text: '« Monseigneur ne reçoit pas. Mais sa maison est ouverte aux gens de bien : la table et le gîte, contre une obole pour les gardes. »', options: [{ label: 'Demander le gîte pour la nuit (12 co)', go: () => api.inn(12) }, { label: 'Quelles nouvelles de la province ?', go: () => ({ text: '« Les routes de l\'est se vident. On parle de morts qui marchent jusque sous les murs de Leicheberg, et le comte von Stolpe réclame des hommes que Wurtbad ne lui envoie pas. »' }) }] }) },
   miller: { talk: (api) => ({ text: '« Tant que le vent souffle, la meule tourne. Farine, pain, galettes de route : servez-vous. »', options: [{ label: 'Acheter une ration (3 co)', go: () => api.buyFood(3) }] }) },
   farmer: { talk: (api) => ({ text: '« On est loin de tout, ici. Si vous payez, il y a de la soupe et une place dans le foin. »', options: [{ label: 'Dormir dans la grange (4 co)', go: () => api.inn(4) }, { label: 'Acheter une ration (3 co)', go: () => api.buyFood(3) }] }) },
   abbot: { talk: (api) => ({ text: '« La règle nous commande d\'accueillir le voyageur. Reposez-vous, soignez-vous, et laissez ce que vous pouvez pour les pauvres. »', options: [{ label: 'Demander l\'hospitalité pour la nuit (5 co)', go: () => api.inn(5) }, { label: 'Demander des soins (10 co)', go: () => api.heal(10) }] }) },
