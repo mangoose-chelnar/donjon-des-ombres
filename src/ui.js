@@ -3,12 +3,13 @@ import { DB } from './registry.js';
 import { portrait } from './art.js';
 import { STAT_NAMES, xpForLevel } from './data.js';
 import * as Game from './game.js';
+import * as Prov from './province.js';
 
 const { G, api } = Game;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let panel = null; // nom du panneau ouvert
-let tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
+let mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
 
 export function initUI() {
   Object.assign(G.ui, { log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel });
@@ -40,6 +41,7 @@ const ACTIONS = {
   buy: (v) => { const it = DB.items[v]; if (api.pay(it.price)) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
   sell: (v) => { const id = G.bag[+v], it = DB.items[id]; G.bag.splice(+v, 1); G.gold += Math.floor(it.price / 2); Game.sfx('coin'); render(); },
   save: () => { Game.save(); close(); },
+  travel: (v) => { close(); if (Game.travelTo(v)) mapSel = null; },
   asknew: () => { confirmNew = true; render(); },
   restart: () => { close(); Game.newGame(); buildParty(); },
   revive: () => { const f = onDeath; onDeath = null; panel = null; $('panel').hidden = true; f?.(); },
@@ -164,7 +166,17 @@ function journalPanel() {
   const qs = Object.keys(G.quests).filter((id) => DB.quests[id]).map((id) => { const q = G.quests[id], d = DB.quests[id]; return `<li class="${q.s === 'done' ? 'done' : ''}"><b>${esc(d.name)}</b>${q.s === 'done' ? ' <small>terminée</small>' : ''}<p>${esc(d.text(q, api))}</p></li>`; }).join('');
   return `${head('Journal de quêtes')}<ul class="quests">${qs || '<li><em>Aucune quête pour le moment. Parlez aux habitants de Leicheberg.</em></li>'}</ul>`;
 }
-function mapPanel() { return `${head('Le Stirland')}<canvas id="worldmap" width="900" height="560"></canvas><p class="hint">Cercle doré : votre position. Les lieux en clair sont ouverts ; les autres attendent une extension.</p>`; }
+function mapPanel() {
+  const here = Game.currentSettlement(), sel = Prov.settlement(mapSel);
+  let info = 'Cliquez une localité pour voir la distance et le temps de route. Les points clairs sont à portée d\'étape.';
+  if (sel) {
+    const pop = Prov.gamePop(sel), j = here && here !== sel ? Prov.journey(here, sel) : null;
+    info = `<b>${esc(sel.name)}</b> · ${Prov.kindOf(pop)}, ${pop} habitants`;
+    if (sel === here) info += ' · vous y êtes';
+    else if (j) info += ` · ${Math.round(j.km)} km, ${j.days} jour${j.days > 1 ? 's' : ''} de marche, ${j.rations} ration${j.rations > 1 ? 's' : ''} ` + (j.km <= Prov.REACH_KM ? `<button data-a="travel" data-v="${sel.id}">Prendre la route</button>` : '<em>(trop loin pour une étape)</em>');
+  }
+  return `${head('Le Stirland')}<canvas id="worldmap" width="900" height="560"></canvas><p class="hint" id="mapinfo">${info}</p><p class="hint">Échelle 1/2 : distances et populations divisées par deux. ${DB.province.list.length} localités.</p>`;
+}
 function menuPanel() {
   const ext = DB.extensions.map((e) => `${esc(e.name)} ${esc(e.version)}`).join(' · ');
   return `${head('Menu')}<div class="menu"><button data-a="close">Reprendre</button><button data-a="save">Sauvegarder</button>${confirmNew ? '<button data-a="restart" class="danger">Confirmer : tout recommencer</button>' : '<button data-a="asknew">Nouvelle partie</button>'}</div>
@@ -172,7 +184,7 @@ function menuPanel() {
 }
 const controls = () => `<dl class="keys"><dt>ZQSD / WASD, flèches</dt><dd>se déplacer, tourner</dd><dt>Souris</dt><dd>regarder ; clic : attaquer la cible</dd><dt>Espace</dt><dd>attaquer (ou agir si une action est proposée)</dd><dt>E</dt><dd>parler, ouvrir, entrer</dd><dt>F</dt><dd>sort rapide</dd><dt>1 à 4</dt><dd>choisir un compagnon</dd><dt>I · J · M</dt><dd>fiche et sac · journal · carte</dd><dt>R</dt><dd>se reposer</dd><dt>Échap</dt><dd>menu, fermer</dd></dl>`;
 
-function talkNode(npc) { const d = DB.npcs[npc.id]; return (d?.talk ? d.talk(api) : null) || { text: '« Bien le bonjour. »' }; }
+function talkNode(npc) { const d = DB.npcs[npc.id] || DB.roles[npc.role]; return (d?.talk ? d.talk(api, npc) : null) || { text: '« Bien le bonjour. »' }; }
 function dialogue(npc) { if (!npc) return; dlg = { npc, node: talkNode(npc) }; panel = null; open('dialogue'); }
 function dialoguePanel() {
   const n = dlg.node, opts = (n.options || []).map((o, i) => `<button data-a="opt" data-v="${i}">${esc(o.label)}</button>`).join('');
@@ -187,34 +199,36 @@ function shopPanel() {
 function death(cb) { onDeath = cb; panel = 'death'; Game.releasePointer(); $('panel').hidden = false; render(); }
 function deathPanel() { return `<h2>La compagnie a succombé</h2><p class="say">Les ombres des Collines Hantées se referment sur vous…</p><div class="opts"><button data-a="revive">Se réveiller à la chapelle de Leicheberg</button></div>`; }
 
+// Carte : projection des coordonnées de l'Atlas (toutes les localités de la province).
+let mapPts = [];
 function drawMap(cv) {
-  const g = cv.getContext('2d'), W = cv.width, H = cv.height, M = DB.map;
-  const X = (x) => (x - 0.02) * W / 0.88, Y = (y) => (y - 0.07) * H / 0.84;
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, L = DB.province.list, k = Math.cos(48.5 * Math.PI / 180);
+  const px = (s) => s.lon * k, py = (s) => -s.lat;
+  const x0 = Math.min(...L.map(px)), x1 = Math.max(...L.map(px)), y0 = Math.min(...L.map(py)), y1 = Math.max(...L.map(py));
+  const sc = Math.min((W - 110) / (x1 - x0), (H - 90) / (y1 - y0)), ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
+  const X = (s) => ox + (px(s) - x0) * sc, Y = (s) => oy + (py(s) - y0) * sc;
   g.fillStyle = '#d9c391'; g.fillRect(0, 0, W, H);
-  const outline = () => { g.beginPath(); M.outline.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.closePath(); };
-  outline(); g.fillStyle = '#7f9a52'; g.fill();
-  g.save(); outline(); g.clip();
-  g.fillStyle = '#3f6a34'; for (const f of M.forests) { g.beginPath(); g.ellipse(X(f[0]), Y(f[1]), f[2] * W * 1.25, f[2] * W * 0.8, 0, 0, 7); g.fill(); }
-  g.strokeStyle = '#5c6a34'; g.lineWidth = 2;
-  for (const h of M.hills) for (let i = 0; i < 7; i++) { const x = X(h[0]) + (i % 4 - 1.5) * 20 + (i > 3 ? 10 : 0), y = Y(h[1]) + (i > 3 ? 12 : 0) + 14; g.beginPath(); g.arc(x, y, 9, Math.PI, 0); g.stroke(); }
-  g.restore();
-  g.strokeStyle = '#4a6f9a'; g.lineWidth = 3; g.lineJoin = 'round';
-  for (const r of M.rivers) { g.beginPath(); r.pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.stroke(); }
-  g.strokeStyle = '#6a4a24'; g.lineWidth = 1.5; g.setLineDash([4, 4]);
-  for (const r of M.roads || []) { const ps = r.map((id) => M.places[id]).filter(Boolean); g.beginPath(); ps.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y)))); g.stroke(); }
-  g.setLineDash([]);
-  outline(); g.strokeStyle = '#4a3a20'; g.lineWidth = 2; g.stroke();
-  g.textAlign = 'center';
-  g.font = 'italic 15px Georgia'; g.fillStyle = 'rgba(70,50,20,.6)'; for (const b of M.borders) g.fillText(b[2], X(b[0]), Y(b[1]));
-  g.font = 'italic 12px Georgia'; g.fillStyle = '#24341a'; for (const h of M.hills) g.fillText(h[2], X(h[0]), Y(h[1]) + 2);
-  const here = G.zone?.cfg.place;
-  for (const id in M.places) {
-    const p = M.places[id], x = X(p.x), y = Y(p.y), openP = Object.values(DB.zones).some((z) => z.place === id);
-    g.fillStyle = openP ? '#a02c20' : '#5a4a30'; g.beginPath(); g.arc(x, y, p.city ? 6 : 4, 0, 7); g.fill();
-    if (id === here) { g.strokeStyle = '#e8b820'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 11, 0, 7); g.stroke(); }
-    g.font = `${openP || p.city ? 'bold ' : ''}13px Georgia`; g.fillStyle = openP ? '#1a1008' : 'rgba(40,30,10,.7)'; g.fillText(p.name, x, y - 9);
+  // Les terres habitées : une tache autour de chaque localité dessine la forme réelle de la province
+  g.fillStyle = '#8fa565'; for (const s of L) { g.beginPath(); g.arc(X(s), Y(s), 26, 0, 7); g.fill(); }
+  g.fillStyle = '#9db374'; for (const s of L) { g.beginPath(); g.arc(X(s), Y(s), 15, 0, 7); g.fill(); }
+  g.textAlign = 'center'; g.font = 'italic 14px Georgia'; g.fillStyle = 'rgba(70,50,20,.6)';
+  const lab = (t, lon, lat) => g.fillText(t, X({ lon, lat }), Y({ lon, lat }));
+  lab('Talabecland', 4.2, 51.25); lab('Reikland', 0.75, 49.4); lab('Averland', 3.6, 46.9); lab('Le Moot', 7.0, 47.3); lab('Sylvanie', 10.3, 49.3); lab('Ostermark', 8.6, 51.15);
+  const here = Game.currentSettlement();
+  mapPts = L.map((s) => ({ s, x: X(s), y: Y(s) }));
+  for (const { s, x, y } of mapPts) {
+    const pop = Prov.gamePop(s), near = here && here !== s && Prov.distKm(here, s) <= Prov.REACH_KM;
+    g.fillStyle = s === here ? '#a02c20' : near ? '#f4ecd0' : '#5a4a30'; g.strokeStyle = '#2a1c0c'; g.lineWidth = 1;
+    g.beginPath(); g.arc(x, y, pop >= 5000 ? 6 : pop >= 1000 ? 4.5 : pop >= 250 ? 3 : 2, 0, 7); g.fill(); if (near || s === here) g.stroke();
+    if (s === here || s.id === mapSel) { g.strokeStyle = s === here ? '#e8b820' : '#a02c20'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 10, 0, 7); g.stroke(); }
+    if (pop >= 1000 || s === here || s.id === mapSel || (near && pop >= 150)) { g.font = `${pop >= 1000 ? 'bold ' : ''}12px Georgia`; g.fillStyle = '#1a1008'; g.textAlign = 'center'; g.fillText(s.name, x, y - 8); }
   }
-  g.font = 'bold 34px Georgia'; g.fillStyle = '#2a1c0c'; g.textAlign = 'left'; g.fillText('Stirland', 28, 52);
+  g.font = 'bold 30px Georgia'; g.fillStyle = '#2a1c0c'; g.textAlign = 'left'; g.fillText('Stirland', 24, 44);
+  cv.onclick = (e) => {
+    const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height;
+    const hit = mapPts.map((p) => ({ p, d: Math.hypot(p.x - mx, p.y - my) })).sort((a, b) => a.d - b.d)[0];
+    if (hit && hit.d < 16) { mapSel = hit.p.s.id; render(); }
+  };
 }
 
 function showTitle() {

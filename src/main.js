@@ -6,11 +6,14 @@ import { DB } from './registry.js';
 import { preloadModels, modelsOf } from './models.js';
 import { zoneModels } from './world.js';
 import { generateInteriors } from './interiors.js';
+import { initProvince } from './province.js';
+import LOCALITES from '../content/stirland-localites.js';
 
 async function main() {
   const canvas = document.getElementById('view');
   await loadContent();
   generateInteriors();
+  initProvince(LOCALITES);
   const need = [...zoneModels(), ...Object.values(DB.monsters).flatMap((d) => modelsOf(d.art))];
   const boot = document.getElementById('boot');
   await preloadModels(need, (n, total) => { if (boot) boot.textContent = `Chargement des modèles… ${n}/${total}`; });

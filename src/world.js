@@ -3,6 +3,8 @@ import * as THREE from '../vendor/three.module.min.js';
 import { glow } from './art.js';
 import { createActor, prop, modelsOf } from './models.js';
 import { DB } from './registry.js';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { ROLES } from './province.js';
 
 // ---------------------------------------------------------------------------
 const loader = new THREE.TextureLoader();
@@ -69,8 +71,9 @@ function buildOutdoor(id, cfg) {
   };
   const pathDist = (x, z) => { let d = 1e9; for (const p of cfg.paths) for (let i = 0; i < p.length - 1; i++) d = Math.min(d, distSeg(x, z, p[i], p[i + 1])); return d; };
   const hill = cfg.hill;
+  const flat = cfg.flat || 34; // rayon aplani autour du centre du bourg
   const heightAt = (x, z) => {
-    const k = sstep(34, 80, Math.hypot(x, z));
+    const k = sstep(flat, flat + 46, Math.hypot(x, z));
     let h = (noise2(x * 0.028 + 5, z * 0.028 + 9) * 10 + noise2(x * 0.09, z * 0.09) * 2.2 - 3.5) * k * (0.6 + 0.4 * sstep(-40, 60, x));
     if (hill) { const d2 = (x - hill.x) ** 2 + (z - hill.z) ** 2; h = lerp(h, hill.h, Math.exp(-d2 / hill.s)); }
     return h;
@@ -231,7 +234,7 @@ function buildOutdoor(id, cfg) {
     const edge = Math.max(Math.abs(x), Math.abs(z));
     const dens = 0.16 + 0.5 * sstep(0.45, 0.7, noise2(x * 0.02 + 90, z * 0.02 + 31)) + sstep(B - 22, B, edge);
     if (hash(i, 19.1) > dens) continue;
-    if (Math.hypot(x, z) < 40 || pathDist(x, z) < 5) continue;
+    if (Math.hypot(x, z) < flat + 6 || pathDist(x, z) < 5) continue;
     if (hill && Math.hypot(x - hill.x, z - hill.z) < 22) continue;
     trees.push({ x, z, s: 1 + hash(i, 5.5) * 1.1, y: heightAt(x, z) });
   }
@@ -262,6 +265,18 @@ function buildOutdoor(id, cfg) {
   }
 
   const spawns = (cfg.spawns || []).map((s, i) => ({ id: `${id}:${i}`, type: s[0], x: s[1], z: s[2] }));
+  // Fusion des objets fixes par matériau : un bourg de 200 maisons reste une poignée d'appels de rendu
+  const batches = new Map();
+  for (const o of [...group.children]) {
+    if (!o.isMesh || o.isInstancedMesh || o.children.length || o.geometry.attributes.color || !o.geometry.attributes.uv) continue;
+    o.updateMatrix();
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix);
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!batches.has(o.material)) batches.set(o.material, []);
+    batches.get(o.material).push(g); group.remove(o);
+  }
+  for (const [m, list] of batches) { const g = mergeGeometries(list); if (g) group.add(new THREE.Mesh(g, m)); }
+
   return { group, indoor: false, heightAt, solidAt, spawns, npcs, interactables, aabbs, start: cfg.start, lights: [], update() {} };
 }
 
@@ -419,6 +434,8 @@ function buildDungeon(id, cfg, flags) {
 // Modèles 3D dont les zones enregistrées ont besoin (décors, PNJ) : sert au préchargement.
 export function zoneModels() {
   const out = ['chest', 'chest_gold'];
+  for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
+  for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec)) for (const rm of [lvl.front, ...(lvl.back || [])]) out.push(...(rm.wall || []), ...(rm.center || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {
     for (const n of z.npcs || []) out.push(...modelsOf(n.art));
     for (const p of z.props || []) out.push(p.model);

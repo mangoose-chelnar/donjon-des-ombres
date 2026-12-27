@@ -15,7 +15,7 @@ export default {
 
   zones: {
     swartzhafen: {
-      kind: 'outdoor', name: 'Swartzhafen', sub: 'Sur le Bief de l\'Aver, à l\'ombre de la Sylvanie', place: 'swartzhafen',
+      kind: 'outdoor', name: 'Swartzhafen', sub: 'Sur le Bief de l\'Aver, à l\'ombre de la Sylvanie', place: 'swartzhafen', settlement: 'schwarzhafen', // rattache la zone à la localité de l'Atlas
       size: 110, start: { x: 0, z: -98, yaw: Math.PI },
       paths: [[[0, -109], [0, 0]], [[0, 0], [46, 34]], [[0, 0], [-40, 20]]],
       plaza: { x: 0, z: 0, r: 10 },

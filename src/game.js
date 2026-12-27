@@ -5,6 +5,7 @@ import { buildZone, canvasTex } from './world.js';
 import { glow } from './art.js';
 import { createActor } from './models.js';
 import { rand, clamp, xpForLevel } from './data.js';
+import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM } from './province.js';
 
 const SAVE_KEY = 'donjon-des-ombres-save-v1';
 const EYE = 1.7;
@@ -64,7 +65,7 @@ export function loadGame(d) {
   for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; }
   Object.assign(G, { bag: d.bag.filter(ok), gold: d.gold, food: d.food, time: d.time, sel: d.sel || 0, quests: d.quests || {}, buffs: d.buffs || { bless: 0, shield: 0 } });
   G.flags = Object.assign({ dead: {}, doors: {}, chests: {}, relic: false, explored: {} }, d.flags);
-  const z = DB.zones[d.zone] ? d.zone : DB.startZone;
+  const z = resolveZone(d.zone) ? d.zone : DB.startZone;
   start(z, z === d.zone ? { x: d.pos.x, z: d.pos.z, yaw: d.yaw } : null);
   log('Partie chargée.', 'good');
 }
@@ -95,7 +96,30 @@ export const api = {
   },
   heal(cost) { if (api.pay(cost)) { restore(1); log('Les prières du prêtre referment vos plaies.', 'good'); } },
   travel: (zone, at) => enterZone(zone, at),
+  here: () => currentSettlement(),
+  province: { nearest, gamePop, distKm, journey, settlement },
 };
+// La localité où se trouve la compagnie (y compris dans un intérieur ou un donjon qui en dépend)
+export function currentSettlement() {
+  const cfg = G.zone && (DB.zones[G.zone.id.split('~')[0]] || G.zone.cfg);
+  return cfg ? settlement(cfg.settlement || cfg.place) : null;
+}
+// Voyage par la carte vers une localité à portée d'étape
+export function travelTo(id) {
+  const from = currentSettlement(), to = settlement(id);
+  if (!from || !to || from === to) return false;
+  if (G.zone.indoor) { log('Sortez d\'abord à l\'air libre pour prendre la route.', 'bad'); return false; }
+  if (G.monsters.some((m) => !m.dying && m.state === 'chase')) { log('Impossible de partir : des ennemis vous poursuivent.', 'bad'); return false; }
+  const j = journey(from, to);
+  if (j.km > REACH_KM) { log(`${to.name} est trop loin pour une seule étape.`, 'bad'); return false; }
+  const eaten = Math.min(G.food, j.rations); G.food -= eaten; G.time += j.minutes;
+  if (eaten < j.rations) for (const c of G.party) if (alive(c)) c.hp = Math.max(1, Math.round(c.hp * 0.7));
+  G.paused = false;
+  enterZone(zoneOf(to));
+  log(`Vous arrivez à ${to.name} après ${Math.round(j.km)} km de route (${j.days} jour${j.days > 1 ? 's' : ''}${eaten ? `, ${eaten} ration${eaten > 1 ? 's' : ''}` : ''}).`, 'good');
+  if (eaten < j.rations) log('Les vivres ont manqué en chemin : la compagnie arrive affaiblie.', 'bad');
+  return true;
+}
 const hook = (ev, ...a) => { for (const h of DB.hooks) try { h[ev]?.(api, ...a); } catch (e) { console.error(e); } };
 function restore(k) { for (const c of G.party) { c.hp = Math.max(c.hp, Math.ceil(maxHp(c) * k)); c.mp = Math.max(c.mp, Math.ceil(maxMp(c) * k)); } }
 
@@ -165,7 +189,7 @@ export function initRenderer(canvas) {
 }
 
 export function enterZone(id, at, quiet) {
-  if (!DB.zones[id]) return log("Cette route n'est pas encore ouverte.", 'bad');
+  if (!resolveZone(id)) return log("Cette route n'est pas encore ouverte.", 'bad');
   if (G.zone) scene.remove(G.zone.group);
   for (const m of G.monsters) scene.remove(m.sprite);
   for (const p of G.projectiles) scene.remove(p.sprite);
@@ -455,7 +479,7 @@ export function interact() {
     case 'link': enterZone(it.to, { link: it.link }); break;
     case 'sign':
       if (!it.to) log(`Le panneau indique : « ${it.text} ».`);
-      else if (DB.zones[it.to]) enterZone(it.to, it.at);
+      else if (resolveZone(it.to)) enterZone(it.to, it.at);
       else log('Cette route n\'est pas encore ouverte. Une extension pourra l\'ajouter.', 'dim');
       break;
     case 'door': G.flags.doors[it.key] = 1; z.openDoor(it.key); rm(); sfx('door'); break;

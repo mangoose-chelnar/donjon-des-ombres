@@ -72,6 +72,8 @@ const ZONES = {
   leicheberg: {
     kind: 'outdoor', name: 'Leicheberg', sub: 'Collines Hantées, Stirland oriental', place: 'leicheberg',
     size: 120, start: { x: 0, z: 30, yaw: 0 }, temple: { x: 8, z: -2 },
+    // Le bourg complet est généré autour de ce cœur ; on garde les Collines Hantées dégagées à l'est.
+    keepOut: [[78, -58, 75], [60, 10, 30]], sector: (x, z) => x < 46,
     paths: [[[0, 36], [0, 0]], [[0, 0], [30, -30], [70, -52]], [[0, 0], [-60, 6], [-119, 10]], [[0, 36], [-5, 119]]],
     plaza: { x: 0, z: 2, r: 13 },
     hill: { x: 78, z: -58, h: 8, s: 900 },
@@ -201,6 +203,27 @@ const npcs = {
   },
 };
 
+// Dialogues par métier, pour les habitants des bourgs générés. `npc` est l'habitant qui parle.
+const roles = {
+  innkeeper: { talk: (api, npc) => {
+    const here = api.here(), near = here ? api.province.nearest(here, 3) : [];
+    return { text: `« Bienvenue. Une chambre, un repas chaud, et des nouvelles si vous payez à boire. »`, options: [
+      { label: 'Louer une chambre pour la nuit (8 co)', go: () => api.inn(8) },
+      { label: 'Acheter une ration (4 co)', go: () => api.buyFood(4) },
+      { label: 'Où mènent les routes ?', go: () => ({ text: near.length ? '« ' + near.map((n) => `${n.s.name} est à ${Math.round(n.km)} km`).join(', ') + '. Regardez votre carte avant de partir, et emportez des vivres. »' : '« Nulle part où j\'irais. »' }) },
+    ] };
+  } },
+  merchant: { talk: (api, npc) => ({ text: '« Tout ce qu\'il faut pour la route, et le reste se commande à Wurtbad. »', options: [{ label: 'Voir les marchandises', go: () => api.shop('general', npc.name) }] }) },
+  smith: { talk: (api, npc) => ({ text: '« Lames, fers et clous. Si c\'est en métal, je le fais ou je le répare. »', options: [{ label: 'Voir les armes et armures', go: () => api.shop('forge', npc.name) }] }) },
+  groom: { talk: (api) => ({ text: '« Les bêtes sont louées ou réquisitionnées, mais j\'ai de quoi garnir vos besaces pour la route. »', options: [{ label: 'Acheter une ration de route (4 co)', go: () => api.buyFood(4) }] }) },
+  priest: { talk: (api) => ({ text: '« Que Sigmar vous garde. Les routes du Stirland ne sont plus sûres pour personne. »', options: [{ label: 'Demander des soins pour la compagnie (15 co)', go: () => api.heal(15) }] }) },
+  villager: { talk: (api, npc) => {
+    const here = api.here(), pop = here ? api.province.gamePop(here) : 0;
+    const lines = [`« ${here?.name || 'Ici'} ? ${pop} âmes, et tout le monde se connaît. »`, '« On dit que les morts marchent, du côté de la Sylvanie. Moi, je ferme ma porte à la nuit tombée. »', '« Le comte ne pense à nous que pour lever l\'impôt. »', '« Si vous cherchez du travail, voyez l\'aubergiste : c\'est là que passent les nouvelles. »'];
+    return { text: lines[npc.name.length % lines.length] };
+  } },
+};
+
 const quests = {
   relique: {
     name: 'La relique de saint Ottokar',
@@ -218,7 +241,8 @@ export default {
   map: STIRLAND,
   zones: ZONES,
   npcs, quests,
-  shops: { greta: SHOP_STOCK, forge: ['epee_reik', 'hallebarde', 'hache_runique', 'marteau', 'marteau_beni', 'dague', 'cuir', 'mailles', 'plaques'] },
+  roles,
+  shops: { general: SHOP_STOCK, greta: SHOP_STOCK, forge: ['epee_reik', 'hallebarde', 'hache_runique', 'marteau', 'marteau_beni', 'dague', 'cuir', 'mailles', 'plaques'] },
   hooks: {
     kill(api, m) {
       const q = api.quest('patrouille');

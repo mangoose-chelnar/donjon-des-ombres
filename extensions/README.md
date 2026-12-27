@@ -29,6 +29,26 @@ Les extensions sont chargées dans l'ordre du manifeste, après le jeu de base. 
 | `hooks` | Crochets : `kill(api, monstre)`, `zoneEnter(api, idZone)`, `relic(api)` |
 | `startZone`, `heroes` | Remplacent la zone de départ ou la compagnie initiale |
 
+## La province et ses localités
+
+Le jeu connaît les 396 localités du Stirland (`content/stirland-localites.js`), à l'échelle 1/2 :
+distances et populations divisées par deux. Une localité sans zone écrite à la main est générée
+quand on y arrive : nombre de bâtiments tiré de sa population, services selon sa taille (auberge,
+échoppe, forge, écurie, chapelle), habitants et intérieurs. Le plan est toujours le même pour un
+nom donné.
+
+Pour écrire une localité à la main, enregistrez une zone extérieure et rattachez-la :
+
+```js
+zones: { hirtenfeld: { kind: 'outdoor', settlement: 'hirtenfeld', name: 'Hirtenfeld', ... } }
+```
+
+Vos bâtiments, habitants et quêtes forment alors le cœur du bourg, et le générateur ajoute autour
+les maisons qui manquent pour atteindre sa population. `keepOut: [[x, z, rayon]]` et
+`sector: (x, z) => ...` réservent des terrains où il ne construit pas. La clé `roles` définit les
+dialogues par métier des habitants générés (`innkeeper`, `merchant`, `smith`, `groom`, `priest`,
+`villager`).
+
 ## Ajouter ou retoucher
 
 Les objets sont fusionnés en profondeur avec ce qui existe déjà : redéclarer

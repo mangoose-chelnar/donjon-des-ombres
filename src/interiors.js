@@ -167,11 +167,11 @@ function orient(L, W, D, side) {
   };
 }
 
-export function generateInteriors() {
+export function generateInteriors(only) {
   for (const [zid, z] of Object.entries(DB.zones)) {
-    if (z.kind !== 'outdoor') continue;
+    if (z.kind !== 'outdoor' || (only && zid !== only)) continue;
     (z.buildings || []).forEach((b, i) => {
-      if ((b.kind !== 'house' && b.kind !== 'temple') || b.interior === false) return;
+      if ((b.kind !== 'house' && b.kind !== 'temple') || b.interior === false || b.interiorId) return;
       const side = b.door || 's', [sx, sz] = SIDES[side], along = side === 's' || side === 'n';
       const W = Math.max(3, Math.round((along ? b.w : b.d) * INSIDE / CELL)), D = Math.max(3, Math.round((along ? b.d : b.w) * INSIDE / CELL));
       const recipe = DB.interiors[b.use] || DB.interiors[b.kind === 'temple' ? 'temple' : 'house'];

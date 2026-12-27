@@ -39,12 +39,20 @@ Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, 
 - **Route de Swartzhafen** : extension d'exemple (nouvelle zone, goules, quête, boutique).
 - Carte du Stirland en jeu, avec les lieux ouverts et ceux qui attendent une extension.
 
+## La province à l'échelle 1/2
+
+Les 396 localités du Stirland sont sur la carte (touche M), avec distances et populations divisées
+par deux : environ 92 700 habitants et 12 500 bâtiments. On voyage d'étape en étape (45 km au plus),
+en payant en temps et en rations. Chaque localité est générée à l'arrivée d'après sa population ;
+celles écrites à la main (Leicheberg) sont complétées jusqu'à leur taille réelle.
+
 ## Organisation
 
 | Dossier | Rôle |
 | --- | --- |
-| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `interiors.js` (générateur d'intérieurs par type de lieu), `ui.js`, `models.js` (modèles 3D animés et sprites), `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
+| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `interiors.js` (générateur d'intérieurs par type de lieu), `province.js` (localités, échelle, voyages, génération des bourgs), `ui.js`, `models.js` (modèles 3D animés et sprites), `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
 | `content/base.js` | Jeu de base, écrit comme une extension |
+| `content/stirland-localites.js` | Les localités de la province (nom, position, population), d'après l'Atlas of the Old World |
 | `extensions/` | Extensions et leur manifeste ; voir `extensions/README.md` |
 | `assets/tex/`, `assets/models/` | Textures ambientCG et modèles KayKit (CC0) |
 | `vendor/` | three.js (licence MIT) |
