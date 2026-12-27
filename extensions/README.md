@@ -43,6 +43,10 @@ bâtiments selon sa population, services selon sa taille, champs autour (clos de
 ou ouverts selon le milieu), habitants et intérieurs. En ville, les maisons sont mitoyennes, à
 encorbellement ou à balcon. Le plan est toujours le même pour un nom donné.
 
+Les cours d'eau (`content/stirland-rivieres.js`) creusent leur lit dans le terrain. Les rivières
+barrent le passage hors des ponts, les ruisseaux se passent à gué. Les routes serpentent, restent
+sur leur berge et franchissent l'eau au plus court ; on ne bâtit ni ne cultive dans l'eau.
+
 Pour écrire un lieu à la main, enregistrez une zone extérieure et rattachez-la :
 
 ```js

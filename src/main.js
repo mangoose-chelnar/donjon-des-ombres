@@ -8,11 +8,14 @@ import { zoneModels } from './world.js';
 import { generateInteriors } from './interiors.js';
 import { initProvince } from './province.js';
 import LOCALITES from '../content/stirland-localites.js';
+import RIVIERES from '../content/stirland-rivieres.js';
+import { initRivers } from './rivers.js';
 
 async function main() {
   const canvas = document.getElementById('view');
   await loadContent();
   generateInteriors();
+  initRivers(RIVIERES);
   initProvince(LOCALITES);
   const need = [...zoneModels(), ...Object.values(DB.monsters).flatMap((d) => modelsOf(d.art))];
   const boot = document.getElementById('boot');

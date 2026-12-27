@@ -4,6 +4,7 @@ import { portrait } from './art.js';
 import { STAT_NAMES, xpForLevel } from './data.js';
 import * as Game from './game.js';
 import * as Prov from './province.js';
+import * as Rivers from './rivers.js';
 
 const { G, api } = Game;
 const $ = (id) => document.getElementById(id);
@@ -216,8 +217,10 @@ function drawMap(cv) {
   g.textAlign = 'center'; g.font = 'italic 14px Georgia'; g.fillStyle = 'rgba(70,50,20,.6)';
   const lab = (t, lon, lat) => g.fillText(t, X({ lon, lat }), Y({ lon, lat }));
   lab('Talabecland', 4.2, 51.25); lab('Reikland', 0.75, 49.4); lab('Averland', 3.6, 46.9); lab('Le Moot', 7.0, 47.3); lab('Sylvanie', 10.3, 49.3); lab('Ostermark', 8.6, 51.15);
+  // rivières
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#4a7aa8';
+  for (const r of Rivers.RIVERS) { g.lineWidth = r.tier <= 0 ? 3 : r.tier === 1 ? 2.2 : r.tier === 2 ? 1.3 : 0.7; g.beginPath(); r.pts.forEach((q, i) => { const [lon, lat] = Rivers.toLonLat(q[0], q[1]), x = X({ lon }), y = Y({ lat }); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
   // routes
-  g.lineCap = 'round';
   for (const e of DB.province.edges) { g.strokeStyle = e.cls === 'grande' ? '#6a4a24' : 'rgba(106,74,36,.55)'; g.lineWidth = e.cls === 'grande' ? 2.4 : e.cls === 'route' ? 1.1 : 0.6; g.beginPath(); g.moveTo(X(e.a), Y(e.a)); g.lineTo(X(e.b), Y(e.b)); g.stroke(); }
   const here = Game.currentSettlement();
   mapPts = L.map((s) => ({ s, x: X(s), y: Y(s) }));

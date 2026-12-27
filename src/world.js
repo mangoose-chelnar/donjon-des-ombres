@@ -4,7 +4,7 @@ import { glow } from './art.js';
 import { createActor, prop, modelsOf } from './models.js';
 import { DB } from './registry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { ROLES, settlement, localRoads, layoutOf } from './province.js';
+import { ROLES, settlement, localRoads, roadExits } from './province.js';
 import { createStreamer } from './terrain.js';
 
 // ---------------------------------------------------------------------------
@@ -79,8 +79,9 @@ function buildOutdoor(id, cfg) {
     ground: new THREE.MeshLambertMaterial({ map: tex('grass', 1), vertexColors: true }),
     road: new THREE.MeshLambertMaterial({ map: tex('path', 1), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
     bark: new THREE.MeshLambertMaterial({ map: tex('bark', 1, 2) }), leaf: new THREE.MeshLambertMaterial({ color: 0xffffff }),
+    river: new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.86 }), stone: new THREE.MeshLambertMaterial({ map: tex('stone', 1) }),
     water: new THREE.MeshLambertMaterial({ color: 0x26342c, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-  }, localRoads(place)) : null;
+  }, [...localRoads(place), ...cfg.paths.flatMap((q) => q.slice(1).map((b, i) => ({ ax: q[i][0], az: q[i][1], bx: b[0], bz: b[1], w: 3.4, street: true })))]) : null; // routes de la province + rues du lieu
   const heightAt = stream ? (x, z) => {
     let h = stream.heightAt(x, z);
     if (hill) { const d2 = (x - hill.x) ** 2 + (z - hill.z) ** 2; h = lerp(h, hill.h, Math.exp(-d2 / hill.s)); }
@@ -110,7 +111,7 @@ function buildOutdoor(id, cfg) {
 
   // Chemins (rubans plaqués sur le terrain)
   const pmat = new THREE.MeshLambertMaterial({ map: tex('path', 1), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  for (const p of cfg.paths) {
+  for (const p of stream ? [] : cfg.paths) { // (en province, le terrain continu trace lui-même rues et routes)
     const pts = [];
     for (let i = 0; i < p.length - 1; i++) {
       const len = Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]), n = Math.ceil(len / 1.5);
@@ -243,7 +244,7 @@ function buildOutdoor(id, cfg) {
     wall(x0, z0, x1, z0); wall(x0, z0, x0, z1); wall(x1, z0, x1, z1); wall(x0, z1, e.x - 3, z1); wall(e.x + 3, z1, x1, z1);
   }
   // Routes qui partent du lieu : un poteau indicateur à chaque sortie
-  const roadsOut = stream ? localRoads(place).filter((r) => r.e.a === place || r.e.b === place).map((r) => { const out = r.e.a === place; return { x: out ? r.ax : r.bx, z: out ? r.az : r.bz, fx: out ? r.bx : r.ax, fz: out ? r.bz : r.az, to: out ? r.e.b : r.e.a, km: r.e.km, w: r.w }; }) : [];
+  const roadsOut = stream ? roadExits(place) : [];
   const roadSigns = roadsOut.map((r) => { const l = Math.hypot(r.fx - r.x, r.fz - r.z) || 1; return { x: r.x - (r.fz - r.z) / l * (r.w / 2 + 1.2), z: r.z + (r.fx - r.x) / l * (r.w / 2 + 1.2), text: `${r.to.name} · ${r.km < 10 ? r.km.toFixed(1).replace('.', ',') : Math.round(r.km)} km` }; });
   // Champs : parcelles cultivées, closes de haies, de murets, ou ouvertes
   const CROPS = { ble: 0xc9b458, vert: 0x6f9a3c, jachere: 0x7a6248, choux: 0x4f7f4a }, cropMat = {};

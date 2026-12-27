@@ -7,9 +7,10 @@
 import { DB } from './registry.js';
 import { generateInteriors } from './interiors.js';
 import { biomeName } from './terrain.js';
+import { riverNear, toMeters, toLonLat } from './rivers.js';
+import { SCALE } from './scale.js';
+export { SCALE };
 
-export const SCALE = 0.5;
-const KM_PER_UNIT = 83.5 * 1.60934, LAT0 = 48.5 * Math.PI / 180, KX = Math.cos(LAT0) * KM_PER_UNIT * SCALE, KY = KM_PER_UNIT * SCALE;
 const LOT = 11; // pas d'une parcelle bâtie, en mètres
 
 export const settlement = (id) => DB.province.byId[id];
@@ -48,7 +49,10 @@ export function nearestPlace(gx, gz) {
 
 export function initProvince(rows) {
   const list = rows.map(([id, name, lon, lat, pop]) => ({ id, name, lon, lat, pop }));
-  for (const s of list) { s.gx = s.lon * KX * 1000; s.gz = -s.lat * KY * 1000; } // position absolue en mètres (est, sud)
+  const authored = new Set(Object.values(DB.zones).filter((z) => z.kind === 'outdoor').map((z) => z.settlement || z.place));
+  // Un lieu ne se bâtit pas dans une rivière : on l'écarte sur la berge
+  const ashore = (s, room) => { const r = riverNear(s.gx, s.gz); if (!r || r.d >= r.w + room) return; const d = r.d || 1, k = (r.w + room - r.d) / d; s.gx += (s.gx - r.px || 1) * k; s.gz += (s.gz - r.pz) * k; [s.lon, s.lat] = toLonLat(s.gx, s.gz); };
+  for (const s of list) { [s.gx, s.gz] = toMeters(s.lon, s.lat); ashore(s, authored.has(s.id) ? 190 : 90); } // position absolue en mètres (est, sud)
   // Lieux-dits autour des localités : fermes isolées, hameaux, moulins, monastères
   const ids = new Set(list.map((s) => s.id)), all = [...list];
   let abbeys = 0;
@@ -69,7 +73,8 @@ export function initProvince(rows) {
       let id = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       if (ids.has(id)) id += '-' + s.id; if (ids.has(id)) continue;
       ids.add(id);
-      const p = { id, name, type, parent: s.id, gx, gz, lon: gx / 1000 / KX, lat: -gz / 1000 / KY, pop: 2 * (type === 'farm' ? 6 + Math.floor(R() * 8) : type === 'mill' ? 8 : type === 'monastery' ? 22 + Math.floor(R() * 20) : 14 + Math.floor(R() * 26)) };
+      const p = { id, name, type, parent: s.id, gx, gz, lon: 0, lat: 0, pop: 2 * (type === 'farm' ? 6 + Math.floor(R() * 8) : type === 'mill' ? 8 : type === 'monastery' ? 22 + Math.floor(R() * 20) : 14 + Math.floor(R() * 26)) };
+      [p.lon, p.lat] = toLonLat(gx, gz); ashore(p, 70);
       all.push(p);
     }
   }
@@ -142,14 +147,52 @@ export function coachLines(s) {
 }
 export function nearest(s, n = 8) { return DB.province.list.filter((o) => o !== s && !o.type).map((o) => ({ s: o, km: distKm(s, o) })).sort((a, b) => a.km - b.km).slice(0, n); }
 
-// Tronçons de route autour d'une ancre, en coordonnées locales, arrêtés à l'entrée des lieux
+// Tracé d'une route : elle serpente entre ses deux bouts (toujours le même tracé pour une route donnée)
+const n1 = (x) => { const i = Math.floor(x), f = x - i, h = (k) => { const s = Math.sin(k * 127.1) * 43758.5453; return s - Math.floor(s); }, u = f * f * (3 - 2 * f); return h(i) * (1 - u) + h(i + 1) * u; };
+function roadPoints(e) {
+  if (e.pts) return e.pts;
+  const L = e.km * 1000, n = Math.max(2, Math.round(L / 35)), dx = (e.b.gx - e.a.gx) / L, dz = (e.b.gz - e.a.gz) / L, amp = Math.min(150, L * 0.1), seed = (e.a.gx * 0.013 + e.b.gz * 0.007) % 1000;
+  e.pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, s = t * L, off = Math.sin(Math.PI * t) * amp * ((n1(seed + s / 700) * 2 - 1) + 0.45 * (n1(seed * 1.7 + s / 240) * 2 - 1));
+    e.pts.push([e.a.gx + dx * s - dz * off, e.a.gz + dz * s + dx * off]);
+  }
+  // Une route ne longe pas le lit d'une rivière : elle reste sur sa berge et franchit l'eau au plus court
+  const pts = e.pts, wet = (q) => { const r = riverNear(q[0], q[1]); return r && r.d < r.w + 14 ? r : null; };
+  const side = (q) => { const r = riverNear(q[0], q[1]); return r ? Math.sign((q[0] - r.px) * r.tz - (q[1] - r.pz) * r.tx) || 1 : 0; };
+  for (let i = 1; i < pts.length - 1; i++) {
+    if (!wet(pts[i])) continue;
+    let j = i; while (j < pts.length - 1 && wet(pts[j])) j++;
+    const sA = side(pts[i - 1]) || side(pts[i]), sB = side(pts[j]) || sA, mid = sA === sB ? j : Math.floor((i + j) / 2);
+    for (let k = i; k < j; k++) { const r = riverNear(pts[k][0], pts[k][1]), sd = k < mid ? sA : sB; pts[k] = [r.px + r.tz * sd * (r.w + 18), r.pz - r.tx * sd * (r.w + 18)]; }
+    i = j;
+  }
+  return e.pts;
+}
+// La partie d'une route hors des deux lieux qu'elle relie (elle s'arrête à l'entrée des bourgs)
+function openRoad(e) {
+  const ra = layoutOf(e.a).built + 5, rb = layoutOf(e.b).built + 5;
+  return roadPoints(e).filter((q) => Math.hypot(q[0] - e.a.gx, q[1] - e.a.gz) > ra && Math.hypot(q[0] - e.b.gx, q[1] - e.b.gz) > rb);
+}
+const widthOf = (e) => (e.cls === 'grande' ? 5 : e.cls === 'route' ? 3.4 : 2.2);
+// Tronçons de route autour d'une ancre, en coordonnées locales
 export function localRoads(anchor, radius = 9000) {
   const out = [];
   for (const e of DB.province.edges) {
     if (Math.min(Math.hypot(e.a.gx - anchor.gx, e.a.gz - anchor.gz), Math.hypot(e.b.gx - anchor.gx, e.b.gz - anchor.gz)) > radius) continue;
-    const len = e.km * 1000, ra = layoutOf(e.a).built + 5, rb = layoutOf(e.b).built + 5; if (len < ra + rb + 10) continue;
-    const dx = (e.b.gx - e.a.gx) / len, dz = (e.b.gz - e.a.gz) / len;
-    out.push({ ax: e.a.gx - anchor.gx + dx * ra, az: e.a.gz - anchor.gz + dz * ra, bx: e.b.gx - anchor.gx - dx * rb, bz: e.b.gz - anchor.gz - dz * rb, w: e.cls === 'grande' ? 5 : e.cls === 'route' ? 3.4 : 2.2, e });
+    const pts = openRoad(e), w = widthOf(e);
+    for (let i = 0; i < pts.length - 1; i++) out.push({ ax: pts[i][0] - anchor.gx, az: pts[i][1] - anchor.gz, bx: pts[i + 1][0] - anchor.gx, bz: pts[i + 1][1] - anchor.gz, w, e });
+  }
+  return out;
+}
+// Sorties d'un lieu : où chaque route le quitte (x, z), dans quelle direction (fx, fz), et vers où
+export function roadExits(place) {
+  const out = [];
+  for (const { to, e } of DB.province.adj.get(place.id) || []) {
+    let pts = openRoad(e); if (pts.length < 2) continue;
+    if (e.b === place) pts = [...pts].reverse();
+    const far = pts[Math.min(pts.length - 1, 9)];
+    out.push({ x: pts[0][0] - place.gx, z: pts[0][1] - place.gz, fx: far[0] - place.gx, fz: far[1] - place.gz, to, km: e.km, w: widthOf(e) });
   }
   return out;
 }
@@ -209,7 +252,7 @@ function populate(zid, cfg, s) {
   cfg.biome = biome;
   const authored = cfg.buildings.filter((b) => b.kind === 'house' || b.kind === 'temple');
   const keep = cfg.keepOut || []; // disques interdits : [x, z, rayon]
-  const allowed = (x, z) => !keep.some((k) => Math.hypot(x - k[0], z - k[1]) < k[2]) && (!cfg.sector || cfg.sector(x, z));
+  const allowed = (x, z) => { const r = riverNear(s.gx + x, s.gz + z); return !(r && r.d < r.w + 16) && !keep.some((k) => Math.hypot(x - k[0], z - k[1]) < k[2]) && (!cfg.sector || cfg.sector(x, z)); };
   let extent = 20;
   if (s.type === 'farm') {
     const last = s.name.replace('Ferme ', '');

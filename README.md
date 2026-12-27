@@ -44,7 +44,8 @@ Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, 
 Tout le Stirland se parcourt à pied, distances et populations divisées par deux : 396 localités
 (environ 92 700 habitants) et 409 lieux-dits (fermes isolées, hameaux, moulins, monastères), reliés
 par 947 tronçons de chemins et de routes. Le terrain est continu et construit autour de la
-compagnie : plaine, forêt, collines, marais, champs clos de haies ou de murets. Chaque lieu est
+compagnie : plaine, forêt, collines, marais, champs clos de haies ou de murets. Les 77 cours d'eau
+suivent leur tracé réel ; les routes serpentent et les franchissent sur des ponts de pierre. Chaque lieu est
 généré à l'approche d'après sa population ; ceux écrits à la main (Leicheberg) sont complétés
 jusqu'à leur taille. La carte (touche M) permet de revenir vers un lieu déjà visité, et la
 diligence relie les onze villes par les grandes routes.
@@ -53,9 +54,9 @@ diligence relie les onze villes par les grandes routes.
 
 | Dossier | Rôle |
 | --- | --- |
-| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `interiors.js` (générateur d'intérieurs par type de lieu), `province.js` (lieux, routes, diligences, plan des bourgs), `terrain.js` (terrain continu par parcelles), `ui.js`, `models.js` (modèles 3D animés et sprites), `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
+| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `interiors.js` (générateur d'intérieurs par type de lieu), `province.js` (lieux, routes, diligences, plan des bourgs), `terrain.js` (terrain continu par parcelles), `rivers.js` (cours d'eau), `ui.js`, `models.js` (modèles 3D animés et sprites), `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
 | `content/base.js` | Jeu de base, écrit comme une extension |
-| `content/stirland-localites.js` | Les localités de la province (nom, position, population), d'après l'Atlas of the Old World |
+| `content/stirland-localites.js`, `stirland-rivieres.js` | Localités (nom, position, population) et cours d'eau de la province, d'après l'Atlas of the Old World |
 | `extensions/` | Extensions et leur manifeste ; voir `extensions/README.md` |
 | `assets/tex/`, `assets/models/` | Textures ambientCG et modèles KayKit (CC0) |
 | `vendor/` | three.js (licence MIT) |
