@@ -132,12 +132,32 @@ Une extension peut ajouter ou retoucher un pays en modifiant `ARCH` (exporté pa
 
 ### Plan des bourgs et remparts
 
-Deux façons de tracer un bourg, choisies selon le pays (ou imposées par `plan` sur la zone) :
+La forme d'un bourg est choisie selon sa taille, son pays, son milieu et la présence d'une rivière.
+`forme` sur la zone impose la sienne :
 
-- `organique` : les routes de la province entrent dans le bourg et deviennent ses grandes rues,
-  d'autres rayonnent entre elles ; en ville s'ajoutent des rues de ceinture et des venelles. Les
-  rues tournent, les maisons les suivent, tournées vers elles, sans alignement ni angle droit.
-- `grille` : plan en damier, dans certains pays de plaine (ouest, vallée du Stir, sud).
+| `forme` | Tracé |
+| --- | --- |
+| `lineaire` | village-rue : les maisons bordent la route qui le traverse |
+| `circulaire` | maisons en rond autour du pré commun, tournées vers lui |
+| `groupee` | maisons serrées autour d'un édifice central (la chapelle) |
+| `dispersee` | maisons semées dans la campagne, sans rue |
+| `fluviale` | une rue de quai qui suit la berge du cours d'eau voisin |
+| `etoile` | les maisons s'étirent le long des routes qui convergent |
+| `radiale` | rues rayonnant du centre |
+| `concentrique` | anneaux successifs reliés par des rayons |
+| `organique` | rayons, ceintures et venelles tortueuses |
+| `quadrillee` | damier, dans certains pays de plaine |
+| `polycentrique` | plusieurs quartiers, chacun autour de sa place (la capitale) |
+
+Dans toutes ces formes sauf le damier, les routes de la province entrent dans le bourg et
+deviennent ses grandes rues ; les maisons suivent la rue et se tournent vers elle. Aucune maison
+n'est enclavée : le plan vérifie que chaque porte est reliée à la place.
+
+Non construites, car elles demandent un autre relief ou un autre peuple : littorale, insulaire, en
+terrasses, en éperon, troglodytique, suspendue, souterraine.
+
+Les catégories de taille suivent le nombre de bâtiments : hameau (jusqu'à 15), petit village (30),
+grand village (60), bourg (120), petite ville (250), grande ville (500), capitale.
 
 En ville, les secteurs ont chacun leur condition : ruelles de 3 m et hautes maisons en surplomb
 chez les pauvres, rues larges et grandes parcelles chez les riches. La demeure du seigneur (manoir,

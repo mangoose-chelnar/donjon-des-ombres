@@ -156,9 +156,9 @@ function buildOutdoor(id, cfg) {
     g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, pmat); m.material.side = THREE.DoubleSide; group.add(m);
   }
-  if (cfg.plaza) {
-    const pl = new THREE.Mesh(new THREE.CircleGeometry(cfg.plaza.r, 28), new THREE.MeshLambertMaterial({ map: tex('cobble', 7), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-    pl.rotation.x = -Math.PI / 2; pl.position.set(cfg.plaza.x, 0.16, cfg.plaza.z); group.add(pl);
+  for (const pz of [cfg.plaza, ...(cfg.plazas || [])].filter(Boolean)) { // place principale et places de quartier
+    const pl = new THREE.Mesh(new THREE.CircleGeometry(pz.r, 28), new THREE.MeshLambertMaterial({ map: tex('cobble', 7), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    pl.rotation.x = -Math.PI / 2; pl.position.set(pz.x, 0.16, pz.z); group.add(pl);
   }
 
   // Bâtiments
@@ -249,13 +249,17 @@ function buildOutdoor(id, cfg) {
   // Remparts : palissade de bois ou mur de pierre crénelé, tours rondes, portes là où passent les grandes rues et les routes
   for (const rp of cfg.ramparts || []) {
     const stone = rp.kind === 'pierre', H = stone ? (rp.old ? 5.2 : 6.6) : 3.4, T = stone ? 1.7 : 0.5, mat = stone ? M.stone : M.timber;
-    const ways = [...(cfg.streets || []).filter((s) => s.main).map((s) => [s.a, s.b, s.w]), ...cfg.paths.filter((q) => !q.generated).flatMap((q) => q.slice(1).map((b, i) => [q[i], b, 3.4])), ...roadsOut.map((r) => [[r.x, r.z], [r.fx, r.fz], r.w])];
+    // La vieille enceinte, prise dans la ville, a aussi une poterne à chaque venelle qui la croise
+    const ways = [...(cfg.streets || []).filter((s) => s.main || rp.old).map((s) => [s.a, s.b, s.w, s.main]), ...cfg.paths.filter((q) => !q.generated).flatMap((q) => q.slice(1).map((b, i) => [q[i], b, 3.4, true])), ...roadsOut.map((r) => [[r.x, r.z], [r.fx, r.fz], r.w, true])];
     const P = [];
     for (let i = 1; i < rp.pts.length; i++) { const p = rp.pts[i - 1], q = rp.pts[i], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6)); for (let k = 0; k < n; k++) P.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); }
-    const N = P.length, open = P.map((p, i) => { const q = P[(i + 1) % N], mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2; return ways.some(([u, v, ww]) => distSeg(mx, mz, u, v) < ww / 2 + 3.2); });
+    const N = P.length, big = new Array(P.length).fill(false);
+    const open = P.map((p, i) => { const q = P[(i + 1) % N], mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2; let hit = false; for (const [u, v, ww, main] of ways) if (distSeg(mx, mz, u, v) < ww / 2 + (main ? 3.2 : 2.4)) { hit = true; if (main) big[i] = true; } return hit; });
+    let grand = false; // la porte en cours est-elle une grande porte (rue principale) ou une simple poterne ?
     const first = Math.max(0, open.indexOf(false)); // on part d'un pan de mur plein, pour ne pas couper une porte en deux
-    const post = (p, rot) => { // pilier de porte : tour carrée coiffée, ou gros poteau
+    const post = (p, rot) => { // pilier de porte : tour carrée coiffée, ou gros poteau ; simple jambage pour une poterne
       const y = heightAt(p[0], p[1]);
+      if (stone && !grand) { const j = box(mat, 1.8, H + 0.8, 2.2, p[0], y + (H + 0.8) / 2 - 0.3, p[1]); j.rotation.y = rot; addBox({ x: p[0], z: p[1], hw: 1, hd: 1.2, rot, wall: true }); return; }
       if (!stone) { box(mat, 0.9, H + 1.5, 0.9, p[0], y + (H + 1.5) / 2, p[1]); addCircle(p[0], p[1], 0.7); return; }
       const t = box(mat, 3.8, H + 3.4, 3.8, p[0], y + (H + 3.4) / 2 - 0.3, p[1]); t.rotation.y = rot;
       const c = new THREE.Mesh(new THREE.ConeGeometry(3.3, 2.6, 4), M.roof); c.position.set(p[0], y + H + 4.4, p[1]); c.rotation.y = rot + Math.PI / 4; group.add(c);
@@ -264,7 +268,7 @@ function buildOutdoor(id, cfg) {
     let gateFrom = null, sinceTower = 4;
     for (let n = 0; n < N; n++) {
       const i = (first + n) % N, p = P[i], q = P[(i + 1) % N], dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz) || 1, rot = Math.atan2(-dz, dx), mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, y = heightAt(mx, mz);
-      if (open[i]) { if (!gateFrom) { gateFrom = p; post(p, rot); } continue; }
+      if (open[i]) { if (!gateFrom) { gateFrom = p; grand = false; for (let k = i; open[k % N] && k < i + N; k++) if (big[k % N]) grand = true; post(p, rot); } continue; }
       if (gateFrom) { // fin d'une porte : second pilier et linteau
         post(p, rot);
         const gl = Math.hypot(p[0] - gateFrom[0], p[1] - gateFrom[1]), lt = box(mat, gl, stone ? 1.8 : 0.5, stone ? 2.2 : 0.5, (p[0] + gateFrom[0]) / 2, heightAt(p[0], p[1]) + H + (stone ? 0.4 : 0.6), (p[1] + gateFrom[1]) / 2); lt.rotation.y = Math.atan2(-(p[1] - gateFrom[1]), p[0] - gateFrom[0]);
@@ -285,7 +289,7 @@ function buildOutdoor(id, cfg) {
   const CROPS = { ble: 0xc9b458, vert: 0x6f9a3c, jachere: 0x7a6248, choux: 0x4f7f4a }, cropMat = {};
   const Mhedge = new THREE.MeshLambertMaterial({ color: 0x2f5a28 });
   for (const f of cfg.fields || []) {
-    if (roadsOut.some((r) => distSeg(f.x, f.z, [0, 0], [r.fx, r.fz]) < 20)) continue; // la route passe
+    if (roadsOut.some((r) => distSeg(f.x, f.z, [0, 0], [r.fx, r.fz]) < 20) || (cfg.streets || []).some((s) => s.main && distSeg(f.x, f.z, s.a, s.b) < 18)) continue; // la route ou la grande rue passe
     const m = (cropMat[f.crop] = cropMat[f.crop] || new THREE.MeshLambertMaterial({ color: CROPS[f.crop] || 0x6f9a3c, map: tex('path', 5), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.d), m); pl.rotation.x = -Math.PI / 2; pl.position.set(f.x, heightAt(f.x, f.z) + 0.07, f.z); group.add(pl);
     if (f.edge === 'none') continue;

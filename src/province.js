@@ -21,7 +21,9 @@ export const perBuilding = (pop) => (pop < 500 ? 5 : pop < 2000 ? 8 : pop < 5000
 export const MAX_BUILDINGS = 700; // garde-fou : aucune ville du Stirland n'atteint ce nombre
 export const buildingCount = (s) => Math.max(2, Math.min(MAX_BUILDINGS, Math.round(gamePop(s) / perBuilding(gamePop(s)))));
 const TYPES = { farm: 'Ferme isolée', hamlet: 'Hameau', mill: 'Moulin', monastery: 'Monastère', castle: 'Château' };
-export const kindOf = (s) => TYPES[s.type] || (gamePop(s) >= 5000 ? 'Cité' : gamePop(s) >= 1000 ? 'Ville' : gamePop(s) >= 250 ? 'Bourg' : gamePop(s) >= 60 ? 'Village' : 'Hameau');
+// Catégorie d'une agglomération d'après son nombre de bâtiments
+export const SIZES = [[15, 'Hameau'], [30, 'Petit village'], [60, 'Grand village'], [120, 'Bourg'], [250, 'Petite ville'], [500, 'Grande ville'], [1e9, 'Capitale']];
+export const kindOf = (s) => TYPES[s.type] || SIZES.find(([max]) => buildingCount(s) <= max)[1];
 export const isTown = (s) => !s.type && gamePop(s) >= 1000;
 export const zoneOf = (s) => s.zone || 'bourg:' + s.id;
 
@@ -298,7 +300,9 @@ function overlap(a, b) { // deux rectangles orientés se chevauchent-ils ? (axes
   return true;
 }
 function organicPlan(s, R, ok, o) {
-  const Rt = Math.max(34, Math.min(300, Math.sqrt(o.need * (o.town ? 135 : 250) / Math.PI) + (o.town ? 22 : 14) + o.core * 0.6)), Rmax = Rt * 1.45 + 20;
+  const F = o.forme || 'organique';
+  const Rt = Math.max(34, Math.min(300, Math.sqrt(o.need * (o.town ? 135 : 250) / Math.PI) + (o.town ? 22 : 14) + o.core * 0.6));
+  const Rmax = Math.max(Rt * 1.45 + 20, F === 'lineaire' || F === 'etoile' ? o.need * 3.2 + 50 : F === 'fluviale' ? o.need * 6 + 140 : 0, F === 'dispersee' ? Rt * 1.9 : 0);
   const cls = ['poor', 'mid', 'mid', 'rich'].sort(() => R() - 0.5), ph = R() * 4, seed = R() * 500;
   const wealthAt = (x, z) => { const w = cls[Math.floor((Math.atan2(z, x) + Math.PI) / (2 * Math.PI) * 4 + ph) % 4]; return w === 'poor' && Math.hypot(x, z) < Rt * 0.22 ? 'mid' : w; };
   const laneW = (x, z) => (o.town ? { poor: 3, mid: 4.5, rich: 7 }[wealthAt(x, z)] : 3.2);
@@ -309,17 +313,52 @@ function organicPlan(s, R, ok, o) {
     if (loc.length > 1) sts.push({ pts: loc, w: widthOf(e) + (o.town ? 2.6 : 1.4), main: true, road: true });
   }
   const angs = sts.map((a) => Math.atan2(a.pts[1][1], a.pts[1][0]));
-  for (let guard = 0; sts.length < (o.town ? 5 : o.need > 12 ? 3 : 2) && guard < 8; guard++) { // d'autres rues rayonnantes dans les plus grands vides
+  const fill = { lineaire: 0, fluviale: 0, circulaire: 0, groupee: 0, dispersee: 0, etoile: 3, radiale: 6, concentrique: 4, polycentrique: 6 }[F] ?? (o.town ? 5 : o.need > 12 ? 3 : 2);
+  if (F === 'lineaire') { // village-rue : une seule rue bâtie, la route qui le traverse ; les autres chemins restent nus
+    const a0 = angs[0] ?? R() * 6.28, opp = angs.findIndex((a, i) => i && Math.abs(Math.abs(((a - a0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI)) > 2.3);
+    sts.forEach((st, i) => { if (i && i !== opp) st.noLots = true; });
+    if (!sts.length || opp < 0) angs.push(...(sts.length ? [] : [a0]), a0 + Math.PI);
+    for (const a of sts.length && opp >= 0 ? [] : sts.length ? [a0 + Math.PI] : [a0, a0 + Math.PI]) { let h = a, x = 0, z = 0; const pts = [[0, 0]]; while (Math.hypot(x, z) < Rmax) { h += (R() - 0.5) * 0.3; x += Math.cos(h) * 13; z += Math.sin(h) * 13; pts.push([x, z]); } sts.push({ pts, w: 4.6, main: true }); }
+  }
+  if (['circulaire', 'groupee', 'dispersee', 'fluviale'].includes(F)) for (const st of sts) st.noLots = true; // les routes ne font que desservir
+  for (let guard = 0; sts.length < fill && guard < 8; guard++) { // d'autres rues rayonnantes dans les plus grands vides
     const so = [...angs].sort((a, b) => a - b); let best = R() * 6.28, gap = 0;
     so.forEach((a, i) => { const b = i + 1 < so.length ? so[i + 1] : so[0] + 2 * Math.PI; if (b - a > gap) { gap = b - a; best = a + (b - a) / 2; } });
     let h = best + (R() - 0.5) * 0.3, x = 0, z = 0; const pts = [[0, 0]];
     while (Math.hypot(x, z) < Rt * 1.1) { h += (R() - 0.5) * 0.5; x += Math.cos(h) * 13; z += Math.sin(h) * 13; pts.push([x, z]); }
     sts.push({ pts, w: o.town ? 6 : 4, main: true }); angs.push(best);
   }
+  if (o.town) { const pts = []; for (let z = 0; z >= -(Rmax + 90); z -= 12) pts.push([0, z]); sts.push({ pts, w: 7, main: true, palace: true }); } // la rue du Palais, droit au nord
   const loop = (fr) => { const pts = []; for (let a = 0; a <= 360; a += 9) { const t = a * Math.PI / 180, r = Rt * fr * (1 + 0.22 * (n1(seed + fr * 40 + 2.2 * Math.cos(t)) + n1(seed * 1.3 + 2.2 * Math.sin(t)) - 1)); pts.push([Math.cos(t) * r, Math.sin(t) * r]); } return pts; };
   const ring = o.inner ? loop(0.42) : null; // tracé de la vieille enceinte, si la ville en a une
-  if (o.town) for (const fr of [0.36, 0.7]) sts.push({ pts: loop(fr), w: 5 });
-  for (let k = 0, n = o.town ? Math.round(o.need / 15) : o.need > 18 ? 1 : 0; k < n; k++) { // venelles
+  const circle = (r, wig) => { const pts = []; for (let a = 0; a <= 360; a += 12) { const t = a * Math.PI / 180, rr = r * (1 + wig * (n1(seed + 2.2 * Math.cos(t)) + n1(seed * 1.3 + 2.2 * Math.sin(t)) - 1)); pts.push([Math.cos(t) * rr, Math.sin(t) * rr]); } return pts; };
+  const plazas = [];
+  if (F === 'organique' && o.town) for (const fr of [0.36, 0.7]) sts.push({ pts: loop(fr), w: 5 });
+  if (F === 'concentrique') for (const fr of [0.28, 0.52, 0.78]) sts.push({ pts: loop(fr), w: 5 }); // anneaux successifs
+  if (F === 'polycentrique') { // plusieurs quartiers, chacun autour de sa place
+    for (const fr of [0.3, 0.62, 0.88]) sts.push({ pts: loop(fr), w: 5 });
+    for (let k = 0, a0 = R() * 6.28; k < 4; k++) {
+      const a = a0 + k * Math.PI / 2 + (R() - 0.5) * 0.5, cx = Math.cos(a) * Rt * 0.62, cz = Math.sin(a) * Rt * 0.62; plazas.push({ x: cx, z: cz, r: 8 });
+      for (let j = 0; j < 5; j++) { let h = j * 1.257 + R() * 0.5, x = cx, z = cz; const pts = [[x, z]]; for (let d = 0, len = 45 + R() * 40; d < len; d += 10) { h += (R() - 0.5) * 0.5; x += Math.cos(h) * 10; z += Math.sin(h) * 10; pts.push([x, z]); } sts.push({ pts, w: laneW(cx, cz) + 1 }); }
+    }
+  }
+  if (F === 'circulaire') { // maisons en rond autour du pré commun, tournées vers lui
+    const rg = Math.max(o.core + 8, Math.min(48, o.need * 13.5 / (2 * Math.PI) + 3));
+    sts.push({ pts: circle(rg, 0.06), w: 4, sides: [-1] });
+    for (let r = rg + 24, room = 2 * Math.PI * rg / 13.5; room < o.need * 1.2; r += 24) { sts.push({ pts: circle(r, 0.1), w: 3.6 }); room += 4 * Math.PI * r / 13.5; } // d'autres rangs si le pré ne suffit pas
+  }
+  if (F === 'groupee') { // serrées autour de l'édifice central
+    sts.push({ pts: circle(o.core + 5, 0.05), w: 4, sides: [-1] });
+    for (let r = o.core + 27, room = 2 * Math.PI * (o.core + 5) / 13.5; room < o.need * 1.2; r += 23) { sts.push({ pts: circle(r, 0.12), w: 3.6 }); room += 4 * Math.PI * r / 13.5; }
+  }
+  if (F === 'fluviale') { // une rue de quai qui suit la berge, reliée à la place
+    const r0 = riverNear(s.gx, s.gz), half = [[], []];
+    const bank = (r) => { const sd = Math.sign((s.gx - r.px) * r.tz - (s.gz - r.pz) * r.tx) || 1; return [r.px + r.tz * sd * (r.w + 26) - s.gx, r.pz - r.tx * sd * (r.w + 26) - s.gz]; };
+    for (const dir of [0, 1]) { let gx = r0.px, gz = r0.pz, r = r0; for (let d = 0; d < o.need * 5.5 + 50 && r; d += 12) { half[dir].push(bank(r)); gx += r.tx * 12 * (dir ? 1 : -1); gz += r.tz * 12 * (dir ? 1 : -1); r = riverNear(gx, gz); } }
+    const quay = [...half[0].reverse(), ...half[1].slice(1)], mid = half[1][0] || [0, 0];
+    sts.push({ pts: quay, w: 5, main: true }, { pts: [[0, 0], [mid[0] * 0.5, mid[1] * 0.5], mid], w: 4.2, main: true });
+  }
+  for (let k = 0, n = F === 'organique' ? (o.town ? Math.round(o.need / 15) : o.need > 18 ? 1 : 0) : F === 'polycentrique' ? Math.round(o.need / 16) : F === 'radiale' ? Math.round(o.need / 40) : 0; k < n; k++) { // venelles
     const a = R() * 6.28, r0 = Rt * (0.15 + R() * 0.75); let x = Math.cos(a) * r0, z = Math.sin(a) * r0, h = a + (R() < 0.5 ? 1 : -1) * (Math.PI / 2 + (R() - 0.5) * 0.9);
     const pts = [[x, z]], w = laneW(x, z);
     for (let d = 0, len = 40 + R() * 70; d < len; d += 10) { h += (R() - 0.5) * 0.55; x += Math.cos(h) * 10; z += Math.sin(h) * 10; pts.push([x, z]); }
@@ -333,30 +372,53 @@ function organicPlan(s, R, ok, o) {
     return true;
   };
   const walk = (st, big) => {
+    if (st.noLots) return;
     const P = sub(st.pts, 2);
-    for (const side of [1, -1]) for (let i = 2 + Math.floor(R() * 3); i < P.length - 2;) {
+    for (const side of st.sides || [1, -1]) for (let i = 2 + Math.floor(R() * 3); i < P.length - 2;) {
       const cl = o.town ? wealthAt(P[i].x, P[i].z) : null, Q = cl ? QUARTER[cl] : null;
       const f = big ? 11 : Q ? Q.f[0] + R() * (Q.f[1] - Q.f[0]) : 7 + R() * 2.5, dep = big ? 13 : Q ? Q.dep : 6 + R() * 2;
       const j = Math.min(P.length - 1, i + Math.round(f / 2)), m = P[Math.round((i + j) / 2)], nx = -m.tz * side, nz = m.tx * side, off = st.w / 2 + (o.town ? 0.25 : 0.8 + R() * 3) + dep / 2;
       const l = { x: m.x + nx * off, z: m.z + nz * off, f, dep, hw: f / 2, hd: dep / 2, rot: Math.atan2(-nx, -nz), nx: -nx, nz: -nz, wealth: cl, big };
       l.dist = Math.hypot(l.x, l.z);
-      if (Math.hypot(m.x, m.z) > o.core && l.dist < Rmax && ok(l.x, l.z) && fits(l)) { lots.push(l); const k = key(l.x, l.z); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(l); i = j + (big ? 6 : o.town ? (R() < 0.07 ? 2 : 0) : Math.round((1.5 + R() * 6) / 2)); if (big) return; }
+      if (Math.hypot(m.x, m.z) > o.core && l.dist < Rmax && ok(l.x, l.z) && !plazas.some((c) => Math.hypot(l.x - c.x, l.z - c.z) < c.r + Math.hypot(l.hw, l.hd)) && fits(l)) { lots.push(l); const k = key(l.x, l.z); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(l); i = j + (big ? 6 : o.town ? (R() < 0.07 ? 2 : 0) : Math.round((1.5 + R() * 6) / 2)); if (big) return; }
       else i += 1;
     }
   };
   for (const st of sts.filter((x) => x.main).slice(0, 3)) walk({ ...st, pts: st.pts.slice(1) }, true); // quelques grandes parcelles près du centre : chapelle, moulin
   for (const st of sts) walk(st, false);
+  if (F === 'dispersee') for (let k = 0; k < o.need * 60 && lots.length < o.need + 4; k++) { // maisons semées dans la campagne, chacune à sa guise
+    const a = R() * 6.28, r = o.core + 6 + Math.sqrt(R()) * Rt * 1.7, rot = R() * 6.28, f = 7.5 + R() * 2, dep = 6 + R() * 2;
+    const l = { x: Math.cos(a) * r, z: Math.sin(a) * r, f, dep, hw: f / 2, hd: dep / 2, rot, nx: Math.sin(rot), nz: Math.cos(rot), wealth: null };
+    l.dist = Math.hypot(l.x, l.z);
+    if (ok(l.x, l.z) && !lots.some((m) => Math.hypot(m.x - l.x, m.z - l.z) < 24) && fits(l)) { lots.push(l); const kk = key(l.x, l.z); if (!cells.has(kk)) cells.set(kk, []); cells.get(kk).push(l); }
+  }
   lots.sort((a, b) => a.dist - b.dist);
-  return { lots, ring, streets(reach, keep) { // tronçons de rue jusqu'au bord du bourg ; les routes vont un point plus loin pour se raccorder
+  return { lots, ring, plazas, streets(reach, keep, palaceReach = 0) { // tronçons de rue jusqu'au bord du bourg ; les routes vont un point plus loin pour se raccorder
     const out = [];
     for (const st of sts) for (let i = 1; i < st.pts.length; i++) {
       const a = st.pts[i - 1], b = st.pts[i], ra = Math.hypot(a[0], a[1]), mid = Math.hypot((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-      if (st.road ? ra > reach + 5 : !keep((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;
+      if (st.palace ? ra > palaceReach : st.road ? ra > reach + 5 : !keep((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;
       if (mid > o.core - 4) out.push({ a, b, w: st.w, main: !!st.main });
     }
     return out;
   } };
 }
+// Garde seulement les parcelles dont la porte est reliée à la place par un chemin praticable : pas de
+// maison enclavée derrière ses voisines. `solids` : les autres emprises (bâtiments écrits à la main).
+function reachable(lots, solids, from, radius) {
+  const st = 1.5, N = Math.ceil(radius * 2 / st) + 2, grid = new Uint8Array(N * N), ix = (v) => Math.floor((v + radius) / st);
+  for (const l of [...lots, ...solids]) { // 1 = occupé (emprise élargie de la carrure d'un marcheur)
+    const c = Math.cos(l.rot || 0), s = Math.sin(l.rot || 0), r = Math.hypot(l.hw, l.hd) + 1;
+    for (let i = Math.max(0, ix(l.x - r)); i <= Math.min(N - 1, ix(l.x + r)); i++) for (let j = Math.max(0, ix(l.z - r)); j <= Math.min(N - 1, ix(l.z + r)); j++) {
+      const dx = (i + 0.5) * st - radius - l.x, dz = (j + 0.5) * st - radius - l.z;
+      if (Math.abs(dx * c - dz * s) < l.hw + 0.75 && Math.abs(dx * s + dz * c) < l.hd + 0.75) grid[j * N + i] = 1;
+    }
+  }
+  const todo = [[ix(from.x), ix(from.z)]]; grid[todo[0][1] * N + todo[0][0]] = 2;
+  while (todo.length) { const [i, j] = todo.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, z = j + b; if (x >= 0 && z >= 0 && x < N && z < N && !grid[z * N + x]) { grid[z * N + x] = 2; todo.push([x, z]); } } }
+  return lots.filter((l) => { const x = ix(l.x + l.nx * (l.hd + 1.6)), z = ix(l.z + l.nz * (l.hd + 1.6)); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid[(z + b) * N + x + a] === 2) return true; return false; });
+}
+
 // Enceinte : contour irrégulier qui enveloppe les maisons, secteur par secteur
 function ringAround(lots, core, keepOut) {
   const B = 40, r = new Array(B).fill(0);
@@ -372,6 +434,26 @@ function ringAround(lots, core, keepOut) {
   pts.push(pts[0]);
   return { pts, at };
 }
+// Forme d'un bourg, selon sa taille, son pays, son milieu, et la présence d'une rivière.
+// (Formes prévues pour d'autres peuples ou d'autres reliefs, non construites ici : littorale, insulaire,
+// en terrasses, en éperon, troglodytique, suspendue, souterraine.)
+export const FORMES = { lineaire: 'linéaire', circulaire: 'circulaire', concentrique: 'concentrique', radiale: 'radiale', quadrillee: 'quadrillée', organique: 'organique', dispersee: 'dispersée', groupee: 'groupée', etoile: 'en étoile', fluviale: 'fluviale', polycentrique: 'polycentrique' };
+export function formOf(s, n, arch, biome, wl) {
+  const r = rngOf('forme:' + s.id)(), river = riverNear(s.gx, s.gz), damier = ['ouest', 'stir', 'sud'].includes(arch) && !wl;
+  if (s.type === 'hamlet') return biome === 'hills' || biome === 'forest' ? (r < 0.55 ? 'dispersee' : 'lineaire') : r < 0.4 ? 'circulaire' : r < 0.75 ? 'lineaire' : 'dispersee';
+  if (n > 500) return 'polycentrique';
+  if (river && river.d < 240 && n >= 8 && n <= 140 && r < 0.8) return 'fluviale';
+  if (n <= 15) return biome === 'hills' || biome === 'forest' ? (r < 0.5 ? 'dispersee' : 'lineaire') : r < 0.4 ? 'circulaire' : r < 0.8 ? 'lineaire' : 'dispersee';
+  if (n <= 60) {
+    if (damier && r < 0.3) return 'quadrillee';
+    if (arch === 'est' || arch === 'centre') return n <= 36 && r < 0.45 ? 'circulaire' : r < 0.72 ? 'lineaire' : n >= 26 ? 'groupee' : 'etoile';
+    if (biome === 'forest' || biome === 'marsh') return r < 0.6 ? 'lineaire' : 'etoile';
+    return r < 0.35 && n >= 26 ? 'groupee' : r < 0.7 ? 'etoile' : 'lineaire';
+  }
+  if (n <= 250) return damier && r < 0.4 ? 'quadrillee' : r < 0.3 ? 'etoile' : r < 0.55 ? 'radiale' : r < 0.8 ? 'organique' : 'concentrique';
+  return r < 0.5 ? 'concentrique' : 'organique';
+}
+
 // Niveau de défense d'un bourg : 0 rien, 0,5 palissade, 1 mur de pierre, 2 double enceinte, 3 triple
 export function wallLevel(s) {
   if (s.type) return 0;
@@ -427,16 +509,36 @@ function populate(zid, cfg, s) {
     extent = 38;
   } else {
     const want = s.type === 'hamlet' ? Math.max(3, Math.round(pop / 5)) : buildingCount(s);
-    const core = authored.length ? 46 : 16; // rayon réservé au cœur écrit à la main, ou à la place
+    let core = authored.length ? 46 : 16; // rayon réservé au cœur écrit à la main, ou à la place
     const pathNear = (x, z) => cfg.paths.some((p) => p.some((q, i) => i && segDist(x, z, p[i - 1], q) < 8));
     const okLot = (x, z) => Math.hypot(x, z) > core && allowed(x, z) && (!authored.length || !pathNear(x, z));
     const need = Math.max(0, want - authored.length), wl = cfg.walls ?? wallLevel(s);
-    // Plan du bourg : en damier dans certains pays de plaine, sinon organique (rues courbes, maisons tournées vers la rue)
-    const style = cfg.plan || (wl > 0 || !['ouest', 'stir', 'sud'].includes(cfg.arch) || R() < 0.5 ? 'organique' : 'grille');
-    const tp = style === 'grille' && town ? townPlan(R, okLot) : null, op = style === 'organique' ? organicPlan(s, R, okLot, { town, need, core, inner: wl >= 2 }) : null;
+    // Forme du bourg (voir formOf) ; fortifié ou non, c'est une affaire à part (wl)
+    let forme = cfg.forme || (authored.length ? 'organique' : formOf(s, want, cfg.arch, biome, wl));
+    const hasTemple = !s.type && pop >= 120 && !authored.length;
+    if (forme === 'groupee' && !hasTemple) forme = 'etoile';
+    if (forme === 'fluviale' && !riverNear(s.gx, s.gz)) forme = 'lineaire';
+    cfg.forme = forme;
+    if (forme === 'groupee') { // l'édifice autour duquel on se serre : la chapelle, au centre
+      cfg.buildings.push({ kind: 'temple', id: 'centre', x: 0, z: 0, w: 10, d: 13, h: 6.5, door: 's', use: 'temple', sign: 'Chapelle de Sigmar', floors: 0, keeper: keeperOf(cfg, zid, 'c', 'temple', R) });
+      core = 12; cfg.plaza = { x: 0, z: 14, r: 5 }; cfg.start = { x: 0, z: 17, yaw: 0 };
+    }
+    if (forme === 'circulaire') cfg.plaza = { x: 0, z: 0, r: 5 };
+    const tp = forme === 'quadrillee' && town ? townPlan(R, okLot) : null, op = forme !== 'quadrillee' ? organicPlan(s, R, okLot, { town, need, core, inner: wl >= 2, forme }) : null;
+    if (op?.plazas.length) cfg.plazas = op.plazas;
     const free = op ? op.lots.filter((l) => !l.big) : tp ? tp.lots : lots(false, 14, okLot), bigLots = op ? op.lots.filter((l) => l.big) : [];
-    const chosen = free.slice(0, need);
+    let chosen = free.slice(0, need);
+    if (op) { // on écarte les maisons enclavées, et on les remplace par les parcelles suivantes
+      const solids = authored.map((b) => ({ x: b.x, z: b.z, hw: b.w / 2, hd: b.d / 2 })), from = cfg.start || { x: 0, z: 9 };
+      for (let pass = 0, next = need; pass < 3; pass++) {
+        const okL = reachable(chosen, solids, from, Math.max(...chosen.map((l) => l.dist), 40) + 40);
+        const miss = chosen.length - okL.length; chosen = okL;
+        if (!miss) break;
+        chosen.push(...free.slice(next, next + miss)); next += miss;
+      }
+    }
     const have = new Set(authored.map((b) => b.use || (b.kind === 'temple' ? 'temple' : 'house')));
+    if (cfg.forme === 'groupee') have.add('temple');
     const uses = (s.type ? [] : services(pop)).filter((u) => { if (have.has(u)) { have.delete(u); return false; } return true; }); // les services écrits à la main comptent
     const innNames = [...INNS].sort(() => R() - 0.5);
     const millAt = !s.type && !town && pop >= 80 && chosen.length > 6 ? chosen.length - 1 : -1; // le moulin à l'écart, en bout de village
@@ -475,18 +577,23 @@ function populate(zid, cfg, s) {
       inside = (x, z) => Math.hypot(x, z) < outer.at(Math.atan2(z, x)) - 3;
       extent = Math.max(...outer.pts.map((q) => Math.hypot(q[0], q[1]))) + 4;
     }
-    if (op) { cfg.streets = op.streets(extent, (x, z) => Math.hypot(x, z) < extent && inside(x, z)); if (authored.length) cfg.streetFree = [[0, 0, core + 4]]; }
-    else if (tp) { cfg.streets = tp.streets(extent, !authored.length).map((st, i) => ({ ...st, main: i < 2 && !authored.length })); if (authored.length) cfg.streetFree = [[0, 0, core + 4]]; }
-    else for (const st of streets(town, extent)) { const k = st[0][0] === st[1][0] ? st[0][0] : st[0][1]; if (!authored.length || Math.abs(k) > core) { st.generated = true; cfg.paths.push(st); } } // les rues neuves contournent le cœur écrit à la main
+    const okStreet = (x, z) => Math.hypot(x, z) < extent && inside(x, z), townExtent = extent;
+    if (authored.length && (op || tp)) cfg.streetFree = [[0, 0, core + 4]];
+    if (tp) cfg.streets = tp.streets(extent, !authored.length).map((st, i) => ({ ...st, main: i < 2 && !authored.length }));
+    // village en damier seulement
+    if (!tp && !op) for (const st of streets(town, extent)) { const k = st[0][0] === st[1][0] ? st[0][0] : st[0][1]; if (!authored.length || Math.abs(k) > core) { st.generated = true; cfg.paths.push(st); } } // les rues neuves contournent le cœur écrit à la main
     if (cfg.spawns) cfg.spawns = cfg.spawns.filter((sp) => !chosen.some((l) => Math.hypot(l.x - sp[1], l.z - sp[2]) < 16)); // pas de créatures en pleine rue
     if (town) { // la demeure du seigneur, au bout de la grande rue du nord : manoir, ou palais dans une cité
       const big = pop >= 5000, pw = big ? 46 : 26, pd = big ? 24 : 16, pz = -(extent + pd / 2 + 10);
       cfg.buildings.push({ kind: 'palace', id: 'palais', x: 0, z: pz, w: pw, d: pd, door: 's', use: big ? 'palace' : 'manor', sign: big ? `Palais de ${s.name}` : `Manoir de ${s.name}`, floors: big ? 2 : 1, cellar: true, wealth: 'rich', keeper: keeperOf(cfg, zid, 'p', 'keep', R) });
       if (wl >= 3) cfg.enclosure = { x: 0, z: pz + 2, w: pw + 18, d: pd + 22, gate: 's', towers: true }; // la citadelle : troisième enceinte
       keep.push([0, pz, pw * 0.75 + (wl >= 3 ? 12 : 0)]); extent = Math.max(extent, -pz + pd / 2 + (wl >= 3 ? 16 : 4));
+      if (op) cfg.streets = op.streets(townExtent, okStreet, -(pz + pd / 2) - 2); // les rues, dont celle qui monte au palais
+    } else if (op) {
+      cfg.streets = op.streets(townExtent, okStreet);
     }
     if (!cfg.plaza && !authored.length) cfg.plaza = { x: 0, z: 0, r: 9 };
-    if (!authored.length && !cfg.buildings.some((b) => b.kind === 'well')) cfg.buildings.push({ kind: 'well', x: 0, z: 0 });
+    if (!authored.length && !cfg.buildings.some((b) => b.kind === 'well')) cfg.buildings.push(cfg.forme === 'groupee' ? { kind: 'well', x: 0, z: 14 } : { kind: 'well', x: 0, z: 0 });
   }
   // Champs autour du lieu : clos de haies (bocage), de murets (collines), ou ouverts (plaine) ; rares au marais
   const edge = biome === 'hills' ? 'wall' : biome === 'forest' ? 'hedge' : biome === 'marsh' ? 'none' : R() < 0.5 ? 'hedge' : 'none';

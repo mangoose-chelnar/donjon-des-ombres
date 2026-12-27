@@ -175,7 +175,8 @@ function mapPanel() {
   let info = 'Cliquez un lieu pour voir la distance par la route. On peut y aller à pied en suivant les routes, ou y revenir par la carte une fois le lieu connu.';
   if (sel) {
     const pop = Prov.gamePop(sel), j = here && here !== sel ? Prov.journey(here, sel) : null, known = G.flags.visited?.[sel.id];
-    info = `<b>${esc(sel.name)}</b> · ${Prov.kindOf(sel)}, ${pop} habitants`;
+    const lay = Prov.layoutOf(sel), fo = Prov.FORMES[lay.forme], wl = lay.ramparts ? (lay.ramparts[0].kind === 'palissade' ? 'palissade' : lay.enclosure?.towers && lay.ramparts.length > 1 ? 'triple enceinte' : lay.ramparts.length > 1 ? 'double enceinte' : 'rempart de pierre') : null;
+    info = `<b>${esc(sel.name)}</b> · ${Prov.kindOf(sel)}, ${pop} habitants${fo ? `, forme ${fo}` : ''}${wl ? `, ${wl}` : ''}`;
     if (sel === here) info += ' · vous y êtes';
     else if (j) info += ` · ${j.km < 10 ? j.km.toFixed(1).replace('.', ',') : Math.round(j.km)} km par la route, ${j.days} jour${j.days > 1 ? 's' : ''} de marche ` + (!known ? '<em>(lieu inconnu : allez-y à pied)</em>' : j.km <= Prov.REACH_KM ? `<button data-a="travel" data-v="${sel.id}">Y retourner par la carte (${j.rations} ration${j.rations > 1 ? 's' : ''})</button>` : '<em>(trop loin pour une étape)</em>');
   }
