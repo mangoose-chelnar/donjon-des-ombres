@@ -17,16 +17,16 @@ export const RECIPES = {
   //   name peut être une liste (tirage) · chance : pièce facultative
   house: {
     ground: { plan: 'cloison', rooms: [
-      { name: 'Pièce de vie', w: 5, depth: 0.3, min: 4, prio: 0, entry: true, hub: true, wall: ['shelf_small', 'chair', 'barrel', 'trunk_large_A', 'stool', 'box_large'], center: ['table_medium'] },
-      { name: 'Cuisine', w: 3, depth: 0.85, min: 2, prio: 1, wall: ['shelves', 'barrel', 'sack', 'keg', 'stool'] },
-      { name: 'Chambre', w: 3, depth: 0.9, min: 2, prio: 2, single: true, door: true, wall: ['bed_decorated', 'trunk_large_A', 'chair'] },
+      { name: 'Pièce de vie', w: 5, depth: 0.3, min: 4, prio: 0, entry: true, hub: true, wall: ['cabinet_small', 'chair_A_wood', 'barrel', 'trunk_large_A', 'chair_stool_wood', 'shelf_A_big'], center: ['table_medium'], top: ['plate', 'bowl', 'food_stew', 'jar_c_small', 'cuttingboard', 'food_ingredient_cheese'] },
+      { name: 'Cuisine', w: 3, depth: 0.85, min: 2, prio: 1, wall: ['shelves', 'pot_large', 'crate_potatoes', 'jar_A_large', 'chair_stool_wood', 'crate_onions'] },
+      { name: 'Chambre', w: 3, depth: 0.9, min: 2, prio: 2, single: true, door: true, wall: ['bed_single_A', 'trunk_large_A', 'cabinet_small'] },
       { name: 'Cellier', w: 1.2, depth: 1, min: 1, prio: 3, door: true, wall: ['sack', 'barrel', 'keg', 'box_large'], density: 0.8 },
-      { name: 'Garde-manger', w: 0.9, depth: 1, min: 1, prio: 5, door: true, wall: ['shelves', 'sack', 'barrel'], density: 0.8 },
+      { name: 'Garde-manger', w: 0.9, depth: 1, min: 1, prio: 5, door: true, wall: ['crate_cheese', 'jar_B_medium', 'crate_ham', 'sack', 'crate_carrots'], density: 0.8 },
     ] },
     upper: { plan: 'cloison', rooms: [
       { name: 'Palier', w: 1.6, depth: 0.5, min: 2, prio: 0, hub: true, wall: ['trunk_large_A', 'box_large'], density: 0.3 },
-      { name: 'Chambre', w: 3, depth: 0.2, min: 2, prio: 1, door: true, wall: ['bed_decorated', 'trunk_large_A', 'chair', 'shelf_small'] },
-      { name: 'Chambre', w: 2.5, depth: 0.9, min: 2, prio: 2, door: true, wall: ['bed_decorated', 'stool', 'trunk_large_A'] },
+      { name: 'Chambre', w: 3, depth: 0.2, min: 2, prio: 1, door: true, wall: ['bed_double_A', 'trunk_large_A', 'chair_A_wood', 'cabinet_medium'], rug: ['rug_rectangle_A', 'rug_oval_A', 'rug_rectangle_stripes_A'] },
+      { name: 'Chambre', w: 2.5, depth: 0.9, min: 2, prio: 2, door: true, wall: ['bed_single_B', 'chair_stool_wood', 'trunk_large_A'] },
       { name: 'Débarras', w: 1, depth: 1, min: 1, prio: 3, door: true, wall: ['box_large', 'sack', 'crates_stacked'], density: 0.8 },
     ] },
     cellar: { plan: 'cloison', rooms: [{ name: 'Cave', w: 1, each: 9, max: 3, hub: true, wall: ['barrel_large', 'keg', 'crates_stacked', 'sack', 'box_large'] }] },
@@ -35,21 +35,21 @@ export const RECIPES = {
   townhouse: {
     ground: { plan: 'cloison', rooms: [
       { name: ['Ouvroir', 'Atelier', 'Pièce sur rue'], w: 4, depth: 0, min: 3, prio: 0, entry: true, hub: true, wall: ['workbench', 'shelves', 'box_large', 'stool', 'barrel'] },
-      { name: 'Cuisine', w: 3, depth: 1, min: 2, prio: 1, wall: ['shelves', 'barrel', 'sack', 'keg', 'stool'], center: ['table_medium'] },
+      { name: 'Cuisine', w: 3, depth: 1, min: 2, prio: 1, wall: ['shelves', 'pot_large', 'crate_potatoes', 'jar_A_large', 'chair_stool_wood'], center: ['table_medium'], top: ['plate', 'bowl', 'food_stew', 'jar_c_small', 'cuttingboard', 'food_ingredient_cheese'] },
       { name: 'Chambre', w: 2.8, depth: 0.8, min: 2, prio: 2, single: true, door: true, wall: ['bed_decorated', 'trunk_large_A'] },
       { name: ['Garde-manger', 'Resserre'], w: 0.9, depth: 1, min: 1, prio: 4, door: true, wall: ['sack', 'barrel', 'shelves'], density: 0.8 },
     ] },
     upper: [
       { plan: 'cloison', rooms: [
         { name: 'Palier', w: 1.5, depth: 0.5, min: 1, prio: 0, hub: true, wall: ['box_large'], density: 0.3 },
-        { name: 'Pièce de vie', w: 4, depth: 0, min: 3, prio: 1, wall: ['shelf_small', 'chair', 'trunk_large_A', 'chair'], center: ['table_medium'] },
-        { name: 'Chambre', w: 3, depth: 1, min: 2, prio: 2, door: true, wall: ['bed_decorated', 'trunk_large_A', 'stool'] },
+        { name: 'Pièce de vie', w: 4, depth: 0, min: 3, prio: 1, wall: ['cabinet_medium', 'chair_B_wood', 'trunk_large_A', 'armchair'], center: ['table_medium'], top: ['plate', 'bowl', 'food_stew', 'jar_c_small', 'cuttingboard', 'food_ingredient_cheese'], rug: ['rug_rectangle_A', 'rug_oval_A', 'rug_rectangle_stripes_A'] },
+        { name: 'Chambre', w: 3, depth: 1, min: 2, prio: 2, door: true, wall: ['bed_double_A', 'trunk_large_A', 'cabinet_small'] },
         { name: ['Cabinet', 'Chambre'], w: 1.8, depth: 0.5, min: 2, prio: 4, door: true, wall: ['shelves', 'chair', 'bed_decorated'] },
       ] },
       { plan: 'cloison', rooms: [
         { name: 'Palier', w: 1.5, depth: 0.5, min: 1, prio: 0, hub: true, wall: ['box_large'], density: 0.3 },
-        { name: 'Chambre', w: 3, depth: 0, min: 2, prio: 1, door: true, wall: ['bed_decorated', 'trunk_large_A', 'chair'] },
-        { name: 'Chambre', w: 3, depth: 1, min: 2, prio: 2, door: true, wall: ['bed_decorated', 'stool', 'trunk_large_A'] },
+        { name: 'Chambre', w: 3, depth: 0, min: 2, prio: 1, door: true, wall: ['bed_single_A', 'trunk_large_A', 'chair_A_wood'] },
+        { name: 'Chambre', w: 3, depth: 1, min: 2, prio: 2, door: true, wall: ['bed_single_B', 'chair_stool_wood', 'trunk_large_A'] },
         { name: ['Chambre des enfants', 'Galetas'], w: 1.6, depth: 0.5, min: 1, prio: 4, door: true, wall: ['bed_decorated', 'box_large', 'sack'] },
       ] },
     ],
@@ -57,14 +57,14 @@ export const RECIPES = {
   },
   tavern: {
     ground: { plan: 'cloison', rooms: [
-      { name: 'Salle commune', w: 7, depth: 0, min: 6, prio: 0, entry: true, hub: true, wall: ['keg', 'stool', 'chair', 'barrel', 'stool'], center: ['table_medium'], counter: 'table_long_decorated_A', density: 0.45 },
-      { name: 'Cuisine', w: 3, depth: 1, min: 2, prio: 1, wall: ['shelves', 'barrel', 'sack', 'shelf_small', 'box_large'] },
+      { name: 'Salle commune', w: 7, depth: 0, min: 6, prio: 0, entry: true, hub: true, wall: ['keg', 'chair_stool_wood', 'chair_A_wood', 'barrel', 'chair_stool_wood'], center: ['table_medium', 'table_round_A'], top: ['plate', 'bowl', 'food_stew', 'stew_pot', 'jar_c_small'], counter: 'table_long_decorated_A', density: 0.45 },
+      { name: 'Cuisine', w: 3, depth: 1, min: 2, prio: 1, wall: ['shelves', 'pot_large', 'crate_potatoes', 'jar_A_large', 'crate_onions', 'pot_A_stew'], center: ['table_medium'], top: ['cuttingboard', 'food_ingredient_ham', 'food_ingredient_cheese', 'pan_A'] },
       { name: 'Réserve', w: 1.5, depth: 1, min: 1, prio: 3, door: true, wall: ['keg', 'crates_stacked', 'barrel_large', 'sack'], density: 0.8 },
-      { name: 'Garde-manger', w: 1, depth: 1, min: 1, prio: 2, door: true, wall: ['shelves', 'sack', 'barrel'], density: 0.8 },
+      { name: 'Garde-manger', w: 1, depth: 1, min: 1, prio: 2, door: true, wall: ['crate_cheese', 'crate_ham', 'jar_B_medium', 'sack', 'crate_carrots'], density: 0.8 },
     ] },
     upper: { plan: 'cloison', rooms: [
       { name: 'Couloir', w: 2, depth: 0.5, min: 2, prio: 0, hub: true, wall: ['candle_triple', 'stool'], density: 0.2 },
-      { name: 'Chambre', w: 2.5, each: 5, max: 8, alt: true, min: 2, prio: 1, door: true, wall: ['bed_decorated', 'trunk_large_A', 'stool', 'chair'] },
+      { name: 'Chambre', w: 2.5, each: 5, max: 8, alt: true, min: 2, prio: 1, door: true, wall: ['bed_single_A', 'trunk_large_A', 'chair_stool_wood', 'cabinet_small'] },
     ] },
     cellar: { plan: 'cloison', rooms: [{ name: 'Cave à bière', w: 1, each: 10, max: 3, hub: true, wall: ['keg', 'barrel_large', 'keg', 'crates_stacked', 'barrel'], density: 0.8 }] },
   },
@@ -121,17 +121,17 @@ export const RECIPES = {
   // upper peut être une liste : un plan par étage.
   manor: {
     ground: { plan: 'cloison', rooms: [
-      { name: 'Grande salle', w: 6, depth: 0.4, min: 6, prio: 0, entry: true, hub: true, wall: ['chair', 'shelf_small', 'candle_triple', 'chair'], center: ['table_medium'], density: 0.4 },
+      { name: 'Grande salle', w: 6, depth: 0.4, min: 6, prio: 0, entry: true, hub: true, wall: ['armchair', 'cabinet_medium', 'candle_triple', 'chair_B_wood'], center: ['table_medium_long'], top: ['plate', 'bowl', 'food_stew', 'jar_c_small', 'cuttingboard', 'food_ingredient_cheese'], rug: ['rug_rectangle_A', 'rug_oval_A', 'rug_rectangle_stripes_A'], density: 0.4 },
       { name: 'Salle à manger', w: 3.5, depth: 0.6, min: 4, prio: 1, wall: ['shelf_small', 'chair', 'candle_triple'], center: ['table_medium'] },
       { name: 'Cuisine', w: 3, depth: 0.9, min: 3, prio: 1, wall: ['shelves', 'barrel', 'sack', 'keg'], center: ['table_medium'] },
-      { name: ['Bibliothèque', 'Bureau'], w: 2.5, depth: 0.4, min: 3, prio: 2, door: true, wall: ['shelves', 'shelves', 'chair', 'candle_triple'] },
+      { name: ['Bibliothèque', 'Bureau'], w: 2.5, depth: 0.4, min: 3, prio: 2, door: true, wall: ['shelf_A_big', 'shelves', 'armchair', 'candle_triple', 'cabinet_medium'], center: ['table_small'], top: ['book_set', 'book_single'], rug: ['rug_rectangle_A', 'rug_oval_A', 'rug_rectangle_stripes_A'] },
       { name: 'Office', w: 1, depth: 1, min: 1, prio: 3, door: true, wall: ['shelves', 'box_large', 'sack'], density: 0.8 },
       { name: 'Communs', w: 2, depth: 1, min: 2, prio: 4, door: true, wall: ['bed_decorated', 'stool', 'trunk_large_A'] },
       { name: 'Chapelle', w: 2.5, depth: 0.5, min: 3, prio: 5, chance: 0.5, door: true, wall: ['candle_triple', 'stool'], altar: 'shrine_candles', density: 0.3 },
     ] },
     upper: { plan: 'cloison', rooms: [
       { name: 'Galerie', w: 2.2, depth: 0.5, min: 3, prio: 0, hub: true, wall: ['candle_triple', 'chair'], density: 0.25 },
-      { name: 'Chambre du maître', w: 3, depth: 0.2, min: 4, prio: 1, door: true, wall: ['bed_decorated', 'trunk_large_A', 'chair', 'shelf_small'] },
+      { name: 'Chambre du maître', w: 3, depth: 0.2, min: 4, prio: 1, door: true, wall: ['bed_double_A', 'trunk_large_A', 'armchair', 'cabinet_medium'], rug: ['rug_rectangle_A', 'rug_oval_A', 'rug_rectangle_stripes_A'] },
       { name: 'Chambre', w: 3, depth: 0.8, min: 3, prio: 2, door: true, wall: ['bed_decorated', 'trunk_large_A', 'stool'] },
       { name: 'Bains', w: 1.2, depth: 1, min: 1, prio: 3, door: true, wall: ['barrel_large', 'stool'], density: 0.5 },
       { name: 'Chambre', w: 2.8, depth: 0.4, min: 3, prio: 4, door: true, wall: ['bed_decorated', 'trunk_large_A', 'chair'] },
@@ -236,6 +236,11 @@ function genLevel(spec, W, D, o, R) {
   return { g, walls, doors, furn, npcs, rooms: rooms.map((r) => ({ name: r.name, box: [r.c0, r.r0, r.c1 + 1, r.r1 + 1] })) };
 }
 
+// Réglages par modèle : s = échelle, off = recul vers le mur (en cases). Les lits sont posés sans recul.
+const LAY = { bed_single_a: { s: 0.62, off: 0.02 }, bed_single_b: { s: 0.62, off: 0.02 }, bed_double_a: { s: 0.62, off: 0.02 }, bed_decorated: { off: 0.1 }, armchair: { s: 0.7 }, cabinet_medium: { s: 0.8 }, cabinet_small: { s: 0.9 },
+  shelf_a_big: { s: 0.9 }, chair_a_wood: { s: 0.85 }, chair_b_wood: { s: 0.85 }, chair_stool_wood: { s: 0.9 }, crate_cheese: { s: 0.42 }, crate_ham: { s: 0.42 }, crate_carrots: { s: 0.42 }, crate_potatoes: { s: 0.42 }, crate_onions: { s: 0.42 },
+  pot_large: { s: 0.5 }, jar_a_large: { s: 1.1 }, jar_b_medium: { s: 1.1 }, jar_c_small: { s: 1 }, table_small: { s: 0.9 }, table_round_a: { s: 0.6 }, table_round_b: { s: 0.6 }, table_medium_long: { s: 0.62 }, table_low: { s: 0.7 } };
+const TOP = { table_medium: 1, table_round_a: 0.6, table_round_b: 0.6, table_medium_long: 0.62, table_small: 0.9, table_long_decorated_a: 1 }; // hauteur du plateau
 // Plan par programme de pièces. La méthode suit celle du générateur de logis `mde_dwelling` de silveray
 // (Town Medieval Generator, licence MIT, https://github.com/silveray/Town-Medieval-Generator) : l'emprise est
 // une grille de cases (rectangle, ou en L), le programme de l'étage est réparti par découpe récursive selon les
@@ -335,9 +340,14 @@ function planLevel(spec, W, D, o, R) {
     for (const [c, r] of p.cells) {
       if (!free(c, r)) continue;
       const n = N4.find(([a, b]) => at(c + a, r + b) !== i);
-      if (n) { if (!list.length || R() > (p.spec.density ?? 0.55)) continue; furn.push({ model: list[wi++ % list.length], x: c + 0.5 + n[0] * 0.24, z: r + 0.5 + n[1] * 0.24, ry: Math.atan2(-n[0], -n[1]), solid: 0.2 }); }
-      else if (p.spec.center && (c + r) % 2 === 0) furn.push({ model: p.spec.center[Math.floor(R() * p.spec.center.length)], x: c + 0.5, z: r + 0.5, ry: R() < 0.5 ? 0 : Math.PI / 2, solid: 0.3 });
+      if (n) { if (!list.length || R() > (p.spec.density ?? 0.55)) continue; const m = list[wi++ % list.length], L = LAY[m.toLowerCase()] || {}, off = L.off ?? 0.24; furn.push({ model: m, x: c + 0.5 + n[0] * off, z: r + 0.5 + n[1] * off, ry: Math.atan2(-n[0], -n[1]), solid: 0.2, s: L.s }); }
+      else if (p.spec.center && (c + r) % 2 === 0) {
+        const m = p.spec.center[Math.floor(R() * p.spec.center.length)], L = LAY[m.toLowerCase()] || {}, h = TOP[m.toLowerCase()];
+        furn.push({ model: m, x: c + 0.5, z: r + 0.5, ry: R() < 0.5 ? 0 : Math.PI / 2, solid: 0.3, s: L.s });
+        if (h && p.spec.top) for (let k = 0, nb = 1 + Math.floor(R() * 2); k < nb; k++) furn.push({ model: p.spec.top[Math.floor(R() * p.spec.top.length)], x: c + 0.5 + (k ? 0.14 : -0.1) + (R() - 0.5) * 0.06, z: r + 0.5 + (R() - 0.5) * 0.16, y: h, ry: R() * 6.28, s: 0.42 }); // vaisselle et vivres sur la table
+      }
     }
+    if (p.spec.rug && p.cells.length >= 4 && R() < 0.8) { const cx = p.cells.reduce((t, x) => t + x[0], 0) / p.cells.length, cz = p.cells.reduce((t, x) => t + x[1], 0) / p.cells.length, q = [...p.cells].sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz))[0]; furn.push({ model: p.spec.rug[Math.floor(R() * p.spec.rug.length)], x: q[0] + 0.5, z: q[1] + 0.5, y: 0.02, ry: R() < 0.5 ? 0 : Math.PI / 2, s: 0.9 }); }
   });
   return { g, walls, doors, furn, npcs, rooms: parts.map((p) => { const cs = p.cells.map((x) => x[0]), rs = p.cells.map((x) => x[1]); return { name: p.spec.name, box: [Math.min(...cs), Math.min(...rs), Math.max(...cs) + 1, Math.max(...rs) + 1] }; }) };
 }

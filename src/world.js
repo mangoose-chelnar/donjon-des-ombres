@@ -534,7 +534,7 @@ function buildDungeon(id, cfg, flags) {
   });
   for (const f of cfg.furniture || []) {
     const o = prop(f.model, f.s || 1); if (!o) continue;
-    o.position.set(f.x * CS, 0, f.z * CS); o.rotation.y = f.ry || 0; group.add(o);
+    o.position.set(f.x * CS, f.y || 0, f.z * CS); o.rotation.y = f.ry || 0; group.add(o);
     if (f.solid) circles.push({ x: f.x * CS, z: f.z * CS, r: f.solid * CS });
   }
   for (const n of cfg.npcs || []) {
@@ -570,7 +570,7 @@ function buildDungeon(id, cfg, flags) {
 export function zoneModels() {
   const out = ['chest', 'chest_gold', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
-  for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), rm.counter, rm.altar);
+  for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {
     for (const n of z.npcs || []) out.push(...modelsOf(n.art));
     for (const p of z.props || []) out.push(p.model);
