@@ -94,3 +94,11 @@ zones à venir (Hirtenfeld) ; il suffit d'enregistrer une zone portant cet ident
 - Modèles 3D et animations : packs [KayKit](https://github.com/KayKit-Game-Assets) de Kay Lousberg, CC0
   (personnages, squelettes, donjon, cimetière, décors médiévaux). `tools/import-kaykit.mjs` les
   convertit et les allège vers `assets/models/`.
+
+## Crédits
+
+- Méthodes de génération : la documentation de **Magna Urbis** (dunkean, AGPL-3.0, https://github.com/dunkean/magna-urbis)
+  pour la croissance le long des rues, la pression d'occupation, le rythme des façades et les rôles de bourg — idées
+  seulement, aucun code repris ; le module **mde_dwelling** de *Town Medieval Generator* (silveray, licence MIT,
+  https://github.com/silveray/Town-Medieval-Generator) pour les plans de maisons par programme de pièces — méthode
+  réécrite pour ce moteur.

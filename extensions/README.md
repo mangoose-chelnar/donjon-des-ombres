@@ -159,6 +159,25 @@ terrasses, en éperon, troglodytique, suspendue, souterraine.
 Les catégories de taille suivent le nombre de bâtiments : hameau (jusqu'à 15), petit village (30),
 grand village (60), bourg (120), petite ville (250), grande ville (500), capitale.
 
+### Croissance, rôle économique et plans de maisons
+
+Méthodes reprises de deux projets libres (voir Crédits dans `README.md`) :
+
+- **Distance le long des rues.** Le bourg grandit de proche en proche depuis sa place, la distance
+  étant mesurée sur le réseau des rues et non à vol d'oiseau : il s'étire le long de ses routes.
+  On en tire une pression d'occupation, forte au centre et faible en lisière : façades plus étroites
+  et rangées continues au cœur, parcelles plus larges et trouées de jardins vers les bords.
+- **Rythme des façades.** Chaque rue a son module, et la largeur d'une maison dépend de celle de
+  sa voisine, au lieu d'un tirage indépendant.
+- **Rue du rempart.** Une venelle court au pied du mur, côté ville.
+- **Rôle économique** (`role` sur la zone, affiché sur la carte) : carrefour marchand (place plus
+  grande, auberge et relais en plus), port fluvial (entrepôts près de l'eau), bourg d'artisans
+  (ateliers selon la ressource du pays : bois, pierre, minerai), bourg agricole (plus de granges).
+- **Plans de maisons par programme** (`plan: 'cloison'` dans une recette d'intérieur) : chaque
+  type de logis a son programme de pièces par niveau (part de surface, position rue/fond,
+  priorité). L'emprise, rectangulaire ou en L, est découpée récursivement, puis un arbre de portes
+  part de la pièce d'entrée. Recettes concernées : `house`, `townhouse`, `tavern`, `shop`, `manor`.
+
 ### Dimensions, densité et dépendances
 
 Les bourgs restent compacts : l'étendue de la province se sent entre les lieux, pas dans les rues.

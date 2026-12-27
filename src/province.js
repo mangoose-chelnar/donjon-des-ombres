@@ -7,7 +7,7 @@
 import { DB } from './registry.js';
 import { generateInteriors } from './interiors.js';
 import { biomeName } from './terrain.js';
-import { riverNear, toMeters, toLonLat } from './rivers.js';
+import { riverNear, toMeters, toLonLat, FORD } from './rivers.js';
 import { SCALE } from './scale.js';
 export { SCALE };
 
@@ -300,6 +300,16 @@ function overlap(a, b) { // deux rectangles orientés se chevauchent-ils ? (axes
   }
   return true;
 }
+// Rôle économique d'un lieu, d'après son site : carrefour de routes, rivière navigable, ressource du pays.
+// Il oriente ce qu'on y trouve (marché, relais, entrepôts, ateliers, granges), sans changer le nombre de maisons.
+export const ROLES_ECO = { capitale: 'capitale', carrefour: 'carrefour marchand', fluvial: 'port fluvial', artisan: "bourg d'artisans", agricole: 'bourg agricole' };
+const CRAFTS = { bois: ['Scierie', 'Charron', 'Tonnelier', 'Charbonnier', 'Menuisier'], pierre: ['Tailleur de pierre', 'Chaufournier', 'Maçon', 'Potier'], minerai: ['Fonderie', 'Cloutier', 'Chaudronnier', 'Armurier'], grain: ['Boulanger', 'Brasseur', 'Bourrelier'], tourbe: ['Vannier', 'Saunier', 'Poissonnier'] };
+export function roleOf(s, n, biome) {
+  const adj = DB.province.adj.get(s.id) || [], river = riverNear(s.gx, s.gz), h = rngOf('eco:' + s.id)();
+  const res = biome === 'forest' ? 'bois' : biome === 'hills' ? (h < 0.5 ? 'pierre' : 'minerai') : biome === 'marsh' ? 'tourbe' : 'grain';
+  const role = n >= 500 ? 'capitale' : adj.length >= 6 || (adj.length >= 4 && adj.some(({ e }) => e.cls === 'grande')) ? 'carrefour' : river && river.d < 240 && river.w > FORD && n >= 8 ? 'fluvial' : (biome === 'forest' || biome === 'hills') && n >= 15 ? 'artisan' : 'agricole';
+  return { role, res };
+}
 // Emprise relative d'une forme, à nombre de maisons égal : un village dispersé s'étale plus qu'un village groupé
 export const COEF = { groupee: 0.8, organique: 1, circulaire: 1, concentrique: 1.1, quadrillee: 1.1, radiale: 1.2, etoile: 1.3, polycentrique: 1.4, fluviale: 1.5, lineaire: 1.6, dispersee: 2.5 };
 function organicPlan(s, R, ok, o) {
@@ -336,7 +346,7 @@ function organicPlan(s, R, ok, o) {
   const ring = o.inner ? loop(0.42) : null; // tracé de la vieille enceinte, si la ville en a une
   const circle = (r, wig) => { const pts = []; for (let a = 0; a <= 360; a += 12) { const t = a * Math.PI / 180, rr = r * (1 + wig * (n1(seed + 2.2 * Math.cos(t)) + n1(seed * 1.3 + 2.2 * Math.sin(t)) - 1)); pts.push([Math.cos(t) * rr, Math.sin(t) * rr]); } return pts; };
   const plazas = [];
-  if (F === 'organique' && o.town) for (const fr of [0.36, 0.7]) sts.push({ pts: loop(fr), w: 5 });
+  if (F === 'organique' && (o.town || o.walled)) for (const fr of o.town ? [0.36, 0.7] : [0.45, 0.8]) sts.push({ pts: loop(fr), w: o.town ? 5 : 3.6 }); // un bourg clos se remplit en rond, derrière son mur
   if (F === 'concentrique') for (const fr of [0.28, 0.52, 0.78]) sts.push({ pts: loop(fr), w: 5 }); // anneaux successifs
   if (F === 'polycentrique') { // plusieurs quartiers, chacun autour de sa place
     for (const fr of [0.3, 0.62, 0.88]) sts.push({ pts: loop(fr), w: 5 });
@@ -361,13 +371,33 @@ function organicPlan(s, R, ok, o) {
     const quay = [...half[0].reverse(), ...half[1].slice(1)], mid = half[1][0] || [0, 0];
     sts.push({ pts: quay, w: 5, main: true }, { pts: [[0, 0], [mid[0] * 0.5, mid[1] * 0.5], mid], w: 4.2, main: true });
   }
-  for (let k = 0, n = F === 'organique' ? (o.town ? Math.round(o.need / 15) : o.need > 18 ? 1 : 0) : F === 'polycentrique' ? Math.round(o.need / 16) : F === 'radiale' ? Math.round(o.need / 40) : 0; k < n; k++) { // venelles
+  for (let k = 0, n = F === 'organique' ? (o.town ? Math.round(o.need / 15) : o.walled ? Math.round(o.need / 20) : o.need > 18 ? 1 : 0) : F === 'polycentrique' ? Math.round(o.need / 16) : F === 'radiale' ? Math.round(o.need / 40) : 0; k < n; k++) { // venelles
     const a = R() * 6.28, r0 = Rt * (0.15 + R() * 0.75); let x = Math.cos(a) * r0, z = Math.sin(a) * r0, h = a + (R() < 0.5 ? 1 : -1) * (Math.PI / 2 + (R() - 0.5) * 0.9);
     const pts = [[x, z]], w = laneW(x, z);
     for (let d = 0, len = 40 + R() * 70; d < len; d += 10) { h += (R() - 0.5) * 0.55; x += Math.cos(h) * 10; z += Math.sin(h) * 10; pts.push([x, z]); }
     sts.push({ pts, w });
   }
   const segs = sts.flatMap((st) => st.pts.slice(1).map((b, i) => ({ a: st.pts[i], b, w: st.w })));
+  // Distance au centre mesurée le long des rues (Dijkstra), et non à vol d'oiseau : le bourg s'étire le long de
+  // ses routes. On en tire une « pression » d'occupation, forte au centre, faible en lisière.
+  const nodes = [], nh = new Map(), nk = (x, z) => Math.floor(x / 6) + ',' + Math.floor(z / 6);
+  sts.forEach((st, si) => { let prev = -1; for (const q of sub(st.pts, 3)) { const i = nodes.length, k = nk(q.x, q.z); nodes.push({ x: q.x, z: q.z, si, c: Infinity, e: prev >= 0 ? [[prev, 3 * (st.main ? 1 : 1.15)]] : [] }); if (prev >= 0) nodes[prev].e.push([i, 3 * (st.main ? 1 : 1.15)]); if (!nh.has(k)) nh.set(k, []); nh.get(k).push(i); prev = i; } });
+  const around = (x, z, fn) => { const cx = Math.floor(x / 6), cz = Math.floor(z / 6); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const n of nh.get((cx + i) + ',' + (cz + j)) || []) fn(n); };
+  nodes.forEach((a, i) => around(a.x, a.z, (j) => { const b = nodes[j], d = Math.hypot(a.x - b.x, a.z - b.z); if (j !== i && b.si !== a.si && d < 4.5) a.e.push([j, d]); })); // carrefours
+  { const heap = [], push = (c, i) => { heap.push([c, i]); let k = heap.length - 1; while (k > 0) { const u = (k - 1) >> 1; if (heap[u][0] <= heap[k][0]) break; [heap[u], heap[k]] = [heap[k], heap[u]]; k = u; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { let m = k; const a = 2 * k + 1, b = a + 1; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+    nodes.forEach((n, i) => { const d = Math.hypot(n.x, n.z); if (d < o.core + 8) { n.c = d; push(d, i); } });
+    const run = () => { while (heap.length) { const [c, i] = pop(); if (c > nodes[i].c) continue; for (const [j, w] of nodes[i].e) if (c + w < nodes[j].c) { nodes[j].c = c + w; push(c + w, j); } } };
+    run();
+    for (let pass = 0; pass < 3; pass++) { // une rue qui ne touche aucune autre est rattachée au réseau par son point le plus proche
+      const done = nodes.filter((n) => n.c < Infinity); let any = false;
+      sts.forEach((st, si) => { const mine = nodes.map((n, i) => [n, i]).filter(([n]) => n.si === si); if (!mine.length || mine.some(([n]) => n.c < Infinity) || !done.length) return;
+        let best = null; for (const [n, i] of [mine[0], mine[mine.length - 1], mine[mine.length >> 1]]) for (const m of done) { const c = m.c + Math.hypot(m.x - n.x, m.z - n.z) * 1.3; if (!best || c < best[0]) best = [c, i]; }
+        nodes[best[1]].c = best[0]; push(best[0], best[1]); any = true; });
+      if (!any) break; run();
+    } }
+  const netAt = (x, z) => { let best = Infinity; around(x, z, (i) => { const n = nodes[i], c = n.c + Math.hypot(n.x - x, n.z - z); if (c < best) best = c; }); return best < Infinity ? best : Math.hypot(x, z) * 1.6 + 20; };
+  const pressure = (net) => 0.12 + 0.88 * Math.exp(-net / Math.max(60, Rt));
   const lots = [], cells = new Map(), key = (x, z) => Math.floor(x / 16) + ',' + Math.floor(z / 16);
   const fits = (l) => {
     for (const q of [...cornersOf(l), [l.x, l.z]]) { for (const g of segs) if (segDist(q[0], q[1], g.a, g.b) < g.w / 2 + 0.1) return false; if (ring) for (let i = 1; i < ring.length; i++) if (segDist(q[0], q[1], ring[i - 1], ring[i]) < 4) return false; }
@@ -377,11 +407,16 @@ function organicPlan(s, R, ok, o) {
   const walk = (st, big) => {
     if (st.noLots) return;
     const P = sub(st.pts, 2);
-    for (const side of st.sides || [1, -1]) for (let i = 2 + Math.floor(R() * 3); i < P.length - 2;) {
+    // Rythme des façades : chaque rue a son module, et la largeur d'une maison dépend de celle de sa voisine
+    // (suite corrélée), au lieu d'un tirage indépendant. Les parcelles s'élargissent vers la lisière.
+    const mod = 0.94 + R() * 0.12;
+    for (const side of st.sides || [1, -1]) for (let i = 2 + Math.floor(R() * 3), r = 1; i < P.length - 2;) {
       const cl = o.town ? wealthAt(P[i].x, P[i].z) : null, Q = cl ? QUARTER[cl] : null;
-      const f = big ? 11 : Q ? Q.f[0] + R() * (Q.f[1] - Q.f[0]) : 7 + R() * 2.5, dep = big ? 13 : Q ? Q.dep : 6 + R() * 2;
+      const net = netAt(P[i].x, P[i].z), pr = pressure(net), wide = 1.3 - 0.42 * pr;
+      r = 0.75 * r + 0.25 * (0.85 + R() * 0.3);
+      const f = big ? 11 : Q ? Math.min(Q.f[1] * 1.3, Math.max(Q.f[0], (Q.f[0] + Q.f[1]) / 2 * mod * r * wide)) : Math.min(11, Math.max(6.5, 8.2 * mod * r * (1.15 - 0.2 * pr))), dep = big ? 13 : Q ? Q.dep : 6 + R() * 2;
       const j = Math.min(P.length - 1, i + Math.round(f / 2)), m = P[Math.round((i + j) / 2)], nx = -m.tz * side, nz = m.tx * side, off = st.w / 2 + (o.town ? 0.25 : (0.6 + R() * 2.4) * K) + dep / 2;
-      const l = { x: m.x + nx * off, z: m.z + nz * off, f, dep, hw: f / 2, hd: dep / 2, rot: Math.atan2(-nx, -nz), nx: -nx, nz: -nz, wealth: cl, big, main: !!st.main };
+      const l = { x: m.x + nx * off, z: m.z + nz * off, f, dep, hw: f / 2, hd: dep / 2, rot: Math.atan2(-nx, -nz), nx: -nx, nz: -nz, wealth: cl, big, main: !!st.main, net, p: pr };
       l.dist = Math.hypot(l.x, l.z);
       if (Math.hypot(m.x, m.z) > o.core && l.dist < Rmax && ok(l.x, l.z) && !plazas.some((c) => Math.hypot(l.x - c.x, l.z - c.z) < c.r + Math.hypot(l.hw, l.hd)) && fits(l)) { lots.push(l); const k = key(l.x, l.z); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(l); i = j + (big ? 6 : o.town ? (R() < 0.07 * K ? 2 : 0) : Math.max(1, Math.round((2 + R() * 3) * K / 2))); /* maisons indépendantes : 2 à 5 m d'écart, selon la densité de la forme */ if (big) return; }
       else i += 1;
@@ -392,10 +427,10 @@ function organicPlan(s, R, ok, o) {
   if (F === 'dispersee') for (let k = 0; k < o.need * 60 && lots.length < o.need + 4; k++) { // maisons semées dans la campagne, chacune à sa guise
     const a = R() * 6.28, r = o.core + 6 + Math.sqrt(R()) * Rt * 1.1, rot = R() * 6.28, f = 7.5 + R() * 2, dep = 6 + R() * 2;
     const l = { x: Math.cos(a) * r, z: Math.sin(a) * r, f, dep, hw: f / 2, hd: dep / 2, rot, nx: Math.sin(rot), nz: Math.cos(rot), wealth: null };
-    l.dist = Math.hypot(l.x, l.z);
+    l.dist = Math.hypot(l.x, l.z); l.net = l.dist * 1.3; l.p = pressure(l.net);
     if (ok(l.x, l.z) && !lots.some((m) => Math.hypot(m.x - l.x, m.z - l.z) < 15 + R() * 25 + l.hw + m.hw) && fits(l)) { lots.push(l); const kk = key(l.x, l.z); if (!cells.has(kk)) cells.set(kk, []); cells.get(kk).push(l); }
   }
-  lots.sort((a, b) => a.dist - b.dist);
+  lots.sort((a, b) => a.net - b.net); // le bourg grandit de proche en proche le long de ses rues
   // Un rectangle orienté est-il libre ? (ni sur une rue, ni sur une autre emprise)
   const clear = (rect, others) => { for (const q of [...cornersOf(rect), [rect.x, rect.z]]) for (const g of segs) if (segDist(q[0], q[1], g.a, g.b) < g.w / 2 + 0.3) return false; return ok(rect.x, rect.z) && !others.some((m) => Math.abs(m.x - rect.x) < 60 && Math.abs(m.z - rect.z) < 60 && overlap(rect, m)); };
   return { lots, ring, plazas, clear, mains: sts.filter((x) => x.main && !x.palace), streets(reach, keep, palaceReach = 0) { // tronçons de rue jusqu'au bord du bourg ; les routes vont un point plus loin pour se raccorder
@@ -515,7 +550,8 @@ function populate(zid, cfg, s) {
   } else {
     const want = s.type === 'hamlet' ? Math.max(3, Math.round(pop / 5)) : buildingCount(s);
     // Place centrale à la mesure du lieu : 15 à 30 m de côté au village, 25 à 50 m au bourg, 50 à 100 m dans la capitale
-    const cls = SIZES.findIndex(([max]) => want <= max), plazaR = [6, 8, 11, 15, 19, 25, 34][cls];
+    const eco = s.type ? { role: 'agricole', res: 'grain' } : roleOf(s, want, biome); cfg.role = eco.role; cfg.resource = eco.res;
+    const cls = SIZES.findIndex(([max]) => want <= max), plazaR = Math.round([6, 8, 11, 15, 19, 25, 34][cls] * (eco.role === 'carrefour' ? 1.3 : 1)); // un carrefour a un plus grand marché
     let core = authored.length ? 46 : plazaR + 5; // rayon réservé au cœur écrit à la main, ou à la place
     const pathNear = (x, z) => cfg.paths.some((p) => p.some((q, i) => i && segDist(x, z, p[i - 1], q) < 8));
     const okLot = (x, z) => Math.hypot(x, z) > core && allowed(x, z) && (!authored.length || !pathNear(x, z));
@@ -531,14 +567,15 @@ function populate(zid, cfg, s) {
       core = 12; cfg.plaza = { x: 0, z: 14, r: 5 }; cfg.start = { x: 0, z: 17, yaw: 0 };
     }
     if (forme === 'circulaire') cfg.plaza = { x: 0, z: 0, r: 4 };
-    const tp = forme === 'quadrillee' && town ? townPlan(R, okLot) : null, op = forme !== 'quadrillee' ? organicPlan(s, R, okLot, { town, need, core, inner: wl >= 2, forme }) : null;
+    const tp = forme === 'quadrillee' && town ? townPlan(R, okLot) : null, op = forme !== 'quadrillee' ? organicPlan(s, R, okLot, { town, need, core, inner: wl >= 2, walled: wl > 0, forme }) : null;
     if (op?.plazas.length) cfg.plazas = op.plazas;
     const free = op ? op.lots.filter((l) => !l.big) : tp ? tp.lots : lots(false, 14, okLot), bigLots = op ? op.lots.filter((l) => l.big) : [];
     // En ville, on ne remplit pas les rangées bout à bout : des parcelles restent en cours et en jardins, d'autant plus
     // que le quartier est aisé. Le quartier pauvre, lui, reste serré. (`spread` règle l'étalement ; 0 = au plus compact)
     if (op && town) {
-      const spread = cfg.spread ?? 1.45, h = (l) => { const v = Math.sin(l.x * 12.9898 + l.z * 78.233) * 43758.5453; return v - Math.floor(v); };
-      for (const l of free) l.rank = l.dist * (l.wealth === 'poor' ? 0.85 + 0.2 * spread * h(l) : 1 - 0.45 * spread + 0.95 * spread * h(l));
+      const spread = cfg.spread ?? 1, h = (l) => { const v = Math.sin(l.x * 12.9898 + l.z * 78.233) * 43758.5453; return v - Math.floor(v); };
+      // Occupation : presque continue au centre, de plus en plus trouée de jardins vers la lisière (pression faible)
+      for (const l of free) { const cov = 1 - spread * (l.wealth === 'poor' ? 0.08 : 0.2 + 0.62 * (1 - l.p)); l.rank = h(l) < cov ? l.net : l.net + 1e4; }
       free.sort((a, b) => a.rank - b.rank);
     }
     // Ville close de pierre : un cinquième des maisons reste hors les murs, en faubourgs le long des routes
@@ -567,13 +604,17 @@ function populate(zid, cfg, s) {
     }
     const have = new Set(authored.map((b) => b.use || (b.kind === 'temple' ? 'temple' : 'house')));
     if (cfg.forme === 'groupee') have.add('temple');
-    const uses = (s.type ? [] : services(pop)).filter((u) => { if (have.has(u)) { have.delete(u); return false; } return true; }); // les services écrits à la main comptent
+    const extra = s.type || authored.length ? [] : eco.role === 'carrefour' ? (pop >= 60 ? ['tavern', 'stable'] : ['tavern']) : eco.role === 'artisan' ? [...Array(1 + Math.round(want / 25)).fill('craft'), ...(eco.res === 'minerai' ? ['forge'] : [])] : eco.role === 'agricole' && want >= 15 ? ['craft'] : [];
+    const uses = (s.type ? [] : [...services(pop), ...extra]).filter((u) => { if (have.has(u)) { have.delete(u); return false; } return true; }); // les services écrits à la main comptent
     const innNames = [...INNS].sort(() => R() - 0.5);
     const millAt = !s.type && !town && pop >= 80 && chosen.length > 6 ? chosen.length - 1 : -1; // le moulin à l'écart, en bout de village
     chosen.forEach((l0, k) => {
       let l = l0;
-      const use = k === millAt ? 'mill' : uses[k] || 'house', big = use !== 'house';
-      if ((use === 'temple' || use === 'mill') && bigLots.length) l = chosen[k] = bigLots.shift(); // la chapelle et le moulin prennent une grande parcelle
+      const craft = uses[k] === 'craft', use = k === millAt ? 'mill' : craft ? 'shop' : uses[k] || 'house', big = use !== 'house';
+      if ((use === 'temple' || use === 'mill') && bigLots.length) { // la chapelle et le moulin prennent une grande parcelle, sans masquer la porte d'une voisine
+        const bi = bigLots.findIndex((g) => !chosen.some((m) => m !== l0 && m.nx != null && Math.hypot(m.x + m.nx * (m.hd + 1.5) - g.x, m.z + m.nz * (m.hd + 1.5) - g.z) < Math.hypot(g.hw, g.hd) + 3));
+        if (bi >= 0) l = chosen[k] = bigLots.splice(bi, 1)[0];
+      }
       const b = { kind: use === 'temple' ? 'temple' : 'house', id: 'g' + k, x: l.x, z: l.z, door: l.door, use,
         w: town ? 9 : big ? 9 : 7 + Math.floor(R() * 2), d: town ? 7 : big ? 8 : 6 + Math.floor(R() * 2), h: use === 'temple' ? 6.5 : use === 'mill' ? 9 : town ? 5.4 + Math.floor(R() * 3) * 0.6 : 4 + R(),
         floors: use === 'temple' ? 0 : town ? 2 : pop >= 500 || big ? 1 : R() < 0.4 ? 1 : 0, cellar: use === 'tavern' || (use === 'house' && R() < 0.12) };
@@ -585,7 +626,7 @@ function populate(zid, cfg, s) {
         b.floors = use === 'temple' ? 0 : l.wealth === 'poor' ? 2 + (R() < 0.5 ? 1 : 0) : l.wealth === 'mid' ? 1 + (R() < 0.5 ? 1 : 0) : 2;
       } else { b.wealth = R() < 0.3 ? 'poor' : 'mid'; if (use === 'house' && ['ouest', 'est'].includes(cfg.arch) && R() < 0.5) b.floors = Math.max(b.floors, 1); } // maisons hautes à l'ouest et à l'est
       if (big) {
-        b.sign = use === 'tavern' ? innNames[k % innNames.length] : use === 'temple' ? 'Chapelle de Sigmar' : use === 'shop' ? `Échoppe ${pick(R, LAST)}` : use === 'forge' ? `Forge ${pick(R, LAST)}` : use === 'mill' ? `Moulin ${pick(R, LAST)}` : town ? 'Relais de diligence' : 'Écurie';
+        b.sign = use === 'tavern' ? innNames[k % innNames.length] : use === 'temple' ? 'Chapelle de Sigmar' : use === 'shop' ? `${craft ? pick(R, CRAFTS[eco.res]) : 'Échoppe'} ${pick(R, LAST)}` : use === 'forge' ? `Forge ${pick(R, LAST)}` : use === 'mill' ? `Moulin ${pick(R, LAST)}` : town ? 'Relais de diligence' : 'Écurie';
         b.keeper = keeperOf(cfg, zid, k, use, R);
       }
       cfg.buildings.push(b);
@@ -616,11 +657,19 @@ function populate(zid, cfg, s) {
       const tryYard = (y) => { if (Math.hypot(y.x, y.z) - Math.hypot(y.hw, y.hd) > core + 1 && op.clear(y, used()) && (!outer || y.faub || Math.hypot(y.x, y.z) + Math.hypot(y.hw, y.hd) < outer.at(Math.atan2(y.z, y.x)) - 9 || Math.hypot(y.x, y.z) - Math.hypot(y.hw, y.hd) > outer.at(Math.atan2(y.z, y.x)) + 4)) { cfg.yards.push(y); return true; } return false; };
       const farm = forme === 'dispersee' || s.type === 'hamlet';
       // granges, remises et ateliers : sur les parcelles libres suivantes, en bois, sans intérieur
-      if (!town || faub) free.filter((l) => !chosen.includes(l) && (!outer || l.dist > outer.at(Math.atan2(l.z, l.x)) + 9)).slice(0, Math.round(chosen.length / 7)).forEach((l, k) => {
+      if (!town || faub) free.filter((l) => !chosen.includes(l) && (!outer || l.dist > outer.at(Math.atan2(l.z, l.x)) + 9)).slice(0, Math.round(chosen.length / (eco.role === 'agricole' ? 5 : 7))).forEach((l, k) => {
         cfg.buildings.push({ kind: 'house', id: 'd' + k, x: l.x, z: l.z, w: Math.min(l.f, 8), d: Math.min(l.dep, 7), rot: l.rot, door: 's', use: 'stable', wall: 'bois', shape: 'simple', floors: 0, interior: false, dep: true, sign: null, wealth: 'poor' });
         chosen.push(Object.assign(l, { depB: true }));
         cfg.props = (cfg.props || []).concat([{ model: R() < 0.5 ? 'tas_de_bois' : 'hay_bale', x: l.x + l.nx * (l.hd + 1.6) + l.nz * 2, z: l.z + l.nz * (l.hd + 1.6) - l.nx * 2, ry: l.rot, s: 1.2, solid: 0.7 }]); /* bois et récoltes en réserve */
       });
+      if (eco.role === 'fluvial') { // port fluvial : entrepôts au plus près de l'eau, tonneaux et caisses sur la berge
+        const rv = riverNear(s.gx, s.gz), wx = rv.px - s.gx, wz = rv.pz - s.gz;
+        free.filter((l) => !chosen.includes(l) && (!outer || l.dist > outer.at(Math.atan2(l.z, l.x)) + 9 || l.dist + 12 < outer.at(Math.atan2(l.z, l.x)) - 9)).sort((a, b) => Math.hypot(a.x - wx, a.z - wz) - Math.hypot(b.x - wx, b.z - wz)).slice(0, 1 + Math.round(want / 40)).forEach((l, k) => {
+          cfg.buildings.push({ kind: 'house', id: 'e' + k, x: l.x, z: l.z, w: Math.min(l.f + 2, 10), d: Math.min(l.dep + 1, 9), rot: l.rot, door: 's', use: 'stable', wall: 'bois', shape: 'simple', floors: 1, interior: false, dep: true, sign: k ? null : 'Entrepôt du port', wealth: 'mid' });
+          chosen.push(Object.assign(l, { depB: true }));
+          cfg.props = (cfg.props || []).concat([{ model: 'barrel', x: l.x + l.nx * (l.hd + 1.4) + l.nz * 1.5, z: l.z + l.nz * (l.hd + 1.4) - l.nx * 1.5, s: 1.2, solid: 0.6 }, { model: 'crate_A_big', x: l.x + l.nx * (l.hd + 1.4) - l.nz * 1.8, z: l.z + l.nz * (l.hd + 1.4) + l.nx * 1.8, s: 1.2, solid: 0.6 }]);
+        });
+      }
       for (const l of chosen) { // derrière chaque maison indépendante : potager, verger, enclos ou cour (30 à 150 m² ; 200 à 600 m² pour une cour de ferme)
         if (l.rot == null || l.depB || (l.wealth === 'poor' && !l.faub) || R() > (l.wealth ? 0.7 : 0.85)) continue; // en ville : cours et jardins au cœur des îlots, sauf chez les pauvres
         const big = farm && R() < 0.7, hd = big ? 7 + R() * 3 : 2.5 + R() * 3.5, hw = big ? 8 + R() * 3 : l.hw * (0.8 + R() * 0.3), t = R();
@@ -664,6 +713,10 @@ function populate(zid, cfg, s) {
       if (op) cfg.streets = op.streets(townExtent, okStreet, -(pz + pd / 2) - 2); // les rues, dont celle qui monte au palais
     } else if (op) {
       cfg.streets = op.streets(townExtent, okStreet);
+    }
+    if (op && outer && wl >= 1 && cfg.streets) { // rue du rempart : une venelle court au pied du mur, côté ville
+      const q = outer.pts.map(([x, z]) => { const l = Math.hypot(x, z) || 1; return [x - x / l * 4.6, z - z / l * 4.6]; });
+      for (let i = 1; i < q.length; i++) cfg.streets.push({ a: q[i - 1], b: q[i], w: 2.8, main: false, wall: true });
     }
     if (!cfg.plaza && !authored.length) cfg.plaza = { x: 0, z: 0, r: plazaR };
     if (!authored.length && !cfg.buildings.some((b) => b.kind === 'well')) cfg.buildings.push(cfg.forme === 'groupee' ? { kind: 'well', x: 0, z: 14 } : { kind: 'well', x: 0, z: 0 });
