@@ -12,12 +12,14 @@ Le jeu est fait de fichiers séparés (code, contenu, textures, modèles). Un na
 charger par simple double-clic sur `index.html` (`file://`) : il faut les lui servir par un petit
 serveur local, fourni avec le jeu.
 
-- **Windows** : double-cliquez sur `jouer.bat`. Une fenêtre s'ouvre, puis le navigateur. Rien à
-  installer ; fermez la fenêtre pour arrêter.
-- **macOS, Linux** : lancez `./jouer.sh` (Python 3), puis ouvrez `http://localhost:8000`.
+- **Avec Node** (toutes plateformes) : dans le dossier du jeu, `npm start`. Aucune dépendance à
+  installer ; le navigateur s'ouvre sur `http://localhost:8000`.
+- **Windows, sans ligne de commande** : double-cliquez sur `jouer.bat`. Il utilise Node s'il est
+  installé, sinon PowerShell (fourni avec Windows). Fermez la fenêtre pour arrêter.
+- **macOS, Linux** : `./jouer.sh` (Node, ou à défaut Python 3).
 
 Pour obtenir malgré tout le jeu en un seul fichier (à envoyer à quelqu'un, par exemple) :
-`node tools/build-standalone.mjs` fabrique `jouer.html` (dépendance : `npm i esbuild`).
+`npm run fichier-unique` fabrique `jouer.html` (dépendance : `npm i esbuild`).
 
 | Touche | Action |
 | --- | --- |

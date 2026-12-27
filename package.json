@@ -1,0 +1,11 @@
+{
+  "name": "donjon-des-ombres",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Jeu de rôle 3D en vue subjective dans le Stirland (projet de fan non officiel)",
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serveur.mjs",
+    "fichier-unique": "node tools/build-standalone.mjs"
+  }
+}
