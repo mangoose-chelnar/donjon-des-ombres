@@ -1,5 +1,5 @@
 // Monde : registre des zones (extensible) et construction 3D des zones extérieures et des donjons.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 import { humanoid, glow } from './art.js';
 import { DB } from './registry.js';
 

@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,700;1,400&family=Pirata+One&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -30,7 +29,14 @@
   <div id="flash"></div>
 </div>
 <div id="panel" hidden></div>
-<div id="title"></div>
+<div id="title"><div class="tbox"><h1>Donjon des Ombres</h1><p id="boot" class="lead">Chargement du Stirland…</p></div></div>
+<script>
+// Si le jeu ne démarre pas, l'écran titre dit pourquoi au lieu de rester vide.
+function bootError(msg) { var b = document.getElementById('boot'); if (b) b.textContent = 'Le jeu n\'a pas pu démarrer : ' + msg; }
+addEventListener('error', function (e) { bootError(e.message || 'erreur de chargement d\'un fichier'); });
+addEventListener('unhandledrejection', function (e) { bootError((e.reason && e.reason.message) || String(e.reason)); });
+setTimeout(function () { var b = document.getElementById('boot'); if (b && b.textContent.indexOf('Chargement') === 0) bootError('les modules ne se sont pas chargés (navigateur trop ancien ou fichiers bloqués).'); }, 12000);
+</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

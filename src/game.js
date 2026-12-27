@@ -1,5 +1,5 @@
 // Cœur du jeu : état, compagnie, combat, monstres, zones, boucle principale, commandes.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 import { DB } from './registry.js';
 import { buildZone, canvasTex, CS } from './world.js';
 import { monsterFrames, glow } from './art.js';
@@ -602,6 +602,6 @@ export function frame(now) {
     G.targetT -= dt; if (G.targetT <= 0) G.target = null;
     autosave += dt; if (autosave > 45) { autosave = 0; save(true); }
   }
-  renderer.render(scene, camera);
+  try { renderer.render(scene, camera); } catch (e) { window.bootError?.(e.message); }
   hudT += dt; if (hudT > 0.08) { hudT = 0; G.ui.refresh?.(); }
 }

@@ -19,6 +19,7 @@ export function initUI() {
   $('party').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) { const i = +c.dataset.i; if (Game.alive(G.party[i])) G.sel = i; } });
   showTitle();
 }
+initUI.title = () => showTitle();
 
 // --------------------------------------------------------------------------- Actions
 const ACTIONS = {
