@@ -44,6 +44,8 @@ Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, 
 - **Bâtiments modulaires** : formes, murs, toits et fenêtres varient d'une maison à l'autre ; maisons
   mitoyennes à encorbellement, quartiers riches et pauvres en ville, enseignes de métier, manoirs,
   palais (61 pièces à Wurtbad) et châteaux à donjon.
+- **Sept architectures régionales**, des plans de bourg organiques aux rues courbes, et des remparts
+  selon la taille : palissade, mur de pierre à tours, double enceinte, triple enceinte à Wurtbad.
 - **Intérieurs** : chaque bâtiment se visite (rez-de-chaussée, étages, cave), avec des pièces
   réparties selon son usage : taverne, échoppe, chapelle, forge, écurie, maison.
 - **Tumulus des Ombres** : donjon avec portes, coffres, carte automatique et gardien final.

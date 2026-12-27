@@ -279,6 +279,106 @@ function townPlan(R, ok) {
     return st;
   } };
 }
+// --------------------------------------------------------------------------- Plan organique
+// Bourg venu tout seul : les grandes rues sont les routes de la province qui se prolongent jusqu'à la
+// place, d'autres rayonnent entre elles ; en ville s'y ajoutent des rues de ceinture et des venelles
+// tortueuses. Les maisons suivent la rue, tournées vers elle, sans alignement ni angle droit.
+const sub = (pts, step) => { // rééchantillonne une ligne brisée : points régulièrement espacés, avec la tangente
+  const out = [];
+  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = Math.max(1, Math.round(len / step)); for (let k = 0; k < n; k++) out.push({ x: a[0] + (b[0] - a[0]) * k / n, z: a[1] + (b[1] - a[1]) * k / n, tx: (b[0] - a[0]) / len, tz: (b[1] - a[1]) / len }); }
+  return out;
+};
+const cornersOf = (l) => { const c = Math.cos(l.rot), s = Math.sin(l.rot); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [l.x + i * l.hw * c + j * l.hd * s, l.z - i * l.hw * s + j * l.hd * c]); };
+function overlap(a, b) { // deux rectangles orientés se chevauchent-ils ? (axes séparateurs, avec 12 cm de tolérance pour les mitoyens)
+  const A = cornersOf(a), B = cornersOf(b);
+  for (const l of [a, b]) for (const [ux, uz] of [[Math.cos(l.rot), -Math.sin(l.rot)], [Math.sin(l.rot), Math.cos(l.rot)]]) {
+    const pa = A.map((q) => q[0] * ux + q[1] * uz), pb = B.map((q) => q[0] * ux + q[1] * uz);
+    if (Math.max(...pa) < Math.min(...pb) + 0.12 || Math.max(...pb) < Math.min(...pa) + 0.12) return false;
+  }
+  return true;
+}
+function organicPlan(s, R, ok, o) {
+  const Rt = Math.max(34, Math.min(300, Math.sqrt(o.need * (o.town ? 135 : 250) / Math.PI) + (o.town ? 22 : 14) + o.core * 0.6)), Rmax = Rt * 1.45 + 20;
+  const cls = ['poor', 'mid', 'mid', 'rich'].sort(() => R() - 0.5), ph = R() * 4, seed = R() * 500;
+  const wealthAt = (x, z) => { const w = cls[Math.floor((Math.atan2(z, x) + Math.PI) / (2 * Math.PI) * 4 + ph) % 4]; return w === 'poor' && Math.hypot(x, z) < Rt * 0.22 ? 'mid' : w; };
+  const laneW = (x, z) => (o.town ? { poor: 3, mid: 4.5, rich: 7 }[wealthAt(x, z)] : 3.2);
+  const sts = [];
+  for (const { e } of DB.province.adj.get(s.id) || []) { // les routes de la province entrent en ville et deviennent ses grandes rues
+    let pts = roadPoints(e); if (e.b === s) pts = [...pts].reverse();
+    const loc = []; for (const q of pts) { loc.push([q[0] - s.gx, q[1] - s.gz]); if (Math.hypot(q[0] - s.gx, q[1] - s.gz) > Rmax) break; }
+    if (loc.length > 1) sts.push({ pts: loc, w: widthOf(e) + (o.town ? 2.6 : 1.4), main: true, road: true });
+  }
+  const angs = sts.map((a) => Math.atan2(a.pts[1][1], a.pts[1][0]));
+  for (let guard = 0; sts.length < (o.town ? 5 : o.need > 12 ? 3 : 2) && guard < 8; guard++) { // d'autres rues rayonnantes dans les plus grands vides
+    const so = [...angs].sort((a, b) => a - b); let best = R() * 6.28, gap = 0;
+    so.forEach((a, i) => { const b = i + 1 < so.length ? so[i + 1] : so[0] + 2 * Math.PI; if (b - a > gap) { gap = b - a; best = a + (b - a) / 2; } });
+    let h = best + (R() - 0.5) * 0.3, x = 0, z = 0; const pts = [[0, 0]];
+    while (Math.hypot(x, z) < Rt * 1.1) { h += (R() - 0.5) * 0.5; x += Math.cos(h) * 13; z += Math.sin(h) * 13; pts.push([x, z]); }
+    sts.push({ pts, w: o.town ? 6 : 4, main: true }); angs.push(best);
+  }
+  const loop = (fr) => { const pts = []; for (let a = 0; a <= 360; a += 9) { const t = a * Math.PI / 180, r = Rt * fr * (1 + 0.22 * (n1(seed + fr * 40 + 2.2 * Math.cos(t)) + n1(seed * 1.3 + 2.2 * Math.sin(t)) - 1)); pts.push([Math.cos(t) * r, Math.sin(t) * r]); } return pts; };
+  const ring = o.inner ? loop(0.42) : null; // tracé de la vieille enceinte, si la ville en a une
+  if (o.town) for (const fr of [0.36, 0.7]) sts.push({ pts: loop(fr), w: 5 });
+  for (let k = 0, n = o.town ? Math.round(o.need / 15) : o.need > 18 ? 1 : 0; k < n; k++) { // venelles
+    const a = R() * 6.28, r0 = Rt * (0.15 + R() * 0.75); let x = Math.cos(a) * r0, z = Math.sin(a) * r0, h = a + (R() < 0.5 ? 1 : -1) * (Math.PI / 2 + (R() - 0.5) * 0.9);
+    const pts = [[x, z]], w = laneW(x, z);
+    for (let d = 0, len = 40 + R() * 70; d < len; d += 10) { h += (R() - 0.5) * 0.55; x += Math.cos(h) * 10; z += Math.sin(h) * 10; pts.push([x, z]); }
+    sts.push({ pts, w });
+  }
+  const segs = sts.flatMap((st) => st.pts.slice(1).map((b, i) => ({ a: st.pts[i], b, w: st.w })));
+  const lots = [], cells = new Map(), key = (x, z) => Math.floor(x / 16) + ',' + Math.floor(z / 16);
+  const fits = (l) => {
+    for (const q of [...cornersOf(l), [l.x, l.z]]) { for (const g of segs) if (segDist(q[0], q[1], g.a, g.b) < g.w / 2 + 0.1) return false; if (ring) for (let i = 1; i < ring.length; i++) if (segDist(q[0], q[1], ring[i - 1], ring[i]) < 4) return false; }
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const m of cells.get(key(l.x + i * 16, l.z + j * 16)) || []) if (overlap(l, m)) return false;
+    return true;
+  };
+  const walk = (st, big) => {
+    const P = sub(st.pts, 2);
+    for (const side of [1, -1]) for (let i = 2 + Math.floor(R() * 3); i < P.length - 2;) {
+      const cl = o.town ? wealthAt(P[i].x, P[i].z) : null, Q = cl ? QUARTER[cl] : null;
+      const f = big ? 11 : Q ? Q.f[0] + R() * (Q.f[1] - Q.f[0]) : 7 + R() * 2.5, dep = big ? 13 : Q ? Q.dep : 6 + R() * 2;
+      const j = Math.min(P.length - 1, i + Math.round(f / 2)), m = P[Math.round((i + j) / 2)], nx = -m.tz * side, nz = m.tx * side, off = st.w / 2 + (o.town ? 0.25 : 0.8 + R() * 3) + dep / 2;
+      const l = { x: m.x + nx * off, z: m.z + nz * off, f, dep, hw: f / 2, hd: dep / 2, rot: Math.atan2(-nx, -nz), nx: -nx, nz: -nz, wealth: cl, big };
+      l.dist = Math.hypot(l.x, l.z);
+      if (Math.hypot(m.x, m.z) > o.core && l.dist < Rmax && ok(l.x, l.z) && fits(l)) { lots.push(l); const k = key(l.x, l.z); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(l); i = j + (big ? 6 : o.town ? (R() < 0.07 ? 2 : 0) : Math.round((1.5 + R() * 6) / 2)); if (big) return; }
+      else i += 1;
+    }
+  };
+  for (const st of sts.filter((x) => x.main).slice(0, 3)) walk({ ...st, pts: st.pts.slice(1) }, true); // quelques grandes parcelles près du centre : chapelle, moulin
+  for (const st of sts) walk(st, false);
+  lots.sort((a, b) => a.dist - b.dist);
+  return { lots, ring, streets(reach, keep) { // tronçons de rue jusqu'au bord du bourg ; les routes vont un point plus loin pour se raccorder
+    const out = [];
+    for (const st of sts) for (let i = 1; i < st.pts.length; i++) {
+      const a = st.pts[i - 1], b = st.pts[i], ra = Math.hypot(a[0], a[1]), mid = Math.hypot((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      if (st.road ? ra > reach + 5 : !keep((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;
+      if (mid > o.core - 4) out.push({ a, b, w: st.w, main: !!st.main });
+    }
+    return out;
+  } };
+}
+// Enceinte : contour irrégulier qui enveloppe les maisons, secteur par secteur
+function ringAround(lots, core, keepOut) {
+  const B = 40, r = new Array(B).fill(0);
+  for (const l of lots) { const k = Math.floor((Math.atan2(l.z, l.x) + Math.PI) / (2 * Math.PI) * B) % B; r[k] = Math.max(r[k], l.dist + Math.hypot(l.hw || 5, l.hd || 5)); }
+  for (let pass = 0; pass < 3; pass++) for (let k = 0; k < B; k++) r[k] = Math.max(r[k], core + 6, 0.9 * r[(k + 1) % B], 0.9 * r[(k + B - 1) % B]);
+  const at = (t) => { const u = ((t + Math.PI) / (2 * Math.PI) * B - 0.5 + B) % B, i = Math.floor(u), f = u - i; return r[i] * (1 - f) + r[(i + 1) % B] * f + 8; };
+  const pts = [];
+  for (let k = 0; k < 72; k++) {
+    const t = -Math.PI + k / 72 * 2 * Math.PI; let rr = at(t);
+    while (rr > core + 8 && keepOut.some((d) => Math.hypot(Math.cos(t) * rr - d[0], Math.sin(t) * rr - d[1]) < d[2])) rr -= 4; // l'enceinte contourne les terrains réservés
+    pts.push([Math.cos(t) * rr, Math.sin(t) * rr]);
+  }
+  pts.push(pts[0]);
+  return { pts, at };
+}
+// Niveau de défense d'un bourg : 0 rien, 0,5 palissade, 1 mur de pierre, 2 double enceinte, 3 triple
+export function wallLevel(s) {
+  if (s.type) return 0;
+  const pop = gamePop(s), r = rngOf('mur:' + s.id)(), east = s.gx / 1000 > 395; // on se fortifie davantage près de la Sylvanie
+  return pop >= 8000 ? 3 : pop >= 4000 ? 2 : pop >= 1500 ? 1 : pop >= 600 ? (r < (east ? 0.75 : 0.4) ? 1 : 0.5) : pop >= 250 ? (r < (east ? 0.7 : 0.3) ? 0.5 : 0) : pop >= 100 && east && r < 0.3 ? 0.5 : 0;
+}
+
 function streets(town, extent) {
   const p = [], pz = town ? 7 : LOT, every = town ? 7 : 3;
   for (let k = -Math.ceil(extent / LOT / 3) * 3; k * LOT <= extent; k += 3) p.push([[k * LOT, -extent], [k * LOT, extent]]);
@@ -330,20 +430,28 @@ function populate(zid, cfg, s) {
     const core = authored.length ? 46 : 16; // rayon réservé au cœur écrit à la main, ou à la place
     const pathNear = (x, z) => cfg.paths.some((p) => p.some((q, i) => i && segDist(x, z, p[i - 1], q) < 8));
     const okLot = (x, z) => Math.hypot(x, z) > core && allowed(x, z) && (!authored.length || !pathNear(x, z));
-    const tp = town ? townPlan(R, okLot) : null, free = tp ? tp.lots : lots(false, 14, okLot);
-    const chosen = free.slice(0, Math.max(0, want - authored.length));
+    const need = Math.max(0, want - authored.length), wl = cfg.walls ?? wallLevel(s);
+    // Plan du bourg : en damier dans certains pays de plaine, sinon organique (rues courbes, maisons tournées vers la rue)
+    const style = cfg.plan || (wl > 0 || !['ouest', 'stir', 'sud'].includes(cfg.arch) || R() < 0.5 ? 'organique' : 'grille');
+    const tp = style === 'grille' && town ? townPlan(R, okLot) : null, op = style === 'organique' ? organicPlan(s, R, okLot, { town, need, core, inner: wl >= 2 }) : null;
+    const free = op ? op.lots.filter((l) => !l.big) : tp ? tp.lots : lots(false, 14, okLot), bigLots = op ? op.lots.filter((l) => l.big) : [];
+    const chosen = free.slice(0, need);
     const have = new Set(authored.map((b) => b.use || (b.kind === 'temple' ? 'temple' : 'house')));
     const uses = (s.type ? [] : services(pop)).filter((u) => { if (have.has(u)) { have.delete(u); return false; } return true; }); // les services écrits à la main comptent
     const innNames = [...INNS].sort(() => R() - 0.5);
     const millAt = !s.type && !town && pop >= 80 && chosen.length > 6 ? chosen.length - 1 : -1; // le moulin à l'écart, en bout de village
-    chosen.forEach((l, k) => {
+    chosen.forEach((l0, k) => {
+      let l = l0;
       const use = k === millAt ? 'mill' : uses[k] || 'house', big = use !== 'house';
+      if ((use === 'temple' || use === 'mill') && bigLots.length) l = chosen[k] = bigLots.shift(); // la chapelle et le moulin prennent une grande parcelle
       const b = { kind: use === 'temple' ? 'temple' : 'house', id: 'g' + k, x: l.x, z: l.z, door: l.door, use,
         w: town ? 9 : big ? 9 : 7 + Math.floor(R() * 2), d: town ? 7 : big ? 8 : 6 + Math.floor(R() * 2), h: use === 'temple' ? 6.5 : use === 'mill' ? 9 : town ? 5.4 + Math.floor(R() * 3) * 0.6 : 4 + R(),
         floors: use === 'temple' ? 0 : town ? 2 : pop >= 500 || big ? 1 : R() < 0.4 ? 1 : 0, cellar: use === 'tavern' || (use === 'house' && R() < 0.12) };
-      if (use === 'mill') { b.mill = true; b.w = b.d = 7; }
+      if (use === 'mill') { b.mill = true; b.w = b.d = 7; delete b.rot; }
+      if (l.rot != null) { b.rot = l.rot; b.w = l.f; b.d = l.dep; b.door = Math.abs(l.nx) > Math.abs(l.nz) ? (l.nx > 0 ? 'e' : 'w') : l.nz > 0 ? 's' : 'n'; } // tournée vers sa rue
       if (l.wealth) { // maison de ville : mitoyenne, à la mesure de sa parcelle et de son quartier
-        b.w = l.w; b.d = l.d; b.wealth = l.wealth; b.row = b.kind === 'house';
+        if (l.rot == null) { b.w = l.w; b.d = l.d; }
+        b.wealth = l.wealth; b.row = b.kind === 'house';
         b.floors = use === 'temple' ? 0 : l.wealth === 'poor' ? 2 + (R() < 0.5 ? 1 : 0) : l.wealth === 'mid' ? 1 + (R() < 0.5 ? 1 : 0) : 2;
       } else { b.wealth = R() < 0.3 ? 'poor' : 'mid'; if (use === 'house' && ['ouest', 'est'].includes(cfg.arch) && R() < 0.5) b.floors = Math.max(b.floors, 1); } // maisons hautes à l'ouest et à l'est
       if (big) {
@@ -355,16 +463,27 @@ function populate(zid, cfg, s) {
     // Passants : un échantillon de la population, pas chaque habitant
     for (let k = 0; k < Math.min(10, Math.max(1, Math.round(pop / 80))); k++) {
       const l = chosen[Math.floor(R() * Math.max(1, chosen.length))] || { x: 0, z: 6, door: 'e' }, sx = (l.door === 'e' ? 1 : -1) * (l.w ? (l.w / 2 + 1.6) / 7.2 : 1);
-      cfg.npcs.push({ id: `${zid}:v${k}`, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: pick(R, ['Fermier', 'Bergère', 'Bûcheron', 'Lavandière', 'Charretier', 'Tisserande', 'Journalier']), role: 'villager', x: l.x + sx * 7.2, z: l.z + (R() - 0.5) * 4, art: { kind: 'model', model: 'rogue_hooded', tint: pick(R, ['#a08a60', '#8a9a80', '#b09080', '#9080a0']) }, face: face(R) });
+      cfg.npcs.push({ id: `${zid}:v${k}`, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: pick(R, ['Fermier', 'Bergère', 'Bûcheron', 'Lavandière', 'Charretier', 'Tisserande', 'Journalier']), role: 'villager', x: l.nx != null ? l.x + l.nx * (l.dep / 2 + 1.6) : l.x + sx * 7.2, z: l.nx != null ? l.z + l.nz * (l.dep / 2 + 1.6) : l.z + (R() - 0.5) * 4, art: { kind: 'model', model: 'rogue_hooded', tint: pick(R, ['#a08a60', '#8a9a80', '#b09080', '#9080a0']) }, face: face(R) });
     }
-    extent = Math.max(core + 10, ...chosen.map((l) => Math.max(Math.abs(l.x) + (l.w || LOT) / 2, Math.abs(l.z) + (l.d || LOT) / 2) + 5));
-    if (tp) { cfg.streets = tp.streets(extent, !authored.length); if (authored.length) cfg.streetFree = [[0, 0, core + 4]]; }
+    extent = Math.max(core + 10, ...chosen.map((l) => (l.rot != null ? l.dist + Math.hypot(l.hw, l.hd) + 4 : Math.max(Math.abs(l.x) + (l.w || LOT) / 2, Math.abs(l.z) + (l.d || LOT) / 2) + 5)));
+    // Défenses : palissade, mur de pierre, double enceinte (vieille ville et faubourgs), triple (avec la citadelle du palais)
+    let inside = () => true;
+    if (wl > 0) {
+      const outer = ringAround(chosen.map((l) => (l.rot != null ? l : { ...l, dist: Math.hypot(l.x, l.z), hw: (l.w || LOT) / 2, hd: (l.d || LOT) / 2 })), core, keep);
+      cfg.ramparts = [{ kind: wl < 1 ? 'palissade' : 'pierre', pts: outer.pts }];
+      if (wl >= 2 && op?.ring) cfg.ramparts.push({ kind: 'pierre', pts: op.ring, old: true });
+      inside = (x, z) => Math.hypot(x, z) < outer.at(Math.atan2(z, x)) - 3;
+      extent = Math.max(...outer.pts.map((q) => Math.hypot(q[0], q[1]))) + 4;
+    }
+    if (op) { cfg.streets = op.streets(extent, (x, z) => Math.hypot(x, z) < extent && inside(x, z)); if (authored.length) cfg.streetFree = [[0, 0, core + 4]]; }
+    else if (tp) { cfg.streets = tp.streets(extent, !authored.length).map((st, i) => ({ ...st, main: i < 2 && !authored.length })); if (authored.length) cfg.streetFree = [[0, 0, core + 4]]; }
     else for (const st of streets(town, extent)) { const k = st[0][0] === st[1][0] ? st[0][0] : st[0][1]; if (!authored.length || Math.abs(k) > core) { st.generated = true; cfg.paths.push(st); } } // les rues neuves contournent le cœur écrit à la main
     if (cfg.spawns) cfg.spawns = cfg.spawns.filter((sp) => !chosen.some((l) => Math.hypot(l.x - sp[1], l.z - sp[2]) < 16)); // pas de créatures en pleine rue
     if (town) { // la demeure du seigneur, au bout de la grande rue du nord : manoir, ou palais dans une cité
       const big = pop >= 5000, pw = big ? 46 : 26, pd = big ? 24 : 16, pz = -(extent + pd / 2 + 10);
       cfg.buildings.push({ kind: 'palace', id: 'palais', x: 0, z: pz, w: pw, d: pd, door: 's', use: big ? 'palace' : 'manor', sign: big ? `Palais de ${s.name}` : `Manoir de ${s.name}`, floors: big ? 2 : 1, cellar: true, wealth: 'rich', keeper: keeperOf(cfg, zid, 'p', 'keep', R) });
-      keep.push([0, pz, pw * 0.75]); extent = Math.max(extent, -pz + pd / 2 + 4);
+      if (wl >= 3) cfg.enclosure = { x: 0, z: pz + 2, w: pw + 18, d: pd + 22, gate: 's', towers: true }; // la citadelle : troisième enceinte
+      keep.push([0, pz, pw * 0.75 + (wl >= 3 ? 12 : 0)]); extent = Math.max(extent, -pz + pd / 2 + (wl >= 3 ? 16 : 4));
     }
     if (!cfg.plaza && !authored.length) cfg.plaza = { x: 0, z: 0, r: 9 };
     if (!authored.length && !cfg.buildings.some((b) => b.kind === 'well')) cfg.buildings.push({ kind: 'well', x: 0, z: 0 });
@@ -372,7 +491,7 @@ function populate(zid, cfg, s) {
   // Champs autour du lieu : clos de haies (bocage), de murets (collines), ou ouverts (plaine) ; rares au marais
   const edge = biome === 'hills' ? 'wall' : biome === 'forest' ? 'hedge' : biome === 'marsh' ? 'none' : R() < 0.5 ? 'hedge' : 'none';
   const depth = biome === 'marsh' ? 30 : Math.min(110, 46 + Math.sqrt(pop) * 3), fields = [];
-  const out = Math.hypot(extent, extent) * 0.82 + 8;
+  const out = (cfg.ramparts || cfg.streets ? extent : Math.hypot(extent, extent) * 0.82) + 8;
   for (let j = -9; j <= 9 && fields.length < 70; j++) for (let i = -9; i <= 9; i++) {
     const w = 26, d = 20, x = i * (w + 5), z = j * (d + 5), r = Math.hypot(x, z);
     if (r < out + 14 || r > out + depth || !allowed(x, z) || R() < (biome === 'marsh' ? 0.6 : biome === 'forest' ? 0.35 : 0.12)) continue;

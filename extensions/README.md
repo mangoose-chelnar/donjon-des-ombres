@@ -130,10 +130,37 @@ une zone ou un bâtiment peut imposer le sien par `arch`.
 
 Une extension peut ajouter ou retoucher un pays en modifiant `ARCH` (exporté par `src/buildings.js`).
 
-En ville, quatre quartiers entourent les deux grandes rues, chacun avec sa condition : ruelles de
-3 m et hautes maisons en surplomb chez les pauvres, rues larges et grandes parcelles chez les
-riches. La demeure du seigneur (manoir, ou palais dans une cité) ferme la grande rue du nord. Les
-châteaux sont des lieux à part : enceinte à tours rondes, châtelet, donjon, logis, écuries, forge.
+### Plan des bourgs et remparts
+
+Deux façons de tracer un bourg, choisies selon le pays (ou imposées par `plan` sur la zone) :
+
+- `organique` : les routes de la province entrent dans le bourg et deviennent ses grandes rues,
+  d'autres rayonnent entre elles ; en ville s'ajoutent des rues de ceinture et des venelles. Les
+  rues tournent, les maisons les suivent, tournées vers elles, sans alignement ni angle droit.
+- `grille` : plan en damier, dans certains pays de plaine (ouest, vallée du Stir, sud).
+
+En ville, les secteurs ont chacun leur condition : ruelles de 3 m et hautes maisons en surplomb
+chez les pauvres, rues larges et grandes parcelles chez les riches. La demeure du seigneur (manoir,
+ou palais dans une cité) se dresse au nord. Les châteaux sont des lieux à part : enceinte à tours
+rondes, châtelet, donjon, logis, écuries, forge.
+
+Les défenses dépendent de la population, et l'on se fortifie davantage près de la Sylvanie. `walls`
+sur la zone impose un niveau :
+
+| `walls` | Défense |
+| --- | --- |
+| `0` | aucune |
+| `0.5` | palissade de bois, portes à gros poteaux |
+| `1` | mur de pierre crénelé, tours rondes, portes entre deux tours carrées |
+| `2` | double enceinte : la vieille ville et ses faubourgs |
+| `3` | triple enceinte : s'y ajoute la citadelle autour du palais |
+
+L'enceinte enveloppe les maisons en suivant leur contour, contourne les terrains réservés
+(`keepOut`), et s'ouvre d'une porte partout où passe une grande rue ou une route.
+
+Un bâtiment peut être orienté librement par `rot` (en radians ; la façade regarde vers
+`(sin rot, cos rot)`) : `w` est alors sa façade et `d` sa profondeur.
+
 
 ## Intérieurs des bâtiments
 

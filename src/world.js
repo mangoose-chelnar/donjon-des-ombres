@@ -246,6 +246,41 @@ function buildOutdoor(id, cfg) {
   // Routes qui partent du lieu : un poteau indicateur à chaque sortie
   const roadsOut = stream ? roadExits(place) : [];
   const roadSigns = roadsOut.map((r) => { const l = Math.hypot(r.fx - r.x, r.fz - r.z) || 1; return { x: r.x - (r.fz - r.z) / l * (r.w / 2 + 1.2), z: r.z + (r.fx - r.x) / l * (r.w / 2 + 1.2), text: `${r.to.name} · ${r.km < 10 ? r.km.toFixed(1).replace('.', ',') : Math.round(r.km)} km` }; });
+  // Remparts : palissade de bois ou mur de pierre crénelé, tours rondes, portes là où passent les grandes rues et les routes
+  for (const rp of cfg.ramparts || []) {
+    const stone = rp.kind === 'pierre', H = stone ? (rp.old ? 5.2 : 6.6) : 3.4, T = stone ? 1.7 : 0.5, mat = stone ? M.stone : M.timber;
+    const ways = [...(cfg.streets || []).filter((s) => s.main).map((s) => [s.a, s.b, s.w]), ...cfg.paths.filter((q) => !q.generated).flatMap((q) => q.slice(1).map((b, i) => [q[i], b, 3.4])), ...roadsOut.map((r) => [[r.x, r.z], [r.fx, r.fz], r.w])];
+    const P = [];
+    for (let i = 1; i < rp.pts.length; i++) { const p = rp.pts[i - 1], q = rp.pts[i], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6)); for (let k = 0; k < n; k++) P.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); }
+    const N = P.length, open = P.map((p, i) => { const q = P[(i + 1) % N], mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2; return ways.some(([u, v, ww]) => distSeg(mx, mz, u, v) < ww / 2 + 3.2); });
+    const first = Math.max(0, open.indexOf(false)); // on part d'un pan de mur plein, pour ne pas couper une porte en deux
+    const post = (p, rot) => { // pilier de porte : tour carrée coiffée, ou gros poteau
+      const y = heightAt(p[0], p[1]);
+      if (!stone) { box(mat, 0.9, H + 1.5, 0.9, p[0], y + (H + 1.5) / 2, p[1]); addCircle(p[0], p[1], 0.7); return; }
+      const t = box(mat, 3.8, H + 3.4, 3.8, p[0], y + (H + 3.4) / 2 - 0.3, p[1]); t.rotation.y = rot;
+      const c = new THREE.Mesh(new THREE.ConeGeometry(3.3, 2.6, 4), M.roof); c.position.set(p[0], y + H + 4.4, p[1]); c.rotation.y = rot + Math.PI / 4; group.add(c);
+      addBox({ x: p[0], z: p[1], hw: 2.1, hd: 2.1, rot, wall: true });
+    };
+    let gateFrom = null, sinceTower = 4;
+    for (let n = 0; n < N; n++) {
+      const i = (first + n) % N, p = P[i], q = P[(i + 1) % N], dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz) || 1, rot = Math.atan2(-dz, dx), mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, y = heightAt(mx, mz);
+      if (open[i]) { if (!gateFrom) { gateFrom = p; post(p, rot); } continue; }
+      if (gateFrom) { // fin d'une porte : second pilier et linteau
+        post(p, rot);
+        const gl = Math.hypot(p[0] - gateFrom[0], p[1] - gateFrom[1]), lt = box(mat, gl, stone ? 1.8 : 0.5, stone ? 2.2 : 0.5, (p[0] + gateFrom[0]) / 2, heightAt(p[0], p[1]) + H + (stone ? 0.4 : 0.6), (p[1] + gateFrom[1]) / 2); lt.rotation.y = Math.atan2(-(p[1] - gateFrom[1]), p[0] - gateFrom[0]);
+        gateFrom = null; sinceTower = 0;
+      }
+      const m = box(mat, len + 0.5, H, T, mx, y + H / 2 - 0.3, mz); m.rotation.y = rot;
+      addBox({ x: mx, z: mz, hw: len / 2 + 0.25, hd: T / 2 + 0.25, rot, wall: true });
+      if (stone) for (const k of [-1, 0, 1]) { const mm = box(mat, 1.1, 0.9, T, mx + k * dx / len * 2.1, y + H + 0.1, mz + k * dz / len * 2.1); mm.rotation.y = rot; } // créneaux
+      else { const st = box(mat, len + 0.5, 0.5, T * 0.6, mx, y + H + 0.1, mz); st.rotation.y = rot; }
+      if (stone && ++sinceTower >= 8 && !open[(i + 1) % N] && !open[(i + 2) % N]) { // tour ronde tous les 50 m environ
+        const r = rp.old ? 2.5 : 3.2, t = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, H + 3, 12), mat); t.position.set(q[0], heightAt(q[0], q[1]) + (H + 3) / 2 - 0.3, q[1]); group.add(t);
+        const c = new THREE.Mesh(new THREE.ConeGeometry(r + 0.5, 3.4, 12), M.roof); c.position.set(q[0], heightAt(q[0], q[1]) + H + 4.4, q[1]); group.add(c);
+        addCircle(q[0], q[1], r + 0.2); sinceTower = 0;
+      }
+    }
+  }
   // Champs : parcelles cultivées, closes de haies, de murets, ou ouvertes
   const CROPS = { ble: 0xc9b458, vert: 0x6f9a3c, jachere: 0x7a6248, choux: 0x4f7f4a }, cropMat = {};
   const Mhedge = new THREE.MeshLambertMaterial({ color: 0x2f5a28 });
