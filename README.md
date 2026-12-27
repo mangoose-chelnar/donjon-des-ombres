@@ -55,14 +55,21 @@ Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, 
 
 ## La province à l'échelle 1/2
 
-Tout le Stirland se parcourt à pied, distances et populations divisées par deux : 396 localités
-(environ 92 700 habitants) et 409 lieux-dits (fermes isolées, hameaux, moulins, monastères), reliés
-par 947 tronçons de chemins et de routes. Le terrain est continu et construit autour de la
-compagnie : plaine, forêt, collines, marais, champs clos de haies ou de murets. Les 77 cours d'eau
-suivent leur tracé réel ; les routes serpentent et les franchissent sur des ponts de pierre. Chaque lieu est
-généré à l'approche d'après sa population ; ceux écrits à la main (Leicheberg) sont complétés
-jusqu'à leur taille. La carte (touche M) permet de revenir vers un lieu déjà visité, et la
-diligence relie les onze villes par les grandes routes.
+Tout le Stirland se parcourt à pied, distances et populations divisées par deux : 511 agglomérations
+(396 localités et 115 hameaux, environ 92 700 habitants), plus fermes isolées, moulins, monastères
+et châteaux, reliés par chemins, routes et grandes routes. Le terrain est continu et construit autour
+de la compagnie : plaine, forêt, collines, marais, champs clos de haies ou de murets. Les 77 cours
+d'eau suivent leur tracé réel ; les routes serpentent et les franchissent sur des ponts de pierre.
+
+Les bourgs sont compacts et entourés de dépendances qui leur donnent leur étendue : potagers,
+vergers, enclos, granges, cimetières, champs de foire, faubourgs hors les murs. Onze formes
+(`docs/formes-de-bourg.png`, `docs/formes-a-hauteur-d-homme.jpg`), sept architectures régionales,
+des remparts de la palissade à la triple enceinte. Chaque lieu est généré à l'approche d'après sa
+population ; ceux écrits à la main (Leicheberg) sont complétés jusqu'à leur taille. La carte
+(touche M) permet de revenir vers un lieu déjà visité, et la diligence relie les onze villes.
+
+Contrôle d'accès : dans les 511 agglomérations, chacune des 13 490 portes est reliée à la place
+(`extensions/README.md` détaille les dimensions).
 
 ## Organisation
 

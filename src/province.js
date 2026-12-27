@@ -649,7 +649,7 @@ function populate(zid, cfg, s) {
         cfg.yards = pass === 3 ? [] : cfg.yards.filter((y) => !shut.some((l) => Math.hypot(l.x - y.x, l.z - y.z) < 18 + Math.hypot(y.hw, y.hd)));
       }
       if (cfg.yards.length) extent = Math.max(extent, ...cfg.yards.map((y) => y.dist + Math.hypot(y.hw, y.hd) + 3));
-      if (want >= 60 && !authored.length) for (let k = 0, n = 3 + Math.floor(want / 120); k < n; k++) { const a = k / n * 6.28 + 0.4; cfg.props = (cfg.props || []).concat([{ model: 'tent', x: Math.cos(a) * plazaR * 0.62, z: Math.sin(a) * plazaR * 0.62, ry: -a, s: 2.4, solid: 1.6 }, { model: k % 2 ? 'barrel' : 'crate_A_big', x: Math.cos(a + 0.35) * plazaR * 0.62, z: Math.sin(a + 0.35) * plazaR * 0.62, s: 1.2, solid: 0.6 }]); } /* étals du marché */
+      if (want >= 60 && !authored.length) for (let k = 0, n = 3 + Math.floor(want / 120); k < n; k++) { const a = k / n * 6.28 + 0.4; cfg.props = (cfg.props || []).concat([{ model: 'tent', x: Math.cos(a) * plazaR * 0.62, z: Math.sin(a) * plazaR * 0.62, ry: -a, s: 4, solid: 2 }, { model: k % 2 ? 'barrel' : 'crate_A_big', x: Math.cos(a + 0.35) * plazaR * 0.62, z: Math.sin(a + 0.35) * plazaR * 0.62, s: 1.2, solid: 0.6 }]); } /* étals du marché */
     }
     // Surfaces : le noyau bâti, puis l'agglomération avec ses faubourgs et ses dépendances
     const areaOf = (pts) => { let a = 0; for (let i = 1; i < pts.length; i++) a += pts[i - 1][0] * pts[i][1] - pts[i][0] * pts[i - 1][1]; return Math.abs(a) / 2e6; };
