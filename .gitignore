@@ -1,3 +1,6 @@
 # Paquet de modèles généré par tools/pack-models.mjs
 assets/models/pack.json
 jouer.html
+# Marque de version posée par serveur.js après une mise à jour
+.version
+node_modules

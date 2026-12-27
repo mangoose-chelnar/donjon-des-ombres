@@ -12,8 +12,11 @@ Le jeu est fait de fichiers séparés (code, contenu, textures, modèles). Un na
 charger par simple double-clic sur `index.html` (`file://`) : il faut les lui servir par un petit
 serveur local, fourni avec le jeu.
 
-- **Avec Node** (toutes plateformes) : dans le dossier du jeu, `npm start`. Aucune dépendance à
-  installer ; le navigateur s'ouvre sur `http://localhost:8000`.
+- **Avec Node** (toutes plateformes) : dans le dossier du jeu, `node serveur.js` (ou `npm start`).
+  Aucune dépendance à installer. Au lancement, le serveur cherche une version plus récente du jeu
+  et la télécharge s'il y en a une, puis ouvre le navigateur sur `http://localhost:8000`. Pendant
+  la partie, la page se recharge d'elle-même si un fichier du jeu change. `--sans-maj` démarre
+  sans chercher de mise à jour. Le dépôt et la branche suivis sont dans `package.json` (`donjon`).
 - **Windows, sans ligne de commande** : double-cliquez sur `jouer.bat`. Il utilise Node s'il est
   installé, sinon PowerShell (fourni avec Windows). Fermez la fenêtre pour arrêter.
 - **macOS, Linux** : `./jouer.sh` (Node, ou à défaut Python 3).

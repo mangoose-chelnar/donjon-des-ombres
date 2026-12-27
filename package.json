@@ -5,7 +5,11 @@
   "description": "Jeu de rôle 3D en vue subjective dans le Stirland (projet de fan non officiel)",
   "type": "module",
   "scripts": {
-    "start": "node tools/serveur.mjs",
+    "start": "node serveur.js",
     "fichier-unique": "node tools/build-standalone.mjs"
+  },
+  "donjon": {
+    "depot": "mangoose-chelnar/donjon-des-ombres",
+    "branche": "claude/peaceful-einstein-qx8r1k"
   }
 }

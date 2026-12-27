@@ -1,0 +1,94 @@
+// Lance le jeu depuis ce dossier et le met à jour tout seul.
+//
+//   node serveur.js            met à jour le jeu si une version plus récente existe, puis ouvre le navigateur
+//   node serveur.js --sans-maj démarre sans chercher de mise à jour
+//   node serveur.js 8080       autre port (8000 par défaut)
+//
+// Aucune dépendance : Node suffit. La mise à jour télécharge la dernière version de la branche
+// indiquée dans package.json (« donjon »), ou fait « git pull » si le dossier est un dépôt git.
+// Pendant que le jeu est ouvert, la page se recharge d'elle-même quand un fichier change.
+import { createServer } from 'node:http';
+import { readFile, writeFile, mkdir, readdir, stat } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { extname, join, normalize, sep, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { exec, execFile } from 'node:child_process';
+import { gunzipSync } from 'node:zlib';
+
+const root = process.env.DDO_DOSSIER || dirname(fileURLToPath(import.meta.url));
+const args = process.argv.slice(2);
+const port = Number(args.find((a) => /^\d+$/.test(a))) || 8000;
+const conf = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).donjon || {};
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.glb': 'model/gltf-binary' };
+
+// --------------------------------------------------------------------------- Mise à jour
+const run = (cmd, a) => new Promise((res) => execFile(cmd, a, { cwd: root }, (err, out) => res(err ? null : String(out).trim())));
+async function latest() { // identifiant de la dernière version en ligne
+  const r = await fetch(`https://api.github.com/repos/${conf.depot}/commits/${encodeURIComponent(conf.branche)}`, { headers: { Accept: 'application/vnd.github.sha', 'User-Agent': 'serveur-jeu' }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`réponse ${r.status}`);
+  return (await r.text()).trim();
+}
+// Archive .tar.gz de la branche, décompressée par-dessus le dossier du jeu
+async function download() {
+  const r = await fetch(`https://codeload.github.com/${conf.depot}/tar.gz/refs/heads/${conf.branche}`, { signal: AbortSignal.timeout(120000) });
+  if (!r.ok) throw new Error(`téléchargement refusé (${r.status})`);
+  const tar = gunzipSync(Buffer.from(await r.arrayBuffer()));
+  let n = 0, long = null;
+  for (let o = 0; o + 512 <= tar.length;) {
+    const h = tar.subarray(o, o + 512); if (h.every((b) => b === 0)) break;
+    const str = (a, l) => { const s = h.subarray(a, a + l); const z = s.indexOf(0); return s.subarray(0, z < 0 ? l : z).toString('utf8'); };
+    const size = parseInt(str(124, 12).trim() || '0', 8), type = String.fromCharCode(h[156] || 48), body = tar.subarray(o + 512, o + 512 + size);
+    o += 512 + Math.ceil(size / 512) * 512;
+    if (type === 'x') { const m = /\d+ path=([^\n]+)\n/.exec(body.toString('utf8')); long = m ? m[1] : null; continue; } // nom long (en-tête pax)
+    if (type === 'g') continue;
+    let name = long || (str(345, 155) ? str(345, 155) + '/' : '') + str(0, 100); long = null;
+    name = name.split('/').slice(1).join('/'); // retire le dossier de tête de l'archive
+    if (!name || type !== '0') continue;
+    const dest = normalize(join(root, name));
+    if (!dest.startsWith(root + sep)) continue; // jamais hors du dossier du jeu
+    await mkdir(dirname(dest), { recursive: true }); await writeFile(dest, body); n++;
+  }
+  return n;
+}
+async function update() {
+  if (!conf.depot || !conf.branche) return console.log('Mise à jour : dépôt non indiqué dans package.json, étape ignorée.');
+  try {
+    const mark = join(root, '.version'), have = existsSync(mark) ? readFileSync(mark, 'utf8').trim() : await run('git', ['rev-parse', 'HEAD']);
+    const want = await latest();
+    if (have === want) return console.log('Le jeu est à jour.');
+    if (existsSync(join(root, '.git'))) {
+      if (await run('git', ['status', '--porcelain'])) return console.log('Mise à jour disponible, mais ce dossier contient des modifications non enregistrées : rien n\'a été touché.');
+      const ok = await run('git', ['pull', '--ff-only', 'origin', conf.branche]);
+      return console.log(ok === null ? 'Mise à jour disponible, mais « git pull » a échoué : faites-le à la main.' : 'Jeu mis à jour (git pull).');
+    }
+    console.log('Nouvelle version trouvée, téléchargement…');
+    const n = await download(); await writeFile(mark, want + '\n');
+    console.log(`Jeu mis à jour : ${n} fichiers. Vos sauvegardes sont dans le navigateur et ne sont pas touchées.`);
+  } catch (e) { console.log(`Mise à jour impossible pour l'instant (${e.message}) : le jeu démarre avec la version présente.`); }
+}
+
+// --------------------------------------------------------------------------- Serveur
+// Empreinte des fichiers du jeu : la page la consulte et se recharge quand elle change
+async function stamp(dir = root) {
+  let t = 0;
+  for (const f of await readdir(dir)) {
+    if (f.startsWith('.') || f === 'node_modules' || f === 'jouer.html') continue;
+    const p = join(dir, f), s = await stat(p);
+    t = Math.max(t, s.isDirectory() ? (['src', 'content', 'extensions', 'css'].includes(f) || dir !== root ? await stamp(p) : 0) : s.mtimeMs);
+  }
+  return t;
+}
+if (!args.includes('--sans-maj')) await update();
+createServer(async (req, res) => {
+  try {
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (path === '/__maj') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end(String(await stamp())); return; }
+    const file = normalize(join(root, path === '/' ? 'index.html' : path));
+    if (!file.startsWith(root + sep)) { res.writeHead(403).end(); return; } // rien hors du dossier du jeu
+    res.writeHead(200, { 'Content-Type': TYPES[extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(await readFile(file));
+  } catch (e) { res.writeHead(404).end('Introuvable'); }
+}).listen(port, '127.0.0.1', () => {
+  const url = `http://localhost:${port}/`;
+  console.log(`Donjon des Ombres : ${url}   (Ctrl+C pour arrêter)`);
+  if (!process.env.DDO_NO_OPEN) exec(process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`, () => {});
+}).on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Le port ${port} est déjà utilisé : fermez l'autre fenêtre du jeu, ou lancez « node serveur.js 8080 ».` : e.message); process.exit(1); });

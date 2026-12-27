@@ -36,8 +36,15 @@ function bootError(msg) { var b = document.getElementById('boot'); if (b) b.text
 addEventListener('error', function (e) { bootError(e.message || 'erreur de chargement d\'un fichier'); });
 addEventListener('unhandledrejection', function (e) { bootError((e.reason && e.reason.message) || String(e.reason)); });
 // Ouvert depuis le disque (double-clic), le navigateur refuse de charger les scripts : on renvoie vers la version en un seul fichier.
-if (location.protocol === 'file:') document.getElementById('boot').textContent = 'Cette page ne peut pas démarrer par double-clic : le navigateur refuse de charger les scripts depuis un dossier. Dans le dossier du jeu, lancez « npm start » (Node), ou double-cliquez sur jouer.bat (Windows) ou jouer.sh (macOS, Linux).';
+if (location.protocol === 'file:') document.getElementById('boot').textContent = 'Cette page ne peut pas démarrer par double-clic : le navigateur refuse de charger les scripts depuis un dossier. Dans le dossier du jeu, lancez « node serveur.js », ou double-cliquez sur jouer.bat (Windows) ou jouer.sh (macOS, Linux).';
 else setTimeout(function () { var b = document.getElementById('boot'); if (b && b.textContent.indexOf('Chargement du Stirland') === 0) bootError('les scripts ne se sont pas chargés (navigateur trop ancien ou fichiers bloqués).'); }, 20000);
+</script>
+<script>
+// Lancé par « node serveur.js » : la page se recharge d'elle-même quand un fichier du jeu change (la partie est sauvegardée avant).
+if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') (function () {
+  var seen = null;
+  setInterval(function () { fetch('/__maj', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (v) { if (v && seen && v !== seen) { try { window.__game && window.__game.save(true); } catch (e) {} location.reload(); } if (v) seen = v; }).catch(function () {}); }, 3000);
+})();
 </script>
 <script type="module" src="src/main.js"></script>
 </body>
