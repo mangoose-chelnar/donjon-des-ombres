@@ -1,1 +1,58 @@
-# donjon-des-ombres
+# Donjon des Ombres
+
+Jeu de rôle en 3D à la première personne, dans l'esprit de Might and Magic VI-VII : une compagnie
+de quatre aventuriers, un monde ouvert, des donjons, du combat en temps réel. L'action se passe
+dans le Stirland, province de l'Empire du Vieux Monde (univers Warhammer).
+
+Projet de fan non officiel et non commercial. Warhammer et son univers appartiennent à Games Workshop.
+
+## Jouer
+
+Aucune compilation : le jeu est fait de modules JavaScript servis tels quels.
+
+```bash
+python3 -m http.server 8000
+```
+
+Puis ouvrir `http://localhost:8000`.
+
+| Touche | Action |
+| --- | --- |
+| ZQSD / WASD, flèches | se déplacer, tourner |
+| Souris | regarder ; clic : attaquer |
+| Espace | attaquer (ou agir si une action est proposée) |
+| E | parler, ouvrir, entrer |
+| F | sort rapide |
+| 1 à 4 | choisir un compagnon |
+| I, J, M | fiche et sac, journal, carte du Stirland |
+| R | se reposer |
+| Échap | menu |
+
+Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, appui bref pour frapper.
+
+## Contenu actuel
+
+- **Leicheberg** et les Collines Hantées : village, habitants, boutique, taverne, chapelle, deux quêtes.
+- **Tumulus des Ombres** : donjon avec portes, coffres, carte automatique et gardien final.
+- **Route de Swartzhafen** : extension d'exemple (nouvelle zone, goules, quête, boutique).
+- Carte du Stirland en jeu, avec les lieux ouverts et ceux qui attendent une extension.
+
+## Organisation
+
+| Dossier | Rôle |
+| --- | --- |
+| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `ui.js`, `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
+| `content/base.js` | Jeu de base, écrit comme une extension |
+| `extensions/` | Extensions et leur manifeste ; voir `extensions/README.md` |
+| `assets/tex/` | Textures ambientCG (CC0) |
+| `vendor/` | three.js (licence MIT) |
+
+Le monde s'étend sans toucher au moteur : une extension ajoute des zones, des monstres, des objets,
+des PNJ et des quêtes, ou retouche ce qui existe. Les routes du jeu de base pointent déjà vers des
+zones à venir (Hirtenfeld) ; il suffit d'enregistrer une zone portant cet identifiant pour les ouvrir.
+
+## Références
+
+- Géographie : cartes du Stirland et [Atlas of the Old World](https://atlasoftheoldworld.com/), dont
+  les coordonnées des lieux sont reprises dans `content/base.js` (champ `atlas`).
+- Textures : [ambientCG](https://ambientcg.com/), CC0.

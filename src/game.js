@@ -1,0 +1,607 @@
+// Cœur du jeu : état, compagnie, combat, monstres, zones, boucle principale, commandes.
+import * as THREE from 'three';
+import { DB } from './registry.js';
+import { buildZone, canvasTex, CS } from './world.js';
+import { monsterFrames, glow } from './art.js';
+import { rand, clamp, xpForLevel } from './data.js';
+
+const SAVE_KEY = 'donjon-des-ombres-save-v1';
+const EYE = 1.7;
+
+export const G = {
+  started: false, paused: true, zone: null,
+  pos: { x: 0, z: 0 }, yaw: 0, pitch: 0, bob: 0,
+  party: [], bag: [], gold: 0, food: 0, time: 8 * 60, sel: 0,
+  quests: {}, flags: { dead: {}, doors: {}, chests: {}, relic: false, explored: {} },
+  buffs: { bless: 0, shield: 0 },
+  monsters: [], projectiles: [], fx: [], target: null, targetT: 0, prompt: null,
+  ui: {}, // rempli par ui.js : log, refresh, hurt, banner, dialogue, death, closePanel
+};
+const log = (m, c) => G.ui.log?.(m, c);
+
+// --------------------------------------------------------------------------- Compagnie
+export const item = (id) => DB.items[id];
+export function stat(ch, k) { const t = item(ch.equip.trinket); return ch.stats[k] + (t?.bonus?.[k] || 0); }
+export function maxHp(ch) { return 10 + DB.classes[ch.cls].hpL * ch.level + Math.floor(stat(ch, 'E') / 5); }
+export function maxMp(ch) { const c = DB.classes[ch.cls]; return c.mpL ? 4 + c.mpL * ch.level + Math.floor((stat(ch, 'Int') + stat(ch, 'FM')) / 10) : 0; }
+export function armorOf(ch) { return (item(ch.equip.armor)?.def || 0) + (item(ch.equip.trinket)?.def || 0) + (G.buffs.shield > 0 ? 3 : 0); }
+export function spellsOf(ch) { return (DB.classSpells[ch.cls] || []).filter((id) => DB.spells[id].lvl <= ch.level); }
+export const alive = (ch) => ch.hp > 0;
+export const canUse = (ch, it) => !it.who || it.who.includes(ch.cls);
+const hourOf = () => (G.time / 60) % 24;
+export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.time % 60); return `Jour ${Math.floor(G.time / 1440) + 1}, ${h}h${String(m).padStart(2, '0')}`; };
+
+export function newGame() {
+  G.party = DB.heroes.map((h) => {
+    const ch = { ...JSON.parse(JSON.stringify(h)), level: 1, xp: 0, rec: 0 };
+    ch.hp = maxHp(ch); ch.mp = maxMp(ch); ch.quick = spellsOf(ch)[0] || null;
+    return ch;
+  });
+  Object.assign(G, { bag: ['potion_soin', 'potion_soin', 'potion_magie'], gold: 60, food: 4, time: 8 * 60, sel: 0, quests: {}, buffs: { bless: 0, shield: 0 } });
+  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {} };
+  start(DB.startZone);
+  log('Votre compagnie arrive à Leicheberg, aux confins orientaux du Stirland.', 'good');
+  log('Parlez aux villageois : approchez-vous et appuyez sur E.');
+}
+export function serialize() {
+  return { v: 1, party: G.party, bag: G.bag, gold: G.gold, food: G.food, time: G.time, sel: G.sel, quests: G.quests, flags: G.flags, buffs: G.buffs, zone: G.zone?.id, pos: G.pos, yaw: G.yaw };
+}
+let memSave = null;
+export function save(silent) {
+  if (!G.started) return;
+  memSave = JSON.stringify(serialize());
+  try { localStorage.setItem(SAVE_KEY, memSave); } catch (e) { /* stockage indisponible */ }
+  if (!silent) log('Partie sauvegardée.', 'good');
+}
+export function readSave() {
+  try { const s = localStorage.getItem(SAVE_KEY) || memSave; return s ? JSON.parse(s) : null; } catch (e) { return memSave ? JSON.parse(memSave) : null; }
+}
+export function setMemSave(d) { if (d && d.party) memSave = JSON.stringify(d); }
+export function loadGame(d) {
+  const ok = (id) => !id || DB.items[id];
+  G.party = d.party.filter((c) => DB.classes[c.cls]);
+  for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; }
+  Object.assign(G, { bag: d.bag.filter(ok), gold: d.gold, food: d.food, time: d.time, sel: d.sel || 0, quests: d.quests || {}, buffs: d.buffs || { bless: 0, shield: 0 } });
+  G.flags = Object.assign({ dead: {}, doors: {}, chests: {}, relic: false, explored: {} }, d.flags);
+  const z = DB.zones[d.zone] ? d.zone : DB.startZone;
+  start(z, z === d.zone ? { x: d.pos.x, z: d.pos.z, yaw: d.yaw } : null);
+  log('Partie chargée.', 'good');
+}
+function start(zoneId, at) { G.started = true; G.paused = false; enterZone(zoneId, at, true); }
+
+// --------------------------------------------------------------------------- API donnée aux extensions (dialogues, crochets)
+export const api = {
+  G, DB,
+  log: (m, c) => log(m, c),
+  quest: (id) => G.quests[id],
+  setQuest: (id, v) => { G.quests[id] = v; },
+  has: (id) => G.bag.includes(id),
+  give: (id) => { G.bag.push(id); log(`Vous recevez : ${item(id).name}.`, 'good'); },
+  take: (id) => { const i = G.bag.indexOf(id); if (i >= 0) G.bag.splice(i, 1); return i >= 0; },
+  gold: (n) => { G.gold += n; log(n >= 0 ? `Vous recevez ${n} couronnes.` : `Vous payez ${-n} couronnes.`, n >= 0 ? 'good' : ''); sfx('coin'); },
+  xp: (n) => giveXp(n),
+  pay(cost) { if (G.gold < cost) { log("Vous n'avez pas assez de couronnes.", 'bad'); return false; } G.gold -= cost; sfx('coin'); return true; },
+  buyFood(cost) { if (api.pay(cost)) { G.food++; log(`Ration achetée (${G.food} en réserve).`); } },
+  shop: (id, title) => { G.ui.shop(id, title); return 'keep'; },
+  inn(cost) {
+    if (!api.pay(cost)) return;
+    restore(1);
+    G.time = (Math.floor(G.time / 1440) + 1) * 1440 + 8 * 60;
+    for (const k in G.flags.dead) if (!DB.zones[k.split(':')[0]] || DB.zones[k.split(':')[0]].kind === 'outdoor') delete G.flags.dead[k];
+    enterZone(G.zone.id, { x: G.pos.x, z: G.pos.z, yaw: G.yaw }, true);
+    log('Une nuit de repos. La compagnie est fraîche et dispose.', 'good');
+    return 'close';
+  },
+  heal(cost) { if (api.pay(cost)) { restore(1); log('Les prières du prêtre referment vos plaies.', 'good'); } },
+  travel: (zone, at) => enterZone(zone, at),
+};
+const hook = (ev, ...a) => { for (const h of DB.hooks) try { h[ev]?.(api, ...a); } catch (e) { console.error(e); } };
+function restore(k) { for (const c of G.party) { c.hp = Math.max(c.hp, Math.ceil(maxHp(c) * k)); c.mp = Math.max(c.mp, Math.ceil(maxMp(c) * k)); } }
+
+export function giveXp(n) {
+  for (const c of G.party) {
+    if (!alive(c)) continue;
+    c.xp += n;
+    while (c.xp >= xpForLevel(c.level)) {
+      c.level++;
+      for (const k of DB.classes[c.cls].grow) c.stats[k] += 3;
+      c.hp = maxHp(c); c.mp = maxMp(c);
+      if (!c.quick) c.quick = spellsOf(c)[0] || null;
+      log(`${c.name} atteint le niveau ${c.level} !`, 'good'); sfx('level');
+    }
+  }
+}
+
+export function useItem(idx, ci) {
+  const id = G.bag[idx], it = item(id), ch = G.party[ci];
+  if (!it || !ch) return;
+  if (it.type === 'potion') {
+    if (!alive(ch)) return log(`${ch.name} est inconscient.`, 'bad');
+    if (it.heal) ch.hp = Math.min(maxHp(ch), ch.hp + it.heal);
+    if (it.mana) ch.mp = Math.min(maxMp(ch), ch.mp + it.mana);
+    G.bag.splice(idx, 1); log(`${ch.name} boit : ${it.name}.`); sfx('spell');
+  } else if (['weapon', 'ranged', 'armor', 'trinket'].includes(it.type)) {
+    if (!canUse(ch, it)) return log(`${ch.name} ne peut pas utiliser : ${it.name}.`, 'bad');
+    G.bag.splice(idx, 1);
+    if (ch.equip[it.type]) G.bag.push(ch.equip[it.type]);
+    ch.equip[it.type] = id; ch.hp = Math.min(ch.hp, maxHp(ch)); ch.mp = Math.min(ch.mp, maxMp(ch));
+    log(`${ch.name} s'équipe : ${it.name}.`);
+  }
+}
+export function unequip(ci, slot) { const ch = G.party[ci]; if (ch.equip[slot]) { G.bag.push(ch.equip[slot]); ch.equip[slot] = null; } }
+
+// --------------------------------------------------------------------------- Son (synthé minimal)
+let actx = null;
+export function sfx(kind) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const P = { swing: [180, 90, .08, 'triangle', .12], hit: [120, 50, .12, 'square', .16], hurt: [90, 40, .2, 'sawtooth', .2], spell: [420, 880, .25, 'sine', .14], coin: [900, 1400, .08, 'square', .06], door: [80, 50, .35, 'sawtooth', .15], level: [440, 990, .5, 'triangle', .16], shot: [300, 60, .1, 'square', .14] }[kind];
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    o.type = P[3]; o.frequency.setValueAtTime(P[0], t); o.frequency.exponentialRampToValueAtTime(P[1], t + P[2]);
+    g.gain.setValueAtTime(P[4], t); g.gain.exponentialRampToValueAtTime(0.001, t + P[2]);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + P[2]);
+  } catch (e) { /* pas de son */ }
+}
+
+// --------------------------------------------------------------------------- Rendu et zones
+let renderer, scene, camera, hemi, sun, torch;
+const frameCache = {};
+const glowTex = {};
+const gtex = (c) => (glowTex[c] = glowTex[c] || canvasTex(glow(c, 32), false));
+
+export function initRenderer(canvas) {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x000000, 10, 100);
+  camera = new THREE.PerspectiveCamera(68, 1, 0.1, 400);
+  camera.rotation.order = 'YXZ';
+  hemi = new THREE.HemisphereLight(0xdfe8ff, 0x4a4a30, 1); scene.add(hemi);
+  sun = new THREE.DirectionalLight(0xfff0d0, 1.5); sun.position.set(60, 90, 30); scene.add(sun);
+  torch = new THREE.PointLight(0xffb070, 0, 40, 0.9); scene.add(torch);
+  const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  window.addEventListener('resize', resize); resize();
+  G.camera = camera;
+}
+
+export function enterZone(id, at, quiet) {
+  if (!DB.zones[id]) return log("Cette route n'est pas encore ouverte.", 'bad');
+  if (G.zone) scene.remove(G.zone.group);
+  for (const m of G.monsters) scene.remove(m.sprite);
+  for (const p of G.projectiles) scene.remove(p.sprite);
+  for (const f of G.fx) scene.remove(f.sprite);
+  G.monsters = []; G.projectiles = []; G.fx = []; G.target = null;
+  const z = (G.zone = buildZone(id, G.flags));
+  scene.add(z.group);
+  const s = at || z.start;
+  G.pos = { x: s.x, z: s.z }; G.yaw = s.yaw || 0; G.pitch = 0;
+  for (const sp of z.spawns) if (!G.flags.dead[sp.id] && DB.monsters[sp.type]) spawn(sp);
+  for (const it of z.interactables) if (it.kind === 'chest' && G.flags.chests[it.key]) it.label = 'Coffre vide';
+  if (z.indoor) {
+    scene.background = new THREE.Color(0x000000); scene.fog.color.set(0x000000); scene.fog.near = 10; scene.fog.far = 60;
+    hemi.intensity = 0.3; sun.intensity = 0; torch.intensity = 20;
+  } else { torch.intensity = 0; scene.fog.near = 45; scene.fog.far = 210; scene.background = new THREE.Color(); }
+  G.ui.banner?.(z.cfg.name, z.cfg.sub);
+  hook('zoneEnter', id);
+  if (!quiet) sfx('door');
+  save(true);
+}
+
+function spawn(sp) {
+  const def = DB.monsters[sp.type];
+  const fr = (frameCache[sp.type] = frameCache[sp.type] || monsterFrames(def.art).map((c) => ({ t: canvasTex(c), a: c.width / c.height })));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: fr[0].t, alphaTest: 0.5 }));
+  sprite.center.set(0.5, 0); sprite.scale.set(def.h * fr[0].a, def.h, 1);
+  scene.add(sprite);
+  G.monsters.push({ id: sp.id, type: sp.type, def, fr, x: sp.x, z: sp.z, hx: sp.x, hz: sp.z, hp: def.hp, state: 'idle', cd: 0.6 + Math.random(), anim: 0, hurt: 0, wt: Math.random() * 3, wx: sp.x, wz: sp.z, sprite, dying: 0, ph: Math.random() * 6 });
+}
+
+function blocked(x, z, r) {
+  const s = G.zone.solidAt;
+  if (s(x, z)) return true;
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; if (s(x + Math.cos(a) * r, z + Math.sin(a) * r)) return true; }
+  return false;
+}
+function los(ax, az, bx, bz) {
+  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.6);
+  for (let i = 1; i < n; i++) { const t = i / n; if (G.zone.solidAt(ax + (bx - ax) * t, az + (bz - az) * t, true)) return false; }
+  return true;
+}
+const distTo = (m) => Math.hypot(m.x - G.pos.x, m.z - G.pos.z);
+
+// --------------------------------------------------------------------------- Combat
+function readyChar(pred = () => true) {
+  const n = G.party.length;
+  for (let i = 0; i < n; i++) { const k = (G.sel + i) % n, c = G.party[k]; if (alive(c) && c.rec <= 0 && pred(c)) return k; }
+  return -1;
+}
+function advanceSel() { const k = readyChar(); if (k >= 0) G.sel = k; }
+
+function pickTarget(nx = 0, ny = 0) {
+  const v = new THREE.Vector3(), tf = Math.tan(camera.fov * Math.PI / 360);
+  let best = null, bd = 1e9;
+  for (const m of G.monsters) {
+    if (m.dying) continue;
+    const d = distTo(m); if (d > 70) continue;
+    v.set(m.x, m.sprite.position.y + m.def.h / 2, m.z).applyMatrix4(camera.matrixWorldInverse);
+    if (v.z > -0.3) continue;
+    const hh = (m.def.h / 2) / (-v.z * tf), hw = hh * m.fr[0].a / camera.aspect;
+    const px = v.x / (-v.z * tf * camera.aspect), py = v.y / (-v.z * tf);
+    if (Math.abs(px - nx) < hw * 1.3 + 0.03 && Math.abs(py - ny) < hh * 1.15 + 0.03 && d < bd && los(G.pos.x, G.pos.z, m.x, m.z)) { best = m; bd = d; }
+  }
+  if (best || nx || ny) return best;
+  const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw); // sinon : l'ennemi le plus proche devant soi
+  for (const m of G.monsters) {
+    if (m.dying) continue;
+    const d = distTo(m); if (d > 45 || d >= bd) continue;
+    if (((m.x - G.pos.x) * fx + (m.z - G.pos.z) * fz) / (d || 1) > 0.82 && los(G.pos.x, G.pos.z, m.x, m.z)) { best = m; bd = d; }
+  }
+  return best;
+}
+
+export function attack(nx = 0, ny = 0) {
+  if (G.paused) return;
+  const t = pickTarget(nx, ny);
+  if (!t) return;
+  const d = distTo(t), melee = d <= 2.7 + t.def.h * 0.3;
+  if (readyChar() < 0) return;
+  // Le premier compagnon prêt qui peut atteindre la cible agit.
+  const k = readyChar((c) => melee || c.equip.ranged);
+  setTarget(t);
+  if (k < 0) { if (G.targetT < 5.5 || G.target !== t) log('La cible est hors de portée.', 'dim'); return; }
+  const ch = G.party[k], w = item(ch.equip.weapon) || { name: 'poings', dmg: [1, 3], speed: 1 }, rw = item(ch.equip.ranged);
+  if (melee) {
+    sfx('swing');
+    const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def, 15, 96);
+    if (rand(1, 100) <= chance) {
+      let dmg = rand(w.dmg[0], w.dmg[1]) + Math.floor(stat(ch, 'F') / 10) - t.def.armor;
+      if (w.holy && t.def.undead) dmg *= 2;
+      hurtMonster(t, Math.max(1, dmg), ch);
+    } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
+    ch.rec = w.speed * (1.2 - stat(ch, 'Ag') / 200);
+  } else {
+    sfx('shot');
+    fire({ from: 'party', color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => {
+      if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def, 15, 96)) hurtMonster(m, Math.max(1, rand(rw.dmg[0], rw.dmg[1]) - m.def.armor), ch);
+      else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim');
+    } });
+    ch.rec = rw.speed * (1.2 - stat(ch, 'Ag') / 200);
+  }
+  G.sel = k; advanceSel();
+}
+
+export function cast(ci, sid) {
+  if (G.paused && !G.ui.isOpen?.()) return false;
+  const ch = G.party[ci], sp = DB.spells[sid];
+  if (!ch || !sp || !alive(ch)) return false;
+  if (ch.rec > 0) { log(`${ch.name} n'est pas encore prêt.`, 'dim'); return false; }
+  if (ch.mp < sp.cost) { log(`${ch.name} n'a plus assez de magie pour ${sp.name}.`, 'bad'); return false; }
+  const bonus = Math.floor(stat(ch, sp.stat) / 10);
+  if (sp.kind === 'bolt') {
+    const t = pickTarget(); if (!t) { log('Aucune cible en vue.', 'dim'); return false; }
+    setTarget(t);
+    fire({ from: 'party', color: sp.color, size: sp.radius ? 1.3 : 0.8, speed: 28, target: t, radius: sp.radius, hit: (m) => {
+      let dmg = rand(sp.dmg[0], sp.dmg[1]) + bonus;
+      if (sp.holy && m.def.undead) dmg *= 2;
+      hurtMonster(m, dmg, ch, sp.name);
+    } });
+  } else if (sp.kind === 'heal') {
+    const t = G.party.filter(alive).sort((a, b) => a.hp / maxHp(a) - b.hp / maxHp(b))[0];
+    const n = rand(sp.heal[0], sp.heal[1]) + bonus; t.hp = Math.min(maxHp(t), t.hp + n);
+    log(`${ch.name} soigne ${t.name} (+${n}).`, 'good');
+  } else if (sp.kind === 'buff') { G.buffs[sp.buff] = sp.dur; log(`${ch.name} lance ${sp.name}.`, 'good'); }
+  ch.mp -= sp.cost; ch.rec = 1.5 * (1.2 - stat(ch, 'Ag') / 200); sfx('spell');
+  G.sel = ci; advanceSel();
+  return true;
+}
+export function quickCast() {
+  if (G.paused) return;
+  const hurt = G.party.some((c) => alive(c) && c.hp < maxHp(c) * 0.75);
+  // Le premier lanceur prêt dont le sort rapide est utile maintenant.
+  const k = readyChar((c) => {
+    const sp = DB.spells[c.quick];
+    if (!sp || !spellsOf(c).includes(c.quick) || c.mp < sp.cost) return false;
+    if (sp.kind === 'heal') return hurt;
+    if (sp.kind === 'buff') return G.buffs[sp.buff] <= 0;
+    return true;
+  });
+  if (k >= 0) cast(k, G.party[k].quick);
+}
+
+function setTarget(m) { G.target = m; G.targetT = 6; }
+function hurtMonster(m, dmg, ch, how) {
+  if (m.dying) return;
+  m.hp -= dmg; m.hurt = 0.18; m.state = 'chase'; setTarget(m); sfx('hit');
+  log(`${ch.name} ${how ? `(${how}) ` : ''}inflige ${dmg} à ${m.def.name}.`);
+  if (m.hp <= 0) kill(m);
+}
+function kill(m) {
+  m.dying = 0.45; G.flags.dead[m.id] = 1;
+  const gold = rand(m.def.gold[0], m.def.gold[1]);
+  let msg = `${m.def.name} est terrassé`;
+  if (gold) { G.gold += gold; msg += ` (${gold} co)`; }
+  log(msg + '.', 'good');
+  if (m.def.boss || Math.random() < 0.14) { const id = m.def.loot || DB.loot[rand(0, DB.loot.length - 1)]; if (DB.items[id]) { G.bag.push(id); log(`Butin : ${item(id).name}.`, 'good'); } }
+  giveXp(m.def.xp);
+  hook('kill', m);
+}
+
+function monsterStrike(m) {
+  const liv = G.party.filter(alive); if (!liv.length) return;
+  const ch = liv[rand(0, liv.length - 1)];
+  if (rand(1, 100) > clamp(m.def.acc - stat(ch, 'Ag') / 3, 20, 92)) return log(`${m.def.name} manque ${ch.name}.`, 'dim');
+  const dmg = Math.max(1, rand(m.def.dmg[0], m.def.dmg[1]) - armorOf(ch));
+  ch.hp = Math.max(0, ch.hp - dmg); sfx('hurt');
+  G.ui.hurt?.(G.party.indexOf(ch));
+  log(`${m.def.name} blesse ${ch.name} (${dmg}).`, 'bad');
+  if (!alive(ch)) { log(`${ch.name} s'effondre, inconscient !`, 'bad'); advanceSel(); }
+  if (!G.party.some(alive)) wipe();
+}
+function wipe() {
+  G.paused = true;
+  G.ui.death?.(() => {
+    G.gold = Math.floor(G.gold * 0.7); G.time += 1440;
+    for (const c of G.party) { c.hp = Math.ceil(maxHp(c) / 2); c.mp = Math.ceil(maxMp(c) / 2); c.rec = 0; }
+    const z = DB.zones[DB.startZone];
+    G.paused = false; enterZone(DB.startZone, z.temple || z.start);
+    log('Des villageois vous ont ramenés à la chapelle. Votre bourse s\'est allégée en chemin.', 'bad');
+  });
+}
+
+function fire(o) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex(o.color), blending: THREE.AdditiveBlending, depthWrite: false }));
+  s.scale.set(o.size, o.size, 1);
+  let x, y, z, tx, ty, tz;
+  if (o.from === 'party') { x = G.pos.x; z = G.pos.z; y = camera.position.y - 0.3; tx = o.target.x; tz = o.target.z; ty = o.target.sprite.position.y + o.target.def.h * 0.55; }
+  else { x = o.m.x; z = o.m.z; y = o.m.sprite.position.y + o.m.def.h * 0.7; tx = G.pos.x; tz = G.pos.z; ty = camera.position.y - 0.3; }
+  const d = Math.hypot(tx - x, ty - y, tz - z) || 1;
+  s.position.set(x, y, z); scene.add(s);
+  G.projectiles.push({ ...o, sprite: s, vx: (tx - x) / d * o.speed, vy: (ty - y) / d * o.speed, vz: (tz - z) / d * o.speed, life: 4 });
+}
+function boom(x, y, z, color, size) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex(color), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  s.position.set(x, y, z); scene.add(s); G.fx.push({ sprite: s, t: 0, size });
+}
+function updateProjectiles(dt) {
+  for (const p of G.projectiles) {
+    const s = p.sprite.position, steps = Math.ceil(p.speed * dt / 0.5);
+    for (let i = 0; i < steps && p.life > 0; i++) {
+      s.x += p.vx * dt / steps; s.y += p.vy * dt / steps; s.z += p.vz * dt / steps;
+      let hit = null, end = G.zone.solidAt(s.x, s.z, true) || s.y < G.zone.heightAt(s.x, s.z);
+      if (p.from === 'party') {
+        for (const m of G.monsters) if (!m.dying && Math.hypot(m.x - s.x, m.z - s.z) < 0.5 + m.def.h * 0.22 && s.y > m.sprite.position.y - 0.2 && s.y < m.sprite.position.y + m.def.h + 0.2) { hit = m; break; }
+        if (hit || end) {
+          if (p.radius) { for (const m of [...G.monsters]) if (!m.dying && Math.hypot(m.x - s.x, m.z - s.z) < p.radius) p.hit(m); boom(s.x, s.y, s.z, p.color, p.radius * 2.2); sfx('hurt'); }
+          else if (hit) { p.hit(hit); boom(s.x, s.y, s.z, p.color, 1.6); }
+          p.life = 0;
+        }
+      } else if (Math.hypot(G.pos.x - s.x, G.pos.z - s.z) < 0.7 && Math.abs(s.y - camera.position.y) < 1.6) { monsterStrike(p.m); p.life = 0; }
+      else if (end) p.life = 0;
+    }
+    p.life -= dt;
+    if (p.life <= 0) scene.remove(p.sprite);
+  }
+  G.projectiles = G.projectiles.filter((p) => p.life > 0);
+  for (const f of G.fx) { f.t += dt; const k = f.t / 0.35; f.sprite.scale.setScalar(f.size * (0.4 + k)); f.sprite.material.opacity = 1 - k; if (k >= 1) scene.remove(f.sprite); }
+  G.fx = G.fx.filter((f) => f.t < 0.35);
+}
+
+function updateMonsters(dt, t, light) {
+  const z = G.zone;
+  const move = (m, dx, dz) => {
+    if (!blocked(m.x + dx, m.z + dz, 0.45)) { m.x += dx; m.z += dz; }
+    else if (!blocked(m.x + dx, m.z, 0.45)) m.x += dx;
+    else if (!blocked(m.x, m.z + dz, 0.45)) m.z += dz;
+  };
+  for (const m of G.monsters) {
+    if (m.dying) {
+      m.dying -= dt; const k = Math.max(0, m.dying / 0.45);
+      m.sprite.scale.y = m.def.h * (0.15 + 0.85 * k); m.sprite.material.color.setRGB(k, k * 0.3, k * 0.3);
+      if (m.dying <= 0) { scene.remove(m.sprite); m.gone = true; if (G.target === m) G.target = null; }
+      continue;
+    }
+    const d = distTo(m), reach = 2.0 + m.def.h * 0.3;
+    let moving = false;
+    if (m.state === 'idle') {
+      m.wt -= dt;
+      if (m.wt <= 0) { m.wt = 2 + Math.random() * 4; m.wx = m.hx + (Math.random() - 0.5) * 8; m.wz = m.hz + (Math.random() - 0.5) * 8; }
+      const wd = Math.hypot(m.wx - m.x, m.wz - m.z);
+      if (wd > 0.5) { move(m, (m.wx - m.x) / wd * m.def.speed * 0.3 * dt, (m.wz - m.z) / wd * m.def.speed * 0.3 * dt); moving = true; }
+      if (d < m.def.aggro && los(m.x, m.z, G.pos.x, G.pos.z)) {
+        m.state = 'chase';
+        for (const o of G.monsters) if (o.state === 'idle' && Math.hypot(o.x - m.x, o.z - m.z) < 12) o.state = 'chase';
+      }
+    } else {
+      if (d > 75) m.state = 'idle';
+      const see = m.def.ranged && d < m.def.ranged && d > 3.5 && los(m.x, m.z, G.pos.x, G.pos.z);
+      if (see) { m.cd -= dt; if (m.cd <= 0) { m.cd = 2.4 + Math.random(); m.anim = 0.3; sfx('shot'); fire({ from: 'monster', m, color: '#c8e080', size: 0.4, speed: 22 }); } }
+      else if (d > reach) { move(m, (G.pos.x - m.x) / d * m.def.speed * dt, (G.pos.z - m.z) / d * m.def.speed * dt); moving = true; }
+      else { m.cd -= dt; if (m.cd <= 0) { m.cd = 1.5 + Math.random() * 0.6; m.anim = 0.3; monsterStrike(m); } }
+    }
+    for (const o of G.monsters) { // séparation
+      if (o === m || o.dying) continue;
+      const dx = m.x - o.x, dz = m.z - o.z, dd = Math.hypot(dx, dz);
+      if (dd < 1 && dd > 0.001) move(m, dx / dd * dt * 2, dz / dd * dt * 2);
+    }
+    m.anim -= dt; m.hurt -= dt;
+    const want = m.fr[m.anim > 0 ? 1 : 0].t;
+    if (m.sprite.material.map !== want) m.sprite.material.map = want;
+    m.sprite.position.set(m.x, z.heightAt(m.x, m.z) + (moving ? Math.abs(Math.sin(t * 9 + m.ph)) * 0.09 : 0), m.z);
+    const l = z.indoor ? clamp(1.3 - d / 24, 0.15, 1) : light;
+    m.sprite.material.color.setRGB(l, m.hurt > 0 ? l * 0.25 : l, m.hurt > 0 ? l * 0.25 : l);
+  }
+  G.monsters = G.monsters.filter((m) => !m.gone);
+}
+
+// --------------------------------------------------------------------------- Interactions
+function nearestInteractable() {
+  let best = null, bd = 1e9;
+  const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw);
+  for (const it of G.zone.interactables) {
+    const dx = it.x - G.pos.x, dz = it.z - G.pos.z, d = Math.hypot(dx, dz);
+    if (d > it.r || d >= bd) continue;
+    if (d > 1.5 && (dx * fx + dz * fz) / d < 0.25) continue;
+    best = it; bd = d;
+  }
+  return best;
+}
+export function interact() {
+  if (G.paused) return;
+  const it = G.prompt; if (!it) return;
+  const z = G.zone, rm = () => { z.interactables.splice(z.interactables.indexOf(it), 1); };
+  switch (it.kind) {
+    case 'npc': G.ui.dialogue(z.npcs.find((n) => n.id === it.npc)); break;
+    case 'enter': enterZone(it.to); break;
+    case 'exit': enterZone(z.cfg.exitTo, z.cfg.exitPos); break;
+    case 'sign':
+      if (!it.to) log(`Le panneau indique : « ${it.text} ».`);
+      else if (DB.zones[it.to]) enterZone(it.to, it.at);
+      else log('Cette route n\'est pas encore ouverte. Une extension pourra l\'ajouter.', 'dim');
+      break;
+    case 'door': G.flags.doors[it.key] = 1; z.openDoor(it.key); rm(); sfx('door'); break;
+    case 'chest': {
+      if (G.flags.chests[it.key]) { log('Le coffre est vide.', 'dim'); break; }
+      G.flags.chests[it.key] = 1; it.label = 'Coffre vide'; sfx('coin');
+      const c = (z.cfg.chests || [])[it.n] || { gold: 20, items: [] };
+      G.gold += c.gold; G.bag.push(...c.items.filter((i) => DB.items[i]));
+      log(`Dans le coffre : ${c.gold} couronnes${c.items.length ? ', ' + c.items.map((i) => item(i)?.name).join(', ') : ''}.`, 'good');
+      break;
+    }
+    case 'relic': G.flags.relic = true; z.group.remove(it.mesh); z.group.remove(it.light); rm(); G.bag.push('relique'); sfx('level'); log('Vous prenez le marteau de saint Ottokar !', 'good'); hook('relic'); break;
+  }
+}
+export function rest() {
+  if (G.paused) return;
+  if (G.monsters.some((m) => !m.dying && (m.state === 'chase' || distTo(m) < 24))) return log('Impossible de se reposer : des ennemis rôdent.', 'bad');
+  if (G.food > 0) { G.food--; restore(1); log('La compagnie monte le camp et se repose huit heures (1 ration).', 'good'); }
+  else { restore(0.5); log('Sans vivres, le repos est médiocre.', 'bad'); }
+  G.time += 480; save(true);
+}
+
+// --------------------------------------------------------------------------- Commandes
+const keys = new Set();
+const look = { dx: 0, dy: 0 }, stick = { x: 0, y: 0 };
+export function initInput(canvas) {
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    const k = e.key.toLowerCase();
+    if (G.ui.key?.(k, e)) { e.preventDefault(); return; }
+    if (!G.started || G.paused) return;
+    keys.add(e.code);
+    if (e.code === 'Space') { e.preventDefault(); G.prompt ? interact() : attack(); }
+    else if (k === 'e') interact();
+    else if (k === 'f') quickCast();
+    else if (k === 'r') rest();
+    else if (k >= '1' && k <= '4' && G.party[+k - 1] && alive(G.party[+k - 1])) G.sel = +k - 1;
+    if (e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
+  });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+  const locked = () => document.pointerLockElement === canvas;
+  let down = null;
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || G.paused) return;
+    down = { x: e.clientX, y: e.clientY, moved: false, locked: locked() };
+    if (!down.locked) { try { const p = canvas.requestPointerLock(); p?.catch?.(() => {}); } catch (err) { /* glisser pour regarder */ } }
+  });
+  addEventListener('mousemove', (e) => {
+    if (locked()) { look.dx += e.movementX; look.dy += e.movementY; }
+    else if (down) { look.dx += e.movementX * 1.6; look.dy += e.movementY * 1.6; if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true; }
+  });
+  addEventListener('mouseup', (e) => {
+    if (!down || G.paused) { down = null; return; }
+    if (down.locked) attack();
+    else if (!down.moved && !locked()) { const r = canvas.getBoundingClientRect(); attack((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1)); }
+    down = null;
+  });
+  // Tactile : moitié gauche = déplacement, moitié droite = regard, appui bref = attaque
+  const touches = {};
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) touches[t.identifier] = { sx: t.clientX, sy: t.clientY, x: t.clientX, y: t.clientY, t: performance.now(), left: t.clientX < innerWidth * 0.4, moved: false };
+  }, { passive: false });
+  canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      const o = touches[t.identifier]; if (!o) continue;
+      if (o.left) { stick.x = clamp((t.clientX - o.sx) / 50, -1, 1); stick.y = clamp((t.clientY - o.sy) / 50, -1, 1); }
+      else { look.dx += (t.clientX - o.x) * 2.2; look.dy += (t.clientY - o.y) * 2.2; }
+      o.x = t.clientX; o.y = t.clientY;
+      if (Math.hypot(t.clientX - o.sx, t.clientY - o.sy) > 10) o.moved = true;
+    }
+  }, { passive: false });
+  const end = (e) => {
+    for (const t of e.changedTouches) {
+      const o = touches[t.identifier]; if (!o) continue;
+      if (o.left) { stick.x = stick.y = 0; }
+      if (!o.moved && performance.now() - o.t < 350 && !G.paused) { const r = canvas.getBoundingClientRect(); attack((t.clientX - r.left) / r.width * 2 - 1, -((t.clientY - r.top) / r.height * 2 - 1)); }
+      delete touches[t.identifier];
+    }
+  };
+  canvas.addEventListener('touchend', end); canvas.addEventListener('touchcancel', end);
+}
+export function releasePointer() { try { document.exitPointerLock?.(); } catch (e) { /* rien */ } keys.clear(); }
+
+function updatePlayer(dt) {
+  G.yaw -= look.dx * 0.0024; G.pitch = clamp(G.pitch - look.dy * 0.0024, -1.2, 1.2); look.dx = look.dy = 0;
+  if (keys.has('ArrowLeft')) G.yaw += 2.3 * dt;
+  if (keys.has('ArrowRight')) G.yaw -= 2.3 * dt;
+  let f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y;
+  let s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + stick.x;
+  const l = Math.hypot(f, s);
+  if (l > 1) { f /= l; s /= l; }
+  const sp = (G.zone.indoor ? 6.5 : 8) * dt, sn = Math.sin(G.yaw), cs = Math.cos(G.yaw);
+  const dx = (-sn * f + cs * s) * sp, dz = (-cs * f - sn * s) * sp;
+  if (!blocked(G.pos.x + dx, G.pos.z, 0.6)) G.pos.x += dx;
+  if (!blocked(G.pos.x, G.pos.z + dz, 0.6)) G.pos.z += dz;
+  if (l > 0.1) G.bob += dt * 9;
+  camera.position.set(G.pos.x, G.zone.heightAt(G.pos.x, G.pos.z) + EYE + Math.sin(G.bob) * 0.05, G.pos.z);
+  camera.rotation.set(G.pitch, G.yaw, 0);
+  torch.position.copy(camera.position);
+  if (G.zone.indoor) { // cartographie automatique
+    const ex = (G.flags.explored[G.zone.id] = G.flags.explored[G.zone.id] || {});
+    const c0 = Math.floor(G.pos.x / CS), r0 = Math.floor(G.pos.z / CS);
+    for (let r = r0 - 3; r <= r0 + 3; r++) for (let c = c0 - 3; c <= c0 + 3; c++) {
+      if (ex[c + ',' + r] === 2 || G.zone.solidAt((c + 0.5) * CS, (r + 0.5) * CS) || !los(G.pos.x, G.pos.z, (c + 0.5) * CS, (r + 0.5) * CS)) continue;
+      ex[c + ',' + r] = 2; // case ouverte vue : on révèle aussi les murs qui la bordent
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const k = (c + i) + ',' + (r + j); if (!ex[k]) ex[k] = 1; }
+    }
+  }
+}
+
+function updateSky() {
+  const h = hourOf(), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const f = ss(5, 8, h) * (1 - ss(18.5, 21.5, h));
+  const dusk = Math.max(0, 1 - Math.abs(f - 0.5) * 2) * 0.6;
+  const c = new THREE.Color(0x0a1022).lerp(new THREE.Color(0xa4bccc), f).lerp(new THREE.Color(0xd88a50), dusk * 0.5);
+  scene.background.copy(c); scene.fog.color.copy(c);
+  hemi.intensity = 0.28 + 1.0 * f; sun.intensity = 1.7 * f;
+  return 0.35 + 0.65 * f;
+}
+
+// --------------------------------------------------------------------------- Boucle
+let last = 0, autosave = 0, hudT = 0;
+export function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+  if (!G.started || !G.zone) return;
+  const t = now / 1000;
+  if (!G.paused) {
+    G.time += dt;
+    for (const c of G.party) c.rec = Math.max(0, c.rec - dt);
+    for (const b in G.buffs) G.buffs[b] = Math.max(0, G.buffs[b] - dt);
+    if (!alive(G.party[G.sel]) || G.party[G.sel].rec > 0) advanceSel();
+    updatePlayer(dt);
+    const light = G.zone.indoor ? 1 : updateSky();
+    for (const n of G.zone.npcs) n.sprite.material.color.setScalar(light);
+    updateMonsters(dt, t, light);
+    updateProjectiles(dt);
+    G.zone.update(dt, t);
+    if (G.zone.indoor) torch.intensity = 20 + Math.sin(t * 9) * 1.5 + Math.sin(t * 23) * 0.8;
+    G.prompt = nearestInteractable();
+    G.targetT -= dt; if (G.targetT <= 0) G.target = null;
+    autosave += dt; if (autosave > 45) { autosave = 0; save(true); }
+  }
+  renderer.render(scene, camera);
+  hudT += dt; if (hudT > 0.08) { hudT = 0; G.ui.refresh?.(); }
+}

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Donjon des Ombres</title>
+<meta name="claude:search" content="Donjon des Ombres est un jeu de rôle en 3D à la première personne, en français, dans l'esprit des dungeon crawlers en groupe des années 90. On dirige une compagnie de quatre aventuriers dans un village du Stirland et un tumulus hanté, on combat des monstres, on parle aux habitants et on accomplit des quêtes. Décor médiéval-fantastique sombre avec sprites en pixels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,700;1,400&family=Pirata+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <div id="info"></div>
+  <canvas id="minimap" width="150" height="150"></canvas>
+  <div id="target" hidden><span></span><div class="bar"><i></i></div></div>
+  <div id="cross"></div>
+  <div id="banner"></div>
+  <div id="prompt" hidden></div>
+  <div id="log"></div>
+  <div id="bottom">
+    <div id="party"></div>
+    <div id="buttons">
+      <button data-a="attack">Attaquer</button><button data-a="cast">Sort</button><button data-a="use">Agir</button><button data-a="rest">Repos</button>
+      <button data-a="open" data-v="char">Fiche</button><button data-a="open" data-v="journal">Journal</button><button data-a="open" data-v="map">Carte</button><button data-a="open" data-v="menu">Menu</button>
+    </div>
+  </div>
+  <div id="flash"></div>
+</div>
+<div id="panel" hidden></div>
+<div id="title"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

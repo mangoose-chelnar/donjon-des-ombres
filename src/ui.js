@@ -1,0 +1,221 @@
+// Interface : HUD, panneaux (fiche, sac, sorts, dialogue, boutique, journal, carte, menu), écran titre.
+import { DB } from './registry.js';
+import { portrait } from './art.js';
+import { STAT_NAMES, xpForLevel } from './data.js';
+import { CS } from './world.js';
+import * as Game from './game.js';
+
+const { G, api } = Game;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let panel = null; // nom du panneau ouvert
+let tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
+
+export function initUI() {
+  Object.assign(G.ui, { log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel });
+  $('panel').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
+  $('buttons').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
+  $('title').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
+  $('party').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) { const i = +c.dataset.i; if (Game.alive(G.party[i])) G.sel = i; } });
+  showTitle();
+}
+
+// --------------------------------------------------------------------------- Actions
+const ACTIONS = {
+  new: () => { $('title').hidden = true; Game.newGame(); buildParty(); },
+  continue: () => { const s = Game.readSave(); if (s) { $('title').hidden = true; Game.loadGame(s); buildParty(); } },
+  attack: () => Game.attack(), cast: () => Game.quickCast(), use: () => Game.interact(), rest: () => Game.rest(),
+  open: (v) => open(v), close: () => close(),
+  tab: (v) => { tab = +v; render(); },
+  item: (v) => { Game.useItem(+v, tab); render(); },
+  unequip: (v) => { Game.unequip(tab, v); render(); },
+  quick: (v) => { G.party[tab].quick = v; render(); },
+  castnow: (v) => { Game.cast(tab, v); render(); },
+  opt: (v) => {
+    const o = dlg.node.options[+v], r = o.go ? o.go() : null;
+    if (r === 'keep') return;
+    if (r === 'close' || !panel) return close();
+    dlg.node = r && typeof r === 'object' ? r : talkNode(dlg.npc); render();
+  },
+  buy: (v) => { const it = DB.items[v]; if (api.pay(it.price)) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
+  sell: (v) => { const id = G.bag[+v], it = DB.items[id]; G.bag.splice(+v, 1); G.gold += Math.floor(it.price / 2); Game.sfx('coin'); render(); },
+  save: () => { Game.save(); close(); },
+  asknew: () => { confirmNew = true; render(); },
+  restart: () => { close(); Game.newGame(); buildParty(); },
+  revive: () => { const f = onDeath; onDeath = null; panel = null; $('panel').hidden = true; f?.(); },
+};
+function act(a, v) { ACTIONS[a]?.(v); }
+
+function open(name) {
+  if (!G.started || panel === 'death') return;
+  if (panel === name) return close();
+  panel = name; confirmNew = false; G.paused = true; Game.releasePointer();
+  if (name === 'char') tab = G.sel;
+  $('panel').hidden = false; render();
+}
+function close() { if (panel === 'death') return; panel = null; dlg = null; $('panel').hidden = true; G.paused = false; }
+function key(k, e) {
+  if (!G.started) return false;
+  if (k === 'escape') { panel ? close() : open('menu'); return true; }
+  if (panel === 'death') return true;
+  const map = { i: 'char', tab: 'char', j: 'journal', m: 'map', ',': 'map' };
+  if (map[k] && (!panel || ['char', 'journal', 'map'].includes(panel))) { open(map[k]); return true; }
+  return !!panel;
+}
+
+// --------------------------------------------------------------------------- HUD
+const logEl = () => $('log');
+function log(msg, cls = '') {
+  if (logEl().lastChild?.textContent === msg) return; // pas de répétition immédiate
+  const d = document.createElement('div'); d.className = 'line ' + cls; d.textContent = msg;
+  logEl().appendChild(d);
+  while (logEl().children.length > 7) logEl().firstChild.remove();
+  setTimeout(() => d.remove(), 11000);
+}
+let bannerT = null;
+function banner(name, sub) {
+  $('banner').innerHTML = `<b>${esc(name)}</b><span>${esc(sub || '')}</span>`;
+  $('banner').classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => $('banner').classList.remove('on'), 3500);
+}
+function hurt(i) {
+  const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  const c = $('party').children[i]; if (c) { c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }
+}
+function buildParty() {
+  const p = $('party'); p.innerHTML = '';
+  G.party.forEach((ch, i) => {
+    const d = document.createElement('div'); d.className = 'card'; d.dataset.i = i;
+    d.innerHTML = `<div class="face"></div><div class="info"><div class="nm">${i + 1}. ${esc(ch.name)}</div><div class="bar hp"><i></i></div><div class="bar mp"><i></i></div><div class="bar rec"><i></i></div></div>`;
+    d.querySelector('.face').appendChild(portrait({ ...ch.face, cls: ch.cls }));
+    p.appendChild(d);
+  });
+}
+function refresh() {
+  if (!G.started) return;
+  const cards = $('party').children;
+  G.party.forEach((ch, i) => {
+    const c = cards[i]; if (!c) return;
+    const b = c.querySelectorAll('.bar i'), mh = Game.maxHp(ch), mm = Game.maxMp(ch);
+    b[0].style.width = (100 * ch.hp / mh) + '%'; b[1].style.width = mm ? (100 * ch.mp / mm) + '%' : '0';
+    b[2].style.width = (100 * Math.min(1, ch.rec / 1.5)) + '%';
+    c.classList.toggle('sel', i === G.sel); c.classList.toggle('ko', ch.hp <= 0); c.classList.toggle('low', ch.hp > 0 && ch.hp < mh * 0.3);
+    c.title = `${ch.name} : ${ch.hp}/${mh} PV${mm ? `, ${ch.mp}/${mm} PM` : ''}`;
+  });
+  $('info').textContent = `${G.gold} co · ${G.food} rations · ${Game.clock()}${G.buffs.bless > 0 ? ' · Béni' : ''}${G.buffs.shield > 0 ? ' · Bouclier' : ''}`;
+  const pr = $('prompt'); pr.hidden = !G.prompt || G.paused; if (G.prompt) pr.textContent = `[E] ${G.prompt.label}`;
+  const tg = $('target'), m = G.target; tg.hidden = !m;
+  if (m) { tg.firstElementChild.textContent = m.def.name; tg.querySelector('i').style.width = Math.max(0, 100 * m.hp / m.def.hp) + '%'; }
+  minimap();
+}
+function minimap() {
+  const cv = $('minimap'), g = cv.getContext('2d'), S = cv.width, z = G.zone; if (!z) return;
+  g.fillStyle = z.indoor ? '#0c0a08' : '#3c5a2c'; g.fillRect(0, 0, S, S);
+  const sc = z.indoor ? 1.5 : 1.1, X = (x) => S / 2 + (x - G.pos.x) * sc, Y = (y) => S / 2 + (y - G.pos.z) * sc;
+  if (z.indoor) {
+    const ex = G.flags.explored[z.id] || {};
+    for (const k in ex) { const [c, r] = k.split(',').map(Number), ch = z.grid[r]?.[c]; if (!ch) continue; g.fillStyle = ch === '#' ? '#5a5248' : ch === 'D' ? '#a06a30' : '#b8a888'; g.fillRect(X(c * CS), Y(r * CS), CS * sc + 0.5, CS * sc + 0.5); }
+  } else {
+    g.strokeStyle = '#b89a68'; g.lineWidth = 3;
+    for (const p of z.cfg.paths) { g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.stroke(); }
+    g.fillStyle = '#7a4a30'; for (const a of z.aabbs) g.fillRect(X(a.x0), Y(a.z0), (a.x1 - a.x0) * sc, (a.z1 - a.z0) * sc);
+    g.fillStyle = '#ffe060'; for (const n of z.npcs) g.fillRect(X(n.x) - 1.5, Y(n.z) - 1.5, 3, 3);
+  }
+  g.fillStyle = '#fff'; for (const it of z.interactables) if (['enter', 'exit', 'sign'].includes(it.kind)) g.fillRect(X(it.x) - 2, Y(it.z) - 2, 4, 4);
+  g.fillStyle = '#ff4030';
+  for (const m of G.monsters) { if (m.dying) continue; const d = Math.hypot(m.x - G.pos.x, m.z - G.pos.z); if (d < (z.indoor ? 14 : 45) && (!z.indoor || m.state === 'chase')) g.fillRect(X(m.x) - 1.5, Y(m.z) - 1.5, 3, 3); }
+  g.save(); g.translate(S / 2, S / 2); g.rotate(-G.yaw);
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 6); g.lineTo(0, 3); g.lineTo(-5, 6); g.fill(); g.restore();
+  g.fillStyle = '#e8d8a8'; g.font = 'bold 11px Georgia'; g.textAlign = 'center'; g.fillText('N', S / 2, 12);
+}
+
+// --------------------------------------------------------------------------- Panneaux
+function render() {
+  const R = { char: charPanel, journal: journalPanel, map: mapPanel, menu: menuPanel, dialogue: dialoguePanel, shop: shopPanel, death: deathPanel }[panel];
+  if (!R) return;
+  $('panel').innerHTML = `<div class="sheet ${panel}">${R()}</div>`;
+  if (panel === 'map') drawMap($('worldmap'));
+  if (panel === 'char') $('bigface').appendChild(portrait({ ...G.party[tab].face, cls: G.party[tab].cls }));
+  if (panel === 'dialogue' && dlg.npc.art) $('npcface').appendChild(portrait(dlg.npc.art));
+}
+const head = (t) => `<header><h2>${esc(t)}</h2><button data-a="close" aria-label="Fermer">Fermer</button></header>`;
+const itemDesc = (it) => it.dmg ? `dégâts ${it.dmg[0]}–${it.dmg[1]}` : it.def && !it.bonus ? `armure ${it.def}` : it.heal ? `rend ${it.heal} PV` : it.mana ? `rend ${it.mana} PM` : it.bonus ? Object.entries(it.bonus).map(([k, v]) => `+${v} ${k}`).join(', ') + (it.def ? `, armure ${it.def}` : '') : it.type === 'quest' ? 'objet de quête' : '';
+const SLOTS = { weapon: 'Arme', ranged: 'Tir', armor: 'Armure', trinket: 'Talisman' };
+
+function charPanel() {
+  const ch = G.party[tab], cls = DB.classes[ch.cls];
+  const tabs = G.party.map((c, i) => `<button class="tab ${i === tab ? 'on' : ''}" data-a="tab" data-v="${i}">${esc(c.name)}</button>`).join('');
+  const stats = Object.keys(STAT_NAMES).map((k) => `<tr><td title="${STAT_NAMES[k]}">${k}</td><td>${Game.stat(ch, k)}</td></tr>`).join('');
+  const eq = Object.keys(SLOTS).map((s) => { const it = DB.items[ch.equip[s]]; return `<li><span>${SLOTS[s]}</span>${it ? `<button data-a="unequip" data-v="${s}" title="Retirer">${esc(it.name)} <small>${itemDesc(it)}</small></button>` : '<em>aucun</em>'}</li>`; }).join('');
+  const all = DB.classSpells[ch.cls] || [], known = Game.spellsOf(ch);
+  const spells = all.length ? `<h3>Sorts</h3><ul class="spells">${all.map((id) => { const s = DB.spells[id], ok = known.includes(id); return `<li class="${ok ? '' : 'locked'}"><b>${esc(s.name)}</b> <small>${s.cost} PM${ok ? '' : ` · niveau ${s.lvl}`}</small><p>${esc(s.desc)}</p>${ok ? `<button data-a="castnow" data-v="${id}">Lancer</button> <button data-a="quick" data-v="${id}" class="${ch.quick === id ? 'on' : ''}">${ch.quick === id ? 'Sort rapide ✓' : 'Sort rapide'}</button>` : ''}</li>`; }).join('')}</ul>` : '';
+  const bag = G.bag.length ? G.bag.map((id, i) => { const it = DB.items[id]; const can = it.type === 'potion' || (it.type !== 'quest' && Game.canUse(ch, it)); return `<li><button data-a="item" data-v="${i}" ${can ? '' : 'disabled'}>${esc(it.name)} <small>${itemDesc(it)}</small></button></li>`; }).join('') : '<li><em>Le sac est vide.</em></li>';
+  return `${head('Compagnie')}<nav>${tabs}</nav><div class="cols"><section>
+    <div class="who"><div id="bigface"></div><div><b>${esc(ch.name)}</b><br>${esc(ch.race)}, ${esc(cls.name)}<br>Niveau ${ch.level} · ${ch.xp}/${xpForLevel(ch.level)} XP<br>PV ${ch.hp}/${Game.maxHp(ch)}${Game.maxMp(ch) ? ` · PM ${ch.mp}/${Game.maxMp(ch)}` : ''} · Armure ${Game.armorOf(ch)}</div></div>
+    <table class="stats"><tbody>${stats}</tbody></table><h3>Équipement</h3><ul class="eq">${eq}</ul>${spells}</section>
+    <section><h3>Sac commun <small>${G.gold} co · ${G.food} rations</small></h3><p class="hint">Cliquez un objet pour que ${esc(ch.name)} l'utilise ou s'en équipe.</p><ul class="bag">${bag}</ul></section></div>`;
+}
+function journalPanel() {
+  const qs = Object.keys(G.quests).filter((id) => DB.quests[id]).map((id) => { const q = G.quests[id], d = DB.quests[id]; return `<li class="${q.s === 'done' ? 'done' : ''}"><b>${esc(d.name)}</b>${q.s === 'done' ? ' <small>terminée</small>' : ''}<p>${esc(d.text(q, api))}</p></li>`; }).join('');
+  return `${head('Journal de quêtes')}<ul class="quests">${qs || '<li><em>Aucune quête pour le moment. Parlez aux habitants de Leicheberg.</em></li>'}</ul>`;
+}
+function mapPanel() { return `${head('Le Stirland')}<canvas id="worldmap" width="900" height="560"></canvas><p class="hint">Cercle doré : votre position. Les lieux en clair sont ouverts ; les autres attendent une extension.</p>`; }
+function menuPanel() {
+  const ext = DB.extensions.map((e) => `${esc(e.name)} ${esc(e.version)}`).join(' · ');
+  return `${head('Menu')}<div class="menu"><button data-a="close">Reprendre</button><button data-a="save">Sauvegarder</button>${confirmNew ? '<button data-a="restart" class="danger">Confirmer : tout recommencer</button>' : '<button data-a="asknew">Nouvelle partie</button>'}</div>
+  <h3>Commandes</h3>${controls()}<p class="hint">Contenu chargé : ${ext}${DB.errors.length ? `<br>Extensions en erreur : ${esc(DB.errors.join(' ; '))}` : ''}</p>`;
+}
+const controls = () => `<dl class="keys"><dt>ZQSD / WASD, flèches</dt><dd>se déplacer, tourner</dd><dt>Souris</dt><dd>regarder ; clic : attaquer la cible</dd><dt>Espace</dt><dd>attaquer (ou agir si une action est proposée)</dd><dt>E</dt><dd>parler, ouvrir, entrer</dd><dt>F</dt><dd>sort rapide</dd><dt>1 à 4</dt><dd>choisir un compagnon</dd><dt>I · J · M</dt><dd>fiche et sac · journal · carte</dd><dt>R</dt><dd>se reposer</dd><dt>Échap</dt><dd>menu, fermer</dd></dl>`;
+
+function talkNode(npc) { const d = DB.npcs[npc.id]; return (d?.talk ? d.talk(api) : null) || { text: '« Bien le bonjour. »' }; }
+function dialogue(npc) { if (!npc) return; dlg = { npc, node: talkNode(npc) }; panel = null; open('dialogue'); }
+function dialoguePanel() {
+  const n = dlg.node, opts = (n.options || []).map((o, i) => `<button data-a="opt" data-v="${i}">${esc(o.label)}</button>`).join('');
+  return `${head(dlg.npc.name)}<div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title || '')}</em><p class="say">${esc(n.text)}</p></div></div><div class="opts">${opts}<button data-a="close">Au revoir</button></div>`;
+}
+function shop(id, title) { shopId = id; shopTitle = title; panel = null; open('shop'); }
+function shopPanel() {
+  const buy = (DB.shops[shopId] || []).filter((id) => DB.items[id]).map((id) => { const it = DB.items[id]; return `<li><button data-a="buy" data-v="${id}" ${G.gold < it.price ? 'disabled' : ''}>${esc(it.name)} <small>${itemDesc(it)}</small><span>${it.price} co</span></button></li>`; }).join('');
+  const sell = G.bag.map((id, i) => { const it = DB.items[id]; return it.type === 'quest' ? '' : `<li><button data-a="sell" data-v="${i}">${esc(it.name)}<span>${Math.floor(it.price / 2)} co</span></button></li>`; }).join('');
+  return `${head(shopTitle || 'Boutique')}<p class="hint">Votre bourse : ${G.gold} couronnes.</p><div class="cols"><section><h3>Acheter</h3><ul class="bag">${buy}</ul></section><section><h3>Vendre</h3><ul class="bag">${sell || '<li><em>Rien à vendre.</em></li>'}</ul></section></div>`;
+}
+function death(cb) { onDeath = cb; panel = 'death'; Game.releasePointer(); $('panel').hidden = false; render(); }
+function deathPanel() { return `<h2>La compagnie a succombé</h2><p class="say">Les ombres des Collines Hantées se referment sur vous…</p><div class="opts"><button data-a="revive">Se réveiller à la chapelle de Leicheberg</button></div>`; }
+
+function drawMap(cv) {
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, M = DB.map;
+  const X = (x) => (x - 0.02) * W / 0.88, Y = (y) => (y - 0.07) * H / 0.84;
+  g.fillStyle = '#d9c391'; g.fillRect(0, 0, W, H);
+  const outline = () => { g.beginPath(); M.outline.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.closePath(); };
+  outline(); g.fillStyle = '#7f9a52'; g.fill();
+  g.save(); outline(); g.clip();
+  g.fillStyle = '#3f6a34'; for (const f of M.forests) { g.beginPath(); g.ellipse(X(f[0]), Y(f[1]), f[2] * W * 1.25, f[2] * W * 0.8, 0, 0, 7); g.fill(); }
+  g.strokeStyle = '#5c6a34'; g.lineWidth = 2;
+  for (const h of M.hills) for (let i = 0; i < 7; i++) { const x = X(h[0]) + (i % 4 - 1.5) * 20 + (i > 3 ? 10 : 0), y = Y(h[1]) + (i > 3 ? 12 : 0) + 14; g.beginPath(); g.arc(x, y, 9, Math.PI, 0); g.stroke(); }
+  g.restore();
+  g.strokeStyle = '#4a6f9a'; g.lineWidth = 3; g.lineJoin = 'round';
+  for (const r of M.rivers) { g.beginPath(); r.pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.stroke(); }
+  g.strokeStyle = '#6a4a24'; g.lineWidth = 1.5; g.setLineDash([4, 4]);
+  for (const r of M.roads || []) { const ps = r.map((id) => M.places[id]).filter(Boolean); g.beginPath(); ps.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y)))); g.stroke(); }
+  g.setLineDash([]);
+  outline(); g.strokeStyle = '#4a3a20'; g.lineWidth = 2; g.stroke();
+  g.textAlign = 'center';
+  g.font = 'italic 15px Georgia'; g.fillStyle = 'rgba(70,50,20,.6)'; for (const b of M.borders) g.fillText(b[2], X(b[0]), Y(b[1]));
+  g.font = 'italic 12px Georgia'; g.fillStyle = '#24341a'; for (const h of M.hills) g.fillText(h[2], X(h[0]), Y(h[1]) + 2);
+  const here = G.zone?.cfg.place;
+  for (const id in M.places) {
+    const p = M.places[id], x = X(p.x), y = Y(p.y), openP = Object.values(DB.zones).some((z) => z.place === id);
+    g.fillStyle = openP ? '#a02c20' : '#5a4a30'; g.beginPath(); g.arc(x, y, p.city ? 6 : 4, 0, 7); g.fill();
+    if (id === here) { g.strokeStyle = '#e8b820'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 11, 0, 7); g.stroke(); }
+    g.font = `${openP || p.city ? 'bold ' : ''}13px Georgia`; g.fillStyle = openP ? '#1a1008' : 'rgba(40,30,10,.7)'; g.fillText(p.name, x, y - 9);
+  }
+  g.font = 'bold 34px Georgia'; g.fillStyle = '#2a1c0c'; g.textAlign = 'left'; g.fillText('Stirland', 28, 52);
+}
+
+function showTitle() {
+  const has = !!Game.readSave();
+  $('title').innerHTML = `<div class="tbox"><p class="over">Une aventure dans le Vieux Monde</p><h1>Donjon des Ombres</h1><p class="lead">Stirland oriental. Aux portes de la Sylvanie, les morts des Collines Hantées ne dorment plus, et quelque chose gratte sous le vieux tumulus de Leicheberg.</p>
+  <div class="menu">${has ? '<button data-a="continue">Continuer</button>' : ''}<button data-a="new">Nouvelle partie</button></div>${controls()}
+  <p class="hint">Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, appui bref pour frapper.</p>
+  <p class="legal">Projet de fan non officiel et non commercial. Warhammer et son univers appartiennent à Games Workshop. Textures : ambientCG (CC0).</p></div>`;
+  $('title').hidden = false;
+}

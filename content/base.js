@@ -1,0 +1,195 @@
+// Contenu de base : Stirland oriental (Leicheberg et le Tumulus des Ombres).
+// Ce fichier est lui-même une extension : tout ce qu'il fait, une extension tierce peut le faire.
+import { SHOP_STOCK } from '../src/data.js';
+
+// ---------------------------------------------------------------------------
+// Carte du Stirland (coordonnées normalisées 0..1, relevées sur une carte de la province).
+// Pour étendre le monde : voir extensions/README.md.
+// ---------------------------------------------------------------------------
+const STIRLAND = {
+  outline: [[.055, .30], [.16, .24], [.30, .262], [.41, .244], [.525, .233], [.60, .198], [.625, .127], [.71, .106], [.805, .11], [.82, .233], [.86, .255], [.86, .396], [.87, .537], [.875, .68], [.85, .778], [.82, .863], [.725, .873], [.65, .842], [.62, .764], [.645, .714], [.72, .665], [.72, .622], [.69, .573], [.615, .552], [.545, .615], [.45, .665], [.35, .636], [.26, .60], [.215, .545], [.10, .566], [.07, .566], [.047, .46]],
+  rivers: [
+    { name: 'Stir', pts: [[.055, .30], [.16, .244], [.22, .304], [.305, .286], [.41, .272], [.525, .237], [.60, .198], [.625, .134], [.71, .12], [.80, .113], [.82, .233], [.86, .251]] },
+    { name: 'Reik', pts: [[.055, .30], [.07, .44], [.08, .566]] },
+    { name: 'Aver', pts: [[.095, .566], [.215, .545], [.26, .60], [.35, .636], [.44, .665], [.545, .619]] },
+    { name: 'Bief de l\'Aver', pts: [[.72, .665], [.79, .672], [.84, .735]] },
+    { name: '', pts: [[.62, .764], [.65, .827], [.72, .859]] },
+  ],
+  forests: [[.15, .34, .075], [.11, .43, .05], [.66, .21, .06], [.785, .318, .04], [.845, .46, .022], [.80, .66, .03], [.33, .30, .03], [.45, .29, .03]],
+  hills: [[.19, .40, 'Collines de Zapa'], [.33, .47, 'Stirhügel'], [.715, .393, 'Collines de Leithag'], [.825, .47, 'Collines Hantées']],
+  borders: [[.36, .225, 'Talabecland'], [.04, .40, 'Reikland'], [.15, .60, 'Wissenland'], [.28, .655, 'Averland'], [.63, .635, 'Le Moot'], [.885, .45, 'Sylvanie'], [.85, .16, 'Ostermark']],
+  // Routes : listes d'identifiants de lieux reliés.
+  roads: [['leicheberg', 'swartzhafen'], ['leicheberg', 'hirtenfeld', 'texing', 'grusserl', 'swartzhafen'], ['wurtbad', 'potting', 'worden', 'halstedt', 'vorchdorf'], ['halstedt', 'tenneck', 'raab', 'zipf', 'marburg'], ['zipf', 'langwald'], ['nuln', 'wolfsbach', 'franzen'], ['flensburg', 'lochen', 'potting']],
+  // `atlas` : longitude et latitude du lieu dans l'Atlas of the Old World (atlasoftheoldworld.com), référence géographique du projet.
+  places: {
+    nuln: { name: 'Nuln', atlas: [1.577, 48.000], x: .088, y: .58, city: true },
+    wurtbad: { name: 'Wurtbad', atlas: [4.463, 50.301], x: .418, y: .27, city: true },
+    flensburg: { name: 'Flensburg', atlas: [3.705, 49.327], x: .225, y: .425 },
+    lochen: { name: 'Lochen', atlas: [3.510, 49.235], x: .28, y: .407 },
+    wolfsbach: { name: 'Wolfsbach', atlas: [2.981, 48.166], x: .255, y: .548 },
+    franzen: { name: 'Franzen', atlas: [3.966, 48.120], x: .375, y: .63 },
+    worden: { name: 'Wörden', x: .442, y: .495 },
+    halstedt: { name: 'Halstedt', atlas: [5.194, 48.289], x: .518, y: .545 },
+    tenneck: { name: 'Tenneck', atlas: [5.084, 48.311], x: .56, y: .49 },
+    marburg: { name: 'Marburg', atlas: [6.071, 50.233], x: .598, y: .244 },
+    zipf: { name: 'Zipf', atlas: [6.723, 50.297], x: .68, y: .325 },
+    thalheim: { name: 'Thalheim', atlas: [6.724, 50.754], x: .672, y: .152 },
+    langwald: { name: 'Langwald', atlas: [6.601, 49.554], x: .775, y: .385 },
+    siegfriedhof: { name: 'Siegfriedhof', atlas: [7.756, 49.931], x: .84, y: .255 },
+    leicheberg: { name: 'Leicheberg', atlas: [8.362, 49.075], x: .797, y: .53, zone: 'leicheberg' },
+    swartzhafen: { name: 'Swartzhafen', x: .802, y: .647 },
+    hirtenfeld: { name: 'Hirtenfeld', atlas: [7.296, 48.576], x: .73, y: .573 },
+    texing: { name: 'Texing', atlas: [7.302, 48.506], x: .722, y: .608 },
+    grusserl: { name: 'Grusserl', atlas: [7.291, 48.439], x: .75, y: .647 },
+    vorchdorf: { name: 'Vorchdorf', atlas: [5.159, 48.190], x: .552, y: .559 },
+    raab: { name: 'Raab', atlas: [5.231, 48.271], x: .605, y: .435 },
+    potting: { name: 'Pötting', atlas: [4.560, 50.031], x: .44, y: .431 },
+  },
+};
+
+const CRYPT_MAP = [
+  '##############################',
+  '#<...#.......#####...k....####',
+  '#....D...g...#...#........#C.#',
+  '#.T..#.......D.s.D....T...D..#',
+  '######..g....#...#........####',
+  '######.......###D###..j...####',
+  '###########D####.####....#####',
+  '#C...r.###...###.#######D#####',
+  '#.......D..T...D.....#.....###',
+  '#..r....###..s####...#..k..###',
+  '####D######...####.k.#.....###',
+  '#.....#####...#####..###D#####',
+  '#.a...#########...#..#...B...#',
+  '#..g..D.....k..D..D..D..T...R#',
+  '#.....#########...#..#.......#',
+  '####.##.C.#####.r.#..#########',
+  '####....r.#####...#..#########',
+  '##############################',
+];
+
+const ZONES = {
+  leicheberg: {
+    kind: 'outdoor', name: 'Leicheberg', sub: 'Collines Hantées, Stirland oriental', place: 'leicheberg',
+    size: 120, start: { x: 0, z: 30, yaw: 0 }, temple: { x: 8, z: -2 },
+    paths: [[[0, 36], [0, 0]], [[0, 0], [30, -30], [70, -52]], [[0, 0], [-60, 6], [-119, 10]], [[0, 36], [-5, 119]]],
+    plaza: { x: 0, z: 2, r: 13 },
+    hill: { x: 78, z: -58, h: 8, s: 900 },
+    buildings: [
+      { kind: 'house', x: -16, z: -8, w: 12, d: 9, h: 5, door: 's', sign: 'Le Pendu Souriant' },
+      { kind: 'temple', x: 16, z: -12, w: 10, d: 14, h: 7, door: 'w' },
+      { kind: 'house', x: -15, z: 13, w: 8, d: 7, h: 4, door: 'e' },
+      { kind: 'house', x: 13, z: 14, w: 7, d: 7, h: 4, door: 'w' },
+      { kind: 'house', x: 25, z: 8, w: 7, d: 6, h: 4, door: 's' },
+      { kind: 'house', x: -28, z: 5, w: 7, d: 7, h: 4.5, door: 'e' },
+      { kind: 'house', x: 10, z: 28, w: 8, d: 6, h: 4, door: 'w' },
+      { kind: 'well', x: 0, z: 3 },
+      { kind: 'barrow', x: 78, z: -58, to: 'tumulus' },
+    ],
+    npcs: [
+      { id: 'otto', name: 'Otto Krammer', title: 'Tavernier du Pendu Souriant', x: -14, z: -1.5, art: { skin: '#e0b090', body: '#e8e0c8', legs: '#5a4030', hair: '#3a2a1a', beard: '#3a2a1a', bulky: true, sleeve: '#e8e0c8' } },
+      { id: 'greta', name: 'Greta Hollweg', title: 'Marchande', x: -9, z: 13, art: { skin: '#ecc4a4', body: '#7a3a5a', legs: '#4a2a3a', hair: '#8a4a20', long: true } },
+      { id: 'odric', name: 'Père Odric', title: 'Prêtre de Sigmar', x: 9, z: -9, art: { skin: '#dcb090', body: '#e8e0d0', legs: '#c8c0b0', beard: '#c0c0c0', longBeard: true, weapon: 'hammer', trim: '#c8a020' } },
+      { id: 'brandt', name: 'Capitaine Brandt', title: 'Milice du Stirland', x: 4, z: 9, art: { skin: '#d8a888', body: '#3f7a30', legs: '#c8b030', hat: 'helm', weapon: 'spear', sleeve: '#c8b030' } },
+      { id: 'paysan', name: 'Vieux Jochen', title: 'Berger', x: -5, z: 20, art: { skin: '#d8a888', body: '#6a5a3a', legs: '#4a3a2a', hair: '#b0b0b0', hat: 'cap', hatColor: '#5a4a30', weapon: 'staff' } },
+    ],
+    spawns: [
+      ['loup', 38, 28], ['loup', 42, 31], ['loup', 40, 24],
+      ['loup', -48, -38], ['loup', -52, -34],
+      ['gobelin', 34, -34], ['gobelin', 38, -38], ['gobelin_archer', 40, -32],
+      ['gobelin', 62, -50], ['gobelin', 66, -46], ['gobelin_archer', 60, -44], ['squelette', 72, -44], ['squelette', 84, -48],
+      ['ungor', 70, 50], ['ungor', 76, 54], ['ungor', -70, 60],
+      ['squelette', 96, -20], ['squelette', 100, -26], ['loup', -80, -70], ['loup', -84, -66], ['gobelin', -40, 70], ['gobelin', -44, 74], ['gobelin_archer', -38, 76],
+    ],
+    signs: [
+      { x: -112, z: 12, text: 'Prendre la route de Hirtenfeld', to: 'hirtenfeld', at: { x: 100, z: 0, yaw: Math.PI / 2 } },
+      { x: -3, z: 112, text: 'Prendre la route de Swartzhafen', to: 'swartzhafen', at: { x: 0, z: -100, yaw: Math.PI } },
+    ],
+  },
+  tumulus: {
+    kind: 'dungeon', name: 'Tumulus des Ombres', sub: 'Sous les Collines Hantées', place: 'leicheberg',
+    map: CRYPT_MAP, exitTo: 'leicheberg', exitPos: { x: 78, z: -47, yaw: Math.PI },
+    letters: { g: 'gobelin', a: 'gobelin_archer', s: 'squelette', k: 'skaven', j: 'skaven_frondeur', r: 'rat', B: 'rat_ogre' },
+    chests: [{ gold: 40, items: ['potion_soin', 'mailles'] }, { gold: 25, items: ['potion_magie', 'arc'] }, { gold: 60, items: ['talisman', 'potion_soin'] }],
+  },
+};
+
+
+const npcs = {
+  otto: {
+    talk: (api) => ({
+      text: "« Bienvenue au Pendu Souriant, étrangers. La bière est tiède, mais les lits n'ont pas de puces. Enfin, presque pas. »",
+      options: [
+        { label: 'Louer une chambre pour la nuit (10 co)', go: () => api.inn(10) },
+        { label: 'Acheter une ration (5 co)', go: () => api.buyFood(5) },
+        { label: 'Quelles sont les rumeurs ?', go: () => ({ text: "« Des lueurs vertes sur les Collines Hantées, la nuit. Et des rats gros comme des chiens dans les caves. Le père Odric dit qu'on a profané le vieux tumulus, au nord-est. Le comte von Stolpe réclame une croisade contre la Sylvanie à la cour de Wurtbad, mais personne ne l'écoute. Moi, je dis qu'à deux pas de là-bas, mieux vaut ne pas creuser. »" }) },
+      ],
+    }),
+  },
+  greta: {
+    talk: (api) => ({
+      text: "« Lames de Wurtbad, poudre de Nuln, potions de Zipf ! Tout ce qu'il faut pour revenir vivant des collines. »",
+      options: [{ label: 'Voir les marchandises', go: () => api.shop('greta', 'Échoppe de Greta') }],
+    }),
+  },
+  odric: {
+    talk: (api) => {
+      const q = api.quest('relique');
+      const heal = { label: 'Demander des soins pour la compagnie (15 co)', go: () => api.heal(15) };
+      if (!q) return {
+        text: "« Sigmar vous envoie ! Des créatures ont emporté le marteau de saint Ottokar, relique de notre chapelle, dans le vieux tumulus au nord-est du village. Sans lui, les morts des collines ne dorment plus. Rapportez-le, je vous en conjure. »",
+        options: [{ label: 'Nous retrouverons la relique.', go: () => { api.setQuest('relique', { s: 'active' }); api.log('Nouvelle quête : La relique de saint Ottokar', 'good'); return { text: "« Suivez le chemin qui part vers le nord-est. Prenez garde : on dit que des hommes-rats rôdent sous la terre. »" }; } }, heal],
+      };
+      if (q.s === 'active' && api.has('relique')) return {
+        text: "« Le marteau ! Loué soit Sigmar. Vous avez rendu la paix à Leicheberg. Prenez ceci, et que le Comte Électeur entende parler de vous. »",
+        options: [{ label: 'Remettre la relique', go: () => { api.take('relique'); api.setQuest('relique', { s: 'done' }); api.gold(150); api.give('amulette'); api.xp(300); return { text: "« Le Stirland est vaste et ses routes peu sûres. D'autres que nous auront besoin de vous, à Swartzhafen, à Hirtenfeld, à Wurtbad… »" }; } }],
+      };
+      if (q.s === 'active') return { text: "« Le tumulus est au nord-est, au bout du chemin. Que Sigmar guide vos pas. »", options: [heal] };
+      return { text: "« Sigmar veille sur vous, héros de Leicheberg. »", options: [heal] };
+    },
+  },
+  brandt: {
+    talk: (api) => {
+      const q = api.quest('patrouille');
+      if (!q) return {
+        text: "« Milice du Stirland. Les loups et les peaux-vertes s'enhardissent autour du village, et je n'ai que quatre hommes. Abattez-en six, et la bourse de la milice vous sera ouverte. »",
+        options: [{ label: 'Nous nous en chargeons.', go: () => { api.setQuest('patrouille', { s: 'active', n: 0 }); api.log('Nouvelle quête : Patrouille autour de Leicheberg', 'good'); } }],
+      };
+      if (q.s === 'active' && q.n >= 6) return {
+        text: "« Six de moins. Bon travail. Voici votre solde. »",
+        options: [{ label: 'Prendre la récompense', go: () => { api.setQuest('patrouille', { s: 'done' }); api.gold(60); api.xp(120); } }],
+      };
+      if (q.s === 'active') return { text: `« ${q.n} sur six. Continuez, les routes ne se nettoieront pas toutes seules. »` };
+      return { text: "« Les routes sont plus sûres grâce à vous. Pour l'instant. »" };
+    },
+  },
+  paysan: {
+    talk: () => ({ text: "« Mes brebis ne veulent plus monter sur les collines. Elles sentent les morts, voyez-vous. Si vous allez au tumulus, emportez de quoi vous soigner, et reposez-vous avant d'y entrer. »" }),
+  },
+};
+
+const quests = {
+  relique: {
+    name: 'La relique de saint Ottokar',
+    text: (q, api) => q.s === 'done' ? 'Vous avez rendu le marteau au père Odric.' : api.has('relique') ? 'Rapportez le marteau au père Odric, à la chapelle de Leicheberg.' : 'Retrouvez le marteau de saint Ottokar dans le tumulus, au nord-est de Leicheberg.',
+  },
+  patrouille: {
+    name: 'Patrouille autour de Leicheberg',
+    text: (q) => q.s === 'done' ? 'Le capitaine Brandt vous a payé votre solde.' : q.n >= 6 ? 'Retournez voir le capitaine Brandt.' : `Abattez des créatures hostiles autour du village (${q.n}/6).`,
+  },
+};
+
+export default {
+  id: 'base', name: 'Stirland oriental', version: '0.1.0',
+  startZone: 'leicheberg',
+  map: STIRLAND,
+  zones: ZONES,
+  npcs, quests,
+  shops: { greta: SHOP_STOCK },
+  hooks: {
+    kill(api, m) {
+      const q = api.quest('patrouille');
+      if (q && q.s === 'active' && !api.G.zone.indoor) { q.n++; if (q.n === 6) api.log('Patrouille accomplie : retournez voir le capitaine Brandt.', 'good'); }
+    },
+  },
+};
