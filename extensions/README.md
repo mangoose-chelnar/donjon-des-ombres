@@ -159,6 +159,45 @@ terrasses, en éperon, troglodytique, suspendue, souterraine.
 Les catégories de taille suivent le nombre de bâtiments : hameau (jusqu'à 15), petit village (30),
 grand village (60), bourg (120), petite ville (250), grande ville (500), capitale.
 
+### Dimensions, densité et dépendances
+
+Les bourgs restent compacts : l'étendue de la province se sent entre les lieux, pas dans les rues.
+On distingue le **noyau bâti** de l'**agglomération avec ses dépendances** (les deux surfaces
+s'affichent sur la carte). Médianes mesurées sur les 511 agglomérations :
+
+| Catégorie | Bâtiments | Noyau bâti | Avec dépendances |
+| --- | --- | --- | --- |
+| Hameau | 5–15 | 0,006 km² | 0,012 km² |
+| Petit village | 15–30 | 0,010 km² | 0,022 km² |
+| Grand village | 30–60 | 0,029 km² | 0,074 km² |
+| Bourg | 60–120 | 0,035 km² | 0,066 km² |
+| Petite ville | 120–250 | 0,10 km² | 0,25 km² |
+| Grande ville | 250–500 | 0,18 km² | 0,31 km² |
+| Capitale (Wurtbad) | 590 | 0,30 km² | 0,56 km² |
+
+La densité dépend de la forme (`COEF` dans `src/province.js`) : un village groupé est plus serré
+qu'un village-rue, et un village dispersé s'étale bien davantage. En ville, les rangées de maisons
+sont entrecoupées de cours et de jardins, sauf dans le quartier pauvre ; `spread` sur la zone règle
+cet étalement (0 = au plus compact, 1,45 par défaut).
+
+Largeurs : venelle 2,6 m, rue secondaire 4 à 5 m, rue principale 5 à 8 m, avenue de capitale 9 à
+10 m. Place centrale de 12 m de côté au hameau à près de 70 m dans la capitale.
+
+L'étendue autour des maisons est occupée, pas vide :
+
+- derrière les maisons, potagers, vergers, enclos et cours (30 à 150 m² ; jusqu'à 600 m² pour une
+  cour de ferme), clos de claies de bois ;
+- granges, remises et ateliers de planches, avec leurs tas de bois et de foin ;
+- cimetière clos d'un muret contre la chapelle ;
+- enclos à bétail, pâtures et vergers en lisière ;
+- champ de foire aux portes des bourgs, terrain d'exercice de la milice ;
+- étals sur la place des bourgs et des villes ;
+- en ville close de pierre : un cinquième des maisons en **faubourgs** le long des routes, hors
+  les murs, et un fossé au pied du rempart.
+
+Aucune de ces dépendances ne peut fermer un passage : le plan vérifie après coup que chaque porte
+reste reliée à la place, et retire les clôtures qui gêneraient.
+
 En ville, les secteurs ont chacun leur condition : ruelles de 3 m et hautes maisons en surplomb
 chez les pauvres, rues larges et grandes parcelles chez les riches. La demeure du seigneur (manoir,
 ou palais dans une cité) se dresse au nord. Les châteaux sont des lieux à part : enceinte à tours

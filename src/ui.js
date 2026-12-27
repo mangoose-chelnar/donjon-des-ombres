@@ -176,7 +176,8 @@ function mapPanel() {
   if (sel) {
     const pop = Prov.gamePop(sel), j = here && here !== sel ? Prov.journey(here, sel) : null, known = G.flags.visited?.[sel.id];
     const lay = Prov.layoutOf(sel), fo = Prov.FORMES[lay.forme], wl = lay.ramparts ? (lay.ramparts[0].kind === 'palissade' ? 'palissade' : lay.enclosure?.towers && lay.ramparts.length > 1 ? 'triple enceinte' : lay.ramparts.length > 1 ? 'double enceinte' : 'rempart de pierre') : null;
-    info = `<b>${esc(sel.name)}</b> · ${Prov.kindOf(sel)}, ${pop} habitants${fo ? `, forme ${fo}` : ''}${wl ? `, ${wl}` : ''}`;
+    const km2 = (v) => (v < 0.1 ? Math.round(v * 100) + ' ha' : v.toFixed(2).replace('.', ',') + ' km²');
+    info = `<b>${esc(sel.name)}</b> · ${Prov.kindOf(sel)}, ${pop} habitants${fo ? `, forme ${fo}` : ''}${wl ? `, ${wl}` : ''}${lay.area ? `, ${km2(lay.area.noyau)} bâtis (${km2(lay.area.total)} avec dépendances)` : ''}`;
     if (sel === here) info += ' · vous y êtes';
     else if (j) info += ` · ${j.km < 10 ? j.km.toFixed(1).replace('.', ',') : Math.round(j.km)} km par la route, ${j.days} jour${j.days > 1 ? 's' : ''} de marche ` + (!known ? '<em>(lieu inconnu : allez-y à pied)</em>' : j.km <= Prov.REACH_KM ? `<button data-a="travel" data-v="${sel.id}">Y retourner par la carte (${j.rations} ration${j.rations > 1 ? 's' : ''})</button>` : '<em>(trop loin pour une étape)</em>');
   }

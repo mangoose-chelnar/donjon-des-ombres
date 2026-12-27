@@ -246,6 +246,29 @@ function buildOutdoor(id, cfg) {
   // Routes qui partent du lieu : un poteau indicateur à chaque sortie
   const roadsOut = stream ? roadExits(place) : [];
   const roadSigns = roadsOut.map((r) => { const l = Math.hypot(r.fx - r.x, r.fz - r.z) || 1; return { x: r.x - (r.fz - r.z) / l * (r.w / 2 + 1.2), z: r.z + (r.fx - r.x) / l * (r.w / 2 + 1.2), text: `${r.to.name} · ${r.km < 10 ? r.km.toFixed(1).replace('.', ',') : Math.round(r.km)} km` }; });
+  // Dépendances : potagers, vergers, cours, enclos, cimetières, champ de foire, terrain de la milice
+  const YARD = { potager: 0x5d4a2c, verger: 0x648c3e, cour: 0x8b7a5c, enclos: 0x7a9a46, cimetiere: 0x5a7a3e, foire: 0x8f7d58, milice: 0x95845f }, yardMat = {};
+  const Mrow = new THREE.MeshLambertMaterial({ color: 0x4e8a34 }), Mleaf = new THREE.MeshLambertMaterial({ color: 0x3f7a30 }), Mrail = new THREE.MeshLambertMaterial({ map: tex('planks', 1), color: 0x7a6248 });
+  for (const yd of cfg.yards || []) {
+    const c = Math.cos(yd.rot), s = Math.sin(yd.rot), L = (lx, lz) => [yd.x + lx * c + lz * s, yd.z - lx * s + lz * c], y0 = heightAt(yd.x, yd.z);
+    const at = (m, w2, h, d, lx, ly, lz, turn = 0) => { const [x, z] = L(lx, lz), o = box(m, w2, h, d, x, y0 + ly, z); o.rotation.y = yd.rot + turn; return o; };
+    const m = (yardMat[yd.kind] = yardMat[yd.kind] || new THREE.MeshLambertMaterial({ color: YARD[yd.kind] || 0x6f9a3c, map: tex('path', 3), polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -1.5 }));
+    const g = new THREE.PlaneGeometry(yd.hw * 2, yd.hd * 2); g.rotateX(-Math.PI / 2);
+    const pl = new THREE.Mesh(g, m); pl.position.set(yd.x, y0 + 0.08, yd.z); pl.rotation.y = yd.rot; group.add(pl);
+    if (yd.kind === 'potager') for (let k = 0, n = Math.max(2, Math.floor(yd.hd * 2 / 1.3)); k < n; k++) at(Mrow, yd.hw * 1.7, 0.28, 0.45, 0, 0.2, -yd.hd + (k + 0.5) * yd.hd * 2 / n); // rangs de légumes
+    if (yd.kind === 'verger') for (let i = -1; i <= 1; i += 2) for (let j = -1; j <= 1; j += 2) { if (hash(yd.x + i, yd.z + j) < 0.2) continue; const [x, z] = L(i * yd.hw * 0.5, j * yd.hd * 0.5); box(M.timber, 0.28, 1.5, 0.28, x, y0 + 0.75, z); const cn = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.4, 7), Mleaf); cn.position.set(x, y0 + 2.5, z); group.add(cn); addCircle(x, z, 0.35); }
+    // clôture : claie de bois, ou muret de pierre pour un cimetière ; une ouverture au milieu du côté de la maison
+    const stone = yd.kind === 'cimetiere', fm = stone ? M.stone : Mrail, fh = stone ? 0.9 : 1, ft = stone ? 0.45 : 0.12;
+    const side = (lx0, lz0, lx1, lz1) => { const len = Math.hypot(lx1 - lx0, lz1 - lz0), mx = (lx0 + lx1) / 2, mz = (lz0 + lz1) / 2, turn = lx0 === lx1 ? Math.PI / 2 : 0; if (stone) at(fm, len + ft, fh, ft, mx, fh / 2, mz, turn); else { at(fm, len, 0.12, ft, mx, 0.9, mz, turn); at(fm, len, 0.12, ft, mx, 0.5, mz, turn); for (let d = 0; d <= len; d += 2.4) at(fm, 0.14, 1, 0.14, lx0 + (lx1 - lx0) * d / len, 0.5, lz0 + (lz1 - lz0) * d / len); } const [x, z] = L(mx, mz); addBox({ x, z, hw: len / 2, hd: 0.25, rot: yd.rot + turn }); };
+    side(-yd.hw, -yd.hd, yd.hw, -yd.hd); side(-yd.hw, -yd.hd, -yd.hw, yd.hd); side(yd.hw, -yd.hd, yd.hw, yd.hd);
+    side(-yd.hw, yd.hd, -1.3, yd.hd); side(1.3, yd.hd, yd.hw, yd.hd);
+    const deco = (model, lx, lz, sc = 1, solid = 0) => { const o = prop(model, sc); if (!o) return; const [x, z] = L(lx, lz); o.position.set(x, y0, z); o.rotation.y = yd.rot + (hash(x, z) - 0.5) * 0.6; group.add(o); if (solid) addCircle(x, z, solid); };
+    if (stone) for (let k = 0; k < 9; k++) deco(['gravestone', 'grave_A', 'gravemarker_A', 'grave_B'][k % 4], (hash(k, yd.x) - 0.5) * yd.hw * 1.6, (hash(yd.z, k) - 0.5) * yd.hd * 1.6, 0.85);
+    if (yd.kind === 'foire') { deco('trough', -yd.hw * 0.5, -yd.hd * 0.6, 1.2, 0.8); deco('trough', yd.hw * 0.4, -yd.hd * 0.55, 1.2, 0.8); deco('hay_bale', yd.hw * 0.6, yd.hd * 0.3, 1.2, 0.7); deco('hay_pile', -yd.hw * 0.6, yd.hd * 0.2, 1.3, 0.8); }
+    if (yd.kind === 'milice') { for (const lx of [-0.55, 0, 0.55]) deco('cible', lx * yd.hw, -yd.hd * 0.75, 1, 0.4); deco('weaponrack', yd.hw * 0.7, yd.hd * 0.4, 1.4, 0.6); deco('hay_bale', -yd.hw * 0.7, yd.hd * 0.4, 1.1, 0.7); }
+    if (yd.kind === 'enclos' && hash(yd.x, yd.z) < 0.5) deco('trough', 0, -yd.hd * 0.6, 1, 0.7);
+    if (yd.kind === 'cour' && hash(yd.z, yd.x) < 0.6) deco(hash(yd.x, 3) < 0.5 ? 'tas_de_bois' : 'barrel', yd.hw * 0.5, -yd.hd * 0.5, 1.1, 0.6);
+  }
   // Remparts : palissade de bois ou mur de pierre crénelé, tours rondes, portes là où passent les grandes rues et les routes
   for (const rp of cfg.ramparts || []) {
     const stone = rp.kind === 'pierre', H = stone ? (rp.old ? 5.2 : 6.6) : 3.4, T = stone ? 1.7 : 0.5, mat = stone ? M.stone : M.timber;
@@ -265,7 +288,7 @@ function buildOutdoor(id, cfg) {
       const c = new THREE.Mesh(new THREE.ConeGeometry(3.3, 2.6, 4), M.roof); c.position.set(p[0], y + H + 4.4, p[1]); c.rotation.y = rot + Math.PI / 4; group.add(c);
       addBox({ x: p[0], z: p[1], hw: 2.1, hd: 2.1, rot, wall: true });
     };
-    let gateFrom = null, sinceTower = 4;
+    let gateFrom = null, sinceTower = 4; const ditch = [];
     for (let n = 0; n < N; n++) {
       const i = (first + n) % N, p = P[i], q = P[(i + 1) % N], dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz) || 1, rot = Math.atan2(-dz, dx), mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, y = heightAt(mx, mz);
       if (open[i]) { if (!gateFrom) { gateFrom = p; grand = false; for (let k = i; open[k % N] && k < i + N; k++) if (big[k % N]) grand = true; post(p, rot); } continue; }
@@ -273,6 +296,10 @@ function buildOutdoor(id, cfg) {
         post(p, rot);
         const gl = Math.hypot(p[0] - gateFrom[0], p[1] - gateFrom[1]), lt = box(mat, gl, stone ? 1.8 : 0.5, stone ? 2.2 : 0.5, (p[0] + gateFrom[0]) / 2, heightAt(p[0], p[1]) + H + (stone ? 0.4 : 0.6), (p[1] + gateFrom[1]) / 2); lt.rotation.y = Math.atan2(-(p[1] - gateFrom[1]), p[0] - gateFrom[0]);
         gateFrom = null; sinceTower = 0;
+      }
+      if (stone && !rp.old && !open[(i + 1) % N] && !open[(i + N - 1) % N]) { // fossé boueux au pied du mur, interrompu devant les portes
+        const o = (u, d) => { const l = Math.hypot(u[0], u[1]) || 1; return [u[0] + u[0] / l * d, heightAt(u[0], u[1]) + 0.09, u[1] + u[1] / l * d]; };
+        const a1 = o(p, 4.5), a2 = o(p, 10.5), b1 = o(q, 4.5), b2 = o(q, 10.5); ditch.push(...a1, ...b1, ...a2, ...a2, ...b1, ...b2);
       }
       const m = box(mat, len + 0.5, H, T, mx, y + H / 2 - 0.3, mz); m.rotation.y = rot;
       addBox({ x: mx, z: mz, hw: len / 2 + 0.25, hd: T / 2 + 0.25, rot, wall: true });
@@ -284,6 +311,7 @@ function buildOutdoor(id, cfg) {
         addCircle(q[0], q[1], r + 0.2); sinceTower = 0;
       }
     }
+    if (ditch.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ditch, 3)); g.computeVertexNormals(); group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x2f3a2c, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -1.5 }))); }
   }
   // Champs : parcelles cultivées, closes de haies, de murets, ou ouvertes
   const CROPS = { ble: 0xc9b458, vert: 0x6f9a3c, jachere: 0x7a6248, choux: 0x4f7f4a }, cropMat = {};
@@ -540,7 +568,7 @@ function buildDungeon(id, cfg, flags) {
 
 // Modèles 3D dont les zones enregistrées ont besoin (décors, PNJ) : sert au préchargement.
 export function zoneModels() {
-  const out = ['chest', 'chest_gold'];
+  const out = ['chest', 'chest_gold', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {
