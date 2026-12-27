@@ -2,10 +2,16 @@
 import { loadContent } from './registry.js';
 import * as Game from './game.js';
 import { initUI } from './ui.js';
+import { DB } from './registry.js';
+import { preloadModels, modelsOf } from './models.js';
+import { zoneModels } from './world.js';
 
 async function main() {
   const canvas = document.getElementById('view');
   await loadContent();
+  const need = [...zoneModels(), ...Object.values(DB.monsters).flatMap((d) => modelsOf(d.art))];
+  const boot = document.getElementById('boot');
+  await preloadModels(need, (n, total) => { if (boot) boot.textContent = `Chargement des modèles… ${n}/${total}`; });
   try { Game.initRenderer(canvas); } catch (e) { throw new Error('WebGL indisponible sur cet appareil (' + e.message + ')'); }
   Game.initInput(canvas);
   // Conserve la partie quand la page est republiée (hébergement en artefact) ; facultatif.

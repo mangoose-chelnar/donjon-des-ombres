@@ -1,6 +1,7 @@
 // Monde : registre des zones (extensible) et construction 3D des zones extérieures et des donjons.
 import * as THREE from '../vendor/three.module.min.js';
-import { humanoid, glow } from './art.js';
+import { glow } from './art.js';
+import { createActor, prop, modelsOf } from './models.js';
 import { DB } from './registry.js';
 
 // ---------------------------------------------------------------------------
@@ -200,6 +201,28 @@ function buildOutdoor(id, cfg) {
     interactables.push({ kind: 'sign', text: s.text, to: s.to, at: s.at, x: s.x, z: s.z, r: 3.5, label: s.to ? s.text : 'Lire le panneau' });
   }
 
+  const solidAt = (x, z, los) => {
+    if (Math.abs(x) > B - 2 || Math.abs(z) > B - 2) return true;
+    for (const a of aabbs) if (x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1) return true;
+    const l = grid.get(Math.floor(x / cell) + ',' + Math.floor(z / cell));
+    if (l) for (const c of l) { if (los && c.r < 1) continue; if ((x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r) return true; }
+    return false;
+  };
+  const put = (model, x, z, s = 1, ry = 0, solid = 0) => {
+    const o = prop(model, s); if (!o) return;
+    o.position.set(x, heightAt(x, z), z); o.rotation.y = ry; group.add(o);
+    if (solid) addCircle(x, z, solid);
+  };
+  for (const p of cfg.props || []) put(p.model, p.x, p.z, p.s, p.ry || 0, p.solid || 0);
+  (cfg.scatter || []).forEach((sc, si) => {
+    for (let i = 0; i < sc.n; i++) {
+      const a = hash(i + si * 31, 11.3) * Math.PI * 2, r = Math.sqrt(hash(i + si * 31, 4.9)) * sc.r;
+      const x = sc.x + Math.cos(a) * r, z = sc.z + Math.sin(a) * r;
+      if (pathDist(x, z) < 3 || solidAt(x, z)) continue;
+      put(sc.models[Math.floor(hash(i, si + 2.2) * sc.models.length)], x, z, (sc.s || 1) * (0.85 + hash(i, 8.1) * 0.4), sc.align ? 0 : hash(i, 6.6) * 6.28, sc.solid || 0);
+    }
+  });
+
   // Arbres (instanciés)
   const trees = [];
   for (let i = 0; i < 2600 && trees.length < 620; i++) {
@@ -230,20 +253,13 @@ function buildOutdoor(id, cfg) {
 
   // PNJ
   for (const n of cfg.npcs || []) {
-    const sp = makeSprite(humanoid(n.art), 1.85);
-    sp.position.set(n.x, heightAt(n.x, n.z), n.z); group.add(sp);
+    const actor = createActor(n.art || n.face, n.h || 1.85, 'npc:' + n.id);
+    actor.obj.position.set(n.x, heightAt(n.x, n.z), n.z); actor.face(Math.atan2(-n.x, -n.z)); group.add(actor.obj);
     addCircle(n.x, n.z, 0.5);
-    npcs.push({ ...n, sprite: sp });
+    npcs.push({ ...n, actor, sprite: actor.obj });
     interactables.push({ kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 3.6, label: `Parler à ${n.name}` });
   }
 
-  const solidAt = (x, z, los) => {
-    if (Math.abs(x) > B - 2 || Math.abs(z) > B - 2) return true;
-    for (const a of aabbs) if (x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1) return true;
-    const l = grid.get(Math.floor(x / cell) + ',' + Math.floor(z / cell));
-    if (l) for (const c of l) { if (los && c.r < 1) continue; if ((x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r) return true; }
-    return false;
-  };
   const spawns = (cfg.spawns || []).map((s, i) => ({ id: `${id}:${i}`, type: s[0], x: s[1], z: s[2] }));
   return { group, indoor: false, heightAt, solidAt, spawns, npcs, interactables, aabbs, start: cfg.start, lights: [], update() {} };
 }
@@ -302,7 +318,9 @@ function buildDungeon(id, cfg, flags) {
       interactables.push({ kind: 'door', key, x: cx, z: cz, r: 5, label: 'Ouvrir la porte' });
     } else if (ch === 'C') {
       const n = chestN++;
-      const m = box(M.wood, 1.5, 0.9, 1, cx, 0.45, cz); box(M.iron, 1.56, 0.14, 1.06, cx, 0.8, cz);
+      let m = prop(n === 0 ? 'chest_gold' : 'chest', 1.5);
+      if (m) { m.position.set(cx, 0, cz); m.rotation.y = at(c, r + 1) === '#' ? Math.PI : 0; group.add(m); }
+      else { m = box(M.wood, 1.5, 0.9, 1, cx, 0.45, cz); box(M.iron, 1.56, 0.14, 1.06, cx, 0.8, cz); }
       interactables.push({ kind: 'chest', key, n, x: cx, z: cz, r: 3, label: 'Ouvrir le coffre', mesh: m });
     } else if (ch === 'T') {
       const l = new THREE.PointLight(0xff8a3a, 22, 20, 1.3); l.position.set(cx, 2.6, cz); group.add(l); lights.push(l);
@@ -322,6 +340,12 @@ function buildDungeon(id, cfg, flags) {
     } else if (cfg.letters[ch]) {
       spawns.push({ id: key, type: cfg.letters[ch], x: cx, z: cz });
     }
+    // Décor : dans les coins de salle, un objet tiré de cfg.decor
+    const wx = at(c - 1, r) === '#' ? -1 : at(c + 1, r) === '#' ? 1 : 0, wz = at(c, r - 1) === '#' ? -1 : at(c, r + 1) === '#' ? 1 : 0;
+    if (ch === '.' && wx && wz && cfg.decor && hash(c * 3.1, r * 7.7) < 0.55) {
+      const o = prop(cfg.decor[Math.floor(hash(c, r * 1.7) * cfg.decor.length)], 1.25);
+      if (o) { o.position.set(cx + wx * 1.1, 0, cz + wz * 1.1); o.rotation.y = hash(r, c) * 6.28; group.add(o); }
+    }
   }
   const mesh = (v, uv, mat) => {
     const g = new THREE.BufferGeometry();
@@ -337,4 +361,16 @@ function buildDungeon(id, cfg, flags) {
     update(dt, t) { for (const l of lights) { const f = 0.85 + 0.15 * Math.sin(t * 11 + l.position.x) * Math.sin(t * 7.3 + l.position.z); l.intensity = 22 * f; if (l.userData.flame) l.userData.flame.scale.set(1.5 * f, 1.9 * f, 1); } },
   };
   return zone;
+}
+
+// Modèles 3D dont les zones enregistrées ont besoin (décors, PNJ) : sert au préchargement.
+export function zoneModels() {
+  const out = ['chest', 'chest_gold'];
+  for (const z of Object.values(DB.zones)) {
+    for (const n of z.npcs || []) out.push(...modelsOf(n.art));
+    for (const p of z.props || []) out.push(p.model);
+    for (const s of z.scatter || []) out.push(...s.models);
+    out.push(...(z.decor || []));
+  }
+  return out;
 }

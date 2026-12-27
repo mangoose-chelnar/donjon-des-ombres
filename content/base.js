@@ -87,19 +87,32 @@ const ZONES = {
       { kind: 'barrow', x: 78, z: -58, to: 'tumulus' },
     ],
     npcs: [
-      { id: 'otto', name: 'Otto Krammer', title: 'Tavernier du Pendu Souriant', x: -14, z: -1.5, art: { skin: '#e0b090', body: '#e8e0c8', legs: '#5a4030', hair: '#3a2a1a', beard: '#3a2a1a', bulky: true, sleeve: '#e8e0c8' } },
-      { id: 'greta', name: 'Greta Hollweg', title: 'Marchande', x: -9, z: 13, art: { skin: '#ecc4a4', body: '#7a3a5a', legs: '#4a2a3a', hair: '#8a4a20', long: true } },
-      { id: 'odric', name: 'Père Odric', title: 'Prêtre de Sigmar', x: 9, z: -9, art: { skin: '#dcb090', body: '#e8e0d0', legs: '#c8c0b0', beard: '#c0c0c0', longBeard: true, weapon: 'hammer', trim: '#c8a020' } },
-      { id: 'brandt', name: 'Capitaine Brandt', title: 'Milice du Stirland', x: 4, z: 9, art: { skin: '#d8a888', body: '#3f7a30', legs: '#c8b030', hat: 'helm', weapon: 'spear', sleeve: '#c8b030' } },
-      { id: 'paysan', name: 'Vieux Jochen', title: 'Berger', x: -5, z: 20, art: { skin: '#d8a888', body: '#6a5a3a', legs: '#4a3a2a', hair: '#b0b0b0', hat: 'cap', hatColor: '#5a4a30', weapon: 'staff' } },
+      { id: 'otto', name: 'Otto Krammer', title: 'Tavernier du Pendu Souriant', x: -14, z: -1.5, art: { kind: 'model', model: 'barbarian', hold: ['Mug'], hide: ['Barbarian_Hat', 'Barbarian_Cape'], tint: '#e8dcc8' }, face: { skin: '#e0b090', body: '#e8e0c8', legs: '#5a4030', hair: '#3a2a1a', beard: '#3a2a1a', bulky: true, sleeve: '#e8e0c8' } },
+      { id: 'greta', name: 'Greta Hollweg', title: 'Marchande', x: -9, z: 13, art: { kind: 'model', model: 'rogue_hooded', tint: '#c890b0' }, face: { skin: '#ecc4a4', body: '#7a3a5a', legs: '#4a2a3a', hair: '#8a4a20', long: true } },
+      { id: 'odric', name: 'Père Odric', title: 'Prêtre de Sigmar', x: 9, z: -9, art: { kind: 'model', model: 'mage', hold: ['2H_Staff'], tint: '#f0e8d8' }, face: { skin: '#dcb090', body: '#e8e0d0', legs: '#c8c0b0', beard: '#c0c0c0', longBeard: true, weapon: 'hammer', trim: '#c8a020' } },
+      { id: 'brandt', name: 'Capitaine Brandt', title: 'Milice du Stirland', x: 4, z: 9, art: { kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'], tint: '#a8d090' }, face: { skin: '#d8a888', body: '#3f7a30', legs: '#c8b030', hat: 'helm', weapon: 'spear', sleeve: '#c8b030' } },
+      { id: 'paysan', name: 'Vieux Jochen', title: 'Berger', x: -5, z: 20, art: { kind: 'model', model: 'rogue_hooded', tint: '#a08a60' }, face: { skin: '#d8a888', body: '#6a5a3a', legs: '#4a3a2a', hair: '#b0b0b0', hat: 'cap', hatColor: '#5a4a30', weapon: 'staff' } },
     ],
     spawns: [
-      ['loup', 38, 28], ['loup', 42, 31], ['loup', 40, 24],
-      ['loup', -48, -38], ['loup', -52, -34],
-      ['gobelin', 34, -34], ['gobelin', 38, -38], ['gobelin_archer', 40, -32],
-      ['gobelin', 62, -50], ['gobelin', 66, -46], ['gobelin_archer', 60, -44], ['squelette', 72, -44], ['squelette', 84, -48],
-      ['ungor', 70, 50], ['ungor', 76, 54], ['ungor', -70, 60],
-      ['squelette', 96, -20], ['squelette', 100, -26], ['loup', -80, -70], ['loup', -84, -66], ['gobelin', -40, 70], ['gobelin', -44, 74], ['gobelin_archer', -38, 76],
+      ['brigand', 38, 28], ['brigand', 42, 31], ['brigand_tireur', 40, 24],
+      ['brigand', -48, -38], ['pillard', -52, -34],
+      ['squelette', 34, -34], ['squelette', 38, -38], ['squelette_archer', 40, -32],
+      ['squelette', 62, -50], ['squelette', 66, -46], ['squelette_archer', 60, -44], ['squelette_garde', 72, -44], ['squelette_garde', 84, -48],
+      ['pillard', 70, 50], ['brigand', 76, 54], ['pillard', -70, 60],
+      ['squelette_garde', 96, -20], ['squelette', 100, -26], ['brigand', -80, -70], ['brigand_tireur', -84, -66], ['brigand', -40, 70], ['brigand', -44, 74], ['brigand_tireur', -38, 76],
+    ],
+    // Décors : `props` place un modèle précis, `scatter` en sème plusieurs dans un disque.
+    props: [
+      { model: 'post_lantern', x: 3, z: 34, s: 1.4 }, { model: 'post_lantern', x: -3, z: -14, s: 1.4 },
+      { model: 'wheelbarrow', x: -8, z: 8, s: 1.3, ry: 0.6 }, { model: 'barrel', x: -11, z: -2.6, s: 1.3, solid: 0.6 }, { model: 'crate_A_big', x: -18, z: -2.8, s: 1.3, solid: 0.7 },
+      { model: 'weaponrack', x: 6.5, z: 10.5, s: 1.4, ry: 1.2 }, { model: 'sack', x: -9, z: 15.5, s: 1.4 }, { model: 'shrine_candles', x: 9.5, z: -15, s: 1, ry: -1.57 },
+      { model: 'post_skull', x: 52, z: -36, s: 1 }, { model: 'post_skull', x: 73, z: -47, s: 1 }, { model: 'post_skull', x: 83, z: -47, s: 1 },
+    ],
+    scatter: [
+      { models: ['grave_A', 'grave_B', 'gravestone', 'gravemarker_A', 'gravemarker_A'], x: 58, z: -34, r: 10, n: 18, s: 0.85 },
+      { models: ['tree_dead_large', 'tree_dead_medium'], x: 78, z: -58, r: 34, n: 18, s: 2.4, solid: 0.5 },
+      { models: ['skull', 'ribcage', 'gravemarker_A'], x: 78, z: -44, r: 9, n: 8, s: 0.9 },
+      { models: ['rock_single_A', 'rock_single_C'], x: 60, z: 10, r: 60, n: 26, s: 3, solid: 1 },
     ],
     signs: [
       { x: -112, z: 12, text: 'Prendre la route de Hirtenfeld', to: 'hirtenfeld', at: { x: 100, z: 0, yaw: Math.PI / 2 } },
@@ -109,7 +122,8 @@ const ZONES = {
   tumulus: {
     kind: 'dungeon', name: 'Tumulus des Ombres', sub: 'Sous les Collines Hantées', place: 'leicheberg',
     map: CRYPT_MAP, exitTo: 'leicheberg', exitPos: { x: 78, z: -47, yaw: Math.PI },
-    letters: { g: 'gobelin', a: 'gobelin_archer', s: 'squelette', k: 'skaven', j: 'skaven_frondeur', r: 'rat', B: 'rat_ogre' },
+    letters: { g: 'squelette', a: 'squelette_archer', s: 'squelette_garde', k: 'squelette_garde', j: 'squelette_mage', r: 'squelette', B: 'roi_revenant' },
+    decor: ['barrel_large', 'rubble_half', 'rubble_large', 'crates_stacked', 'coffin', 'pillar', 'trunk_large_A', 'table_medium_broken', 'sword_shield', 'skull', 'ribcage'],
     chests: [{ gold: 40, items: ['potion_soin', 'mailles'] }, { gold: 25, items: ['potion_magie', 'arc'] }, { gold: 60, items: ['talisman', 'potion_soin'] }],
   },
 };
@@ -122,7 +136,7 @@ const npcs = {
       options: [
         { label: 'Louer une chambre pour la nuit (10 co)', go: () => api.inn(10) },
         { label: 'Acheter une ration (5 co)', go: () => api.buyFood(5) },
-        { label: 'Quelles sont les rumeurs ?', go: () => ({ text: "« Des lueurs vertes sur les Collines Hantées, la nuit. Et des rats gros comme des chiens dans les caves. Le père Odric dit qu'on a profané le vieux tumulus, au nord-est. Le comte von Stolpe réclame une croisade contre la Sylvanie à la cour de Wurtbad, mais personne ne l'écoute. Moi, je dis qu'à deux pas de là-bas, mieux vaut ne pas creuser. »" }) },
+        { label: 'Quelles sont les rumeurs ?', go: () => ({ text: "« Des lueurs vertes sur les Collines Hantées, la nuit. Des brigands sur les routes, aussi, depuis que la milice n'ose plus sortir. Le père Odric dit qu'on a profané le vieux tumulus, au nord-est. Le comte von Stolpe réclame une croisade contre la Sylvanie à la cour de Wurtbad, mais personne ne l'écoute. Moi, je dis qu'à deux pas de là-bas, mieux vaut ne pas creuser. »" }) },
       ],
     }),
   },
@@ -137,8 +151,8 @@ const npcs = {
       const q = api.quest('relique');
       const heal = { label: 'Demander des soins pour la compagnie (15 co)', go: () => api.heal(15) };
       if (!q) return {
-        text: "« Sigmar vous envoie ! Des créatures ont emporté le marteau de saint Ottokar, relique de notre chapelle, dans le vieux tumulus au nord-est du village. Sans lui, les morts des collines ne dorment plus. Rapportez-le, je vous en conjure. »",
-        options: [{ label: 'Nous retrouverons la relique.', go: () => { api.setQuest('relique', { s: 'active' }); api.log('Nouvelle quête : La relique de saint Ottokar', 'good'); return { text: "« Suivez le chemin qui part vers le nord-est. Prenez garde : on dit que des hommes-rats rôdent sous la terre. »" }; } }, heal],
+        text: "« Sigmar vous envoie ! Des morts qui marchent ont emporté le marteau de saint Ottokar, relique de notre chapelle, dans le vieux tumulus au nord-est du village. Sans lui, les morts des collines ne dorment plus. Rapportez-le, je vous en conjure. »",
+        options: [{ label: 'Nous retrouverons la relique.', go: () => { api.setQuest('relique', { s: 'active' }); api.log('Nouvelle quête : La relique de saint Ottokar', 'good'); return { text: "« Suivez le chemin qui part vers le nord-est. Prenez garde : celui qui dort là-dessous fut un seigneur, autrefois, et il n'aime pas qu'on le dérange. »" }; } }, heal],
       };
       if (q.s === 'active' && api.has('relique')) return {
         text: "« Le marteau ! Loué soit Sigmar. Vous avez rendu la paix à Leicheberg. Prenez ceci, et que le Comte Électeur entende parler de vous. »",
@@ -152,7 +166,7 @@ const npcs = {
     talk: (api) => {
       const q = api.quest('patrouille');
       if (!q) return {
-        text: "« Milice du Stirland. Les loups et les peaux-vertes s'enhardissent autour du village, et je n'ai que quatre hommes. Abattez-en six, et la bourse de la milice vous sera ouverte. »",
+        text: "« Milice du Stirland. Les brigands et les morts des collines s'enhardissent autour du village, et je n'ai que quatre hommes. Abattez-en six, et la bourse de la milice vous sera ouverte. »",
         options: [{ label: 'Nous nous en chargeons.', go: () => { api.setQuest('patrouille', { s: 'active', n: 0 }); api.log('Nouvelle quête : Patrouille autour de Leicheberg', 'good'); } }],
       };
       if (q.s === 'active' && q.n >= 6) return {

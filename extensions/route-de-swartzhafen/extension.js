@@ -9,7 +9,7 @@ export default {
   },
   monsters: {
     goule: { name: 'Goule', hp: 26, dmg: [4, 9], acc: 72, def: 12, armor: 0, speed: 5.6, xp: 30, gold: [0, 6], h: 1.6, aggro: 24, undead: true,
-      art: { kind: 'humanoid', skin: '#a8b09a', body: '#8a927c', legs: '#5a5a4a', eyes: '#ffe040', claws: true, weapon: 'none', ears: true } },
+      art: { kind: 'model', model: 'barbarian', hide: ['Barbarian_Hat', 'Barbarian_Cape'], tint: '#8fa88a' } },
   },
   shops: { liesel: ['potion_soin', 'potion_magie', 'lame_morr', 'cuir'] },
 
@@ -27,9 +27,10 @@ export default {
         { kind: 'well', x: 0, z: 1 },
       ],
       npcs: [
-        { id: 'liesel', name: 'Liesel Vogt', title: 'Passeuse du Bief', x: 5, z: 5, art: { skin: '#e0b898', body: '#3a5a7a', legs: '#2a3a4a', hair: '#2a2018', long: true, hat: 'cap', hatColor: '#2a3a4a' } },
+        { id: 'liesel', name: 'Liesel Vogt', title: 'Passeuse du Bief', x: 5, z: 5, art: { kind: 'model', model: 'rogue_hooded', tint: '#8098c0' }, face: { skin: '#e0b898', body: '#3a5a7a', legs: '#2a3a4a', hair: '#2a2018', long: true, hat: 'cap', hatColor: '#2a3a4a' } },
       ],
-      spawns: [['goule', 44, 36], ['goule', 48, 30], ['goule', 52, 38], ['goule', 60, 10], ['goule', 64, 14], ['loup', -44, 24], ['loup', -48, 20], ['squelette', 30, -60], ['squelette', 34, -64]],
+      spawns: [['goule', 44, 36], ['goule', 48, 30], ['goule', 52, 38], ['goule', 60, 10], ['goule', 64, 14], ['brigand', -44, 24], ['brigand_tireur', -48, 20], ['squelette', 30, -60], ['squelette_garde', 34, -64]],
+      scatter: [{ models: ['grave_A', 'grave_B', 'gravestone', 'gravemarker_A', 'fence_broken'], x: 52, z: 30, r: 12, n: 20, s: 0.85 }, { models: ['tree_dead_large', 'tree_dead_medium'], x: 56, z: 24, r: 22, n: 8, s: 2.4, solid: 0.5 }],
       signs: [{ x: 3, z: -103, text: 'Reprendre la route de Leicheberg', to: 'leicheberg', at: { x: -4, z: 104, yaw: 0 } }],
     },
     // Retouche d'une zone du jeu de base : la clé « spawns+ » ajoute au tableau existant.

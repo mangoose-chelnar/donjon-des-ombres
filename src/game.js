@@ -2,7 +2,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { DB } from './registry.js';
 import { buildZone, canvasTex, CS } from './world.js';
-import { monsterFrames, glow } from './art.js';
+import { glow } from './art.js';
+import { createActor } from './models.js';
 import { rand, clamp, xpForLevel } from './data.js';
 
 const SAVE_KEY = 'donjon-des-ombres-save-v1';
@@ -145,7 +146,6 @@ export function sfx(kind) {
 
 // --------------------------------------------------------------------------- Rendu et zones
 let renderer, scene, camera, hemi, sun, torch;
-const frameCache = {};
 const glowTex = {};
 const gtex = (c) => (glowTex[c] = glowTex[c] || canvasTex(glow(c, 32), false));
 
@@ -189,11 +189,10 @@ export function enterZone(id, at, quiet) {
 
 function spawn(sp) {
   const def = DB.monsters[sp.type];
-  const fr = (frameCache[sp.type] = frameCache[sp.type] || monsterFrames(def.art).map((c) => ({ t: canvasTex(c), a: c.width / c.height })));
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: fr[0].t, alphaTest: 0.5 }));
-  sprite.center.set(0.5, 0); sprite.scale.set(def.h * fr[0].a, def.h, 1);
-  scene.add(sprite);
-  G.monsters.push({ id: sp.id, type: sp.type, def, fr, x: sp.x, z: sp.z, hx: sp.x, hz: sp.z, hp: def.hp, state: 'idle', cd: 0.6 + Math.random(), anim: 0, hurt: 0, wt: Math.random() * 3, wx: sp.x, wz: sp.z, sprite, dying: 0, ph: Math.random() * 6 });
+  const actor = createActor(def.art, def.h, sp.type);
+  scene.add(actor.obj);
+  // `sprite` désigne l'objet 3D affiché, qu'il s'agisse d'un sprite ou d'un modèle animé.
+  G.monsters.push({ id: sp.id, type: sp.type, def, actor, sprite: actor.obj, x: sp.x, z: sp.z, hx: sp.x, hz: sp.z, hp: def.hp, state: 'idle', cd: 0.6 + Math.random(), hurt: 0, wt: Math.random() * 3, wx: sp.x, wz: sp.z, dying: 0, ph: Math.random() * 6, yaw: Math.random() * 6 });
 }
 
 function blocked(x, z, r) {
@@ -225,7 +224,7 @@ function pickTarget(nx = 0, ny = 0) {
     const d = distTo(m); if (d > 70) continue;
     v.set(m.x, m.sprite.position.y + m.def.h / 2, m.z).applyMatrix4(camera.matrixWorldInverse);
     if (v.z > -0.3) continue;
-    const hh = (m.def.h / 2) / (-v.z * tf), hw = hh * m.fr[0].a / camera.aspect;
+    const hh = (m.def.h / 2) / (-v.z * tf), hw = hh * m.actor.aspect / camera.aspect;
     const px = v.x / (-v.z * tf * camera.aspect), py = v.y / (-v.z * tf);
     if (Math.abs(px - nx) < hw * 1.3 + 0.03 && Math.abs(py - ny) < hh * 1.15 + 0.03 && d < bd && los(G.pos.x, G.pos.z, m.x, m.z)) { best = m; bd = d; }
   }
@@ -243,7 +242,7 @@ export function attack(nx = 0, ny = 0) {
   if (G.paused) return;
   const t = pickTarget(nx, ny);
   if (!t) return;
-  const d = distTo(t), melee = d <= 2.7 + t.def.h * 0.3;
+  const d = distTo(t), melee = d <= 3.4 + t.def.h * 0.4;
   if (readyChar() < 0) return;
   // Le premier compagnon prêt qui peut atteindre la cible agit.
   const k = readyChar((c) => melee || c.equip.ranged);
@@ -311,12 +310,12 @@ export function quickCast() {
 function setTarget(m) { G.target = m; G.targetT = 6; }
 function hurtMonster(m, dmg, ch, how) {
   if (m.dying) return;
-  m.hp -= dmg; m.hurt = 0.18; m.state = 'chase'; setTarget(m); sfx('hit');
+  m.hp -= dmg; m.hurt = 0.18; m.state = 'chase'; if (m.hp > 0) m.actor.pose('hit'); setTarget(m); sfx('hit');
   log(`${ch.name} ${how ? `(${how}) ` : ''}inflige ${dmg} à ${m.def.name}.`);
   if (m.hp <= 0) kill(m);
 }
 function kill(m) {
-  m.dying = 0.45; G.flags.dead[m.id] = 1;
+  m.dying = m.actor.deathTime; m.actor.die(); G.flags.dead[m.id] = 1;
   const gold = rand(m.def.gold[0], m.def.gold[1]);
   let msg = `${m.def.name} est terrassé`;
   if (gold) { G.gold += gold; msg += ` (${gold} co)`; }
@@ -395,12 +394,11 @@ function updateMonsters(dt, t, light) {
   };
   for (const m of G.monsters) {
     if (m.dying) {
-      m.dying -= dt; const k = Math.max(0, m.dying / 0.45);
-      m.sprite.scale.y = m.def.h * (0.15 + 0.85 * k); m.sprite.material.color.setRGB(k, k * 0.3, k * 0.3);
+      m.dying -= dt; m.actor.update(dt, light, false, Math.max(0, m.dying));
       if (m.dying <= 0) { scene.remove(m.sprite); m.gone = true; if (G.target === m) G.target = null; }
       continue;
     }
-    const d = distTo(m), reach = 2.0 + m.def.h * 0.3;
+    const d = distTo(m), reach = 2.6 + m.def.h * 0.4;
     let moving = false;
     if (m.state === 'idle') {
       m.wt -= dt;
@@ -414,21 +412,22 @@ function updateMonsters(dt, t, light) {
     } else {
       if (d > 75) m.state = 'idle';
       const see = m.def.ranged && d < m.def.ranged && d > 3.5 && los(m.x, m.z, G.pos.x, G.pos.z);
-      if (see) { m.cd -= dt; if (m.cd <= 0) { m.cd = 2.4 + Math.random(); m.anim = 0.3; sfx('shot'); fire({ from: 'monster', m, color: '#c8e080', size: 0.4, speed: 22 }); } }
+      if (see) { m.cd -= dt; if (m.cd <= 0) { m.cd = 2.4 + Math.random(); m.actor.pose('attack'); sfx('shot'); fire({ from: 'monster', m, color: '#c8e080', size: 0.4, speed: 22 }); } }
       else if (d > reach) { move(m, (G.pos.x - m.x) / d * m.def.speed * dt, (G.pos.z - m.z) / d * m.def.speed * dt); moving = true; }
-      else { m.cd -= dt; if (m.cd <= 0) { m.cd = 1.5 + Math.random() * 0.6; m.anim = 0.3; monsterStrike(m); } }
+      else { m.cd -= dt; if (m.cd <= 0) { m.cd = 1.5 + Math.random() * 0.6; m.actor.pose('attack'); monsterStrike(m); } }
     }
     for (const o of G.monsters) { // séparation
       if (o === m || o.dying) continue;
       const dx = m.x - o.x, dz = m.z - o.z, dd = Math.hypot(dx, dz);
       if (dd < 1 && dd > 0.001) move(m, dx / dd * dt * 2, dz / dd * dt * 2);
     }
-    m.anim -= dt; m.hurt -= dt;
-    const want = m.fr[m.anim > 0 ? 1 : 0].t;
-    if (m.sprite.material.map !== want) m.sprite.material.map = want;
-    m.sprite.position.set(m.x, z.heightAt(m.x, m.z) + (moving ? Math.abs(Math.sin(t * 9 + m.ph)) * 0.09 : 0), m.z);
-    const l = z.indoor ? clamp(1.3 - d / 24, 0.15, 1) : light;
-    m.sprite.material.color.setRGB(l, m.hurt > 0 ? l * 0.25 : l, m.hurt > 0 ? l * 0.25 : l);
+    m.hurt -= dt;
+    m.actor.pose(moving ? (m.state === 'chase' ? 'run' : 'walk') : 'idle');
+    if (m.state === 'chase') m.yaw = Math.atan2(G.pos.x - m.x, G.pos.z - m.z);
+    else if (moving) m.yaw = Math.atan2(m.wx - m.x, m.wz - m.z);
+    m.actor.face(m.yaw);
+    m.sprite.position.set(m.x, z.heightAt(m.x, m.z) + (moving && !m.actor.isModel ? Math.abs(Math.sin(t * 9 + m.ph)) * 0.09 : 0), m.z);
+    m.actor.update(dt, z.indoor ? clamp(1.3 - d / 24, 0.15, 1) : light, m.hurt > 0);
   }
   G.monsters = G.monsters.filter((m) => !m.gone);
 }
@@ -593,7 +592,10 @@ export function frame(now) {
     if (!alive(G.party[G.sel]) || G.party[G.sel].rec > 0) advanceSel();
     updatePlayer(dt);
     const light = G.zone.indoor ? 1 : updateSky();
-    for (const n of G.zone.npcs) n.sprite.material.color.setScalar(light);
+    for (const n of G.zone.npcs) {
+      if (Math.hypot(n.x - G.pos.x, n.z - G.pos.z) < 9) n.actor.face(Math.atan2(G.pos.x - n.x, G.pos.z - n.z));
+      n.actor.update(dt, light, false);
+    }
     updateMonsters(dt, t, light);
     updateProjectiles(dt);
     G.zone.update(dt, t);

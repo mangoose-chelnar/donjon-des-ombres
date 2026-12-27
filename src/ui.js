@@ -136,7 +136,7 @@ function render() {
   $('panel').innerHTML = `<div class="sheet ${panel}">${R()}</div>`;
   if (panel === 'map') drawMap($('worldmap'));
   if (panel === 'char') $('bigface').appendChild(portrait({ ...G.party[tab].face, cls: G.party[tab].cls }));
-  if (panel === 'dialogue' && dlg.npc.art) $('npcface').appendChild(portrait(dlg.npc.art));
+  if (panel === 'dialogue' && (dlg.npc.face || dlg.npc.art)) $('npcface').appendChild(portrait(dlg.npc.face || dlg.npc.art));
 }
 const head = (t) => `<header><h2>${esc(t)}</h2><button data-a="close" aria-label="Fermer">Fermer</button></header>`;
 const itemDesc = (it) => it.dmg ? `dégâts ${it.dmg[0]}–${it.dmg[1]}` : it.def && !it.bonus ? `armure ${it.def}` : it.heal ? `rend ${it.heal} PV` : it.mana ? `rend ${it.mana} PM` : it.bonus ? Object.entries(it.bonus).map(([k, v]) => `+${v} ${k}`).join(', ') + (it.def ? `, armure ${it.def}` : '') : it.type === 'quest' ? 'objet de quête' : '';
@@ -217,6 +217,6 @@ function showTitle() {
   $('title').innerHTML = `<div class="tbox"><p class="over">Une aventure dans le Vieux Monde</p><h1>Donjon des Ombres</h1><p class="lead">Stirland oriental. Aux portes de la Sylvanie, les morts des Collines Hantées ne dorment plus, et quelque chose gratte sous le vieux tumulus de Leicheberg.</p>
   <div class="menu">${has ? '<button data-a="continue">Continuer</button>' : ''}<button data-a="new">Nouvelle partie</button></div>${controls()}
   <p class="hint">Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, appui bref pour frapper.</p>
-  <p class="legal">Projet de fan non officiel et non commercial. Warhammer et son univers appartiennent à Games Workshop. Textures : ambientCG (CC0).</p></div>`;
+  <p class="legal">Projet de fan non officiel et non commercial. Warhammer et son univers appartiennent à Games Workshop. Textures : ambientCG (CC0). Modèles : KayKit, Kay Lousberg (CC0).</p></div>`;
   $('title').hidden = false;
 }

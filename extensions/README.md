@@ -38,6 +38,20 @@ sauf si la clé se termine par `+`, auquel cas il s'y ajoute :
 zones: { leicheberg: { 'spawns+': [['loup', 10, 60]] } }
 ```
 
+## Apparence des créatures et des habitants
+
+Le champ `art` accepte un modèle 3D animé ou un sprite dessiné :
+
+```js
+art: { kind: 'model', model: 'skeleton_warrior', attach: { handslotr: 'skeleton_blade' }, tint: '#7a9a8a' }
+art: { kind: 'humanoid', skin: '#5f9a3a', body: '#5a4632', ears: true, weapon: 'club' }
+```
+
+Pour un modèle : `hold` liste les objets intégrés à montrer en main, `hide` les pièces à masquer,
+`attach` accroche un autre modèle à une main, `tint` et `glow` le colorent, `clips` remplace une
+animation (par exemple `{ attack: 'Spellcast_Shoot' }`). Les modèles sont dans `assets/models/`.
+Une zone extérieure peut aussi poser des décors : `props` (un par un) et `scatter` (semis).
+
 ## Relier les zones
 
 Un panneau avec `to` devient un passage. Si la zone visée n'existe pas, le jeu annonce que la

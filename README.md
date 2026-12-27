@@ -41,10 +41,10 @@ Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, 
 
 | Dossier | Rôle |
 | --- | --- |
-| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `ui.js`, `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
+| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `ui.js`, `models.js` (modèles 3D animés et sprites), `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
 | `content/base.js` | Jeu de base, écrit comme une extension |
 | `extensions/` | Extensions et leur manifeste ; voir `extensions/README.md` |
-| `assets/tex/` | Textures ambientCG (CC0) |
+| `assets/tex/`, `assets/models/` | Textures ambientCG et modèles KayKit (CC0) |
 | `vendor/` | three.js (licence MIT) |
 
 Le monde s'étend sans toucher au moteur : une extension ajoute des zones, des monstres, des objets,
@@ -56,3 +56,6 @@ zones à venir (Hirtenfeld) ; il suffit d'enregistrer une zone portant cet ident
 - Géographie : cartes du Stirland et [Atlas of the Old World](https://atlasoftheoldworld.com/), dont
   les coordonnées des lieux sont reprises dans `content/base.js` (champ `atlas`).
 - Textures : [ambientCG](https://ambientcg.com/), CC0.
+- Modèles 3D et animations : packs [KayKit](https://github.com/KayKit-Game-Assets) de Kay Lousberg, CC0
+  (personnages, squelettes, donjon, cimetière, décors médiévaux). `tools/import-kaykit.mjs` les
+  convertit et les allège vers `assets/models/`.
