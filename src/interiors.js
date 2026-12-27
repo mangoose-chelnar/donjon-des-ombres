@@ -43,6 +43,24 @@ export const RECIPES = {
     },
     cellar: { front: { name: 'Remise', wall: ['crates_stacked', 'box_large', 'barrel', 'sack'], density: 0.8 } },
   },
+  forge: {
+    ground: {
+      front: { name: 'Atelier', wall: ['weaponrack', 'workbench', 'barrel', 'sword_shield', 'weaponrack', 'box_large'], center: ['anvil'], altar: 'forge_hearth', counter: 'workbench', density: 0.65 },
+      back: [{ name: 'Réserve de charbon', door: true, wall: ['sack', 'crates_stacked', 'barrel', 'sack'], density: 0.8 }], backDepth: 0.3,
+    },
+    upper: {
+      front: { name: 'Logis', wall: ['shelf_small', 'chair', 'trunk_large_A'], center: ['table_medium'] },
+      back: [{ name: 'Chambre', door: true, wall: ['bed_decorated', 'trunk_large_A', 'stool'] }], backDepth: 0.45,
+    },
+    cellar: { front: { name: 'Cave', wall: ['barrel_large', 'crates_stacked', 'sack', 'box_large'] } },
+  },
+  stable: {
+    ground: {
+      front: { name: 'Écurie', wall: ['stall', 'stall', 'trough', 'stall', 'hay_bale'], center: ['hay_pile'], density: 0.85 },
+      back: [{ name: 'Sellerie', door: true, wall: ['shelves', 'trunk_large_A', 'sack', 'barrel', 'stool'] }], backDepth: 0.3,
+    },
+    upper: { front: { name: 'Fenil', wall: ['hay_bale', 'hay_bale', 'sack', 'hay_bale'], center: ['hay_pile'], density: 0.75 } },
+  },
   temple: {
     ground: {
       front: { name: 'Nef', wall: ['candle_triple', 'stool', 'stool'], center: ['column'], altar: 'shrine_candles', density: 0.35 },
@@ -159,7 +177,7 @@ export function generateInteriors() {
       const recipe = DB.interiors[b.use] || DB.interiors[b.kind === 'temple' ? 'temple' : 'house'];
       const floors = recipe.upper ? (b.floors ?? (b.kind === 'house' ? 1 : 0)) : 0;
       const cellar = b.cellar && recipe.cellar ? (b.cellar === true ? {} : b.cellar) : null;
-      const name = b.sign || (b.kind === 'temple' ? 'Chapelle de Sigmar' : 'Maison'), lid = (n) => `${zid}~b${i}~${n}`;
+      const name = b.sign || (b.kind === 'temple' ? 'Chapelle de Sigmar' : 'Maison'), lid = (n) => `${zid}~${b.id || 'b' + i}~${n}`; // `id` sur le bâtiment : identifiant stable
       const R = rng(i * 97 + zid.length * 13 + 7);
       const common = { kind: 'dungeon', generated: true, place: z.place, cell: CELL, wallH: 3, sub: z.name };
       let keeper = null; // l'occupant quitte la rue pour son comptoir

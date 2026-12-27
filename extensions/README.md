@@ -74,7 +74,8 @@ dehors. La fiche du bâtiment dit à quoi il sert et ce qu'il contient :
 
 ```js
 { kind: 'house', x: -16, z: -8, w: 12, d: 9, h: 5, door: 's', sign: 'Le Pendu Souriant',
-  use: 'tavern',                                // recette d'intérieur : house, tavern, shop, temple…
+  use: 'tavern',                                // recette : house, tavern, shop, temple, forge, stable…
+  id: 'taverne',                                // facultatif : identifiant stable de l'intérieur
   keeper: 'otto',                               // PNJ de la zone installé à l'intérieur, à son comptoir
   floors: 1,                                    // nombre d'étages (1 par défaut pour une maison)
   cellar: { name: 'Cave du Pendu Souriant',     // sous-sol : true, ou une fiche

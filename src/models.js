@@ -20,7 +20,7 @@ async function getPack() {
 
 // Charge les modèles nommés (assets/models/<nom>.glb). Un modèle absent est signalé puis ignoré.
 export async function preloadModels(names, onProgress) {
-  const list = [...new Set(names.filter(Boolean).map(low))].filter((n) => !cache[n]);
+  const list = [...new Set(names.filter(Boolean).map(low))].filter((n) => !cache[n] && !BUILTIN[n]);
   let done = 0;
   for (const n of list) { // un par un : moins de mémoire en pointe que tout en parallèle
     try {
@@ -41,9 +41,34 @@ function decode(b64) {
 }
 export const hasModel = (n) => !!cache[low(n)];
 
+// Meubles construits par programme, pour ce qui manque aux packs libres. Même usage qu'un modèle
+// chargé : prop('anvil'). L'avant du meuble regarde vers +z ; l'origine est au sol.
+const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
+function build(parts) {
+  const g = new THREE.Group();
+  for (const [m, w, h, d, x, y, z, ry] of parts) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); if (ry) b.rotation.y = ry; g.add(b); }
+  return g;
+}
+const BUILTIN = {
+  anvil() { const i = mat(0x3a3d44, { metalness: 0.7, roughness: 0.45 }), w = mat(0x5a4030); return build([[w, 0.6, 0.5, 0.6, 0, 0.25, 0], [i, 0.3, 0.2, 0.3, 0, 0.6, 0], [i, 0.75, 0.2, 0.3, 0.05, 0.8, 0], [i, 0.25, 0.12, 0.18, 0.5, 0.82, 0]]); },
+  forge_hearth() {
+    const st = mat(0x6a6660), em = new THREE.MeshStandardMaterial({ color: 0xff7a20, emissive: 0xff5a10, emissiveIntensity: 2 });
+    const g = build([[st, 1.6, 0.9, 1.1, 0, 0.45, 0], [st, 1.6, 1.5, 0.25, 0, 1.65, -0.42], [st, 0.25, 1.5, 0.9, -0.68, 1.65, 0], [st, 0.25, 1.5, 0.9, 0.68, 1.65, 0], [st, 1.2, 0.7, 0.8, 0, 2.75, -0.1], [em, 1.0, 0.12, 0.7, 0, 0.94, 0.05]]);
+    const l = new THREE.PointLight(0xff7a30, 9, 9, 1.5); l.position.set(0, 1.5, 0.5); g.add(l);
+    return g;
+  },
+  hay_bale() { const h = mat(0xc8a848), r = mat(0x8a6a30); return build([[h, 1.1, 0.6, 0.7, 0, 0.3, 0], [r, 1.12, 0.05, 0.72, 0, 0.3, 0], [h, 0.9, 0.5, 0.6, 0.1, 0.85, 0.02, 0.3]]); },
+  hay_pile() { const h = mat(0xc8a848); return build([[h, 1.4, 0.35, 1.4, 0, 0.17, 0, 0.4], [h, 1.0, 0.35, 1.0, 0, 0.5, 0, 0.9], [h, 0.6, 0.3, 0.6, 0, 0.8, 0, 0.2]]); },
+  stall() { const w = mat(0x6a4a30); return build([[w, 0.14, 1.5, 0.14, 0, 0.75, -0.3], [w, 0.14, 1.5, 0.14, 0, 0.75, 1.3], [w, 0.08, 0.16, 1.6, 0, 1.25, 0.5], [w, 0.08, 0.16, 1.6, 0, 0.8, 0.5], [w, 0.08, 0.16, 1.6, 0, 0.35, 0.5]]); },
+  trough() { const w = mat(0x5a4030), wa = mat(0x3a5a78, { roughness: 0.2 }); return build([[w, 1.4, 0.5, 0.55, 0, 0.35, 0], [wa, 1.25, 0.04, 0.42, 0, 0.61, 0], [w, 0.12, 0.2, 0.5, -0.5, 0.1, 0], [w, 0.12, 0.2, 0.5, 0.5, 0.1, 0]]); },
+  workbench() { const w = mat(0x6a4a30), i = mat(0x3a3d44, { metalness: 0.7 }); return build([[w, 1.6, 0.1, 0.7, 0, 0.85, 0], [w, 0.1, 0.8, 0.1, -0.7, 0.4, -0.25], [w, 0.1, 0.8, 0.1, 0.7, 0.4, -0.25], [w, 0.1, 0.8, 0.1, -0.7, 0.4, 0.25], [w, 0.1, 0.8, 0.1, 0.7, 0.4, 0.25], [i, 0.5, 0.06, 0.1, -0.2, 0.93, 0, 0.5], [i, 0.12, 0.12, 0.3, 0.4, 0.96, 0.05]]); },
+};
+
 // Décor statique : copie d'un modèle, mise à l'échelle. Renvoie null si le modèle manque.
 export function prop(name, scale = 1) {
-  const c = cache[low(name)]; if (!c) return null;
+  const n = low(name);
+  if (!cache[n] && BUILTIN[n]) cache[n] = { scene: BUILTIN[n]() };
+  const c = cache[n]; if (!c) return null;
   const o = c.scene.clone(true);
   o.scale.setScalar(scale);
   return o;

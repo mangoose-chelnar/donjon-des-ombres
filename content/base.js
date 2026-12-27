@@ -81,16 +81,20 @@ const ZONES = {
       { kind: 'house', x: -15, z: 13, w: 8, d: 7, h: 4, door: 'e', sign: 'Échoppe de Greta', use: 'shop', keeper: 'greta' },
       { kind: 'house', x: 13, z: 14, w: 7, d: 7, h: 4, door: 'w' },
       { kind: 'house', x: 25, z: 8, w: 7, d: 6, h: 4, door: 's' },
-      { kind: 'house', x: -28, z: 5, w: 7, d: 7, h: 4.5, door: 'e', sign: 'Maison abandonnée', cellar: { spawns: ['squelette'], chest: { gold: 22, items: ['dague'] } } },
+      { kind: 'house', x: -28, z: 13, w: 7, d: 7, h: 4.5, door: 'e', sign: 'Maison abandonnée', cellar: { spawns: ['squelette'], chest: { gold: 22, items: ['dague'] } } },
       { kind: 'house', x: 10, z: 28, w: 8, d: 6, h: 4, door: 'w' },
       { kind: 'well', x: 0, z: 3 },
       { kind: 'barrow', x: 78, z: -58, to: 'tumulus' },
+      { kind: 'house', id: 'forge', x: -31, z: -9, w: 8, d: 7, h: 4.5, door: 'e', sign: 'Forge Eisenfaust', use: 'forge', keeper: 'gunther', cellar: true },
+      { kind: 'house', id: 'ecurie', x: 30, z: -5, w: 10, d: 7, h: 4.5, door: 's', sign: 'Écurie du relais', use: 'stable', keeper: 'ruprecht' },
     ],
     npcs: [
       { id: 'otto', name: 'Otto Krammer', title: 'Tavernier du Pendu Souriant', x: -14, z: -1.5, art: { kind: 'model', model: 'barbarian', hold: ['Mug'], hide: ['Barbarian_Hat', 'Barbarian_Cape'], tint: '#e8dcc8' }, face: { skin: '#e0b090', body: '#e8e0c8', legs: '#5a4030', hair: '#3a2a1a', beard: '#3a2a1a', bulky: true, sleeve: '#e8e0c8' } },
       { id: 'greta', name: 'Greta Hollweg', title: 'Marchande', x: -9, z: 13, art: { kind: 'model', model: 'rogue_hooded', tint: '#c890b0' }, face: { skin: '#ecc4a4', body: '#7a3a5a', legs: '#4a2a3a', hair: '#8a4a20', long: true } },
       { id: 'odric', name: 'Père Odric', title: 'Prêtre de Sigmar', x: 9, z: -9, art: { kind: 'model', model: 'mage', hold: ['2H_Staff'], tint: '#f0e8d8' }, face: { skin: '#dcb090', body: '#e8e0d0', legs: '#c8c0b0', beard: '#c0c0c0', longBeard: true, weapon: 'hammer', trim: '#c8a020' } },
       { id: 'brandt', name: 'Capitaine Brandt', title: 'Milice du Stirland', x: 4, z: 9, art: { kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'], tint: '#a8d090' }, face: { skin: '#d8a888', body: '#3f7a30', legs: '#c8b030', hat: 'helm', weapon: 'spear', sleeve: '#c8b030' } },
+      { id: 'gunther', name: 'Gunther Eisenfaust', title: 'Forgeron', x: -25, z: -9, art: { kind: 'model', model: 'barbarian', hide: ['Barbarian_Hat', 'Barbarian_Cape'], tint: '#c8a890' }, face: { skin: '#d8a078', hair: '#2a2018', beard: '#2a2018', body: '#5a4030' } },
+      { id: 'ruprecht', name: 'Ruprecht', title: 'Palefrenier du relais', x: 30, z: 0, art: { kind: 'model', model: 'rogue_hooded', tint: '#b8a070' }, face: { skin: '#e0b090', hair: '#a07030', hat: 'cap', hatColor: '#6a5030', body: '#7a6a40' } },
       { id: 'paysan', name: 'Vieux Jochen', title: 'Berger', x: -5, z: 20, art: { kind: 'model', model: 'rogue_hooded', tint: '#a08a60' }, face: { skin: '#d8a888', body: '#6a5a3a', legs: '#4a3a2a', hair: '#b0b0b0', hat: 'cap', hatColor: '#5a4a30', weapon: 'staff' } },
     ],
     spawns: [
@@ -177,6 +181,21 @@ const npcs = {
       return { text: "« Les routes sont plus sûres grâce à vous. Pour l'instant. »" };
     },
   },
+  gunther: {
+    talk: (api) => ({
+      text: "« Acier de Nuln, trempé ici même. Les lames de la milice sortent de cette enclume, et elles tiennent mieux que celles des morts d'en face. »",
+      options: [{ label: 'Voir les armes et armures', go: () => api.shop('forge', 'Forge Eisenfaust') }],
+    }),
+  },
+  ruprecht: {
+    talk: (api) => ({
+      text: "« Plus un cheval à louer : la milice a tout réquisitionné pour ses patrouilles. Il me reste du foin, de l'avoine, et de quoi remplir vos besaces. »",
+      options: [
+        { label: 'Acheter une ration de route (4 co)', go: () => api.buyFood(4) },
+        { label: 'Quand les chevaux reviendront-ils ?', go: () => ({ text: "« Quand les routes de Hirtenfeld et de Swartzhafen seront sûres. Autant dire pas cette saison. »" }) },
+      ],
+    }),
+  },
   paysan: {
     talk: () => ({ text: "« Mes brebis ne veulent plus monter sur les collines. Elles sentent les morts, voyez-vous. Si vous allez au tumulus, emportez de quoi vous soigner, et reposez-vous avant d'y entrer. »" }),
   },
@@ -199,7 +218,7 @@ export default {
   map: STIRLAND,
   zones: ZONES,
   npcs, quests,
-  shops: { greta: SHOP_STOCK },
+  shops: { greta: SHOP_STOCK, forge: ['epee_reik', 'hallebarde', 'hache_runique', 'marteau', 'marteau_beni', 'dague', 'cuir', 'mailles', 'plaques'] },
   hooks: {
     kill(api, m) {
       const q = api.quest('patrouille');

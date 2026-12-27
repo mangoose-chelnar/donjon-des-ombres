@@ -34,7 +34,7 @@ Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, 
 
 - **Leicheberg** et les Collines Hantées : village, habitants, boutique, taverne, chapelle, deux quêtes.
 - **Intérieurs** : chaque bâtiment se visite (rez-de-chaussée, étages, cave), avec des pièces
-  réparties selon son usage : taverne, échoppe, chapelle, maison.
+  réparties selon son usage : taverne, échoppe, chapelle, forge, écurie, maison.
 - **Tumulus des Ombres** : donjon avec portes, coffres, carte automatique et gardien final.
 - **Route de Swartzhafen** : extension d'exemple (nouvelle zone, goules, quête, boutique).
 - Carte du Stirland en jeu, avec les lieux ouverts et ceux qui attendent une extension.
