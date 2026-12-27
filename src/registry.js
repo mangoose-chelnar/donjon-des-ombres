@@ -34,11 +34,13 @@ export function registerExtension(ext) {
 
 // Charge le contenu de base puis les extensions listées dans extensions/manifest.json.
 export async function loadContent() {
+  const B = globalThis.__DDO; // version en un seul fichier (jouer.html) : le contenu est déjà dans la page
+  if (B) { registerExtension(B.base); for (const e of B.extensions) { try { registerExtension(e); } catch (err) { DB.errors.push(`${e.id} : ${err.message}`); } } return; }
   registerExtension((await import('../content/base.js')).default);
   let list = [];
   try { list = await (await fetch('extensions/manifest.json')).json(); } catch (e) { /* pas de manifeste : jeu de base seul */ }
   for (const path of list) {
-    try { registerExtension((await import(`../extensions/${path}`)).default); }
+    try { const url = '../extensions/' + path; registerExtension((await import(url)).default); }
     catch (e) { console.error('Extension en échec :', path, e); DB.errors.push(`${path} : ${e.message}`); }
   }
 }

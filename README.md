@@ -8,13 +8,18 @@ Projet de fan non officiel et non commercial. Warhammer et son univers appartien
 
 ## Jouer
 
-Aucune compilation : le jeu est fait de modules JavaScript servis tels quels.
+**Le plus simple : double-cliquez sur `jouer.html`.** Ce fichier contient tout le jeu et s'ouvre
+dans n'importe quel navigateur récent, sans rien installer.
+
+`index.html` est la version de développement, en modules séparés. Les navigateurs refusent de la
+charger depuis un dossier (`file://`) : il lui faut un petit serveur local.
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Puis ouvrir `http://localhost:8000`.
+Puis ouvrir `http://localhost:8000`. Après une modification du code ou du contenu, `jouer.html`
+se reconstruit avec `node tools/build-standalone.mjs` (dépendance : `npm i esbuild`).
 
 | Touche | Action |
 | --- | --- |

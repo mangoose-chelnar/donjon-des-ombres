@@ -13,7 +13,7 @@ const texCache = {};
 export function tex(name, rx = 1, ry = rx, color = true) {
   const key = `${name}:${rx}:${ry}`;
   if (texCache[key]) return texCache[key];
-  const t = loader.load(`assets/tex/${name}.jpg`);
+  const t = loader.load(globalThis.__DDO_ASSETS?.tex?.[name] || `assets/tex/${name}.jpg`);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx, ry);
   if (color) t.colorSpace = THREE.SRGBColorSpace;

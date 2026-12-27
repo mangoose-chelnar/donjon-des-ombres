@@ -14,6 +14,7 @@ const loader = new GLTFLoader();
 // (produit par tools/pack-models.mjs : { nom: glb en base64 }) est utilisé à leur place.
 let pack;
 async function getPack() {
+  if (pack === undefined && globalThis.__DDO_ASSETS?.pack) pack = Promise.resolve(globalThis.__DDO_ASSETS.pack);
   if (pack === undefined) pack = fetch('assets/models/pack.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   return pack;
 }
