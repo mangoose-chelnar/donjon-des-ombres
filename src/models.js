@@ -10,13 +10,22 @@ const cache = {};
 const low = (n) => String(n).toLowerCase(); // les fichiers sont en minuscules, les noms dans les données sont libres
 const loader = new GLTFLoader();
 
+// Certains hébergeurs ne servent pas les fichiers .glb. S'il existe, assets/models/pack.json
+// (produit par tools/pack-models.mjs : { nom: glb en base64 }) est utilisé à leur place.
+let pack;
+async function getPack() {
+  if (pack === undefined) pack = fetch('assets/models/pack.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  return pack;
+}
+
 // Charge les modèles nommés (assets/models/<nom>.glb). Un modèle absent est signalé puis ignoré.
 export async function preloadModels(names, onProgress) {
   const list = [...new Set(names.filter(Boolean).map(low))].filter((n) => !cache[n]);
   let done = 0;
   await Promise.all(list.map(async (n) => {
     try {
-      const g = await loader.loadAsync(`assets/models/${n}.glb`);
+      const packed = (await getPack())?.[n];
+      const g = packed ? await loader.parseAsync(Uint8Array.from(atob(packed), (c) => c.charCodeAt(0)).buffer, '') : await loader.loadAsync(`assets/models/${n}.glb`);
       const box = new THREE.Box3().setFromObject(g.scene);
       g.scene.traverse((o) => { if (o.isMesh) o.frustumCulled = !o.isSkinnedMesh; });
       cache[n] = { scene: g.scene, clips: g.animations, height: box.max.y - Math.min(0, box.min.y) || 1, box };
