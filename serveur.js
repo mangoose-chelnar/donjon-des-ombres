@@ -12,7 +12,7 @@ import { readFile, writeFile, mkdir, readdir, stat } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, sep, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { exec, execFile } from 'node:child_process';
+import { exec, execFile, spawn } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 
 const root = process.env.DDO_DOSSIER || dirname(fileURLToPath(import.meta.url));
@@ -66,11 +66,13 @@ async function update() {
     if (existsSync(join(root, '.git'))) {
       if (await run('git', ['status', '--porcelain'])) return console.log('Mise à jour disponible, mais ce dossier contient des modifications non enregistrées : rien n\'a été touché.');
       const ok = await run('git', ['pull', '--ff-only', 'origin', conf.branche]);
-      return console.log(ok === null ? 'Mise à jour disponible, mais « git pull » a échoué : faites-le à la main.' : 'Jeu mis à jour (git pull).');
+      console.log(ok === null ? 'Mise à jour disponible, mais « git pull » a échoué : faites-le à la main.' : 'Jeu mis à jour (git pull).');
+      return ok !== null;
     }
     console.log('Nouvelle version trouvée, téléchargement…');
     const n = await download(); await writeFile(mark, want + '\n');
     console.log(`Jeu mis à jour : ${n} fichiers. Vos sauvegardes sont dans le navigateur et ne sont pas touchées.`);
+    return true;
   } catch (e) { console.log(`Mise à jour impossible pour l'instant (${e.message}) : le jeu démarre avec la version présente.`); }
 }
 
@@ -85,15 +87,22 @@ async function stamp(dir = root) {
   }
   return t;
 }
-if (!args.includes('--sans-maj')) await update();
+process.on('unhandledRejection', (e) => console.error('Erreur ignorée :', e?.message || e)); // une demande ratée n'arrête pas le serveur
+if (!args.includes('--sans-maj') && await update()) {
+  // Ce script vient peut-être d'être remplacé lui aussi : on relance la nouvelle version à sa place
+  const child = spawn(process.execPath, [join(root, 'serveur.js'), ...args, '--sans-maj'], { stdio: 'inherit', env: process.env });
+  await new Promise((res) => child.on('exit', res));
+  process.exit(0);
+}
 createServer(async (req, res) => {
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/__maj') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end(String(await stamp())); return; }
     const file = normalize(join(root, path === '/' ? 'index.html' : path));
     if (!file.startsWith(root + sep)) { res.writeHead(403).end(); return; } // rien hors du dossier du jeu
-    res.writeHead(200, { 'Content-Type': TYPES[extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(await readFile(file));
-  } catch (e) { res.writeHead(404).end('Introuvable'); }
+    const data = await readFile(file); // lire avant de répondre : un fichier absent doit donner 404, pas une réponse à moitié écrite
+    res.writeHead(200, { 'Content-Type': TYPES[extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(data);
+  } catch (e) { if (!res.headersSent) res.writeHead(404); res.end('Introuvable'); }
 }).listen(port, '127.0.0.1', () => {
   const url = `http://localhost:${port}/`;
   console.log(`Donjon des Ombres : ${url}   (Ctrl+C pour arrêter)`);
