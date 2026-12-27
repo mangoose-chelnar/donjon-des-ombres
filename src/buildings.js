@@ -40,7 +40,7 @@ function prism(w, d, h, apex = 0) {
   return g;
 }
 function roof(g, v, x, y, z, W, D, R) {
-  const rm = roofMat(v.roofMat), rh = v.rh || Math.min(W, D) * (0.42 + R() * 0.16);
+  const rm = roofMat(v.roofMat), rh = v.rh || Math.min(W, D) * (0.42 + R() * 0.16) * (v.rhMul || 1);
   let o;
   if (v.roof === 'hip') { o = new THREE.Mesh(new THREE.ConeGeometry(1, rh, 4, 1).rotateY(Math.PI / 4), rm); o.scale.set(W / Math.SQRT2, 1, D / Math.SQRT2); o.position.set(x, y + rh / 2, z); }
   else if (v.roof === 'flat') { // terrasse crénelée
@@ -61,11 +61,11 @@ function windows(g, v, side, lo, hi, plane, y, R, ground) {
     if (R() < (v.wealth === 'poor' ? 0.4 : 0.14)) continue;
     const p = lo + (i + 0.5) * len / n + (R() - 0.5) * 0.5;
     if (ground && side === 'f' && v.doorX != null && Math.abs(p - v.doorX) < (v.doorW || 1.3) / 2 + 0.7) continue;
-    const shop = ground && side === 'f' && v.shop, ww = shop ? 1.5 : v.tall ? 0.8 : 0.65 + R() * 0.5, wh = v.tall ? v.sh * 0.5 : shop ? 1.2 : 0.85 + R() * 0.5, wy = y + v.sh * (v.tall ? 0.5 : 0.54) + (R() - 0.5) * 0.14;
+    const shop = ground && side === 'f' && v.shop, ww = shop ? 1.5 : v.tall ? 0.8 : (0.65 + R() * 0.5) * (v.winW || 1), wh = v.tall ? v.sh * 0.5 : shop ? 1.2 : 0.85 + R() * 0.5, wy = y + v.sh * (v.tall ? 0.5 : 0.54) + (R() - 0.5) * 0.14;
     const zAxis = side === 'l' || side === 'r', out = side === 'f' || side === 'r' ? 1 : -1;
     const put = (m, w, h, t, off, along = 0) => (zAxis ? box(g, m, t, h, w, plane + out * off, wy, p + along) : box(g, m, w, h, t, p + along, wy, plane + out * off));
     put(T(), ww + 0.18, wh + 0.18, 0.08, 0.02);
-    put(R() < 0.18 ? LIT() : GLASS(), ww, wh, 0.1, 0.03);
+    put(R() < 0.07 ? LIT() : GLASS(), ww, wh, 0.1, 0.03);
     if (v.shutters && R() < 0.6) { const sm = shutter(v.shutters - 1); put(sm, ww * 0.5, wh, 0.06, 0.04, ww * 0.78); put(sm, ww * 0.5, wh, 0.06, 0.04, -ww * 0.78); }
   }
 }
@@ -111,20 +111,42 @@ function round(g, v, R) {
   for (let y = 2; y < v.h - 0.8; y += 2.9) { const a = R() * 6.28; const w = box(g, GLASS(), 0.3, 0.8, 0.12, v.x + Math.sin(a) * v.r, y, v.z + Math.cos(a) * v.r); w.rotation.y = a; } // meurtrières
 }
 
+// --------------------------------------------------------------------------- Architectures régionales
+// Chaque pays du Stirland bâtit à sa façon : matériaux des murs, couleur des enduits, couverture,
+// pente des toits, formes préférées, colombage, volets. Une extension peut ajouter une entrée ici
+// (export ARCH) ; un lieu ou un bâtiment peut imposer la sienne par `arch`.
+//   plaster : enduits possibles · stone, brick, wood : part des murs de pierre, de brique, de planches
+//   roofs : couvertures · shapes : formes des maisons isolées · rh : pente des toits (1 = normale)
+//   jetty : part des maisons de village à étage en saillie · hip : part des toits à quatre pans
+//   shut : part des maisons à volets · shutCols : couleurs de volets · win : largeur des fenêtres
+//   stilts : maisons sur pilotis
+export const ARCH = {
+  centre: { label: 'Stirland central', plaster: ['creme', 'ocre', 'rose', 'blanc', 'gris'], stone: 0.14, wood: 0.1, roofs: ['chaume', 'tuile', 'tuile', 'chaume'], shapes: ['simple', 'simple', 'l', 'l', 'annexe', 'tourelle', 'longere'], rh: 1, patterns: ['grille', 'croix', 'croix', 'serre'], shut: 0.6 },
+  ouest: { label: 'Grande Forêt, marches du Reikland', plaster: ['blanc', 'creme', 'blanc'], stone: 0.05, wood: 0.05, roofs: ['tuile', 'tuile', 'tuile_sombre'], shapes: ['simple', 'l', 'l', 'annexe', 'simple'], rh: 1.4, jetty: 0.65, patterns: ['serre', 'croix', 'serre'], shut: 0.7 },
+  stir: { label: 'Vallée du Stir, pays de vigne', plaster: ['blanc', 'blanc', 'blanc', 'creme'], stone: 0.1, wood: 0.03, roofs: ['tuile', 'tuile'], shapes: ['simple', 'l', 'annexe', 'simple', 'tourelle'], rh: 1, patterns: ['grille', 'croix'], shut: 0.9, shutCols: [1, 1, 0] },
+  collines: { label: 'Stirhügel et Collines Hantées', plaster: ['gris', 'creme'], stone: 0.78, wood: 0.04, roofs: ['ardoise', 'ardoise', 'chaume'], shapes: ['longere', 'simple', 'longere', 'l', 'tourelle'], rh: 0.75, patterns: ['grille'], shut: 0.3, win: 0.75 },
+  sud: { label: "Plaines de l'Aver, lisière du Moot", plaster: ['ocre', 'ocre', 'rose', 'creme'], stone: 0.04, brick: 0.3, wood: 0.05, roofs: ['chaume', 'chaume', 'tuile'], shapes: ['longere', 'simple', 'l', 'tourelle', 'tourelle', 'annexe'], rh: 1.1, hip: 0.55, patterns: ['grille', 'croix'], shut: 0.5 },
+  est: { label: 'Marches de Sylvanie', plaster: ['sale', 'gris', 'sale'], stone: 0.15, wood: 0.4, roofs: ['tuile_sombre', 'ardoise', 'tuile_sombre'], shapes: ['simple', 'simple', 'l', 'annexe'], rh: 1.6, jetty: 0.35, patterns: ['serre', 'grille'], shut: 0.12, win: 0.65 },
+  marais: { label: 'Marais', plaster: ['sale', 'gris'], stone: 0, wood: 0.82, roofs: ['chaume', 'chaume', 'tuile_sombre'], shapes: ['simple', 'longere', 'annexe', 'simple'], rh: 1.25, patterns: ['grille'], shut: 0.08, stilts: true },
+};
+
 // --------------------------------------------------------------------------- Formes
-function plan(b, F, Dp, R) {
+function plan(b, F, Dp, R, A) {
   const use = b.use || (b.kind === 'temple' ? 'temple' : 'house'), wealth = b.wealth || 'mid', storeys = Math.max(1, (b.floors ?? 0) + 1), sgn = R() < 0.5 ? 1 : -1;
-  const plaster = wealth === 'poor' ? pick(R, ['sale', 'gris', 'sale', 'ocre']) : wealth === 'rich' ? pick(R, ['blanc', 'creme', 'rose']) : pick(R, ['creme', 'ocre', 'rose', 'blanc', 'gris', 'creme']);
-  const wall = b.wall || (use === 'forge' ? 'pierre' : use === 'stable' ? 'bois' : wealth === 'rich' ? pick(R, ['pierre', 'brique', plaster]) : R() < (b.stone || 0.14) ? 'pierre' : R() < 0.1 ? 'bois' : plaster);
-  const base = { x: 0, z: 0, w: F, d: Dp, storeys, sh: wealth === 'poor' ? 2.5 : wealth === 'rich' ? 3 : 2.75, wall, timber: !!PLASTER[wall], pattern: pick(R, ['grille', 'croix', 'croix', 'serre']), wealth,
-    roof: 'gable', ridge: F >= Dp ? 'x' : 'z', roofMat: b.roof || (b.row ? (wealth === 'rich' ? pick(R, ['ardoise', 'ardoise', 'tuile']) : wealth === 'poor' ? pick(R, ['tuile_sombre', 'tuile_sombre', 'chaume']) : pick(R, ['tuile', 'tuile', 'tuile_sombre'])) : pick(R, ['chaume', 'tuile', 'tuile', 'chaume'])),
-    win: { f: true, b: true, l: !b.row, r: !b.row }, shutters: wealth !== 'poor' && R() < 0.6 ? 1 + Math.floor(R() * SHUT.length) : 0, chimney: R() < 0.7, doorX: 0, shop: use === 'shop' };
+  const plaster = wealth === 'poor' && R() < 0.6 ? pick(R, ['sale', 'gris']) : pick(R, A.plaster);
+  const t = R(), wall = b.wall || (use === 'forge' ? 'pierre' : use === 'stable' ? 'bois' : wealth === 'rich' ? pick(R, ['pierre', A.brick ? 'brique' : 'pierre', 'brique', plaster, plaster]) : t < (b.stone ?? A.stone) ? 'pierre' : t < (b.stone ?? A.stone) + (A.brick || 0) ? 'brique' : t < (b.stone ?? A.stone) + (A.brick || 0) + (A.wood || 0) ? 'bois' : plaster);
+  const town = (list) => { const l = list.filter((r) => r !== 'chaume' || wealth === 'poor'); return l.length ? l : ['tuile']; }; // pas de chaume en ville, sauf chez les pauvres
+  const base = { x: 0, z: 0, w: F, d: Dp, storeys, sh: wealth === 'poor' ? 2.5 : wealth === 'rich' ? 3 : 2.75, wall, timber: !!PLASTER[wall], pattern: pick(R, A.patterns), wealth, winW: A.win || 1, rhMul: A.rh || 1,
+    roof: 'gable', ridge: F >= Dp ? 'x' : 'z', roofMat: b.roof || (b.row ? (wealth === 'rich' && R() < 0.5 ? 'ardoise' : pick(R, town(A.roofs))) : pick(R, A.roofs)),
+    win: { f: true, b: true, l: !b.row, r: !b.row }, shutters: wealth !== 'poor' && R() < A.shut ? 1 + (A.shutCols ? pick(R, A.shutCols) : Math.floor(R() * SHUT.length)) : 0, chimney: R() < 0.7, doorX: 0, shop: use === 'shop' };
   const V = [], Rd = [];
   let door = { x: 0, z: Dp / 2, w: use === 'stable' ? 2.5 : 1.3, h: use === 'stable' ? 2.6 : 2.2 };
-  const shape = b.shape || (b.kind === 'palace' ? 'u' : b.kind === 'keep' ? 'keep' : use === 'temple' ? 'temple' : b.row ? 'row' : use === 'forge' ? 'forge' : use === 'tavern' ? 'l' : pick(R, ['simple', 'simple', 'l', 'l', 'annexe', 'tourelle', 'longere']));
+  const shape = b.shape || (b.kind === 'palace' ? 'u' : b.kind === 'keep' ? 'keep' : use === 'temple' ? 'temple' : b.row ? 'row' : use === 'forge' ? 'forge' : use === 'tavern' ? 'l' : pick(R, A.shapes));
+  if (!b.row && storeys >= 2 && R() < (A.jetty || 0)) base.jetty = 0.34; // étage en saillie, à la mode du pays
+  if (!b.row && R() < (A.hip || 0)) base.roof = 'hip';
   if (shape === 'row') { // maison de ville, mitoyenne : pignon ou gouttereau sur rue, étages en saillie
     const yard = wealth === 'rich' ? 0 : R() < 0.45 ? 1 + R() : 0, dx = (R() - 0.5) * Math.max(0, F - 2.4);
-    V.push({ ...base, z: yard / 2, d: Dp - yard, doorX: dx, ridge: R() < 0.55 ? 'z' : 'x', dormers: R() < 0.6, jetty: wealth === 'poor' ? 0.42 + R() * 0.12 : wealth === 'mid' ? (R() < 0.65 ? 0.32 : 0) : 0, base: wealth === 'rich' && PLASTER[wall] && R() < 0.6 ? 'pierre' : null, rh: (0.5 + R() * 0.35) * Math.min(F, 6) });
+    V.push({ ...base, z: yard / 2, d: Dp - yard, doorX: dx, ridge: R() < 0.55 ? 'z' : 'x', dormers: R() < 0.6, jetty: wealth === 'poor' ? 0.42 + R() * 0.12 : wealth === 'mid' ? (R() < 0.45 + (A.jetty || 0) * 0.5 ? 0.32 : 0) : 0, base: wealth === 'rich' && PLASTER[wall] && R() < 0.6 ? 'pierre' : null, rh: (0.5 + R() * 0.35) * Math.min(F, 6) * (A.rh || 1) });
     door.x = dx;
   } else if (shape === 'l') { // corps sur rue et aile en retour
     V.push({ ...base, z: Dp * 0.15, d: Dp * 0.7 }, { ...base, x: sgn * F * 0.22, z: -Dp * 0.32, w: F * 0.55, d: Dp * 0.36, storeys: Math.max(1, storeys - (R() < 0.5 ? 1 : 0)), ridge: 'z', win: { f: false, b: true, l: true, r: true }, chimney: false, doorX: null });
@@ -191,8 +213,11 @@ function sign(g, use, name, door, R) {
 export function buildBuilding(env, b) {
   tex = env.tex;
   const R = rngOf(`${b.id || ''}:${Math.round(b.x)}:${Math.round(b.z)}:${b.use || b.kind}`), side = b.door || 's', along = side === 's' || side === 'n';
-  const F = along ? b.w : b.d, Dp = along ? b.d : b.w, turn = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[side];
-  const { V, Rd, door, use } = plan(b, F, Dp, R), g = new THREE.Group();
+  // b.rot : orientation libre (la façade regarde vers (sin rot, cos rot)) ; alors w est la façade et d la profondeur
+  const free = b.rot != null, F = free || along ? b.w : b.d, Dp = free || along ? b.d : b.w, turn = free ? b.rot : { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[side];
+  const A = ARCH[b.arch] || ARCH[env.arch] || ARCH.centre;
+  const { V, Rd, door, use } = plan(b, F, Dp, R, A), g = new THREE.Group();
+  const lift = A.stilts && !b.row && !['palace', 'keep', 'temple'].includes(b.kind) ? 1.1 : 0; // marais : maison sur pilotis
   for (const v of V) volume(g, v, R);
   for (const r of Rd) round(g, r, R);
   box(g, DOOR(), door.w, door.h, 0.16, door.x, door.h / 2, door.z + 0.05);
@@ -200,9 +225,14 @@ export function buildBuilding(env, b) {
   box(g, wallMat('pierre'), door.w + 0.6, 0.16, 0.7, door.x, 0.08, door.z + 0.4); // seuil
   if (door.emblem) { box(g, GOLD(), 0.26, 1.9, 0.12, door.x, door.h + 2, door.z + 0.1); box(g, GOLD(), 1.1, 0.5, 0.14, door.x, door.h + 2.9, door.z + 0.1); } // marteau de Sigmar, ou armes du seigneur
   sign(g, use, b.sign, door, R);
-  g.position.set(b.x, env.y, b.z); g.rotation.y = turn; g.updateMatrix();
+  if (lift) { // pilotis sous chaque angle, et quelques marches devant la porte
+    for (const v of V) for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, T(), 0.26, lift + 0.1, 0.26, v.x + sx * (v.w / 2 - 0.25), -lift / 2, v.z + sz * (v.d / 2 - 0.25));
+    for (let k = 0; k < 4; k++) box(g, T(), door.w + 0.5, 0.14, 0.42, door.x, -lift + 0.14 + k * 0.27, door.z + 1.95 - k * 0.42);
+  }
+  g.position.set(b.x, env.y + lift, b.z); g.rotation.y = turn; g.updateMatrix();
   for (const o of [...g.children]) { o.applyMatrix4(g.matrix); env.group.add(o); }
   const c = Math.cos(turn), s = Math.sin(turn), W = (x, z) => ({ x: b.x + x * c + z * s, z: b.z - x * s + z * c });
-  const boxes = [...V.filter((v) => !v.open).map((v) => ({ x: v.x, z: v.z + (v.jetty || 0) * 0, w: v.w, d: v.d })), ...Rd.map((r) => ({ x: r.x, z: r.z, w: r.r * 2, d: r.r * 2 }))].map((v) => { const p = W(v.x, v.z), w = along ? v.w : v.d, d = along ? v.d : v.w; return { x0: p.x - w / 2 - 0.2, x1: p.x + w / 2 + 0.2, z0: p.z - d / 2 - 0.2, z1: p.z + d / 2 + 0.2 }; });
+  // emprises au sol, orientées comme le bâtiment : { x, z, hw, hd, rot }
+  const boxes = [...V.filter((v) => !v.open).map((v) => ({ x: v.x, z: v.z, w: v.w, d: v.d })), ...Rd.map((r) => ({ x: r.x, z: r.z, w: r.r * 2, d: r.r * 2 }))].map((v) => { const p = W(v.x, v.z); return { x: p.x, z: p.z, hw: v.w / 2 + 0.2, hd: v.d / 2 + 0.2, rot: turn }; });
   return { door: W(door.x, door.z), out: W(door.x, door.z + 1.4), boxes };
 }

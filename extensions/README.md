@@ -113,6 +113,23 @@ l'identité du bâtiment, donc stable, et deux voisins ne se ressemblent pas. Un
 | `wealth` | `poor`, `mid`, `rich` : hauteur d'étage, encorbellements, volets, matériaux |
 | `floors`, `sign`, `use` | nombre d'étages, nom peint sur la façade, métier (qui donne l'enseigne) |
 
+### Architectures régionales
+
+Chaque pays du Stirland bâtit à sa façon. Le pays d'un lieu vient de sa position et de son milieu ;
+une zone ou un bâtiment peut imposer le sien par `arch`.
+
+| `arch` | Pays | Caractère |
+| --- | --- | --- |
+| `ouest` | Grande Forêt, marches du Reikland | hautes maisons à colombage serré, étages en saillie, toits de tuile raides |
+| `stir` | Vallée du Stir | murs blanchis, tuile, volets verts |
+| `centre` | Stirland central | mélange : enduits de couleur, chaume et tuile |
+| `collines` | Stirhügel, Collines Hantées | pierre, ardoise, maisons basses et longères |
+| `sud` | Plaines de l'Aver, lisière du Moot | brique et enduit ocre, chaume, toits à quatre pans, tourelles |
+| `est` | Marches de Sylvanie | bois et enduit sombre, toits très raides, petites fenêtres, peu de volets |
+| `marais` | Marais | maisons de planches sur pilotis, chaume |
+
+Une extension peut ajouter ou retoucher un pays en modifiant `ARCH` (exporté par `src/buildings.js`).
+
 En ville, quatre quartiers entourent les deux grandes rues, chacun avec sa condition : ruelles de
 3 m et hautes maisons en surplomb chez les pauvres, rues larges et grandes parcelles chez les
 riches. La demeure du seigneur (manoir, ou palais dans une cité) ferme la grande rue du nord. Les

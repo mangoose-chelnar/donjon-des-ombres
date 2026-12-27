@@ -128,7 +128,8 @@ function minimap() {
     g.strokeStyle = '#b89a68'; for (const st of z.cfg.streets || []) { g.lineWidth = Math.max(1, st.w * sc * 0.8); g.beginPath(); g.moveTo(X(st.a[0]), Y(st.a[1])); g.lineTo(X(st.b[0]), Y(st.b[1])); g.stroke(); }
     g.strokeStyle = '#b89a68'; g.lineWidth = 3;
     for (const p of z.cfg.paths) { g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.stroke(); }
-    g.fillStyle = '#7a4a30'; for (const a of z.aabbs) g.fillRect(X(a.x0), Y(a.z0), (a.x1 - a.x0) * sc, (a.z1 - a.z0) * sc);
+    g.fillStyle = '#7a4a30';
+    for (const o of z.obbs || []) { if (Math.abs(X(o.x) - S / 2) > S || Math.abs(Y(o.z) - S / 2) > S) continue; g.save(); g.translate(X(o.x), Y(o.z)); g.rotate(-(o.rot || 0)); g.fillStyle = o.wall ? '#4a443c' : '#7a4a30'; g.fillRect(-o.hw * sc, -o.hd * sc, o.hw * 2 * sc, o.hd * 2 * sc); g.restore(); }
     g.fillStyle = '#ffe060'; for (const n of z.npcs) g.fillRect(X(n.x) - 1.5, Y(n.z) - 1.5, 3, 3);
   }
   g.fillStyle = '#fff'; for (const it of z.interactables) if (['enter', 'exit', 'sign', 'link'].includes(it.kind)) g.fillRect(X(it.x) - 2, Y(it.z) - 2, 4, 4);

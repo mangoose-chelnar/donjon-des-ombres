@@ -197,6 +197,18 @@ export function roadExits(place) {
   return out;
 }
 
+// Pays d'architecture d'un lieu, selon sa position et son milieu (voir ARCH dans buildings.js)
+export function archOf(s) {
+  const kx = s.gx / 1000, kz = s.gz / 1000, biome = biomeName(s.gx, s.gz);
+  if (biome === 'marsh') return 'marais';
+  if (kx > 405) return 'est';
+  if (biome === 'hills') return 'collines';
+  if (kx < 170) return 'ouest';
+  if (kz < -3352) return 'stir';
+  if (kz > -3245) return 'sud';
+  return 'centre';
+}
+
 // --------------------------------------------------------------------------- Plan d'un lieu
 // Rôles : quel bâtiment, quel occupant. Les dialogues sont dans DB.roles (contenu).
 export const ROLES = {
@@ -283,7 +295,7 @@ const keeperOf = (cfg, zid, k, use, R) => { const id = `${zid}:k${k}`; cfg.npcs.
 function populate(zid, cfg, s) {
   const R = rngOf(s.id), pop = gamePop(s), biome = biomeName(s.gx, s.gz), town = isTown(s);
   cfg.buildings = cfg.buildings || []; cfg.npcs = cfg.npcs || []; cfg.paths = cfg.paths || [];
-  cfg.biome = biome;
+  cfg.biome = biome; cfg.arch = cfg.arch || archOf(s); // architecture du pays, sauf si la zone impose la sienne
   const authored = cfg.buildings.filter((b) => b.kind === 'house' || b.kind === 'temple');
   cfg.keepOut = cfg.keepOut || [];
   const keep = cfg.keepOut || []; // disques interdits : [x, z, rayon]
@@ -333,7 +345,7 @@ function populate(zid, cfg, s) {
       if (l.wealth) { // maison de ville : mitoyenne, à la mesure de sa parcelle et de son quartier
         b.w = l.w; b.d = l.d; b.wealth = l.wealth; b.row = b.kind === 'house';
         b.floors = use === 'temple' ? 0 : l.wealth === 'poor' ? 2 + (R() < 0.5 ? 1 : 0) : l.wealth === 'mid' ? 1 + (R() < 0.5 ? 1 : 0) : 2;
-      } else { b.wealth = R() < 0.3 ? 'poor' : 'mid'; b.stone = biome === 'hills' ? 0.5 : 0.12; }
+      } else { b.wealth = R() < 0.3 ? 'poor' : 'mid'; if (use === 'house' && ['ouest', 'est'].includes(cfg.arch) && R() < 0.5) b.floors = Math.max(b.floors, 1); } // maisons hautes à l'ouest et à l'est
       if (big) {
         b.sign = use === 'tavern' ? innNames[k % innNames.length] : use === 'temple' ? 'Chapelle de Sigmar' : use === 'shop' ? `Échoppe ${pick(R, LAST)}` : use === 'forge' ? `Forge ${pick(R, LAST)}` : use === 'mill' ? `Moulin ${pick(R, LAST)}` : town ? 'Relais de diligence' : 'Écurie';
         b.keeper = keeperOf(cfg, zid, k, use, R);

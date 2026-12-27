@@ -88,6 +88,14 @@ function buildOutdoor(id, cfg) {
         const k = gx + ',' + gz; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(c);
       }
   };
+  // Obstacles rectangulaires orientés (bâtiments, remparts), rangés dans la même grille que les ronds
+  const obbs = [];
+  const addBox = (o) => {
+    o.c = Math.cos(o.rot || 0); o.s = Math.sin(o.rot || 0); obbs.push(o);
+    const r = Math.hypot(o.hw, o.hd);
+    for (let gx = Math.floor((o.x - r) / cell); gx <= Math.floor((o.x + r) / cell); gx++)
+      for (let gz = Math.floor((o.z - r) / cell); gz <= Math.floor((o.z + r) / cell); gz++) { const k = gx + ',' + gz; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(o); }
+  };
   const pathDist = (x, z) => { let d = 1e9; for (const p of cfg.paths) for (let i = 0; i < p.length - 1; i++) d = Math.min(d, distSeg(x, z, p[i], p[i + 1])); return d; };
   const hill = cfg.hill;
   const flat = cfg.flat || 34; // rayon aplani autour du centre du bourg
@@ -196,9 +204,9 @@ function buildOutdoor(id, cfg) {
       if (b.interiorId) { const e = doorAt(b, 1.3); interactables.push({ kind: 'enter', to: b.interiorId, x: e.x, z: e.z, r: 2.8, label: `Entrer : ${b.sign || 'le moulin'}` }); }
       aabbs.push({ x0: b.x - b.w / 2 - 0.2, x1: b.x + b.w / 2 + 0.2, z0: b.z - b.d / 2 - 0.2, z1: b.z + b.d / 2 + 0.2 });
     } else if (['house', 'temple', 'palace', 'keep'].includes(b.kind)) {
-      const built = buildBuilding({ group, tex, y: y0 }, b); // forme, murs, toit, fenêtres, enseigne : voir buildings.js
+      const built = buildBuilding({ group, tex, y: y0, arch: cfg.arch }, b); // forme, murs, toit, fenêtres, enseigne : voir buildings.js
       if (b.interiorId) interactables.push({ kind: 'enter', to: b.interiorId, x: built.out.x, z: built.out.z, r: 2.8, label: `Entrer : ${b.sign || (b.kind === 'temple' ? 'la chapelle' : 'la maison')}` });
-      aabbs.push(...built.boxes);
+      for (const o of built.boxes) addBox(o);
     } else if (b.kind === 'well') {
       const w = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.3, 1.1, 12), M.stone); w.position.set(b.x, y0 + 0.55, b.z); group.add(w);
       box(M.timber, 0.18, 2.4, 0.18, b.x - 1.1, y0 + 1.6, b.z); box(M.timber, 0.18, 2.4, 0.18, b.x + 1.1, y0 + 1.6, b.z);
@@ -262,7 +270,11 @@ function buildOutdoor(id, cfg) {
     if (stream ? stream.solidAt(x, z, los) : Math.abs(x) > B - 2 || Math.abs(z) > B - 2) return true;
     for (const a of aabbs) if (x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1) return true;
     const l = grid.get(Math.floor(x / cell) + ',' + Math.floor(z / cell));
-    if (l) for (const c of l) { if (los && c.r < 1) continue; if ((x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r) return true; }
+    if (l) for (const c of l) {
+      if (c.hw) { const dx = x - c.x, dz = z - c.z; if (Math.abs(dx * c.c - dz * c.s) < c.hw && Math.abs(dx * c.s + dz * c.c) < c.hd) return true; continue; }
+      if (los && c.r < 1) continue;
+      if ((x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r) return true;
+    }
     return false;
   };
   const put = (model, x, z, s = 1, ry = 0, solid = 0) => {
@@ -332,7 +344,7 @@ function buildOutdoor(id, cfg) {
   }
   for (const [m, list] of batches) { const g = mergeGeometries(list); if (g) group.add(new THREE.Mesh(g, m)); }
 
-  return { group, indoor: false, heightAt, solidAt, spawns, npcs, interactables, aabbs, start: cfg.start, lights: [], stream, place, roadsOut,
+  return { group, indoor: false, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); } };
 }
 

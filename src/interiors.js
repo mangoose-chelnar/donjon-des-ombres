@@ -262,8 +262,10 @@ export function generateInteriors(only) {
     if (z.kind !== 'outdoor' || (only && zid !== only)) continue;
     (z.buildings || []).forEach((b, i) => {
       if (!['house', 'temple', 'palace', 'keep'].includes(b.kind) || b.interior === false || b.interiorId) return;
-      const side = b.door || 's', [sx, sz] = SIDES[side], along = side === 's' || side === 'n';
-      const W = Math.max(3, Math.round((along ? b.w : b.d) * INSIDE / CELL)), D = Math.max(3, Math.round((along ? b.d : b.w) * INSIDE / CELL));
+      // Bâtiment orienté librement (b.rot) : w est la façade, d la profondeur ; le plan intérieur prend le point cardinal le plus proche
+      const free = b.rot != null, fx = free ? Math.sin(b.rot) : 0, fz = free ? Math.cos(b.rot) : 0;
+      const side = free ? (Math.abs(fx) > Math.abs(fz) ? (fx > 0 ? 'e' : 'w') : fz > 0 ? 's' : 'n') : b.door || 's', [sx, sz] = SIDES[side], along = side === 's' || side === 'n';
+      const W = Math.max(3, Math.round((free || along ? b.w : b.d) * INSIDE / CELL)), D = Math.max(3, Math.round((free || along ? b.d : b.w) * INSIDE / CELL));
       const recipe = DB.interiors[b.use] || DB.interiors[b.kind === 'temple' ? 'temple' : 'house'];
       const floors = recipe.upper ? (b.floors ?? (b.kind === 'house' ? 1 : 0)) : 0, upperOf = (f) => (Array.isArray(recipe.upper) ? recipe.upper[Math.min(f, recipe.upper.length) - 1] : recipe.upper);
       const cellar = b.cellar && recipe.cellar ? (b.cellar === true ? {} : b.cellar) : null;
@@ -279,7 +281,7 @@ export function generateInteriors(only) {
       DB.zones[lid(0)] = {
         ...common, name, skin: 'house', ambient: 0.95, links, letters: {},
         ...orient(genLevel(recipe.ground, W, D, { exit: true, up: floors ? 'frontL' : null, down: cellar ? 'backR' : null, keeper }, R), W, D, side),
-        exitTo: zid, exitPos: { x: b.x + sx * (b.w / 2 + 1.8), z: b.z + sz * (b.d / 2 + 1.8), yaw: Math.atan2(-sx, -sz) }, exitSide: [sx, sz], exitLabel: 'Sortir', startYaw: Math.atan2(sx, sz),
+        exitTo: zid, exitPos: free ? { x: b.x + fx * (b.d / 2 + 1.8), z: b.z + fz * (b.d / 2 + 1.8), yaw: Math.atan2(-fx, -fz) } : { x: b.x + sx * (b.w / 2 + 1.8), z: b.z + sz * (b.d / 2 + 1.8), yaw: Math.atan2(-sx, -sz) }, exitSide: [sx, sz], exitLabel: 'Sortir', startYaw: Math.atan2(sx, sz),
       };
       for (let f = 1; f <= floors; f++) {
         const lk = { '-': { to: lid(f - 1), link: '+', label: f === 1 ? 'Descendre au rez-de-chaussée' : "Descendre d'un étage" } };
