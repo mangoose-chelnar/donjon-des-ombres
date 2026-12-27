@@ -1,10 +1,11 @@
 // Registre du contenu. Tout le contenu du jeu (y compris le jeu de base) passe par registerExtension().
 import { ITEMS, SPELLS, CLASS_SPELLS, MONSTERS, HEROES, CLASSES, LOOT_TABLE } from './data.js';
+import { RECIPES } from './interiors.js';
 
 export const DB = {
   items: ITEMS, spells: SPELLS, classSpells: CLASS_SPELLS, monsters: MONSTERS, classes: CLASSES,
   heroes: HEROES, loot: LOOT_TABLE,
-  zones: {}, npcs: {}, quests: {}, shops: {},
+  zones: {}, npcs: {}, quests: {}, shops: {}, interiors: RECIPES,
   map: { outline: [], rivers: [], forests: [], hills: [], borders: [], roads: [], places: {} },
   hooks: [], extensions: [], errors: [], startZone: null,
 };
@@ -21,7 +22,7 @@ export function merge(dst, src) {
   return dst;
 }
 
-const MERGED = ['items', 'spells', 'classSpells', 'monsters', 'classes', 'zones', 'npcs', 'quests', 'shops', 'map'];
+const MERGED = ['items', 'spells', 'classSpells', 'monsters', 'classes', 'zones', 'npcs', 'quests', 'shops', 'map', 'interiors'];
 export function registerExtension(ext) {
   for (const k of MERGED) if (ext[k]) merge(DB[k], ext[k]);
   if (ext.heroes) DB.heroes = ext.heroes;

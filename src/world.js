@@ -359,7 +359,7 @@ function buildDungeon(id, cfg, flags) {
     // Décor : dans les coins de salle, un objet tiré de cfg.decor
     const wx = at(c - 1, r) === '#' ? -1 : at(c + 1, r) === '#' ? 1 : 0, wz = at(c, r - 1) === '#' ? -1 : at(c, r + 1) === '#' ? 1 : 0;
     const corner = wx && wz, alongWall = cfg.cell && (wx || wz) && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => '<+-'.includes(at(c + i, r + j)));
-    if (ch === '.' && cfg.decor && ((corner && hash(c * 3.1 + id.length, r * 7.7) < (cfg.cell ? 0.9 : 0.55)) || (alongWall && hash(c * 5.3 + id.length, r * 2.9) < 0.45))) {
+    if (ch === '.' && cfg.decor && !cfg.furniture && ((corner && hash(c * 3.1 + id.length, r * 7.7) < (cfg.cell ? 0.9 : 0.55)) || (alongWall && hash(c * 5.3 + id.length, r * 2.9) < 0.45))) {
       const o = prop(cfg.decor[Math.floor(hash(c + id.length, r * 1.7) * cfg.decor.length)], cfg.cell ? 1 : 1.25);
       if (o) { o.position.set(cx + wx * CS * 0.27, 0, cz + wz * CS * 0.27); o.rotation.y = cfg.cell ? (wz > 0 ? Math.PI : 0) : hash(r, c) * 6.28; group.add(o); }
     }
@@ -371,10 +371,46 @@ function buildDungeon(id, cfg, flags) {
   };
   mesh(fl, fuv, M.floor); mesh(ce, cuv, M.ceil); mesh(wa, wuv, M.wall);
 
-  const solidAt = (x, z) => { const ch = at(Math.floor(x / CS), Math.floor(z / CS)); return ch === '#' || ch === 'D'; };
+  // Cloisons minces, portes de cloison, mobilier et occupants (intérieurs générés) : coordonnées en cases
+  const segs = (cfg.walls || []).map((s) => s.map((v) => v * CS)), thin = {}, circles = [], npcs = [];
+  const slab = (s, mat, th, h) => box(mat, Math.max(th, s[2] - s[0]), h, Math.max(th, s[3] - s[1]), (s[0] + s[2]) / 2, h / 2, (s[1] + s[3]) / 2);
+  const Mpart = new THREE.MeshStandardMaterial({ map: tex('plaster', 1), roughness: 1, color: 0xcdbd9c });
+  for (const s of segs) { slab(s, Mpart, 0.2, WH); slab(s, M.wood, 0.26, 0.25); }
+  (cfg.thinDoors || []).forEach((d, i) => {
+    const key = `${id}:d${i}`; if (flags.doors[key]) return;
+    const s = d.map((v) => v * CS);
+    thin[key] = { s, mesh: slab(s, M.wood, 0.12, WH - 0.5) };
+    interactables.push({ kind: 'door', key, x: (s[0] + s[2]) / 2, z: (s[1] + s[3]) / 2, r: 2.6, label: 'Ouvrir la porte' });
+  });
+  for (const f of cfg.furniture || []) {
+    const o = prop(f.model, f.s || 1); if (!o) continue;
+    o.position.set(f.x * CS, 0, f.z * CS); o.rotation.y = f.ry || 0; group.add(o);
+    if (f.solid) circles.push({ x: f.x * CS, z: f.z * CS, r: f.solid * CS });
+  }
+  for (const n of cfg.npcs || []) {
+    const actor = createActor(n.art || n.face, n.h || 1.85, 'npc:' + n.id), x = n.x * CS, z = n.z * CS;
+    actor.obj.position.set(x, 0, z); actor.face(n.yaw || 0); group.add(actor.obj);
+    circles.push({ x, z, r: 0.5 });
+    npcs.push({ ...n, x, z, actor, sprite: actor.obj });
+    interactables.push({ kind: 'npc', npc: n.id, x, z, r: 3.8, label: `Parler à ${n.name}` });
+  }
+  const rooms = (cfg.rooms || []).map((r) => ({ name: r.name, box: r.box.map((v) => v * CS) }));
+  const near = (s, x, z, m) => x > s[0] - m && x < s[2] + m && z > s[1] - m && z < s[3] + m;
+  const solidAt = (x, z, los) => {
+    const ch = at(Math.floor(x / CS), Math.floor(z / CS));
+    if (ch === '#' || ch === 'D') return true;
+    for (const s of segs) if (near(s, x, z, 0.3)) return true;
+    for (const k in thin) if (near(thin[k].s, x, z, 0.3)) return true;
+    if (!los) for (const c of circles) if ((x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r) return true;
+    return false;
+  };
   const zone = {
-    group, indoor: true, cs: CS, ambient: cfg.ambient || 0, linkPos, heightAt: () => 0, solidAt, spawns, npcs: [], interactables, start, lights, grid, W, H: Hh,
-    openDoor(key) { const d = doors[key]; if (!d) return; grid[d.r][d.c] = '.'; group.remove(d.mesh); delete doors[key]; },
+    group, indoor: true, cs: CS, ambient: cfg.ambient || 0, linkPos, heightAt: () => 0, solidAt, spawns, npcs, interactables, segs, thin,
+    roomAt: (x, z) => rooms.find((r) => x >= r.box[0] && x < r.box[2] && z >= r.box[1] && z < r.box[3])?.name, start, lights, grid, W, H: Hh,
+    openDoor(key) {
+      if (thin[key]) { group.remove(thin[key].mesh); delete thin[key]; return; }
+      const d = doors[key]; if (!d) return; grid[d.r][d.c] = '.'; group.remove(d.mesh); delete doors[key];
+    },
     update(dt, t) { for (const l of lights) { const f = 0.85 + 0.15 * Math.sin(t * 11 + l.position.x) * Math.sin(t * 7.3 + l.position.z); l.intensity = 22 * f; if (l.userData.flame) l.userData.flame.scale.set(1.5 * f, 1.9 * f, 1); } },
   };
   return zone;
@@ -386,66 +422,10 @@ export function zoneModels() {
   for (const z of Object.values(DB.zones)) {
     for (const n of z.npcs || []) out.push(...modelsOf(n.art));
     for (const p of z.props || []) out.push(p.model);
+    for (const f of z.furniture || []) out.push(f.model);
     for (const s of z.scatter || []) out.push(...s.models);
     out.push(...(z.decor || []));
   }
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Intérieurs des bâtiments : des instances générées à partir de l'extérieur.
-// Chaque maison ou chapelle d'une zone extérieure reçoit un rez-de-chaussée, et selon sa fiche
-// des étages (`floors`, 1 par défaut pour une maison) et une cave (`cellar`). L'intérieur est
-// 20 % plus grand que l'extérieur. Mettre `interior: false` sur un bâtiment pour le laisser fermé.
-// ---------------------------------------------------------------------------
-const INSIDE = 1.2, CELL = 2;
-const HOUSE_DECOR = ['table_medium', 'chair', 'stool', 'shelf_small', 'shelves', 'barrel', 'box_large', 'trunk_large_A', 'bed_decorated', 'keg', 'sack'];
-const CELLAR_DECOR = ['barrel_large', 'keg', 'crates_stacked', 'box_large', 'rubble_half', 'sack', 'barrel'];
-const SIDES = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] };
-
-function levelMap(nx, nz, side, marks) {
-  const g = Array.from({ length: nz + 2 }, (_, r) => Array.from({ length: nx + 2 }, (_, c) => (r === 0 || c === 0 || r === nz + 1 || c === nx + 1 ? '#' : '.')));
-  const mx = Math.ceil(nx / 2), mz = Math.ceil(nz / 2);
-  const far = side === 's' || side === 'e'; // les escaliers sont à l'opposé de la porte
-  const P = {
-    door: { s: [mx, nz], n: [mx, 1], e: [nx, mz], w: [1, mz] }[side],
-    up: far ? [1, 1] : [nx, nz],
-    down: side === 's' ? [nx, 1] : side === 'n' ? [1, nz] : side === 'e' ? [1, nz] : [nx, 1],
-    mid: [mx, mz], mid2: [Math.max(1, mx - 1), mz], side: [mx, side === 's' ? 1 : nz],
-  };
-  for (const [ch, where] of marks) { const p = P[where]; if (g[p[1]][p[0]] === '.') g[p[1]][p[0]] = ch; }
-  return g.map((r) => r.join(''));
-}
-
-export function generateInteriors() {
-  for (const [zid, z] of Object.entries(DB.zones)) {
-    if (z.kind !== 'outdoor') continue;
-    (z.buildings || []).forEach((b, i) => {
-      if ((b.kind !== 'house' && b.kind !== 'temple') || b.interior === false) return;
-      const side = b.door || 's', [sx, sz] = SIDES[side];
-      const nx = Math.max(3, Math.round(b.w * INSIDE / CELL)), nz = Math.max(3, Math.round(b.d * INSIDE / CELL));
-      const floors = b.floors ?? (b.kind === 'house' ? 1 : 0), cellar = b.cellar ? (b.cellar === true ? {} : b.cellar) : null;
-      const name = b.sign || (b.kind === 'temple' ? 'Chapelle de Sigmar' : 'Maison'), base = `${zid}~b${i}`;
-      const lid = (n) => `${base}~${n}`;
-      const common = { kind: 'dungeon', generated: true, place: z.place, cell: CELL, wallH: 3, letters: {} };
-      const marks = [['<', 'door']]; const links = {};
-      if (floors > 0) { marks.push(['+', 'up']); links['+'] = { to: lid(1), link: '-', label: "Monter à l'étage" }; }
-      if (cellar) { marks.push(['-', 'down']); links['-'] = { to: lid('cave'), link: '+', label: cellar.label || 'Descendre à la cave' }; }
-      DB.zones[lid(0)] = { ...common, name, sub: z.name, skin: 'house', ambient: 0.95, map: levelMap(nx, nz, side, marks), links, decor: HOUSE_DECOR,
-        exitTo: zid, exitPos: { x: b.x + sx * (b.w / 2 + 1.8), z: b.z + sz * (b.d / 2 + 1.8), yaw: Math.atan2(-sx, -sz) }, exitSide: [sx, sz], exitLabel: 'Sortir', startYaw: Math.atan2(sx, sz) };
-      for (let f = 1; f <= floors; f++) {
-        const lk = { '-': { to: lid(f - 1), link: '+', label: f === 1 ? 'Descendre au rez-de-chaussée' : "Descendre d'un étage" } };
-        const mk = [['-', 'up']];
-        if (f < floors) { mk.push(['+', 'down']); lk['+'] = { to: lid(f + 1), link: '-', label: "Monter à l'étage" }; }
-        DB.zones[lid(f)] = { ...common, name: `${name}, ${f === 1 ? 'étage' : f + 'e étage'}`, sub: z.name, skin: 'house', ambient: 0.85, map: levelMap(nx, nz, side, mk), links: lk, decor: HOUSE_DECOR };
-      }
-      if (cellar) {
-        const mk = [['+', 'down']], letters = {};
-        (cellar.spawns || []).slice(0, 2).forEach((t, k) => { const ch = 'mn'[k]; letters[ch] = t; mk.push([ch, k ? 'mid2' : 'mid']); });
-        if (cellar.chest) mk.push(['C', 'side']);
-        DB.zones[lid('cave')] = { ...common, name: cellar.name || `${name}, cave`, sub: z.name, ambient: 0.3, map: levelMap(nx, nz, side, mk), links: { '+': { to: lid(0), link: '-', label: 'Remonter au rez-de-chaussée' } }, letters, chests: cellar.chest ? [cellar.chest] : [], decor: CELLAR_DECOR };
-      }
-      b.interiorId = lid(0);
-    });
-  }
-}

@@ -42,7 +42,7 @@ export function newGame() {
   G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {} };
   start(DB.startZone);
   log('Votre compagnie arrive à Leicheberg, aux confins orientaux du Stirland.', 'good');
-  log('Parlez aux villageois : approchez-vous et appuyez sur E.');
+  log('Entrez dans les bâtiments et parlez aux habitants : approchez-vous et appuyez sur E.');
 }
 export function serialize() {
   return { v: 1, party: G.party, bag: G.bag, gold: G.gold, food: G.food, time: G.time, sel: G.sel, quests: G.quests, flags: G.flags, buffs: G.buffs, zone: G.zone?.id, pos: G.pos, yaw: G.yaw };
@@ -202,7 +202,7 @@ function blocked(x, z, r) {
   return false;
 }
 function los(ax, az, bx, bz) {
-  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.6);
+  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.4);
   for (let i = 1; i < n; i++) { const t = i / n; if (G.zone.solidAt(ax + (bx - ax) * t, az + (bz - az) * t, true)) return false; }
   return true;
 }

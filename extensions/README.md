@@ -24,6 +24,7 @@ Les extensions sont chargées dans l'ordre du manifeste, après le jeu de base. 
 | `npcs` | Dialogues : `{ talk(api) => ({ text, options: [{ label, go }] }) }` |
 | `quests` | Journal : `{ name, text(etat, api) }` |
 | `shops` | Stocks de boutique : `{ idBoutique: [idObjet, ...] }` |
+| `interiors` | Recettes d'intérieur par type de lieu (voir plus bas) |
 | `loot` | Objets ajoutés au butin aléatoire |
 | `hooks` | Crochets : `kill(api, monstre)`, `zoneEnter(api, idZone)`, `relic(api)` |
 | `startZone`, `heroes` | Remplacent la zone de départ ou la compagnie initiale |
@@ -68,19 +69,47 @@ Une zone avec `place: 'idDuLieu'` apparaît comme ouverte sur la carte du Stirla
 ## Intérieurs des bâtiments
 
 Chaque maison (`kind: 'house'`) ou chapelle (`kind: 'temple'`) d'une zone extérieure reçoit
-automatiquement un intérieur : une instance séparée, 20 % plus grande que le bâtiment vu de dehors.
-La fiche du bâtiment règle les niveaux :
+automatiquement un intérieur : une instance par niveau, 20 % plus grande que le bâtiment vu de
+dehors. La fiche du bâtiment dit à quoi il sert et ce qu'il contient :
 
 ```js
 { kind: 'house', x: -16, z: -8, w: 12, d: 9, h: 5, door: 's', sign: 'Le Pendu Souriant',
+  use: 'tavern',                                // recette d'intérieur : house, tavern, shop, temple…
+  keeper: 'otto',                               // PNJ de la zone installé à l'intérieur, à son comptoir
   floors: 1,                                    // nombre d'étages (1 par défaut pour une maison)
   cellar: { name: 'Cave du Pendu Souriant',     // sous-sol : true, ou une fiche
             spawns: ['squelette'], chest: { gold: 15, items: ['potion_soin'] } } }
 ```
 
-`interior: false` laisse le bâtiment fermé. Les niveaux sont des zones comme les autres
-(identifiants `zone~b3~0`, `~1`, `~cave`) : une extension peut les remplacer par un plan dessiné
-à la main en enregistrant une zone portant le même identifiant.
+`interior: false` laisse le bâtiment fermé.
+
+### Recettes par type de lieu
+
+Une recette décrit la répartition des pièces de chaque niveau (`ground`, `upper`, `cellar`) : une
+pièce de devant, où donne la porte, et des pièces du fond séparées par des cloisons.
+
+```js
+interiors: {
+  forge: {
+    ground: {
+      front: { name: 'Atelier', wall: ['weaponrack', 'barrel', 'box_large'], counter: 'table_medium' },
+      back: [{ name: 'Réserve de charbon', door: true, wall: ['sack', 'crates_stacked'] }],
+      backDepth: 0.3,                           // part de la profondeur donnée aux pièces du fond
+    },
+    upper: { front: { name: 'Logis', wall: ['bed_decorated', 'trunk_large_A'] } },
+    cellar: { front: { name: 'Cave', wall: ['barrel_large', 'keg'] } },
+  },
+}
+```
+
+Par pièce : `wall` (meubles le long des murs, tournés vers la pièce), `center` (meubles au milieu
+des grandes pièces), `counter` (devant l'occupant), `altar` (pièce maîtresse au fond), `density`
+(0 à 1), et pour une pièce du fond `w` (largeur relative) et `door` (porte à ouvrir). Le générateur
+garde libres la porte d'entrée, les escaliers et les passages. Un bâtiment trop petit reçoit moins
+de pièces. Une recette sans niveau `upper` ou `cellar` n'en crée pas.
+
+Les niveaux générés sont des zones comme les autres (identifiants `zone~b3~0`, `~1`, `~cave`) : une
+extension peut en remplacer un par un plan dessiné à la main en enregistrant une zone du même nom.
 
 ## Donjons
 

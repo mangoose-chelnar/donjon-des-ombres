@@ -4,7 +4,8 @@ import * as Game from './game.js';
 import { initUI } from './ui.js';
 import { DB } from './registry.js';
 import { preloadModels, modelsOf } from './models.js';
-import { zoneModels, generateInteriors } from './world.js';
+import { zoneModels } from './world.js';
+import { generateInteriors } from './interiors.js';
 
 async function main() {
   const canvas = document.getElementById('view');

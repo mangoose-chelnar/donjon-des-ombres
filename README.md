@@ -33,6 +33,8 @@ Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, 
 ## Contenu actuel
 
 - **Leicheberg** et les Collines Hantées : village, habitants, boutique, taverne, chapelle, deux quêtes.
+- **Intérieurs** : chaque bâtiment se visite (rez-de-chaussée, étages, cave), avec des pièces
+  réparties selon son usage : taverne, échoppe, chapelle, maison.
 - **Tumulus des Ombres** : donjon avec portes, coffres, carte automatique et gardien final.
 - **Route de Swartzhafen** : extension d'exemple (nouvelle zone, goules, quête, boutique).
 - Carte du Stirland en jeu, avec les lieux ouverts et ceux qui attendent une extension.
@@ -41,7 +43,7 @@ Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, 
 
 | Dossier | Rôle |
 | --- | --- |
-| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `ui.js`, `models.js` (modèles 3D animés et sprites), `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
+| `src/` | Moteur : `game.js` (règles, combat, boucle), `world.js` (construction 3D des zones), `interiors.js` (générateur d'intérieurs par type de lieu), `ui.js`, `models.js` (modèles 3D animés et sprites), `art.js` (sprites dessinés par programme), `registry.js` (registre de contenu), `data.js` (objets, sorts, bestiaire, héros) |
 | `content/base.js` | Jeu de base, écrit comme une extension |
 | `extensions/` | Extensions et leur manifeste ; voir `extensions/README.md` |
 | `assets/tex/`, `assets/models/` | Textures ambientCG et modèles KayKit (CC0) |

@@ -101,7 +101,7 @@ function refresh() {
     c.classList.toggle('sel', i === G.sel); c.classList.toggle('ko', ch.hp <= 0); c.classList.toggle('low', ch.hp > 0 && ch.hp < mh * 0.3);
     c.title = `${ch.name} : ${ch.hp}/${mh} PV${mm ? `, ${ch.mp}/${mm} PM` : ''}`;
   });
-  $('info').textContent = `${G.gold} co · ${G.food} rations · ${Game.clock()}${G.buffs.bless > 0 ? ' · Béni' : ''}${G.buffs.shield > 0 ? ' · Bouclier' : ''}`;
+  $('info').textContent = `${G.gold} co · ${G.food} rations · ${Game.clock()}${G.buffs.bless > 0 ? ' · Béni' : ''}${G.buffs.shield > 0 ? ' · Bouclier' : ''}${G.zone?.roomAt?.(G.pos.x, G.pos.z) ? ' · ' + G.zone.roomAt(G.pos.x, G.pos.z) : ''}`;
   const pr = $('prompt'); pr.hidden = !G.prompt || G.paused; if (G.prompt) pr.textContent = `[E] ${G.prompt.label}`;
   const tg = $('target'), m = G.target; tg.hidden = !m;
   if (m) { tg.firstElementChild.textContent = m.def.name; tg.querySelector('i').style.width = Math.max(0, 100 * m.hp / m.def.hp) + '%'; }
@@ -115,6 +115,11 @@ function minimap() {
   if (z.indoor) {
     const ex = G.flags.explored[z.id] || {};
     for (const k in ex) { const [c, r] = k.split(',').map(Number), ch = z.grid[r]?.[c]; if (!ch) continue; g.fillStyle = ch === '#' ? '#5a5248' : ch === 'D' ? '#a06a30' : '#b8a888'; g.fillRect(X(c * CS), Y(r * CS), CS * sc + 0.5, CS * sc + 0.5); }
+    g.strokeStyle = '#5a5248'; g.lineWidth = 2;
+    for (const s of z.segs || []) { g.beginPath(); g.moveTo(X(s[0]), Y(s[1])); g.lineTo(X(s[2]), Y(s[3])); g.stroke(); }
+    g.strokeStyle = '#a06a30';
+    for (const k in z.thin || {}) { const s = z.thin[k].s; g.beginPath(); g.moveTo(X(s[0]), Y(s[1])); g.lineTo(X(s[2]), Y(s[3])); g.stroke(); }
+    g.fillStyle = '#ffe060'; for (const n of z.npcs) g.fillRect(X(n.x) - 2, Y(n.z) - 2, 4, 4);
   } else {
     g.strokeStyle = '#b89a68'; g.lineWidth = 3;
     for (const p of z.cfg.paths) { g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.stroke(); }
