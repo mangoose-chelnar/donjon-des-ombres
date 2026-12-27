@@ -18,15 +18,22 @@ import { gunzipSync } from 'node:zlib';
 const root = process.env.DDO_DOSSIER || dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const port = Number(args.find((a) => /^\d+$/.test(a))) || 8000;
-const conf = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).donjon || {};
+// Dépôt et branche suivis. Réglables dans package.json (« donjon »), avec ces valeurs par défaut.
+const conf = { depot: 'mangoose-chelnar/donjon-des-ombres', branche: 'claude/peaceful-einstein-qx8r1k' };
+try { Object.assign(conf, JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).donjon); } catch (e) { /* pas de package.json : valeurs par défaut */ }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.glb': 'model/gltf-binary' };
 
 // --------------------------------------------------------------------------- Mise à jour
 const run = (cmd, a) => new Promise((res) => execFile(cmd, a, { cwd: root }, (err, out) => res(err ? null : String(out).trim())));
 async function latest() { // identifiant de la dernière version en ligne
-  const r = await fetch(`https://api.github.com/repos/${conf.depot}/commits/${encodeURIComponent(conf.branche)}`, { headers: { Accept: 'application/vnd.github.sha', 'User-Agent': 'serveur-jeu' }, signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error(`réponse ${r.status}`);
-  return (await r.text()).trim();
+  const get = (url, h = {}) => fetch(url, { headers: { 'User-Agent': 'serveur-jeu', ...h }, signal: AbortSignal.timeout(8000) });
+  let r = await get(`https://api.github.com/repos/${conf.depot}/commits/${encodeURIComponent(conf.branche)}`, { Accept: 'application/vnd.github.sha' }).catch(() => null);
+  if (r?.ok) return (await r.text()).trim();
+  // L'interface de GitHub limite le nombre de demandes par heure : en repli, le fil des dernières versions
+  r = await get(`https://github.com/${conf.depot}/commits/${conf.branche}.atom`);
+  const id = r.ok && /Commit\/([0-9a-f]{40})/.exec(await r.text());
+  if (!id) throw new Error(`réponse ${r.status}`);
+  return id[1];
 }
 // Archive .tar.gz de la branche, décompressée par-dessus le dossier du jeu
 async function download() {
