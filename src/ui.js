@@ -2,7 +2,6 @@
 import { DB } from './registry.js';
 import { portrait } from './art.js';
 import { STAT_NAMES, xpForLevel } from './data.js';
-import { CS } from './world.js';
 import * as Game from './game.js';
 
 const { G, api } = Game;
@@ -111,7 +110,8 @@ function refresh() {
 function minimap() {
   const cv = $('minimap'), g = cv.getContext('2d'), S = cv.width, z = G.zone; if (!z) return;
   g.fillStyle = z.indoor ? '#0c0a08' : '#3c5a2c'; g.fillRect(0, 0, S, S);
-  const sc = z.indoor ? 1.5 : 1.1, X = (x) => S / 2 + (x - G.pos.x) * sc, Y = (y) => S / 2 + (y - G.pos.z) * sc;
+  const CS = z.cs || 4;
+  const sc = z.indoor ? (CS < 4 ? 4 : 1.5) : 1.1, X = (x) => S / 2 + (x - G.pos.x) * sc, Y = (y) => S / 2 + (y - G.pos.z) * sc;
   if (z.indoor) {
     const ex = G.flags.explored[z.id] || {};
     for (const k in ex) { const [c, r] = k.split(',').map(Number), ch = z.grid[r]?.[c]; if (!ch) continue; g.fillStyle = ch === '#' ? '#5a5248' : ch === 'D' ? '#a06a30' : '#b8a888'; g.fillRect(X(c * CS), Y(r * CS), CS * sc + 0.5, CS * sc + 0.5); }
@@ -121,7 +121,7 @@ function minimap() {
     g.fillStyle = '#7a4a30'; for (const a of z.aabbs) g.fillRect(X(a.x0), Y(a.z0), (a.x1 - a.x0) * sc, (a.z1 - a.z0) * sc);
     g.fillStyle = '#ffe060'; for (const n of z.npcs) g.fillRect(X(n.x) - 1.5, Y(n.z) - 1.5, 3, 3);
   }
-  g.fillStyle = '#fff'; for (const it of z.interactables) if (['enter', 'exit', 'sign'].includes(it.kind)) g.fillRect(X(it.x) - 2, Y(it.z) - 2, 4, 4);
+  g.fillStyle = '#fff'; for (const it of z.interactables) if (['enter', 'exit', 'sign', 'link'].includes(it.kind)) g.fillRect(X(it.x) - 2, Y(it.z) - 2, 4, 4);
   g.fillStyle = '#ff4030';
   for (const m of G.monsters) { if (m.dying) continue; const d = Math.hypot(m.x - G.pos.x, m.z - G.pos.z); if (d < (z.indoor ? 14 : 45) && (!z.indoor || m.state === 'chase')) g.fillRect(X(m.x) - 1.5, Y(m.z) - 1.5, 3, 3); }
   g.save(); g.translate(S / 2, S / 2); g.rotate(-G.yaw);

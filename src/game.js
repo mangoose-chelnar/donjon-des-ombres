@@ -1,7 +1,7 @@
 // Cœur du jeu : état, compagnie, combat, monstres, zones, boucle principale, commandes.
 import * as THREE from '../vendor/three.module.min.js';
 import { DB } from './registry.js';
-import { buildZone, canvasTex, CS } from './world.js';
+import { buildZone, canvasTex } from './world.js';
 import { glow } from './art.js';
 import { createActor } from './models.js';
 import { rand, clamp, xpForLevel } from './data.js';
@@ -151,7 +151,7 @@ const gtex = (c) => (glowTex[c] = glowTex[c] || canvasTex(glow(c, 32), false));
 
 export function initRenderer(canvas) {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); // plafonné : mémoire et fluidité sur téléphone
   scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x000000, 10, 100);
   camera = new THREE.PerspectiveCamera(68, 1, 0.1, 400);
@@ -173,13 +173,13 @@ export function enterZone(id, at, quiet) {
   G.monsters = []; G.projectiles = []; G.fx = []; G.target = null;
   const z = (G.zone = buildZone(id, G.flags));
   scene.add(z.group);
-  const s = at || z.start;
-  G.pos = { x: s.x, z: s.z }; G.yaw = s.yaw || 0; G.pitch = 0;
+  const s = (at && at.link ? z.linkPos?.[at.link] : at) || z.start; // `at.link` : arriver sur l'escalier correspondant
+  G.pos = { x: s.x, z: s.z }; G.yaw = s.yaw ?? G.yaw ?? 0; G.pitch = 0;
   for (const sp of z.spawns) if (!G.flags.dead[sp.id] && DB.monsters[sp.type]) spawn(sp);
   for (const it of z.interactables) if (it.kind === 'chest' && G.flags.chests[it.key]) it.label = 'Coffre vide';
   if (z.indoor) {
     scene.background = new THREE.Color(0x000000); scene.fog.color.set(0x000000); scene.fog.near = 10; scene.fog.far = 60;
-    hemi.intensity = 0.3; sun.intensity = 0; torch.intensity = 20;
+    hemi.intensity = 0.3 + z.ambient * 1.6; sun.intensity = 0; torch.intensity = 20;
   } else { torch.intensity = 0; scene.fog.near = 45; scene.fog.far = 210; scene.background = new THREE.Color(); }
   G.ui.banner?.(z.cfg.name, z.cfg.sub);
   hook('zoneEnter', id);
@@ -452,6 +452,7 @@ export function interact() {
     case 'npc': G.ui.dialogue(z.npcs.find((n) => n.id === it.npc)); break;
     case 'enter': enterZone(it.to); break;
     case 'exit': enterZone(z.cfg.exitTo, z.cfg.exitPos); break;
+    case 'link': enterZone(it.to, { link: it.link }); break;
     case 'sign':
       if (!it.to) log(`Le panneau indique : « ${it.text} ».`);
       else if (DB.zones[it.to]) enterZone(it.to, it.at);
@@ -559,7 +560,7 @@ function updatePlayer(dt) {
   torch.position.copy(camera.position);
   if (G.zone.indoor) { // cartographie automatique
     const ex = (G.flags.explored[G.zone.id] = G.flags.explored[G.zone.id] || {});
-    const c0 = Math.floor(G.pos.x / CS), r0 = Math.floor(G.pos.z / CS);
+    const CS = G.zone.cs, c0 = Math.floor(G.pos.x / CS), r0 = Math.floor(G.pos.z / CS);
     for (let r = r0 - 3; r <= r0 + 3; r++) for (let c = c0 - 3; c <= c0 + 3; c++) {
       if (ex[c + ',' + r] === 2 || G.zone.solidAt((c + 0.5) * CS, (r + 0.5) * CS) || !los(G.pos.x, G.pos.z, (c + 0.5) * CS, (r + 0.5) * CS)) continue;
       ex[c + ',' + r] = 2; // case ouverte vue : on révèle aussi les murs qui la bordent
@@ -599,7 +600,7 @@ export function frame(now) {
     updateMonsters(dt, t, light);
     updateProjectiles(dt);
     G.zone.update(dt, t);
-    if (G.zone.indoor) torch.intensity = 20 + Math.sin(t * 9) * 1.5 + Math.sin(t * 23) * 0.8;
+    if (G.zone.indoor) torch.intensity = (G.zone.ambient > 0.5 ? 6 : 20) + Math.sin(t * 9) * 1.5 + Math.sin(t * 23) * 0.8;
     G.prompt = nearestInteractable();
     G.targetT -= dt; if (G.targetT <= 0) G.target = null;
     autosave += dt; if (autosave > 45) { autosave = 0; save(true); }

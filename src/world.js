@@ -173,6 +173,7 @@ function buildOutdoor(id, cfg) {
         const cone = new THREE.Mesh(new THREE.ConeGeometry(3.4, 5, 4), M.roof); cone.position.set(tx, y0 + 15.5, tz); cone.rotation.y = Math.PI / 4; group.add(cone);
         box(M.gold, d.ax ? 0.15 : 0.3, 2.2, d.ax ? 0.3 : 0.15, d.x, y0 + 5.2, d.z); box(M.gold, d.ax ? 0.2 : 1.3, 0.6, d.ax ? 1.3 : 0.2, d.x, y0 + 6.2, d.z);
       }
+      if (b.interiorId) { const e = doorAt(b, 1.3); interactables.push({ kind: 'enter', to: b.interiorId, x: e.x, z: e.z, r: 2.8, label: `Entrer : ${b.sign || (stone ? 'la chapelle' : 'la maison')}` }); }
       aabbs.push({ x0: b.x - b.w / 2 - 0.2, x1: b.x + b.w / 2 + 0.2, z0: b.z - b.d / 2 - 0.2, z1: b.z + b.d / 2 + 0.2 });
     } else if (b.kind === 'well') {
       const w = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.3, 1.1, 12), M.stone); w.position.set(b.x, y0 + 0.55, b.z); group.add(w);
@@ -267,22 +268,23 @@ function buildOutdoor(id, cfg) {
 // ---------------------------------------------------------------------------
 // Donjon (grille)
 // ---------------------------------------------------------------------------
-export const CS = 4, WH = 4.4;
 function buildDungeon(id, cfg, flags) {
+  const CS = cfg.cell || 4, WH = cfg.wallH || 4.4; // taille d'une case et hauteur sous plafond
+  const house = cfg.skin === 'house', letters = cfg.letters || {}, links = cfg.links || {}, linkPos = {};
   const group = new THREE.Group();
   const W = Math.max(...cfg.map.map((r) => r.length));
   const grid = cfg.map.map((r) => r.padEnd(W, '#').split(''));
   const Hh = grid.length;
   const at = (c, r) => (r < 0 || c < 0 || r >= Hh || c >= W ? '#' : grid[r][c]);
   const interactables = [], spawns = [], lights = [], doors = {};
-  let start = { x: 6, z: 6, yaw: 0 }, chestN = 0;
+  let start = { x: CS * 1.5, z: CS * 1.5, yaw: 0 }, chestN = 0;
 
   const fl = [], ce = [], wa = [], fuv = [], cuv = [], wuv = [];
   const quad = (arr, uvs, a, b, c, d, vr = 1) => { arr.push(...a, ...b, ...c, ...a, ...c, ...d); uvs.push(0, 0, 1, 0, 1, vr, 0, 0, 1, vr, 0, vr); };
   const M = {
-    wall: new THREE.MeshStandardMaterial({ map: tex('stone', 2), normalMap: tex('stone_n', 2, 2, false), roughness: 0.95, color: 0xb8b0a8 }),
-    floor: new THREE.MeshStandardMaterial({ map: tex('flag', 1), normalMap: tex('flag_n', 1, 1, false), roughness: 0.9, color: 0xa8a098 }),
-    ceil: new THREE.MeshStandardMaterial({ map: tex('rock', 1), roughness: 1, color: 0x807870 }),
+    wall: house ? new THREE.MeshStandardMaterial({ map: tex('plaster', 1), roughness: 1, color: 0xe8dcc0 }) : new THREE.MeshStandardMaterial({ map: tex('stone', 2), normalMap: tex('stone_n', 2, 2, false), roughness: 0.95, color: 0xb8b0a8 }),
+    floor: house ? new THREE.MeshStandardMaterial({ map: tex('planks', 1), roughness: 0.9, color: 0xb09a80 }) : new THREE.MeshStandardMaterial({ map: tex('flag', 1), normalMap: tex('flag_n', 1, 1, false), roughness: 0.9, color: 0xa8a098 }),
+    ceil: house ? new THREE.MeshStandardMaterial({ map: tex('planks', 1), roughness: 1, color: 0x6a5444 }) : new THREE.MeshStandardMaterial({ map: tex('rock', 1), roughness: 1, color: 0x807870 }),
     wood: new THREE.MeshStandardMaterial({ map: tex('planks', 1), roughness: 0.8 }),
     iron: new THREE.MeshStandardMaterial({ color: 0x40382c, roughness: 0.6, metalness: 0.6 }),
     gold: new THREE.MeshStandardMaterial({ color: 0xffd060, emissive: 0xc08010, emissiveIntensity: 1.2 }),
@@ -303,25 +305,39 @@ function buildDungeon(id, cfg, flags) {
     if (at(c + 1, r) === '#') quad(wa, wuv, [x1, 0, z0], [x1, 0, z1], [x1, WH, z1], [x1, WH, z0], vr);
     const key = `${id}:${c},${r}`;
     if (ch === '<') {
-      start = { x: cx, z: cz, yaw: -Math.PI / 2 };
-      const l = new THREE.PointLight(0x9ab8ff, 14, 14, 1.4); l.position.set(cx, 3.4, cz); group.add(l);
-      for (let i = 0; i < 4; i++) box(M.wall, CS * 0.9, 0.35, 0.6, cx - 0.6, 0.18 + i * 0.35, z0 + 0.5 + i * 0.5);
-      interactables.push({ kind: 'exit', x: cx, z: cz, r: 3, label: 'Remonter à la surface' });
+      start = { x: cx, z: cz, yaw: cfg.startYaw ?? -Math.PI / 2 };
+      if (cfg.exitSide) { // intérieur de bâtiment : une porte sur le mur qui donne dehors
+        const [sx, sz] = cfg.exitSide;
+        box(M.wood, sx ? 0.14 : 1.3, 2.3, sx ? 1.3 : 0.14, cx + sx * (CS / 2 - 0.08), 1.15, cz + sz * (CS / 2 - 0.08));
+      } else {
+        const l = new THREE.PointLight(0x9ab8ff, 14, 14, 1.4); l.position.set(cx, 3.4, cz); group.add(l);
+        for (let i = 0; i < 4; i++) box(M.wall, CS * 0.9, 0.35, 0.6, cx - 0.6, 0.18 + i * 0.35, z0 + 0.5 + i * 0.5);
+      }
+      interactables.push({ kind: 'exit', x: cx, z: cz, r: Math.min(3, CS * 0.9), label: cfg.exitLabel || 'Remonter à la surface' });
+    } else if (links[ch]) { // escalier vers un autre niveau
+      const L = links[ch], up = ch === '+';
+      // On arrive dans la case libre voisine, dos à l'escalier.
+      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([i, j]) => at(c + i, r + j) !== '#' && at(c + i, r + j) !== 'D') || [0, 0];
+      linkPos[ch] = { x: cx + nb[0] * CS, z: cz + nb[1] * CS, yaw: Math.atan2(-nb[0], -nb[1]) };
+      const wx2 = at(c - 1, r) === '#' ? -1 : 1, n = up ? 5 : 1;
+      if (up) for (let i = 0; i < n; i++) box(M.wood, CS * 0.32, 0.25 + i * 0.3, CS * 0.9, cx + wx2 * (CS * 0.42 - i * CS * 0.16) * -1 + wx2 * CS * 0.1, (0.25 + i * 0.3) / 2, cz);
+      else { box(M.iron, CS * 0.7, 0.06, CS * 0.7, cx, 0.03, cz); box(M.wood, CS * 0.6, 0.08, CS * 0.6, cx, 0.05, cz); }
+      interactables.push({ kind: 'link', to: L.to, link: L.link, x: cx, z: cz, r: Math.min(3, CS * 1.1), label: L.label });
     } else if (ch === 'D') {
       if (flags.doors[key]) { grid[r][c] = '.'; continue; }
       const ns = at(c - 1, r) === '#' && at(c + 1, r) === '#'; // porte barrant un couloir nord-sud
       const g = new THREE.Group();
       const d = new THREE.Mesh(new THREE.BoxGeometry(ns ? CS : 0.35, WH, ns ? 0.35 : CS), M.wood); d.position.y = WH / 2; g.add(d);
-      for (const yy of [1, 3.2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(ns ? CS : 0.45, 0.25, ns ? 0.45 : CS), M.iron); b.position.y = yy; g.add(b); }
+      for (const yy of [1, WH - 1.2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(ns ? CS : 0.45, 0.25, ns ? 0.45 : CS), M.iron); b.position.y = yy; g.add(b); }
       g.position.set(cx, 0, cz); group.add(g);
       doors[key] = { c, r, mesh: g };
-      interactables.push({ kind: 'door', key, x: cx, z: cz, r: 5, label: 'Ouvrir la porte' });
+      interactables.push({ kind: 'door', key, x: cx, z: cz, r: CS * 1.25, label: 'Ouvrir la porte' });
     } else if (ch === 'C') {
       const n = chestN++;
-      let m = prop(n === 0 ? 'chest_gold' : 'chest', 1.5);
+      let m = prop(n === 0 && !cfg.cell ? 'chest_gold' : 'chest', cfg.cell ? 1.1 : 1.5);
       if (m) { m.position.set(cx, 0, cz); m.rotation.y = at(c, r + 1) === '#' ? Math.PI : 0; group.add(m); }
       else { m = box(M.wood, 1.5, 0.9, 1, cx, 0.45, cz); box(M.iron, 1.56, 0.14, 1.06, cx, 0.8, cz); }
-      interactables.push({ kind: 'chest', key, n, x: cx, z: cz, r: 3, label: 'Ouvrir le coffre', mesh: m });
+      interactables.push({ kind: 'chest', key, n, x: cx, z: cz, r: Math.min(3, CS * 1.2), label: 'Ouvrir le coffre', mesh: m });
     } else if (ch === 'T') {
       const l = new THREE.PointLight(0xff8a3a, 22, 20, 1.3); l.position.set(cx, 2.6, cz); group.add(l); lights.push(l);
       box(M.iron, 0.25, 1.6, 0.25, cx, 0.8, cz); box(M.iron, 0.8, 0.2, 0.8, cx, 1.65, cz);
@@ -337,14 +353,15 @@ function buildDungeon(id, cfg, flags) {
         const l = new THREE.PointLight(0xffd070, 10, 12, 1.4); l.position.set(cx, 2.6, cz); group.add(l);
         interactables.push({ kind: 'relic', x: cx, z: cz, r: 3.4, label: 'Prendre la relique', mesh: g, light: l });
       }
-    } else if (cfg.letters[ch]) {
-      spawns.push({ id: key, type: cfg.letters[ch], x: cx, z: cz });
+    } else if (letters[ch]) {
+      spawns.push({ id: key, type: letters[ch], x: cx, z: cz });
     }
     // Décor : dans les coins de salle, un objet tiré de cfg.decor
     const wx = at(c - 1, r) === '#' ? -1 : at(c + 1, r) === '#' ? 1 : 0, wz = at(c, r - 1) === '#' ? -1 : at(c, r + 1) === '#' ? 1 : 0;
-    if (ch === '.' && wx && wz && cfg.decor && hash(c * 3.1, r * 7.7) < 0.55) {
-      const o = prop(cfg.decor[Math.floor(hash(c, r * 1.7) * cfg.decor.length)], 1.25);
-      if (o) { o.position.set(cx + wx * 1.1, 0, cz + wz * 1.1); o.rotation.y = hash(r, c) * 6.28; group.add(o); }
+    const corner = wx && wz, alongWall = cfg.cell && (wx || wz) && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => '<+-'.includes(at(c + i, r + j)));
+    if (ch === '.' && cfg.decor && ((corner && hash(c * 3.1 + id.length, r * 7.7) < (cfg.cell ? 0.9 : 0.55)) || (alongWall && hash(c * 5.3 + id.length, r * 2.9) < 0.45))) {
+      const o = prop(cfg.decor[Math.floor(hash(c + id.length, r * 1.7) * cfg.decor.length)], cfg.cell ? 1 : 1.25);
+      if (o) { o.position.set(cx + wx * CS * 0.27, 0, cz + wz * CS * 0.27); o.rotation.y = cfg.cell ? (wz > 0 ? Math.PI : 0) : hash(r, c) * 6.28; group.add(o); }
     }
   }
   const mesh = (v, uv, mat) => {
@@ -356,7 +373,7 @@ function buildDungeon(id, cfg, flags) {
 
   const solidAt = (x, z) => { const ch = at(Math.floor(x / CS), Math.floor(z / CS)); return ch === '#' || ch === 'D'; };
   const zone = {
-    group, indoor: true, heightAt: () => 0, solidAt, spawns, npcs: [], interactables, start, lights, grid, W, H: Hh,
+    group, indoor: true, cs: CS, ambient: cfg.ambient || 0, linkPos, heightAt: () => 0, solidAt, spawns, npcs: [], interactables, start, lights, grid, W, H: Hh,
     openDoor(key) { const d = doors[key]; if (!d) return; grid[d.r][d.c] = '.'; group.remove(d.mesh); delete doors[key]; },
     update(dt, t) { for (const l of lights) { const f = 0.85 + 0.15 * Math.sin(t * 11 + l.position.x) * Math.sin(t * 7.3 + l.position.z); l.intensity = 22 * f; if (l.userData.flame) l.userData.flame.scale.set(1.5 * f, 1.9 * f, 1); } },
   };
@@ -373,4 +390,62 @@ export function zoneModels() {
     out.push(...(z.decor || []));
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Intérieurs des bâtiments : des instances générées à partir de l'extérieur.
+// Chaque maison ou chapelle d'une zone extérieure reçoit un rez-de-chaussée, et selon sa fiche
+// des étages (`floors`, 1 par défaut pour une maison) et une cave (`cellar`). L'intérieur est
+// 20 % plus grand que l'extérieur. Mettre `interior: false` sur un bâtiment pour le laisser fermé.
+// ---------------------------------------------------------------------------
+const INSIDE = 1.2, CELL = 2;
+const HOUSE_DECOR = ['table_medium', 'chair', 'stool', 'shelf_small', 'shelves', 'barrel', 'box_large', 'trunk_large_A', 'bed_decorated', 'keg', 'sack'];
+const CELLAR_DECOR = ['barrel_large', 'keg', 'crates_stacked', 'box_large', 'rubble_half', 'sack', 'barrel'];
+const SIDES = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] };
+
+function levelMap(nx, nz, side, marks) {
+  const g = Array.from({ length: nz + 2 }, (_, r) => Array.from({ length: nx + 2 }, (_, c) => (r === 0 || c === 0 || r === nz + 1 || c === nx + 1 ? '#' : '.')));
+  const mx = Math.ceil(nx / 2), mz = Math.ceil(nz / 2);
+  const far = side === 's' || side === 'e'; // les escaliers sont à l'opposé de la porte
+  const P = {
+    door: { s: [mx, nz], n: [mx, 1], e: [nx, mz], w: [1, mz] }[side],
+    up: far ? [1, 1] : [nx, nz],
+    down: side === 's' ? [nx, 1] : side === 'n' ? [1, nz] : side === 'e' ? [1, nz] : [nx, 1],
+    mid: [mx, mz], mid2: [Math.max(1, mx - 1), mz], side: [mx, side === 's' ? 1 : nz],
+  };
+  for (const [ch, where] of marks) { const p = P[where]; if (g[p[1]][p[0]] === '.') g[p[1]][p[0]] = ch; }
+  return g.map((r) => r.join(''));
+}
+
+export function generateInteriors() {
+  for (const [zid, z] of Object.entries(DB.zones)) {
+    if (z.kind !== 'outdoor') continue;
+    (z.buildings || []).forEach((b, i) => {
+      if ((b.kind !== 'house' && b.kind !== 'temple') || b.interior === false) return;
+      const side = b.door || 's', [sx, sz] = SIDES[side];
+      const nx = Math.max(3, Math.round(b.w * INSIDE / CELL)), nz = Math.max(3, Math.round(b.d * INSIDE / CELL));
+      const floors = b.floors ?? (b.kind === 'house' ? 1 : 0), cellar = b.cellar ? (b.cellar === true ? {} : b.cellar) : null;
+      const name = b.sign || (b.kind === 'temple' ? 'Chapelle de Sigmar' : 'Maison'), base = `${zid}~b${i}`;
+      const lid = (n) => `${base}~${n}`;
+      const common = { kind: 'dungeon', generated: true, place: z.place, cell: CELL, wallH: 3, letters: {} };
+      const marks = [['<', 'door']]; const links = {};
+      if (floors > 0) { marks.push(['+', 'up']); links['+'] = { to: lid(1), link: '-', label: "Monter à l'étage" }; }
+      if (cellar) { marks.push(['-', 'down']); links['-'] = { to: lid('cave'), link: '+', label: cellar.label || 'Descendre à la cave' }; }
+      DB.zones[lid(0)] = { ...common, name, sub: z.name, skin: 'house', ambient: 0.95, map: levelMap(nx, nz, side, marks), links, decor: HOUSE_DECOR,
+        exitTo: zid, exitPos: { x: b.x + sx * (b.w / 2 + 1.8), z: b.z + sz * (b.d / 2 + 1.8), yaw: Math.atan2(-sx, -sz) }, exitSide: [sx, sz], exitLabel: 'Sortir', startYaw: Math.atan2(sx, sz) };
+      for (let f = 1; f <= floors; f++) {
+        const lk = { '-': { to: lid(f - 1), link: '+', label: f === 1 ? 'Descendre au rez-de-chaussée' : "Descendre d'un étage" } };
+        const mk = [['-', 'up']];
+        if (f < floors) { mk.push(['+', 'down']); lk['+'] = { to: lid(f + 1), link: '-', label: "Monter à l'étage" }; }
+        DB.zones[lid(f)] = { ...common, name: `${name}, ${f === 1 ? 'étage' : f + 'e étage'}`, sub: z.name, skin: 'house', ambient: 0.85, map: levelMap(nx, nz, side, mk), links: lk, decor: HOUSE_DECOR };
+      }
+      if (cellar) {
+        const mk = [['+', 'down']], letters = {};
+        (cellar.spawns || []).slice(0, 2).forEach((t, k) => { const ch = 'mn'[k]; letters[ch] = t; mk.push([ch, k ? 'mid2' : 'mid']); });
+        if (cellar.chest) mk.push(['C', 'side']);
+        DB.zones[lid('cave')] = { ...common, name: cellar.name || `${name}, cave`, sub: z.name, ambient: 0.3, map: levelMap(nx, nz, side, mk), links: { '+': { to: lid(0), link: '-', label: 'Remonter au rez-de-chaussée' } }, letters, chests: cellar.chest ? [cellar.chest] : [], decor: CELLAR_DECOR };
+      }
+      b.interiorId = lid(0);
+    });
+  }
 }

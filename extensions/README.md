@@ -65,11 +65,29 @@ signs: [{ x: 3, z: -103, text: 'Reprendre la route de Leicheberg', to: 'leichebe
 Repères : `x` croît vers l'est, `z` vers le sud ; `yaw: 0` regarde au nord, `Math.PI` au sud.
 Une zone avec `place: 'idDuLieu'` apparaît comme ouverte sur la carte du Stirland.
 
+## Intérieurs des bâtiments
+
+Chaque maison (`kind: 'house'`) ou chapelle (`kind: 'temple'`) d'une zone extérieure reçoit
+automatiquement un intérieur : une instance séparée, 20 % plus grande que le bâtiment vu de dehors.
+La fiche du bâtiment règle les niveaux :
+
+```js
+{ kind: 'house', x: -16, z: -8, w: 12, d: 9, h: 5, door: 's', sign: 'Le Pendu Souriant',
+  floors: 1,                                    // nombre d'étages (1 par défaut pour une maison)
+  cellar: { name: 'Cave du Pendu Souriant',     // sous-sol : true, ou une fiche
+            spawns: ['squelette'], chest: { gold: 15, items: ['potion_soin'] } } }
+```
+
+`interior: false` laisse le bâtiment fermé. Les niveaux sont des zones comme les autres
+(identifiants `zone~b3~0`, `~1`, `~cave`) : une extension peut les remplacer par un plan dessiné
+à la main en enregistrant une zone portant le même identifiant.
+
 ## Donjons
 
 Un donjon est un plan en texte, une case faisant 4 m : `#` mur, `.` sol, `<` sortie,
 `D` porte, `C` coffre (contenu dans `chests`, dans l'ordre de lecture), `T` brasero, `R` relique.
-Les autres lettres sont des monstres, selon la table `letters` de la zone.
+Les autres lettres sont des monstres, selon la table `letters` de la zone. `cell` change la taille
+d'une case, et `links` relie des niveaux entre eux : `links: { '+': { to: 'autreZone', link: '-', label: 'Monter' } }`.
 
 ## L'objet `api`
 

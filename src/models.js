@@ -22,16 +22,22 @@ async function getPack() {
 export async function preloadModels(names, onProgress) {
   const list = [...new Set(names.filter(Boolean).map(low))].filter((n) => !cache[n]);
   let done = 0;
-  await Promise.all(list.map(async (n) => {
+  for (const n of list) { // un par un : moins de mémoire en pointe que tout en parallèle
     try {
-      const packed = (await getPack())?.[n];
-      const g = packed ? await loader.parseAsync(Uint8Array.from(atob(packed), (c) => c.charCodeAt(0)).buffer, '') : await loader.loadAsync(`assets/models/${n}.glb`);
+      const p = await getPack(), packed = p?.[n];
+      const g = packed ? await loader.parseAsync(decode(packed), '') : await loader.loadAsync(`assets/models/${n}.glb`);
+      if (packed) delete p[n];
       const box = new THREE.Box3().setFromObject(g.scene);
       g.scene.traverse((o) => { if (o.isMesh) o.frustumCulled = !o.isSkinnedMesh; });
       cache[n] = { scene: g.scene, clips: g.animations, height: box.max.y - Math.min(0, box.min.y) || 1, box };
     } catch (e) { console.warn('Modèle introuvable :', n, e.message); }
     onProgress?.(++done, list.length);
-  }));
+  }
+}
+function decode(b64) {
+  const bin = atob(b64), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
 }
 export const hasModel = (n) => !!cache[low(n)];
 
