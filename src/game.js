@@ -11,6 +11,7 @@ import { prop } from './models.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
 import { vegSeason } from './calendar.js';
+import { actualiserEconomie, economieReport, offreRation, acheterRation } from './economie-province.js';
 import { initPopulations, resetPopulations, populationsReady, savePopulations, advanceTo, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
 
@@ -101,7 +102,9 @@ function updatePopulations(dt) {
     if (popWait) return; // réponse du serveur attendue
     initPopulations(G.flags.popFresh ? null : popDisk || loadPop()); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport().jour; ecology.sites = sitesIn; }
   const day = Math.floor(G.time / 1440), gx = G.zone.place.gx + G.pos.x, gz = G.zone.place.gz + G.pos.z;
-  const news = advanceTo(day, gx, gz); for (const n of news) log('Nouvelles : ' + n, 'info');
+  const news = advanceTo(day, gx, gz);
+  try { const e = actualiserEconomie(); const here = G.zone.place.id, market = e?.settlements.find(t => t.id === here); if (market && market.shortageDays && (market.shortageDays === 1 || market.shortageDays % 14 === 0) && updatePopulations.ecoNews !== e.day) { updatePopulations.ecoNews = e.day; log('Nouvelles : les vivres manquent à ' + market.nom + '.', 'info'); } } catch (err) { if (!updatePopulations.ecoError) { updatePopulations.ecoError = true; console.warn('Économie provinciale :', err); } }
+  for (const n of news) log('Nouvelles : ' + n, 'info');
   if (news.length || !populationsLate(day)) { if (updatePopulations.saved !== day) { updatePopulations.saved = day; savePop(); } }
 }
 export function save(silent) {
@@ -140,7 +143,9 @@ export const api = {
   gold: (n) => { G.gold += n; log(n >= 0 ? `Vous recevez ${n} couronnes.` : `Vous payez ${-n} couronnes.`, n >= 0 ? 'good' : ''); sfx('coin'); },
   xp: (n) => giveXp(n),
   pay(cost) { if (G.gold < cost) { log("Vous n'avez pas assez de couronnes.", 'bad'); return false; } G.gold -= cost; sfx('coin'); return true; },
-  buyFood(cost) { if (api.pay(cost)) { G.food++; log(`Ration achetée (${G.food} en réserve).`); } },
+  foodOffer(cost) { const offer = offreRation(currentSettlement()?.id, cost); return offer ? (offer.good ? `Acheter une ration (${offer.price} co)` : 'Rations indisponibles') : `Acheter une ration (${cost} co)`; },
+  buyFood(cost) { const id = currentSettlement()?.id, offer = offreRation(id, cost); if (offer && !offer.good) { log('Il ne reste plus de vivres à vendre.', 'bad'); return; }
+    const prix = offer?.price ?? cost; if (api.pay(prix)) { if (offer && !acheterRation(id, prix)) { G.gold += prix; log('Rations indisponibles.', 'bad'); return; } G.food++; log(`Ration achetée (${G.food} en réserve).`); } },
   shop: (id, title) => { G.ui.shop(id, title); return 'keep'; },
   inn(cost) {
     if (!api.pay(cost)) return;
@@ -161,6 +166,7 @@ export const api = {
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
+  economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
   mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
   here: () => currentSettlement(),
