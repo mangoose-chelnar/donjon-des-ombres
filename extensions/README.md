@@ -159,6 +159,26 @@ terrasses, en éperon, troglodytique, suspendue, souterraine.
 Les catégories de taille suivent le nombre de bâtiments : hameau (jusqu'à 15), petit village (30),
 grand village (60), bourg (120), petite ville (250), grande ville (500), capitale.
 
+### Météo et saisons
+
+Le temps qu'il fait dépend du pays (`src/weather.js`) : brume au marais et en forêt, pluie, orage
+et neige précoce dans les collines, ciel dégagé en plaine, ciel couvert et orages vers la Sylvanie.
+Il est tiré du jour et de la région, donc commun à deux bourgs voisins, et change toutes les quatre
+heures. Six temps : clair, couvert, brume, pluie, orage, neige. Les saisons durent 24 jours ; la
+partie commence à l'automne. L'hiver, et dès qu'il neige, le pays prend son manteau blanc : sols,
+toits et feuillages. La saison et le temps s'affichent à côté de l'heure.
+
+Une extension peut imposer un temps ou une saison : `api.weather('neige')`,
+`api.weather(null, 'hiver')`, et `api.weather()` pour revenir au temps du pays.
+
+Les portes des remparts sont des ouvertures de largeur fixée, là où une voie franchit le mur :
+4 à 5,5 m de passage pour une grande porte entre ses deux tours, 2,6 m pour une poterne.
+
+Les portes ont des vantaux : ils se ferment de 21 h à 6 h, et tant qu'une alerte est donnée sur
+le lieu. Une extension donne l'alerte avec `api.alert('wurtbad', 180)` (trois heures de jeu) et la
+lève avec `api.alert('wurtbad', 0)`. Porte close, on frappe : le guet ouvre une grande porte contre
+2 couronnes la nuit, 6 en cas d'alerte ; les poternes restent fermées.
+
 ### Croissance, rôle économique et plans de maisons
 
 Méthodes reprises de deux projets libres (voir Crédits dans `README.md`) :

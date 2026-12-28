@@ -18,7 +18,7 @@ export function tex(name, rx = 1, ry = rx, color = true) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx, ry);
   if (color) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 4; t.name = name; // le nom sert à la météo (neige sur l'herbe, les toits…)
   return (texCache[key] = t);
 }
 export function canvasTex(canvas, pixel = true) {
@@ -269,15 +269,35 @@ function buildOutdoor(id, cfg) {
     if (yd.kind === 'enclos' && hash(yd.x, yd.z) < 0.5) deco('trough', 0, -yd.hd * 0.6, 1, 0.7);
     if (yd.kind === 'cour' && hash(yd.z, yd.x) < 0.6) deco(hash(yd.x, 3) < 0.5 ? 'tas_de_bois' : 'barrel', yd.hw * 0.5, -yd.hd * 0.5, 1.1, 0.6);
   }
+  const townGates = [], Mgate = new THREE.MeshLambertMaterial({ map: tex('planks', 2), color: 0x6a5238 }), Mbar = new THREE.MeshLambertMaterial({ color: 0x2c2c30 });
   // Remparts : palissade de bois ou mur de pierre crénelé, tours rondes, portes là où passent les grandes rues et les routes
   for (const rp of cfg.ramparts || []) {
     const stone = rp.kind === 'pierre', H = stone ? (rp.old ? 5.2 : 6.6) : 3.4, T = stone ? 1.7 : 0.5, mat = stone ? M.stone : M.timber;
     // La vieille enceinte, prise dans la ville, a aussi une poterne à chaque venelle qui la croise
     const ways = [...(cfg.streets || []).filter((s) => s.main || rp.old).map((s) => [s.a, s.b, s.w, s.main]), ...cfg.paths.filter((q) => !q.generated).flatMap((q) => q.slice(1).map((b, i) => [q[i], b, 3.4, true])), ...roadsOut.map((r) => [[r.x, r.z], [r.fx, r.fz], r.w, true])];
-    const P = [];
-    for (let i = 1; i < rp.pts.length; i++) { const p = rp.pts[i - 1], q = rp.pts[i], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6)); for (let k = 0; k < n; k++) P.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); }
-    const N = P.length, big = new Array(P.length).fill(false);
-    const open = P.map((p, i) => { const q = P[(i + 1) % N], mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2; let hit = false; for (const [u, v, ww, main] of ways) if (distSeg(mx, mz, u, v) < ww / 2 + (main ? 3.2 : 2.4)) { hit = true; if (main) big[i] = true; } return hit; });
+    // Les portes sont des ouvertures de largeur fixée, là où une voie franchit réellement le mur : une grande porte
+    // de la largeur de la rue (4 à 6,5 m), une poterne de 2,6 m. Une voie qui longe le mur n'y ouvre rien.
+    const ring = rp.pts, cum = [0]; for (let i = 1; i < ring.length; i++) cum.push(cum[i - 1] + Math.hypot(ring[i][0] - ring[i - 1][0], ring[i][1] - ring[i - 1][1]));
+    const total = cum[cum.length - 1], gates = [];
+    for (const [u, v, ww, main] of ways) for (let i = 1; i < ring.length; i++) {
+      const p = ring[i - 1], q = ring[i], rx = q[0] - p[0], rz = q[1] - p[1], sx = v[0] - u[0], sz = v[1] - u[1], den = rx * sz - rz * sx; if (Math.abs(den) < 1e-6) continue;
+      const t = ((u[0] - p[0]) * sz - (u[1] - p[1]) * sx) / den, k = ((u[0] - p[0]) * rz - (u[1] - p[1]) * rx) / den; if (t < 0 || t > 1 || k < 0 || k > 1) continue;
+      const sin = Math.abs(den) / (Math.hypot(rx, rz) * Math.hypot(sx, sz) || 1); if (sin < 0.35) continue; // voie presque parallèle au mur
+      gates.push({ s: cum[i - 1] + t * (cum[i] - cum[i - 1]), w: (main ? Math.min(5.5, Math.max(4, ww + 0.4)) / Math.max(0.8, sin) : 2.6) + (stone ? (main ? 4.2 : 2) : 1.4), main }); // passage libre + emprise des deux piliers
+    }
+    if (!gates.length && roadsOut[0]) { let b = 0, bd = 1e9; ring.forEach((p, i) => { const d = Math.hypot(p[0] - roadsOut[0].x, p[1] - roadsOut[0].z); if (d < bd) { bd = d; b = i; } }); gates.push({ s: cum[b], w: 5 + (stone ? 4.2 : 1.4), main: true }); }
+    gates.sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0)); // les grandes portes d'abord ; une voisine trop proche est abandonnée
+    const kept = []; for (const g of gates) { if (!kept.some((h) => { const d = Math.abs(h.s - g.s); return Math.min(d, total - d) < (h.w + g.w) / 2 + (g.main ? 14 : 6); })) kept.push(g); }
+    const at = (s) => { s = ((s % total) + total) % total; let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const f = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1); return [ring[i - 1][0] + (ring[i][0] - ring[i - 1][0]) * f, ring[i - 1][1] + (ring[i][1] - ring[i - 1][1]) * f]; };
+    const cuts = kept.flatMap((g) => [{ s: ((g.s - g.w / 2) % total + total) % total, open: true, main: g.main, w: g.w }]).sort((a, b) => a.s - b.s);
+    const P = [], open = [], big = [];
+    if (!cuts.length) { for (let s = 0; s < total - 1; s += total / Math.max(3, Math.round(total / 6))) { P.push(at(s)); open.push(false); big.push(false); } }
+    cuts.forEach((c, k) => { // un pan ouvert, puis des pans pleins d'environ 6 m jusqu'à la porte suivante
+      P.push(at(c.s)); open.push(true); big.push(c.main);
+      const from = c.s + c.w, to = k + 1 < cuts.length ? cuts[k + 1].s : cuts[0].s + total, n = Math.max(1, Math.round((to - from) / 6));
+      for (let j = 0; j < n; j++) { P.push(at(from + (to - from) * j / n)); open.push(false); big.push(false); }
+    });
+    const N = P.length; rp.gates = cuts.map((c) => ({ at: at(c.s + c.w / 2), w: c.w, main: c.main })); // pour la carte et les contrôles
     let grand = false; // la porte en cours est-elle une grande porte (rue principale) ou une simple poterne ?
     const first = Math.max(0, open.indexOf(false)); // on part d'un pan de mur plein, pour ne pas couper une porte en deux
     const post = (p, rot) => { // pilier de porte : tour carrée coiffée, ou gros poteau ; simple jambage pour une poterne
@@ -295,6 +315,14 @@ function buildOutdoor(id, cfg) {
       if (gateFrom) { // fin d'une porte : second pilier et linteau
         post(p, rot);
         const gl = Math.hypot(p[0] - gateFrom[0], p[1] - gateFrom[1]), lt = box(mat, gl, stone ? 1.8 : 0.5, stone ? 2.2 : 0.5, (p[0] + gateFrom[0]) / 2, heightAt(p[0], p[1]) + H + (stone ? 0.4 : 0.6), (p[1] + gateFrom[1]) / 2); lt.rotation.y = Math.atan2(-(p[1] - gateFrom[1]), p[0] - gateFrom[0]);
+        // Vantaux : fermés la nuit et en cas d'alerte (voir updateGates dans game.js)
+        const gx = (p[0] + gateFrom[0]) / 2, gz = (p[1] + gateFrom[1]) / 2, ang = lt.rotation.y, dw = Math.max(1.6, gl - (stone ? (grand ? 3.8 : 1.8) : 0.9)), dh = stone ? H - 0.6 : H - 0.2;
+        const leaf = new THREE.Group(); leaf.position.set(gx, heightAt(gx, gz), gz); leaf.rotation.y = ang; leaf.visible = false; group.add(leaf);
+        const pl = new THREE.Mesh(new THREE.BoxGeometry(dw, dh, 0.35), Mgate); pl.position.y = dh / 2; leaf.add(pl);
+        for (const yy of [0.6, dh * 0.5, dh - 0.6]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(dw, 0.22, 0.5), M.iron || Mbar); bar.position.y = yy; leaf.add(bar); }
+        const solid = { x: gx, z: gz, hw: dw / 2 + 0.2, hd: 0.5, rot: ang, wall: true, off: true }; addBox(solid);
+        const gate = { x: gx, z: gz, main: grand, old: !!rp.old, leaf, solid, openUntil: 0 }; townGates.push(gate);
+        if (grand) interactables.push({ kind: 'gate', gate, x: gx, z: gz, r: 5.5, label: 'Frapper à la porte', hidden: true });
         gateFrom = null; sinceTower = 0;
       }
       if (stone && !rp.old && !open[(i + 1) % N] && !open[(i + N - 1) % N]) { // fossé boueux au pied du mur, interrompu devant les portes
@@ -338,6 +366,7 @@ function buildOutdoor(id, cfg) {
     for (const a of aabbs) if (x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1) return true;
     const l = grid.get(Math.floor(x / cell) + ',' + Math.floor(z / cell));
     if (l) for (const c of l) {
+      if (c.off) continue; // vantail ouvert
       if (c.hw) { const dx = x - c.x, dz = z - c.z; if (Math.abs(dx * c.c - dz * c.s) < c.hw && Math.abs(dx * c.s + dz * c.c) < c.hd) return true; continue; }
       if (los && c.r < 1) continue;
       if ((x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r) return true;
@@ -411,7 +440,7 @@ function buildOutdoor(id, cfg) {
   }
   for (const [m, list] of batches) { const g = mergeGeometries(list); if (g) group.add(new THREE.Mesh(g, m)); }
 
-  return { group, indoor: false, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
+  return { group, indoor: false, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); } };
 }
 

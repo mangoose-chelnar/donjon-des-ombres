@@ -5,6 +5,7 @@ import { buildZone, canvasTex } from './world.js';
 import { glow } from './art.js';
 import { createActor } from './models.js';
 import { rand, clamp, xpForLevel } from './data.js';
+import { weatherAt, createWeather, seasonOf } from './weather.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes } from './province.js';
 
 const SAVE_KEY = 'donjon-des-ombres-save-v1';
@@ -31,7 +32,7 @@ export function spellsOf(ch) { return (DB.classSpells[ch.cls] || []).filter((id)
 export const alive = (ch) => ch.hp > 0;
 export const canUse = (ch, it) => !it.who || it.who.includes(ch.cls);
 const hourOf = () => (G.time / 60) % 24;
-export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.time % 60); return `Jour ${Math.floor(G.time / 1440) + 1}, ${h}h${String(m).padStart(2, '0')}`; };
+export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.time % 60); const w = weatherNow(); return `Jour ${Math.floor(G.time / 1440) + 1}, ${h}h${String(m).padStart(2, '0')} · ${w ? w.season : seasonOf(G.time)}${w ? ', ' + w.label : ''}`; };
 
 export function newGame() {
   G.party = DB.heroes.map((h) => {
@@ -96,6 +97,10 @@ export const api = {
   },
   heal(cost) { if (api.pay(cost)) { restore(1); log('Les prières du prêtre referment vos plaies.', 'good'); } },
   travel: (zone, at) => enterZone(zone, at),
+  // Impose un temps ou une saison (essais, scènes d'extension) : api.weather('neige'), api.weather(null, 'hiver'), api.weather() pour revenir au temps du pays
+  // Donne ou lève l'alerte sur un lieu : api.alert('wurtbad', 180) ferme ses portes trois heures ; api.alert('wurtbad', 0) la lève
+  alert: (placeId, minutes = 240) => { (G.flags.alerts = G.flags.alerts || {})[placeId] = minutes ? G.time + minutes : 0; },
+  weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
   here: () => currentSettlement(),
   coach: { lines: () => (currentSettlement() ? coachLines(currentSettlement()) : []), take: (id) => (coachTo(id) ? 'close' : undefined) },
   province: { nearest, gamePop, distKm, journey, settlement },
@@ -196,7 +201,8 @@ export function sfx(kind) {
 }
 
 // --------------------------------------------------------------------------- Rendu et zones
-let renderer, scene, camera, hemi, sun, torch;
+let renderer, scene, camera, hemi, sun, torch, weather;
+export const weatherNow = () => (G.zone && !G.zone.indoor ? weatherAt(G.time, G.zone.cfg.biome, G.zone.place?.gx, G.zone.place?.gz, G.flags.weather) : null);
 const glowTex = {};
 const gtex = (c) => (glowTex[c] = glowTex[c] || canvasTex(glow(c, 32), false));
 
@@ -210,6 +216,7 @@ export function initRenderer(canvas) {
   hemi = new THREE.HemisphereLight(0xdfe8ff, 0x4a4a30, 1); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xfff0d0, 1.5); sun.position.set(60, 90, 30); scene.add(sun);
   torch = new THREE.PointLight(0xffb070, 0, 40, 0.9); scene.add(torch);
+  weather = createWeather(scene);
   const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   window.addEventListener('resize', resize); resize();
   G.camera = camera;
@@ -229,6 +236,7 @@ export function enterZone(id, at, quiet) {
   for (const sp of z.spawns) if (!G.flags.dead[sp.id] && DB.monsters[sp.type]) spawn(sp);
   for (const it of z.interactables) if (it.kind === 'chest' && G.flags.chests[it.key]) it.label = 'Coffre vide';
   if (z.indoor) {
+    weather.clear(null); weather.update(0, null, camera, null, 1, G.time);
     scene.background = new THREE.Color(0x000000); scene.fog.color.set(0x000000); scene.fog.near = 10; scene.fog.far = 60;
     hemi.intensity = 0.3 + z.ambient * 1.6; sun.intensity = 0; torch.intensity = 20;
   } else {
@@ -493,7 +501,7 @@ function nearestInteractable() {
   const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw);
   for (const it of G.zone.interactables) {
     const dx = it.x - G.pos.x, dz = it.z - G.pos.z, d = Math.hypot(dx, dz);
-    if (d > it.r || d >= bd) continue;
+    if (it.hidden || d > it.r || d >= bd) continue;
     if (d > 1.5 && (dx * fx + dz * fz) / d < 0.25) continue;
     best = it; bd = d;
   }
@@ -513,6 +521,13 @@ export function interact() {
       else if (resolveZone(it.to)) enterZone(it.to, it.at);
       else log('Cette route n\'est pas encore ouverte. Une extension pourra l\'ajouter.', 'dim');
       break;
+    case 'gate': { // porte de ville close : la garde ouvre contre un péage, plus cher en cas d'alerte
+      const al = alertAt(z.place?.id), fee = al ? 6 : 2;
+      if (G.gold < fee) { log(`« ${al ? "Alerte ! Personne n'entre ni ne sort" : 'Les portes sont closes jusqu\'à l\'aube'} sans ${fee} couronnes pour le guet. »`, 'bad'); break; }
+      G.gold -= fee; it.gate.openUntil = G.time + 20; sfx('door'); updateGates(true);
+      log(`Le guet entrouvre la porte contre ${fee} couronnes${al ? ", non sans méfiance : l'alerte est donnée" : ''}. Elle se refermera derrière vous.`);
+      break;
+    }
     case 'door': G.flags.doors[it.key] = 1; z.openDoor(it.key); rm(); sfx('door'); break;
     case 'chest': {
       if (G.flags.chests[it.key]) { log('Le coffre est vide.', 'dim'); break; }
@@ -624,13 +639,34 @@ function updatePlayer(dt) {
   }
 }
 
-function updateSky() {
+// Portes de ville : closes de 21 h à 6 h, et tant qu'une alerte est donnée sur le lieu (api.alert).
+// Une alerte : G.flags.alerts[idDuLieu] = minute de jeu jusqu'à laquelle elle dure.
+export const alertAt = (placeId) => !!placeId && (G.flags.alerts?.[placeId] || 0) > G.time;
+export const gatesClosed = () => { const h = hourOf(); return h >= 21 || h < 6 || alertAt(G.zone?.place?.id); };
+let gateState = null;
+function updateGates(force) {
+  const z = G.zone; if (!z?.gates?.length) return;
+  const closed = gatesClosed(), key = z.id + closed;
+  if (!force && key === gateState && !z.gates.some((q) => q.openUntil)) return;
+  if (key !== gateState && gateState && gateState.startsWith(z.id)) log(closed ? (alertAt(z.place?.id) ? "Le tocsin sonne : on ferme les portes de la ville !" : 'La nuit tombe : on ferme les portes de la ville.') : 'On rouvre les portes de la ville.', 'dim');
+  gateState = key;
+  for (const q of z.gates) {
+    if (q.openUntil && q.openUntil <= G.time && Math.hypot(G.pos.x - q.x, G.pos.z - q.z) > 4) q.openUntil = 0; // elle ne se referme pas sur la compagnie
+    const shut = closed && !q.openUntil;
+    q.leaf.visible = shut; q.solid.off = !shut;
+  }
+  for (const it of z.interactables) if (it.kind === 'gate') it.hidden = !(closed && !it.gate.openUntil);
+}
+function updateSky(dt = 0.016) {
   const h = hourOf(), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const f = ss(5, 8, h) * (1 - ss(18.5, 21.5, h));
   const dusk = Math.max(0, 1 - Math.abs(f - 0.5) * 2) * 0.6;
-  const c = new THREE.Color(0x0a1022).lerp(new THREE.Color(0xa4bccc), f).lerp(new THREE.Color(0xd88a50), dusk * 0.5);
+  const c = weather.tint(new THREE.Color(0x0a1022).lerp(new THREE.Color(0xa4bccc), f).lerp(new THREE.Color(0xd88a50), dusk * 0.5));
   scene.background.copy(c); scene.fog.color.copy(c);
-  hemi.intensity = 0.28 + 1.0 * f; sun.intensity = 1.7 * f;
+  // météo : lumière, brume et précipitations du pays traversé
+  const wl = weather.update(dt, weatherNow(), camera, G.zone.group, f, G.time), marsh = G.zone.cfg.biome === 'marsh';
+  scene.fog.far = (marsh ? 130 : 210) * weather.cur.fog; scene.fog.near = Math.min(marsh ? 12 : 45, scene.fog.far * 0.2);
+  hemi.intensity = (0.28 + 1.0 * f) * Math.min(1.6, wl); sun.intensity = 1.7 * f * Math.min(1, wl) * (1 - 0.6 * weather.cur.grey);
   return 0.35 + 0.65 * f;
 }
 
@@ -647,7 +683,8 @@ export function frame(now) {
     for (const b in G.buffs) G.buffs[b] = Math.max(0, G.buffs[b] - dt);
     if (!alive(G.party[G.sel]) || G.party[G.sel].rec > 0) advanceSel();
     updatePlayer(dt);
-    const light = G.zone.indoor ? 1 : updateSky();
+    const light = G.zone.indoor ? 1 : updateSky(dt);
+    updateGates();
     for (const n of G.zone.npcs) {
       if (Math.hypot(n.x - G.pos.x, n.z - G.pos.z) < 9) n.actor.face(Math.atan2(G.pos.x - n.x, G.pos.z - n.z));
       n.actor.update(dt, light, false);
