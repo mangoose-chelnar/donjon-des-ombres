@@ -74,7 +74,7 @@ function orient(si, sj, S) {
     th = best && bd > 150 ? Math.atan2(z - best.gz, x - best.gx) + Math.PI / 2 : hash(si * 1.3 + 2, sj * 2.1 + 5) * Math.PI; }
   orientCache.set(k, th); return th;
 }
-export function landUse(gx, gz) { const r = riverNear(gx, gz); if (r && r.d < r.w + 10) return null; const l = landAt(gx, gz, placesNear(gx, gz, CROWN_MAX + 700).filter(crownOf), biomeAt(gx, gz), flatOf, orient); return l ? { ...l, name: landName(l) } : null; }
+export function landUse(gx, gz) { const r = riverNear(gx, gz); if (r && r.d < r.w + 10) return null; const ps = placesNear(gx, gz, 900), sl = Math.hypot(height(gx + 4, gz, ps) - height(gx - 4, gz, ps), height(gx, gz + 4, ps) - height(gx, gz - 4, ps)) / 8, l = landAt(gx, gz, placesNear(gx, gz, CROWN_MAX + 700).filter(crownOf), biomeAt(gx, gz), flatOf, orient, sl); return l ? { ...l, name: landName(l) } : null; }
 export const mountainFeatures = (gx, gz, r) => (biomeAt(gx, gz).mount > 0 ? MASSIF.featuresNear(gx, gz, r).map((f) => ({ ...f, nominal: f.alt, alt: Math.round(height(f.gx, f.gz, [])) })).filter((f) => f.alt > f.nominal * 0.7 && f.alt > 300) : []);
 export function height(gx, gz, places) {
   const w = flatWeight(gx, gz, places);
@@ -174,7 +174,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     }
     // Terroir : les lieux dont la couronne agricole peut atteindre la parcelle, puis la parcelle de chaque sommet
     const farms = placesNear(gx0 + CHUNK / 2, gz0 + CHUNK / 2, CROWN_MAX + 700).filter((p) => crownOf(p) && Math.hypot(p.gx - gx0 - CHUNK / 2, p.gz - gz0 - CHUNK / 2) < flatOf(p) + crownOf(p) * 1.7 + CHUNK);
-    const landOf = (lx, lz, b) => { if (!farms.length) return null; const r = riverNear(lx + ax, lz + az); return r && r.d < r.w + 10 ? null : landAt(lx + ax, lz + az, farms, b || biomeAt(lx + ax, lz + az), flatOf, orient); };
+    const landOf = (lx, lz, b) => { if (!farms.length) return null; const r = riverNear(lx + ax, lz + az); return r && r.d < r.w + 10 ? null : landAt(lx + ax, lz + az, farms, b || biomeAt(lx + ax, lz + az), flatOf, orient, Math.hypot(H(lx + 4, lz) - H(lx - 4, lz), H(lx, lz + 4) - H(lx, lz - 4)) / 8); };
     c.landOf = landOf;
     if (farms.length) { c.base = col.slice(); c.lands = new Array(n * n); let any = false; for (let k = 0; k < n * n; k++) { const l = landOf(pos[k * 3], pos[k * 3 + 2]); c.lands[k] = l; if (l) any = true; } if (!any) c.lands = null; }
     c.paint = () => { if (!c.lands) return; col.set(c.base);
@@ -291,8 +291,11 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         if (l.kind === 'verger' && gi % 3 === 0 && gj % 3 === 0) c.trees.push({ x, z, y: H(x, z), s: 1.1 + r * 0.5, k: hash(gi + 9, gj), sp: l.crop });
         else if (l.kind === 'vigne' && gj % 2 === 0) c.trees.push({ x, z, y: H(x, z) - 0.5, s: 1, k: r, sp: 'prunellier', soft: true }); }
       for (const l of parcels.values()) { const x = l.cx - ax, z = l.cz - az; if (x < lx0 || x >= lx0 + CHUNK || z < lz0 || z >= lz0 + CHUNK || !offRoad(x, z, 4) || !dry(x, z, 8) || !landOf(x, z)) continue; const y = H(x, z), at = (g, dx, dy, dz) => { g.translate(x + dx, y + dy, z + dz); return g; };
-        if ((l.kind === 'cereale' || l.kind === 'fauche') && l.h2 > 0.35) for (let q = 0; q < 2 + Math.floor(l.h * 3); q++) { const dx = (hash(q + l.h * 9, l.h2) - 0.5) * l.w * 0.5, dz = (hash(l.h2 * 7, q + 2) - 0.5) * 14, g = new THREE.ConeGeometry(1.5, 2.6, 8); g.translate(x + dx, H(x + dx, z + dz) + 1.3, z + dz); hay.push(g); }
-        if ((l.kind === 'cereale' || l.kind === 'potager' || l.kind === 'legume') && l.h < 0.3) { props.push(at(new THREE.BoxGeometry(0.1, 2.1, 0.1), 3, 1.05, 2), at(new THREE.BoxGeometry(1.5, 0.1, 0.1), 3, 1.6, 2), at(new THREE.BoxGeometry(0.34, 0.34, 0.34), 3, 2.2, 2)); } // épouvantail
+        // meules : une rangée dans le sens de la lanière, sur un sol à peu près plat, le pied enfoncé dans le chaume
+        if ((l.kind === 'cereale' || l.kind === 'fauche') && l.h2 > 0.35) { const ux = Math.cos(l.th + Math.PI / 2), uz = Math.sin(l.th + Math.PI / 2), nb = 2 + Math.floor(l.h * 3);
+          for (let q = 0; q < nb; q++) { const o = (q - (nb - 1) / 2) * 6.5, hx = x + ux * o, hz = z + uz * o, hy = H(hx, hz); if (Math.abs(H(hx + 1.5, hz) - H(hx - 1.5, hz)) + Math.abs(H(hx, hz + 1.5) - H(hx, hz - 1.5)) > 0.45 || !landOf(hx, hz) || !offRoad(hx, hz, 3)) continue;
+            const base = new THREE.CylinderGeometry(0.95, 1.15, 1.3, 9), top = new THREE.ConeGeometry(1.05, 0.9, 9); base.translate(hx, hy + 0.3, hz); top.translate(hx, hy + 1.4, hz); hay.push(base, top); } }
+        if ((l.kind === 'cereale' || l.kind === 'potager' || l.kind === 'legume') && l.h < 0.3) { props.push(at(new THREE.BoxGeometry(0.1, 2.1, 0.1), 7, 1.05, 9), at(new THREE.BoxGeometry(1.5, 0.1, 0.1), 7, 1.6, 9), at(new THREE.BoxGeometry(0.34, 0.34, 0.34), 7, 2.2, 9)); } // épouvantail
         if (l.f > 0.25 && l.h2 > 0.9 && ['cereale', 'fauche', 'pature'].includes(l.kind)) { const bx = x + Math.cos(l.th) * 6, bz = z + Math.sin(l.th) * 6, by = H(bx, bz), open = l.kind === 'pature'; // grange des champs, ou abri à bêtes
           if (offRoad(bx, bz, 6) && Math.abs(H(bx + 3, bz) - by) + Math.abs(H(bx, bz + 3) - by) < 1.6) { piece(barns, open ? 6 : 7.5, open ? 2.2 : 3.2, open ? 4 : 5.5, bx, by + (open ? 1.1 : 1.6) - 0.3, bz, l.th);
             const rg = new THREE.ConeGeometry(open ? 4.4 : 5.6, open ? 1.6 : 2.6, 4); rg.rotateY(Math.PI / 4); rg.scale(1.15, 1, 0.85); rg.rotateY(-l.th); rg.translate(bx, by + (open ? 2.7 : 4.2), bz); roofs.push(rg); c.blocks.push({ x: bx, z: bz, r: open ? 2.6 : 3.4 }); } }

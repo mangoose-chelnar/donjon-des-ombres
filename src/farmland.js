@@ -31,14 +31,16 @@ const NAMES = { ble: 'champ de blé', seigle: 'champ de seigle', orge: "champ d'
 const SUPER = 900; // quartier de terroir : les parcelles y ont toutes la même orientation
 
 // Parcelle au point (gx, gz). places : lieux des environs (avec .flat, rayon bâti) ; b : milieu (biomeAt). null hors terroir.
-export function landAt(gx, gz, places, b, flatOf, orient) {
+// slope : pente du sol (dénivelé par mètre). On ne laboure pas un versant : au-delà de 6° la parcelle est un pâturage,
+// au-delà de 14° elle est laissée à la friche.
+export function landAt(gx, gz, places, b, flatOf, orient, slope = 0) {
   if (!places.length || b.marsh > 0.35 || (b.mount || 0) > 0.1) return null;
   let f = 9, place = null;
   for (const p of places) { const cr = crownOf(p); if (!cr) continue; const v = (Math.hypot(gx - p.gx, gz - p.gz) - flatOf(p)) / cr; if (v < f) { f = v; place = p; } }
   if (f > 1.6 || f <= 0.015) return null;
   f = f * (1 + 0.45 * Math.min(1, b.forest * 1.4)) + (noise2(gx / 240 + 7.7, gz / 240 + 3.1) - 0.5) * 0.42 + (noise2(gx / 70, gz / 70 + 9) - 0.5) * 0.1; // clairière plus petite en forêt ; lisière irrégulière
   if (f > 1.22) return null; f = Math.max(0.02, f); // (les jardins commencent au bord bâti, sans vide)
-  if (f > 1) return { kind: 'friche', crop: 'friche', f, place, d: 99, edge: 'none', h: 0.5 };
+  if (f > 1 || slope > 0.25) return { kind: 'friche', crop: 'friche', f, place, d: 99, edge: 'none', h: 0.5 };
   // la parcelle : lanière en plaine, clos trapu dans les collines. L'orientation du quartier vient du terrain quand
   // il y a lieu (orient) : en éventail autour du village, perpendiculaire à la rivière le long de l'eau.
   const si = Math.floor(gx / SUPER), sj = Math.floor(gz / SUPER), th = orient ? orient(si, sj, SUPER) : hash(si * 1.3 + 2, sj * 2.1 + 5) * Math.PI, ct = Math.cos(th), st = Math.sin(th);
@@ -60,6 +62,8 @@ export function landAt(gx, gz, places, b, flatOf, orient) {
       else if (q < 0.95 || !bocage) { kind = crop = 'fauche'; }
       else { kind = crop = 'vigne'; } }
   } else { kind = crop = h < 0.62 ? 'pature' : h < 0.86 ? 'fauche' : 'jachere'; }
+  if (slope > 0.105 && kind !== 'pature' && !(kind === 'vigne' || kind === 'verger') ) { kind = crop = 'pature'; } // trop pentu pour la charrue
+  else if (slope > 0.18 && kind === 'verger') { kind = crop = 'pature'; }
   // la limite la plus proche : elle a sa propre nature, la même vue des deux parcelles qu'elle sépare
   const du = Math.min(fu, 1 - fu) * Wp, dv = Math.min(fv, 1 - fv) * Lp, long = du < dv, off = long ? (fu < 0.5 ? -fu : 1 - fu) * Wp : (fv < 0.5 ? -fv : 1 - fv) * Lp;
   const e = long ? hash((fu < 0.5 ? iu : iu + 1) * 5.3 + si * 1.7 + 11, iv * 3.9 + sj * 2.3 + 7) : hash(iu * 6.1 + si + 3, (fv < 0.5 ? iv : iv + 1) * 4.7 + sj * 1.3 + 5);

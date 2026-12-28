@@ -271,6 +271,8 @@ terroir appartient à une parcelle qui a sa forme, sa clôture, sa culture et so
   celles de villages voisins se rejoignent ;
 - **Parcelles** : lanières de 26 à 56 m sur 120 à 250 m en plaine, clos trapus dans les collines
   (bocage). L'orientation change tous les 900 m ;
+- **Pente** : on ne laboure pas un versant. Au-delà de 6° la parcelle est un pâturage, au-delà de
+  14° elle reste en friche ; vergers et vignes tiennent jusqu'à 10° et 14° ;
 - **Cultures** : blé, seigle, orge, avoine, épeautre, pois, fèves, lin, chanvre, choux, navets,
   jachère, prairie de fauche, pâturage, vergers des quatre fruitiers, vigne sur les coteaux ;
 - **Orientation** : les lanières d'un quartier sont tournées vers le village le plus proche (en
