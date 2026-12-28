@@ -10,6 +10,7 @@ import { biomeName, biomeAt } from './terrain.js';
 import { riverNear, toMeters, toLonLat, FORD, RIVERS } from './rivers.js';
 import { SCALE } from './scale.js';
 import { jobsFor } from './people.js';
+import ROUTES from '../content/stirland-routes.js'; // tracés des routes, calculés d'avance par tools/tracer-routes.mjs
 export { SCALE };
 
 const LOT = 11; // pas d'une parcelle bâtie, en mètres
@@ -250,6 +251,74 @@ function trace(e) {
   if (out[out.length - 1] !== pts[pts.length - 1]) out.push(pts[pts.length - 1]);
   return out.length > 2 ? out : null;
 }
+// ---------------------------------------------------------------------------
+// Tracé d'ensemble du réseau (idée reprise du générateur de routes d'Azgaar's Fantasy Map Generator, licence MIT) :
+// toutes les routes sont tracées sur une même grille, les plus importantes d'abord, et emprunter un tronçon déjà
+// tracé coûte moitié moins. Une route secondaire rejoint donc la grande route et la suit, au lieu de courir à côté :
+// le réseau se ramifie, avec de vrais carrefours en rase campagne. Le calcul prend quelques secondes ; il est fait
+// une fois par tools/tracer-routes.mjs, qui écrit content/stirland-routes.js (une suite de pas par route).
+// ---------------------------------------------------------------------------
+export const GRID = 120;
+const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], ck = (x, z) => (x + 32768) * 65536 + (z + 32768);
+export function traceAll() {
+  const P = DB.province, S = GRID, cost = new Map(), conn = new Set(), near = new Map();
+  for (const o of P.list) { const rr = o.type && o.type !== 'hamlet' ? 140 : o.type ? 220 : 300, cx = Math.round(o.gx / S), cz = Math.round(o.gz / S), m = Math.ceil(rr / S); for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) near.set(ck(cx + i, cz + j), o); }
+  const cOf = (x, z) => { const k = ck(x, z); let c = cost.get(k); if (c === undefined) { c = terrainCost(x * S, z * S, S, []); cost.set(k, c); } return c; };
+  const order = [...P.edges].sort((a, b) => TIERS.indexOf(tierOf(b)) - TIERS.indexOf(tierOf(a)) || (b.flow || 0) - (a.flow || 0)), out = {};
+  for (const e of order) {
+    const sx = Math.round(e.a.gx / S), sz = Math.round(e.a.gz / S), gx = Math.round(e.b.gx / S), gz = Math.round(e.b.gz / S), L = Math.hypot(gx - sx, gz - sz);
+    if (L < 4) continue; // très court : tracé simple
+    const m = Math.min(18, Math.round(L * 0.3) + 3), x0 = Math.min(sx, gx) - m, z0 = Math.min(sz, gz) - m, W = Math.abs(gx - sx) + 2 * m + 1, H = Math.abs(gz - sz) + 2 * m + 1, N = W * H;
+    const g = new Float32Array(N).fill(1e12), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N), heap = [[0, (sz - z0) * W + (sx - x0)]]; g[heap[0][1]] = 0; const goal = (gz - z0) * W + (gx - x0);
+    const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const u = (k - 1) >> 1; if (heap[u][0] <= heap[k][0]) break; [heap[u], heap[k]] = [heap[k], heap[u]]; k = u; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { let mm = k; const l = 2 * k + 1, r = l + 1; if (l < heap.length && heap[l][0] < heap[mm][0]) mm = l; if (r < heap.length && heap[r][0] < heap[mm][0]) mm = r; if (mm === k) break; [heap[mm], heap[k]] = [heap[k], heap[mm]]; k = mm; } } return top; };
+    const cc = (x, z) => { const o = near.get(ck(x, z)); return cOf(x, z) + (o && o !== e.a && o !== e.b ? COST.bourg * 3 : 0); };
+    while (heap.length) {
+      const [, i] = pop(); if (done[i]) continue; done[i] = 1; if (i === goal) break;
+      const x = i % W + x0, z = Math.floor(i / W) + z0, c0 = cc(x, z);
+      for (const [dx, dz] of DIRS) { const nx = x + dx, nz = z + dz; if (nx < x0 || nz < z0 || nx >= x0 + W || nz >= z0 + H) continue; const j = (nz - z0) * W + (nx - x0); if (done[j]) continue;
+        const ng = g[i] + (dx && dz ? 1.4142 : 1) * (c0 + cc(nx, nz)) / 2 * (conn.has(ck(x, z) * 8 + DIRS.findIndex((d) => d[0] === dx && d[1] === dz)) ? 0.5 : 1);
+        if (ng < g[j]) { g[j] = ng; prev[j] = i; push(ng + Math.hypot(nx - gx, nz - gz) * 0.5, j); } }
+    }
+    if (prev[goal] < 0) continue;
+    const cells = []; for (let i = goal; i >= 0; i = prev[i]) cells.push([i % W + x0, Math.floor(i / W) + z0]); cells.reverse();
+    let s = cells[0][0] + ',' + cells[0][1] + ';';
+    for (let k = 1; k < cells.length; k++) { const d = DIRS.findIndex((v) => v[0] === cells[k][0] - cells[k - 1][0] && v[1] === cells[k][1] - cells[k - 1][1]); s += d; conn.add(ck(cells[k - 1][0], cells[k - 1][1]) * 8 + d); conn.add(ck(cells[k][0], cells[k][1]) * 8 + (d + 4) % 8); }
+    out[e.a.id + '>' + e.b.id] = s;
+  }
+  return out;
+}
+// Cases d'une route tracée d'avance : [[ix, iz]…], de e.a vers e.b ; null si elle n'y est pas (lieu ajouté par une extension)
+function tracedCells(e) {
+  const s = ROUTES.routes?.[e.a.id + '>' + e.b.id]; if (!s) return null;
+  const [head, moves] = s.split(';'), c = head.split(',').map(Number), out = [[c[0], c[1]]];
+  for (const ch of moves) { const d = DIRS[+ch], l = out[out.length - 1]; out.push([l[0] + d[0], l[1] + d[1]]); }
+  return out;
+}
+// Lissage et rééchantillonnage d'un tracé en cases : une ligne souple, un point tous les 35 m environ
+function finishPath(pts, a, b) {
+  pts = pts.map((p) => [p[0], p[1]]); pts[0] = [a.gx, a.gz]; pts[pts.length - 1] = [b.gx, b.gz];
+  for (let pass = 0; pass < 3; pass++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const p = pts[i], q2 = pts[i + 1]; o.push([p[0] * 0.75 + q2[0] * 0.25, p[1] * 0.75 + q2[1] * 0.25], [p[0] * 0.25 + q2[0] * 0.75, p[1] * 0.25 + q2[1] * 0.75]); } o.push(pts[pts.length - 1]); pts = o; }
+  const out = [pts[0]]; let acc = 0;
+  for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc >= 35) { out.push(pts[i]); acc = 0; } }
+  if (out[out.length - 1] !== pts[pts.length - 1]) out.push(pts[pts.length - 1]);
+  return out.length > 2 ? out : null;
+}
+// Carrefours en rase campagne : les cases où des routes se séparent. Pour chacun, les lieux qu'on atteint par chaque
+// branche et la distance qui reste. crossroadsNear(lieu, rayon) donne ceux des environs, en coordonnées locales.
+let XR = null;
+function crossroads() {
+  if (XR) return XR; XR = new Map();
+  const at = new Map(); // case → [{ e, i, n }]
+  for (const e of DB.province.edges) { const c = tracedCells(e); if (!c) continue; c.forEach((p, i) => { const k = ck(p[0], p[1]); if (!at.has(k)) at.set(k, []); at.get(k).push({ e, i, n: c.length, prev: i ? ck(c[i - 1][0], c[i - 1][1]) : -1, next: i < c.length - 1 ? ck(c[i + 1][0], c[i + 1][1]) : -1, p }); }); }
+  for (const [k, list] of at) { if (list.length < 2) continue; const nb = new Set(); for (const u of list) { if (u.prev >= 0) nb.add(u.prev); if (u.next >= 0) nb.add(u.next); }
+    if (nb.size < 3 || list.some((u) => u.i < 3 || u.i > u.n - 4)) continue; // un vrai embranchement, hors des bourgs
+    const to = new Map(); for (const u of list) { to.set(u.e.b, Math.min(to.get(u.e.b) ?? 1e9, (u.n - 1 - u.i) * GRID * 1.08 / 1000)); to.set(u.e.a, Math.min(to.get(u.e.a) ?? 1e9, u.i * GRID * 1.08 / 1000)); }
+    XR.set(k, { gx: list[0].p[0] * GRID, gz: list[0].p[1] * GRID, to: [...to].map(([s, km]) => ({ name: s.name, km })).sort((a, b) => a.km - b.km) }); }
+  return XR;
+}
+export function crossroadsNear(place, radius = 1500) { const out = []; for (const x of crossroads().values()) if (Math.hypot(x.gx - place.gx, x.gz - place.gz) < radius) out.push({ x: x.gx - place.gx, z: x.gz - place.gz, to: x.to }); return out; }
+
 // Longueur réelle d'une route, en kilomètres, le long de son tracé
 export function roadKm(e) { if (e.len == null) { const p = roadPoints(e); let d = 0; for (let i = 1; i < p.length; i++) d += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); e.len = d / 1000; } return e.len; }
 // État d'entretien d'une voie : les grandes sont entretenues, les petites se dégradent, s'embourbent au marais, et
@@ -262,7 +331,7 @@ export function stateOf(e) {
 }
 function roadPoints(e) {
   if (e.pts) return e.pts;
-  const tr = trace(e); if (tr) e.pts = tr; else {
+  const pre = tracedCells(e), tr = pre ? finishPath(pre.map((c) => [c[0] * GRID, c[1] * GRID]), e.a, e.b) : trace(e); if (tr) e.pts = tr; else {
   const L = e.km * 1000, n = Math.max(2, Math.round(L / 35)), dx = (e.b.gx - e.a.gx) / L, dz = (e.b.gz - e.a.gz) / L, amp = Math.min(150, L * 0.1), seed = (e.a.gx * 0.013 + e.b.gz * 0.007) % 1000;
   e.pts = [];
   for (let i = 0; i <= n; i++) {

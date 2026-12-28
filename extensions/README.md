@@ -235,6 +235,14 @@ collines 2, forêt 3, forêt dense 5, marais 8, plus un forfait pour franchir un
 pénalité près d'un village ou d'une ferme qui n'est pas sa destination (`COST`, réglable). Les routes
 contournent donc marais et forêts profondes au lieu de les traverser en ligne droite.
 
+**Réseau ramifié.** Toutes les routes sont tracées sur une même grille de 120 m, les plus importantes
+d'abord, et suivre un tronçon déjà tracé coûte moitié moins (`traceAll`, idée reprise du générateur
+de routes d'Azgaar's Fantasy Map Generator). Une route secondaire rejoint donc la grande route et la
+suit : le réseau a de vrais carrefours en rase campagne, signalés par un poteau qui donne les
+distances par la route. Le calcul (une douzaine de secondes) est fait d'avance par
+`node tools/tracer-routes.mjs`, qui écrit `content/stirland-routes.js` ; à relancer si les lieux,
+les rivières ou les coûts changent. Un lieu ajouté par une extension est tracé à la volée.
+
 **Propriétés d'un tronçon.** `roadKm(e)` : longueur réelle le long du tracé ; `e.tier` : importance ;
 `e.flow` : fréquentation ; `stateOf(e)` : entretien (entretenue, dégradée, boueuse, abandonnée), qui
 règle l'aspect (boue sombre, herbe qui regagne un sentier abandonné) et l'allure de marche.

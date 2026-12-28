@@ -4,7 +4,7 @@ import { glow } from './art.js';
 import { createActor, prop, modelsOf } from './models.js';
 import { DB } from './registry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { ROLES, settlement, localRoads, roadExits, roadKm } from './province.js';
+import { ROLES, settlement, localRoads, roadExits, roadKm, crossroadsNear } from './province.js';
 import { createStreamer } from './terrain.js';
 import { buildBuilding } from './buildings.js';
 
@@ -255,6 +255,14 @@ function buildOutdoor(id, cfg) {
   const roadSigns = roadsOut.map((r) => { const l = Math.hypot(r.fx - r.x, r.fz - r.z) || 1; return { x: r.x - (r.fz - r.z) / l * (r.w / 2 + 1.2), z: r.z + (r.fx - r.x) / l * (r.w / 2 + 1.2), text: `${r.to.name} · ${r.km < 10 ? r.km.toFixed(1).replace('.', ',') : Math.round(r.km)} km par ${TIER_NAME[r.tier] || 'le chemin'}${r.state && r.state !== 'entretenue' ? ` (${r.state === 'abandonnée' ? 'voie abandonnée' : 'voie ' + r.state})` : ''}` }; });
   // Panneau du lieu à chaque entrée, de l'autre côté de la voie
   for (const r of roadsOut) { const l = Math.hypot(r.fx - r.x, r.fz - r.z) || 1; roadSigns.push({ x: r.x + (r.fz - r.z) / l * (r.w / 2 + 1.2), z: r.z - (r.fx - r.x) / l * (r.w / 2 + 1.2), text: `${cfg.name}${cfg.sub ? ' — ' + cfg.sub : ''}`, name: true }); }
+  // Poteaux indicateurs aux carrefours de rase campagne : une planche par direction, avec la distance par la route
+  if (place) for (const x of crossroadsNear(place, 1800)) {
+    if (Math.hypot(x.x, x.z) < (cfg.built || 60) + 25) continue;
+    const px = x.x + 3.2, pz = x.z + 3.2, y = heightAt(px, pz);
+    box(M.timber, 0.22, 3.0, 0.22, px, y + 1.5, pz); addCircle(px, pz, 0.4);
+    x.to.slice(0, 4).forEach((t, k) => { const bd = box(M.timber, 1.5, 0.32, 0.1, px + Math.cos(k * 1.3) * 0.5, y + 2.75 - k * 0.42, pz + Math.sin(k * 1.3) * 0.5); bd.rotation.y = -k * 1.3; });
+    interactables.push({ kind: 'sign', text: 'Carrefour — ' + x.to.slice(0, 5).map((t) => `${t.name} ${t.km < 10 ? t.km.toFixed(1).replace('.', ',') : Math.round(t.km)} km`).join(' · '), x: px, z: pz, r: 3.4, label: 'Lire le poteau du carrefour' });
+  }
   // Bornes de pierre le long des grandes routes et des chaussées, tous les 500 m : distance du lieu et de la prochaine étape
   if (place) { const seen = new Map();
     for (const s of localRoads(place, 1800)) { if (s.rank < 3) continue; if (!seen.has(s.e)) seen.set(s.e, []); seen.get(s.e).push(s); }
