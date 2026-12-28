@@ -238,7 +238,22 @@ Le relief suit la carte de la province (`biomeAt` et `height` dans `src/terrain.
 - **Collines** : les massifs nommés (Stirhügel, collines de Klam, collines de Lenthag, Collines Hantées)
   et quelques autres, jusqu'à une soixantaine de mètres ;
 - **Montagnes** : les Montagnes du Bord du Monde occupent le coin sud-est, au-delà de Hardenburg et de
-  Steuben : contreforts, puis crêtes à plus de 350 m, roche nue et neige sur les hauts ;
+  Steuben. Le massif est construit dans l'ordre géographique (`src/massif.js`) : une chaîne orientée
+  nord-est / sud-ouest, un sommet par maille (pic, dent, aiguille, dôme ou cime), des crêtes qui les
+  relient surtout dans le sens de la chaîne, un col au point bas de chaque crête (selle, brèche, ou
+  col des crêtes transversales), des versants plus raides en haut qu'au piémont, découpés d'éperons
+  et de couloirs, des vallées entre les crêtes, et par endroits des ressauts et des replats. Les
+  crêtes courantes sont vers 2 000 m, les plus hauts sommets passent 4 000 m ;
+- **Étagement** : prairie, forêt de conifères jusqu'à 1 100 m puis clairsemée jusqu'à 1 900 m, alpage,
+  éboulis sur les pentes de 23 à 31°, roche nue au-delà de 30° ou de 2 000 m, neige au-dessus de 2 500 m ;
+- **Villages et rivières de montagne** : ils sont au fond d'une vallée, le massif s'efface sur 3 km
+  autour d'eux ;
+- **Sommets et cols nommés** : `mountainFeatures(gx, gz, r)` (ou `api.mountains()` en jeu) donne nom,
+  nature et altitude ; le jeu annonce celui qu'on atteint ;
+- **Routes** : en montagne le tracé paie la pente (rien jusqu'à 5°, très cher au-delà de 15°, presque
+  interdit au-delà de 25°) et cherche donc les vallées et les cols ;
+- **Lointains** : le relief qui domine le joueur de plus de 50 m se détache au-delà de la brume, en
+  silhouette bleutée, jusqu'à 60 km (`updateSkyline` dans `src/game.js`), par temps clair ou couvert ;
 - **Chemins creux** : une voie sur trois (sentiers, chemins, routes, hors marais) est encaissée de 1 à
   2,3 m entre deux talus (`sunk` sur le tronçon) ;
 - les bourgs restent sur un replat, et par temps clair on voit jusqu'à 275 m.

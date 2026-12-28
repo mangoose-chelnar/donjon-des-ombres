@@ -9,7 +9,7 @@ import { weatherAt, createWeather, seasonOf, moons, createSky } from './weather.
 import { updatePeople, updateTravellers, dayName, festival, nextFestival } from './people.js';
 import { prop } from './models.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
-import { WATER_Y } from './terrain.js';
+import { WATER_Y, height as landHeight, biomeAt, mountainFeatures } from './terrain.js';
 import { vegSeason } from './calendar.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
@@ -109,6 +109,7 @@ export const api = {
   festival: () => festNow(), nextFestival: () => { const z = G.zone, base = z && DB.zones[z.id.split('~')[0]]; return nextFestival(G.time, z?.place ? { id: z.place.id, name: z.place.name } : null, base?.role); }, day: () => G.time / 1440,
   alert: (placeId, minutes = 240) => { (G.flags.alerts = G.flags.alerts || {})[placeId] = minutes ? G.time + minutes : 0; },
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
+  mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
   here: () => currentSettlement(),
   boat: { lines: () => (currentSettlement() ? boatLines(currentSettlement()) : []), take: (id) => (boatTo(id) ? 'close' : undefined) }, produce: (s) => produceOf(s),
   coach: { lines: () => (currentSettlement() ? coachLines(currentSettlement()) : []), take: (id) => (coachTo(id) ? 'close' : undefined) },
@@ -769,6 +770,38 @@ function updateGates(force) {
   }
   for (const it of z.interactables) if (it.kind === 'gate') it.hidden = !(closed && !it.gate.openUntil);
 }
+// Lointains : au-delà de la brume, le relief qui domine le joueur de plusieurs centaines de mètres se détache sur le
+// ciel, comme une silhouette bleutée (montagnes vues de la plaine, sommets voisins vus d'un col). C'est un panorama
+// ramené à moins de 400 m de la caméra, recalculé tous les 250 m de marche.
+const SKY = { mesh: null, at: null, n: 132, k: 30, d0: 1500, d1: 62000, last: '' };
+function updateSkyline(c) {
+  const z = G.zone, out = z && !z.indoor && z.place && weather.cur.fog >= 0.75;
+  if (!out) { if (SKY.mesh) SKY.mesh.visible = false; return; }
+  const gx = z.place.gx + G.pos.x, gz = z.place.gz + G.pos.z, eye = (G.y ?? z.heightAt(G.pos.x, G.pos.z)) + 1.7;
+  if (!SKY.at || Math.hypot(gx - SKY.at[0], gz - SKY.at[1]) > 250 || Math.abs(eye - SKY.at[2]) > 40) {
+    SKY.at = [gx, gz, eye];
+    let near = false; for (let a = 0; a < 12 && !near; a++) for (const d of [0, 9000, 22000, 42000, 64000]) if (biomeAt(gx + Math.cos(a * 0.5236) * d, gz + Math.sin(a * 0.5236) * d).mount > 0.05) { near = true; break; }
+    SKY.has = near;
+    if (near) {
+      const { n, k: K } = SKY, pos = new Float32Array(n * K * 3), col = new Float32Array(n * K * 3), idx = [];
+      for (let j = 0; j < K; j++) { const d = SKY.d0 * Math.pow(SKY.d1 / SKY.d0, j / (K - 1)), r = 300 + 85 * j / (K - 1), fade = Math.exp(-d / 48000);
+        for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, h = landHeight(gx + Math.cos(a) * d, gz + Math.sin(a) * d, []), q = (j * n + i) * 3;
+          pos[q] = Math.cos(a) * r; pos[q + 1] = (h - eye) / d * r; pos[q + 2] = Math.sin(a) * r;
+          const vis = Math.min(1, Math.max(0, (h - eye - 50) / 320)) * fade, snow = Math.min(1, Math.max(0, (h - 2500) / 400)), wood = 1 - Math.min(1, Math.max(0, (h - 1300) / 500));
+          const tint = [0.72 - 0.1 * wood + 0.85 * snow, 0.76 - 0.03 * wood + 0.66 * snow, 0.83 - 0.12 * wood + 0.5 * snow];
+          for (let e = 0; e < 3; e++) col[q + e] = 1 + (tint[e] - 1) * vis; } }
+      for (let j = K - 2; j >= 0; j--) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, a + n, b, b, a + n, b + n); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx);
+      if (!SKY.mesh) { SKY.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); SKY.mesh.frustumCulled = false; scene.add(SKY.mesh); }
+      else { SKY.mesh.geometry.dispose(); SKY.mesh.geometry = geo; }
+    }
+    // sommets et cols : on annonce celui qu'on atteint
+    const f = mountainFeatures(gx, gz, 320).sort((p, q) => Math.hypot(p.gx - gx, p.gz - gz) - Math.hypot(q.gx - gx, q.gz - gz))[0], key = f ? f.name : '';
+    if (key && key !== SKY.last) log(`Vous atteignez ${f.label === 'aiguille' ? "l'aiguille" : (['selle', 'brèche', 'dent', 'cime'].includes(f.label) ? 'la ' : 'le ') + f.label} ${f.name}, ${f.alt.toLocaleString('fr-FR')} m.`, 'info');
+    SKY.last = key;
+  }
+  if (SKY.mesh) { SKY.mesh.visible = !!SKY.has; SKY.mesh.position.copy(camera.position); SKY.mesh.material.color.copy(c); }
+}
 function updateSky(dt = 0.016) {
   const h = hourOf(), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const f = ss(5, 8, h) * (1 - ss(18.5, 21.5, h));
@@ -779,7 +812,8 @@ function updateSky(dt = 0.016) {
   scene.background.copy(c); scene.fog.color.copy(c);
   // météo : lumière, brume et précipitations du pays traversé
   const wl = weather.update(dt, weatherNow(), camera, G.zone.group, f, G.time), marsh = G.zone.cfg.biome === 'marsh';
-  scene.fog.far = (marsh ? 130 : 275) * weather.cur.fog; // par temps clair, on voit le relief jusqu'au bord du terrain bâti scene.fog.near = Math.min(marsh ? 12 : 45, scene.fog.far * 0.2);
+  scene.fog.far = (marsh ? 130 : 275) * weather.cur.fog; /* par temps clair, on voit le relief jusqu'au bord du terrain bâti */ scene.fog.near = Math.min(marsh ? 12 : 45, scene.fog.far * 0.2);
+  updateSkyline(c);
   const cloud = 1 - 0.55 * weather.cur.grey * night; // les nuages voilent les lunes
   hemi.intensity = (0.1 + 1.18 * f + 1.5 * ml * cloud) * Math.min(1.6, wl); sun.intensity = 1.7 * f * Math.min(1, wl) * (1 - 0.6 * weather.cur.grey);
   hemi.color.set(0xdfe8ff).lerp(new THREE.Color(0xcfd6e6), night * 0.6).lerp(new THREE.Color(0x9fe08a), night * mo.green * 0.6);

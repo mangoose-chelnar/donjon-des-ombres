@@ -6,7 +6,7 @@
 // (Leicheberg…) sont conservées comme cœur du bourg, et complétées jusqu'à la bonne taille.
 import { DB } from './registry.js';
 import { generateInteriors } from './interiors.js';
-import { biomeName, biomeAt } from './terrain.js';
+import { biomeName, biomeAt, height } from './terrain.js';
 import { riverNear, toMeters, toLonLat, FORD, RIVERS } from './rivers.js';
 import { SCALE } from './scale.js';
 import { jobsFor } from './people.js';
@@ -247,6 +247,10 @@ export const COST = { plaine: 1, collines: 2, foret: 2.2, foretDense: 4, marais:
 function terrainCost(gx, gz, S, others) {
   const b = biomeAt(gx, gz);
   let k = COST.plaine + b.hills * (COST.collines - 1) + (b.forest > 0.85 ? COST.foretDense - 1 : b.forest * (COST.foret - 1)) + b.marsh * (COST.marais - 1);
+  if (b.mount > 0.02) { // en montagne la pente commande : une diligence ne monte pas au-delà de 15°, un cheval pas au-delà de 25°
+    const e = Math.min(S / 2, 40), sl = Math.atan(Math.hypot(height(gx + e, gz, []) - height(gx - e, gz, []), height(gx, gz + e, []) - height(gx, gz - e, [])) / (2 * e)) * 57.3;
+    k += sl < 5 ? 0 : sl < 10 ? 1.2 : sl < 15 ? 4 : sl < 25 ? 12 : 40;
+  }
   const r = riverNear(gx, gz); if (r && r.d < r.w + S * 0.6) k += r.w > FORD ? COST.pont : COST.gue; // franchir une rivière se paie : on ne le fait qu'une fois
   for (const o of others) { const rr = o.type && o.type !== 'hamlet' ? 140 : o.type ? 220 : 300; if (Math.abs(o.gx - gx) < rr && Math.abs(o.gz - gz) < rr) { k += COST.bourg * 3; break; } } // on ne traverse ni le village ni la ferme d'à côté
   return k;

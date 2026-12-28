@@ -10,6 +10,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { placesNear, layoutOf } from './province.js';
 import { riverNear, riverSegsIn, FORD } from './rivers.js';
+import { createMassif } from './massif.js';
 
 export const CHUNK = 96, RES = 24, RADIUS = 3;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -48,7 +49,18 @@ function flatWeight(gx, gz, places) {
   for (const p of places) { const F = layoutOf(p).flat, d = Math.hypot(gx - p.gx, gz - p.gz); if (d < F + 150) w = Math.max(w, 1 - sstep(F, F + 150, d)); }
   return w;
 }
-function height(gx, gz, places) {
+const MASSIF = createMassif((x, z) => biomeAt(x, z).mount);
+// Les lieux habités et les rivières de la montagne sont au fond d'une vallée : le massif s'efface autour d'eux
+function valley(gx, gz) {
+  let v = 1;
+  for (const p of placesNear(gx, gz, 3400)) { const F = layoutOf(p).flat; v = Math.min(v, sstep(F + 200, F + 3000, Math.hypot(gx - p.gx, gz - p.gz))); }
+  const r = riverNear(gx, gz); if (r) v = Math.min(v, sstep(r.w + 80, r.w + 1800, r.d));
+  return v;
+}
+// Sommets et cols nommés autour d'un point (mètres)
+// (l'altitude est celle du terrain réel ; un sommet ou un col noyé dans la vallée d'un village n'est pas retenu)
+export const mountainFeatures = (gx, gz, r) => (biomeAt(gx, gz).mount > 0 ? MASSIF.featuresNear(gx, gz, r).map((f) => ({ ...f, nominal: f.alt, alt: Math.round(height(f.gx, f.gz, [])) })).filter((f) => f.alt > f.nominal * 0.7 && f.alt > 300) : []);
+export function height(gx, gz, places) {
   const w = flatWeight(gx, gz, places);
   let h = 0;
   if (w < 1) {
@@ -57,8 +69,8 @@ function height(gx, gz, places) {
     const ridge = 1 - Math.abs(noise2(gx * 0.0016 + 8.3, gz * 0.0016 + 2.1) * 2 - 1), crest = ridge * ridge * 46 * b.hills * b.hills * (1 - b.marsh);
     // la plaine ondule : de longues houles d'une dizaine de mètres, et des ondulations plus courtes par-dessus
     const swell = ((noise2(gx * 0.0011 + 61.7, gz * 0.0011 + 12.9) * 2 - 1) * 11 + (noise2(gx * 0.0031 + 7.1, gz * 0.0031 + 88.2) * 2 - 1) * 6.5 + (noise2(gx * 0.0085 + 3.9, gz * 0.0085 + 41.3) * 2 - 1) * 3.6) * (1 - 0.8 * b.marsh);
-    // la montagne : un socle qui s'élève vers le sud-est, des crêtes vives, des éboulis
-    const rg = 1 - Math.abs(noise2(gx * 0.0013 + 3.3, gz * 0.0013 + 9.9) * 2 - 1), peak = b.mount ? b.mount * (190 + rg * rg * 330 + (noise2(gx * 0.006 + 2, gz * 0.006 + 5) - 0.5) * 70 + (noise2(gx * 0.03, gz * 0.03 + 4) - 0.5) * 12) : 0;
+    // la montagne : un massif construit (sommets, crêtes, cols, versants, vallées), voir src/massif.js
+    const peak = b.mount > 0 ? MASSIF.heightAt(gx, gz, b.mount * valley(gx, gz)) : 0;
     h = (swell + peak) * (1 - w) + crest * (1 - w) + ((noise2(gx * 0.004 + 1.7, gz * 0.004 + 4.2) * 2 - 1) * 13 + (noise2(gx * 0.017 + 5, gz * 0.017 + 9) * 2 - 1) * 4 + (noise2(gx * 0.08, gz * 0.08) - 0.5) * 1.4) * relief * (1 - w);
   }
   const r = riverNear(gx, gz);
@@ -70,7 +82,9 @@ function height(gx, gz, places) {
 }
 export const WATER_Y = -0.45, DECK_Y = 1.05;
 // Hauteur du tablier d'un pont en ce point (0 hors de l'eau) : la chaussée monte doucement sur les berges
-function deckAt(gx, gz) { const r = riverNear(gx, gz); return r ? DECK_Y * (1 - sstep(r.w + 2, r.w + 9, r.d)) : 0; }
+// Tablier d'un pont : seulement au-dessus de la rivière et de ses berges. Ailleurs il n'y en a pas (-1e9) : la chaussée
+// suit le sol, y compris dans un creux plus bas que le niveau de la plaine.
+function deckAt(gx, gz) { const r = riverNear(gx, gz); return r && r.d < r.w + 9 ? DECK_Y * (1 - sstep(r.w + 2, r.w + 9, r.d)) : -1e9; }
 
 const WILD = { marsh: ['squelette', 'goule', 'squelette_archer', 'goule', 'faucheuse'], hills: ['pillard', 'brigand', 'ungor'], forest: ['brigand', 'brigand_tireur', 'ungor', 'brigand'], plain: ['brigand', 'brigand'] };
 
@@ -80,6 +94,7 @@ const PILOTIS = 0.4; // hauteur d'un platelage au-dessus du sol du marais
 const BRIDGE_HW = 2.3; // demi-largeur minimale d'un tablier de pont
 // Espèces par milieu (pack Végétation des Landres, CC0) : les plus fréquentes sont répétées. Les buissons en font partie.
 export const FLORA = {
+  mount: ['sapin', 'epicea', 'sapin', 'pin', 'epicea', 'genevrier', 'bouleau'],
   forest: ['chene', 'hetre', 'chene', 'epicea', 'sapin', 'bouleau', 'frene', 'erable', 'pin', 'meleze', 'hetre', 'noisetier', 'noisetier', 'if'],
   hills: ['pin', 'genevrier', 'bouleau', 'epicea', 'prunellier', 'meleze', 'genevrier', 'hetre'],
   marsh: ['saule', 'bouleau', 'saule', 'ronce', 'ronce'],
@@ -96,18 +111,21 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   trunks.frustumCulled = leaves.frustumCulled = false; trunks.count = leaves.count = 0;
   group.add(trunks, leaves);
   const key = (cx, cz) => cx + ',' + cz;
+  // Chemins creux : certaines voies (s.sunk, en mètres) sont encaissées entre deux talus ; le sol est abaissé le long
+  // de la voie, sauf aux abords d'une rivière où la chaussée monte au pont. Les tronçons sont rangés par cases de
+  // 32 m : le creux se calcule de la même façon partout, que la parcelle soit construite ou non.
+  const sunkGrid = new Map(), SG = 32;
+  for (const s of roads) if (s.sunk) { const m = s.w / 2 + 9; for (let j = Math.floor((Math.min(s.az, s.bz) - m) / SG); j <= Math.floor((Math.max(s.az, s.bz) + m) / SG); j++) for (let i = Math.floor((Math.min(s.ax, s.bx) - m) / SG); i <= Math.floor((Math.max(s.ax, s.bx) + m) / SG); i++) { const k = i + ',' + j; if (!sunkGrid.has(k)) sunkGrid.set(k, []); sunkGrid.get(k).push(s); } }
+  const cutAt = (lx, lz) => { const list = sunkGrid.get(Math.floor(lx / SG) + ',' + Math.floor(lz / SG)); if (!list) return 0; let c0 = 0; for (const s of list) { const d = segDist(lx, lz, s); if (d < s.w / 2 + 9) c0 = Math.max(c0, s.sunk * (1 - sstep(s.w / 2 + 3, s.w / 2 + 9, d))); } if (!c0) return 0; const r = riverNear(lx + ax, lz + az); return r ? c0 * sstep(r.w + 10, r.w + 45, r.d) : c0; };
   const chunkAt = (lx, lz) => chunks.get(key(Math.floor((lx + ax) / CHUNK), Math.floor((lz + az) / CHUNK)));
 
   function build(cx, cz) {
     const gx0 = cx * CHUNK, gz0 = cz * CHUNK, lx0 = gx0 - ax, lz0 = gz0 - az;
     const places = placesNear(gx0 + CHUNK / 2, gz0 + CHUNK / 2, 900);
-    // Chemins creux : certaines voies (s.sunk, en mètres) sont encaissées entre deux talus ; le sol est abaissé le
-    // long de la voie, sauf aux abords d'une rivière où la chaussée monte au pont.
-    const hollow = roads.filter((s) => s.sunk && Math.min(s.ax, s.bx) < lx0 + CHUNK + 14 && Math.max(s.ax, s.bx) > lx0 - 14 && Math.min(s.az, s.bz) < lz0 + CHUNK + 14 && Math.max(s.az, s.bz) > lz0 - 14);
-    const cutAt = (lx, lz) => { let c0 = 0; for (const s of hollow) { const d = segDist(lx, lz, s); if (d < s.w / 2 + 9) c0 = Math.max(c0, s.sunk * (1 - sstep(s.w / 2 + 3, s.w / 2 + 9, d))); } if (!c0) return 0; const r = riverNear(lx + ax, lz + az); return r ? c0 * sstep(r.w + 10, r.w + 45, r.d) : c0; };
-    const H = (lx, lz) => shape(height(lx + ax, lz + az, places), lx, lz) - (hollow.length ? cutAt(lx, lz) : 0);
+    const H = (lx, lz) => shape(height(lx + ax, lz + az, places), lx, lz) - cutAt(lx, lz);
     const c = { cx, cz, places, trees: [], objs: [], H };
     // sol
+    let rocky = false;
     const n = RES + 1, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const lx = lx0 + i * CHUNK / RES, lz = lz0 + j * CHUNK / RES, gx = lx + ax, gz = lz + az, k = j * n + i, b = biomeAt(gx, gz);
@@ -117,16 +135,24 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       col[k * 3] = v * lerp(lerp(0.98, 1.1, b.hills), 0.72, b.marsh) * (1 - 0.2 * b.forest);
       col[k * 3 + 1] = v * lerp(1, 0.78, b.marsh) * (1 - 0.12 * b.forest);
       col[k * 3 + 2] = v * lerp(lerp(0.85, 0.7, b.hills), 0.5, b.marsh);
-      if (b.mount > 0.05) { // roche grise sur les pentes, neige sur les hauts
-        const y = pos[k * 3 + 1], rock = sstep(0.15, 0.6, b.mount) * (0.75 + 0.25 * noise2(gx * 0.05, gz * 0.05)), snow = sstep(300, 400, y + noise2(gx * 0.02, gz * 0.02) * 60), g0 = 0.95 + 0.25 * (v - 0.9);
-        for (let q = 0; q < 3; q++) col[k * 3 + q] = lerp(lerp(col[k * 3 + q], g0 * [1.55, 1.05, 2.5][q], rock), [3.0, 2.05, 4.9][q], snow); // (multiplicateurs qui neutralisent le vert de la texture d'herbe)
-      }
+      if (b.mount > 0.1) rocky = true;
       if (i < RES && j < RES) idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
+    }
+    if (rocky && mats.rock) { // montagne : prairie sur les pentes douces, éboulis, roche nue sur les parois et en altitude, neige sur les hauts
+      const d = CHUNK / RES;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const k = j * n + i, y = pos[k * 3 + 1], gx = pos[k * 3] + ax, gz = pos[k * 3 + 2] + az;
+        const dx = (pos[(j * n + Math.min(n - 1, i + 1)) * 3 + 1] - pos[(j * n + Math.max(0, i - 1)) * 3 + 1]) / (i > 0 && i < n - 1 ? 2 * d : d), dz = (pos[(Math.min(n - 1, j + 1) * n + i) * 3 + 1] - pos[(Math.max(0, j - 1) * n + i) * 3 + 1]) / (j > 0 && j < n - 1 ? 2 * d : d);
+        const sl = Math.atan(Math.hypot(dx, dz)) * 57.3, v = 0.8 + 0.4 * noise2(gx * 0.06 + 40, gz * 0.06 + 17), nz = noise2(gx * 0.011, gz * 0.011);
+        const rock = Math.max(sstep(30, 42, sl), sstep(1900, 2400, y + nz * 300)), scree = sstep(23, 31, sl) * (1 - rock), snow = sstep(2500, 2900, y + nz * 350) * (1 - 0.75 * sstep(48, 62, sl));
+        const alp = sstep(1200, 1900, y); // prairie, plus jaune en alpage
+        for (let q = 0; q < 3; q++) col[k * 3 + q] = lerp(lerp(lerp([1.6, 2.2, 0.55][q] * lerp(1, [1.3, 1.02, 1.1][q], alp) * v, [3.6, 3.9, 4.6][q] * v, scree), [1.9, 2.1, 2.8][q] * v, rock), [10.8, 11.5, 14][q], snow); // (la texture de roche est sombre : les teintes la relèvent)
+      }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setIndex(idx); geo.computeVertexNormals();
-    c.objs.push(new THREE.Mesh(geo, mats.ground));
+    c.objs.push(new THREE.Mesh(geo, rocky && mats.rock ? mats.rock : mats.ground));
     // routes qui traversent la parcelle
     const near = roads.filter((s) => Math.min(s.ax, s.bx) < lx0 + CHUNK + 6 && Math.max(s.ax, s.bx) > lx0 - 6 && Math.min(s.az, s.bz) < lz0 + CHUNK + 6 && Math.max(s.az, s.bz) > lz0 - 6);
     c.roads = near;
@@ -185,9 +211,12 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     // arbres
     for (let j = 0; j < CHUNK / 8; j++) for (let i = 0; i < CHUNK / 8; i++) {
       const gi = cx * 12 + i, gj = cz * 12 + j, x = lx0 + (i + hash(gi, gj * 1.7)) * 8, z = lz0 + (j + hash(gi * 2.3, gj)) * 8, b = biomeAt(x + ax, z + az);
-      const dens = (lerp(lerp(0.05, 0.5, b.forest), 0.035, b.marsh) + 0.06 * b.hills) * (1 - sstep(0.25, 0.8, b.mount || 0));
+      const mt = b.mount > 0.12, dens = mt ? 0.3 : lerp(lerp(0.05, 0.5, b.forest), 0.035, b.marsh) + 0.06 * b.hills;
       if (hash(gi * 0.7 + 3, gj * 1.3 + 9) > dens || !offRoad(x, z, 3.5) || !clear(x, z, 4) || !dry(x, z, 6)) continue;
-      const list = FLORA[b.marsh > 0.5 ? 'marsh' : b.forest > 0.5 ? 'forest' : b.hills > 0.5 ? 'hills' : 'plain'];
+      const list = mt ? FLORA.mount : FLORA[b.marsh > 0.5 ? 'marsh' : b.forest > 0.5 ? 'forest' : b.hills > 0.5 ? 'hills' : 'plain'];
+      if (mt) { // étagement : forêt de conifères sur les bas versants, clairsemée plus haut, plus rien au-dessus de 1 900 m ni sur les parois
+        const y = H(x, z); if (hash(gi * 1.1, gj * 0.3) < sstep(1100, 1900, y)) continue;
+        if (Math.abs(H(x + 3, z) - y) + Math.abs(H(x, z + 3) - y) > 4.2) continue; }
       c.trees.push({ x, z, y: H(x, z), s: 1 + hash(gi, gj + 5.5) * 1.1, k: hash(gi + 9, gj), dead: b.marsh > 0.5, sp: list[Math.floor(hash(gi * 3.1 + 1, gj * 1.9 + 4) * list.length)] });
     }
     // Forêt profonde : un second semis, serré (un pied tous les 4 à 5 m), là où la forêt est la plus épaisse. On y sent
@@ -271,7 +300,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     setSeason(s) { if (!veg || s === season) return; season = s; for (const [sp, f] of flora) { const g = f && veg.geo(sp, s); if (g) f.geometry = g; } for (const [sp, f] of hiLots) { const g = f && veg.geoHi?.(sp, s); if (g) f.geometry = g; } for (const [sp, f] of farLots) { const im = f && veg.image?.(sp, s); if (im) { f.material.map = im.tex; f.material.needsUpdate = true; f.userData.im = im; } } if (plantAt) plant(); },
     // Sur un pont, on marche sur le tablier ; ailleurs, sur le sol
     heightAt(lx, lz) {
-      const c = chunkAt(lx, lz), h = c ? c.H(lx, lz) : shape(height(lx + ax, lz + az, placesNear(lx + ax, lz + az, 900)), lx, lz);
+      const c = chunkAt(lx, lz), h = c ? c.H(lx, lz) : shape(height(lx + ax, lz + az, placesNear(lx + ax, lz + az, 900)), lx, lz) - cutAt(lx, lz);
       if (c && c.roads.some((s) => s.surf === 'pilotis' && segDist(lx, lz, s) < s.w / 2 + 0.2)) return Math.max(h, deckAt(lx + ax, lz + az)) + PILOTIS; // on marche sur les planches
       if (c && h < DECK_Y && c.roads.some((s) => segDist(lx, lz, s) < Math.max(s.w / 2, BRIDGE_HW) + 0.5)) return Math.max(h, deckAt(lx + ax, lz + az));
       return h;

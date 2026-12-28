@@ -116,6 +116,7 @@ function buildOutdoor(id, cfg, flags) {
   const place = cfg.settlement ? settlement(cfg.settlement) : null;
   const stream = place ? createStreamer(place, group, {
     ground: new THREE.MeshLambertMaterial({ map: tex('grass', 1), vertexColors: true }),
+    rock: new THREE.MeshLambertMaterial({ map: tex('rock', 1), vertexColors: true }),
     road: new THREE.MeshLambertMaterial({ map: tex('path', 1), vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
     pave: new THREE.MeshLambertMaterial({ map: tex('cobble', 1), color: 0xd6cdbf, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
     planks: new THREE.MeshLambertMaterial({ map: tex('planks', 1), color: 0xf0dcb8, vertexColors: true, side: THREE.DoubleSide }),
@@ -269,9 +270,23 @@ function buildOutdoor(id, cfg, flags) {
   // Panneau du lieu à chaque entrée, de l'autre côté de la voie
   for (const r of roadsOut) { const l = Math.hypot(r.fx - r.x, r.fz - r.z) || 1; roadSigns.push({ x: r.x + (r.fz - r.z) / l * (r.w / 2 + 1.2), z: r.z - (r.fx - r.x) / l * (r.w / 2 + 1.2), text: `${cfg.name}${cfg.sub ? ' — ' + cfg.sub : ''}`, name: true }); }
   // Poteaux indicateurs aux carrefours de rase campagne : une planche par direction, avec la distance par la route
+  // Le poteau se plante à la fourche réelle : là où deux routes, confondues jusque-là, se séparent (ou se croisent).
+  // Sans fourche trouvée sur les chaussées dessinées, pas de poteau : jamais en pleine campagne.
+  const xrRoads = place ? localRoads(place, 2100).filter((s) => s.e) : [];
+  const dSeg = (px, pz, s) => { const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.max(0, Math.min(1, ((px - s.ax) * dx + (pz - s.az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(px - s.ax - t * dx, pz - s.az - t * dz); };
+  const forkNear = (cx, cz) => {
+    const near = xrRoads.filter((s) => Math.abs((s.ax + s.bx) / 2 - cx) < 190 && Math.abs((s.az + s.bz) / 2 - cz) < 190); let best = null;
+    for (const s of near) { const others = near.filter((o) => o.e !== s.e); if (!others.length) continue;
+      const da = Math.min(...others.map((o) => dSeg(s.ax, s.az, o))), db = Math.min(...others.map((o) => dSeg(s.bx, s.bz, o)));
+      for (const [x, z, d0, d1] of [[s.ax, s.az, da, db], [s.bx, s.bz, db, da]]) { if (d0 > 2.2 || d1 <= 2.2) continue; const sc = Math.hypot(x - cx, z - cz); // le point où les voies se quittent : confondues d'un côté, séparées de l'autre
+        if (!best || sc < best.sc) { const l = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1; best = { sc, x, z, nx: -(s.bz - s.az) / l, nz: (s.bx - s.ax) / l, w: Math.max(s.w, ...others.filter((o) => dSeg(x, z, o) < 3).map((o) => o.w)) }; } } }
+    if (!best) return null;
+    for (const sg of [1, -1]) { const px = best.x + best.nx * sg * (best.w / 2 + 1.1), pz = best.z + best.nz * sg * (best.w / 2 + 1.1); if (!near.some((s) => dSeg(px, pz, s) < s.w / 2 + 0.5)) return [px, pz]; } // sur l'accotement, pas sur une chaussée
+    return null; };
   if (place) for (const x of crossroadsNear(place, 1800)) {
     if (Math.hypot(x.x, x.z) < (cfg.built || 60) + 25) continue;
-    const px = x.x + 3.2, pz = x.z + 3.2, y = heightAt(px, pz);
+    const fk = forkNear(x.x, x.z); if (!fk) continue;
+    const px = fk[0], pz = fk[1], y = heightAt(px, pz);
     box(M.timber, 0.22, 3.0, 0.22, px, y + 1.5, pz); addCircle(px, pz, 0.4);
     x.to.slice(0, 4).forEach((t, k) => { const bd = box(M.timber, 1.5, 0.32, 0.1, px + Math.cos(k * 1.3) * 0.5, y + 2.75 - k * 0.42, pz + Math.sin(k * 1.3) * 0.5); bd.rotation.y = -k * 1.3; });
     interactables.push({ kind: 'sign', text: 'Carrefour — ' + x.to.slice(0, 5).map((t) => `${t.name} ${t.km < 10 ? t.km.toFixed(1).replace('.', ',') : Math.round(t.km)} km`).join(' · '), x: px, z: pz, r: 3.4, label: 'Lire le poteau du carrefour' });
@@ -427,10 +442,17 @@ function buildOutdoor(id, cfg, flags) {
   for (const f of cfg.fields || []) {
     if (roadsOut.some((r) => distSeg(f.x, f.z, [0, 0], [r.fx, r.fz]) < 20) || (cfg.streets || []).some((s) => s.main && distSeg(f.x, f.z, s.a, s.b) < 18)) continue; // la route ou la grande rue passe
     const m = (cropMat[f.crop] = cropMat[f.crop] || new THREE.MeshLambertMaterial({ color: CROPS[f.crop] || 0x6f9a3c, map: tex('path', 5), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.d), m); pl.rotation.x = -Math.PI / 2; pl.position.set(f.x, heightAt(f.x, f.z) + 0.07, f.z); group.add(pl);
+    // la parcelle épouse le terrain : un quadrillage de 4 m posé sur le sol
+    const nx = Math.max(1, Math.ceil(f.w / 4)), nz = Math.max(1, Math.ceil(f.d / 4)), pg = new THREE.PlaneGeometry(f.w, f.d, nx, nz); pg.rotateX(-Math.PI / 2);
+    for (let i = 0, P = pg.attributes.position; i < P.count; i++) P.setY(i, heightAt(f.x + P.getX(i), f.z + P.getZ(i)) + 0.07);
+    pg.computeVertexNormals(); const pl = new THREE.Mesh(pg, m); pl.position.set(f.x, 0, f.z); group.add(pl);
     if (f.edge === 'none') continue;
     const hedge = f.edge === 'hedge', hh = hedge ? 1.4 : 0.9, th = hedge ? 1 : 0.5, x0 = f.x - f.w / 2, x1 = f.x + f.w / 2, z0 = f.z - f.d / 2, z1 = f.z + f.d / 2;
-    const seg = (xa, za, xb, zb) => { box(hedge ? Mhedge : M.stone, Math.abs(xb - xa) + th, hh, Math.abs(zb - za) + th, (xa + xb) / 2, hh / 2, (za + zb) / 2); aabbs.push({ x0: Math.min(xa, xb) - th / 2, x1: Math.max(xa, xb) + th / 2, z0: Math.min(za, zb) - th / 2, z1: Math.max(za, zb) + th / 2 }); };
+    const seg = (xa, za, xb, zb) => { // haie ou muret, par tronçons de 4 m qui suivent la pente
+      const L = Math.hypot(xb - xa, zb - za), n = Math.max(1, Math.ceil(L / 4));
+      for (let i = 0; i < n; i++) { const x0 = xa + (xb - xa) * i / n, z0 = za + (zb - za) * i / n, x1 = xa + (xb - xa) * (i + 1) / n, z1 = za + (zb - za) * (i + 1) / n, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ya = Math.min(heightAt(x0, z0), heightAt(x1, z1), heightAt(cx, cz));
+        box(hedge ? Mhedge : M.stone, Math.abs(x1 - x0) + th, hh + 0.8, Math.abs(z1 - z0) + th, cx, ya + (hh + 0.8) / 2 - 0.8 + Math.max(0, heightAt(cx, cz) - ya), cz); }
+      aabbs.push({ x0: Math.min(xa, xb) - th / 2, x1: Math.max(xa, xb) + th / 2, z0: Math.min(za, zb) - th / 2, z1: Math.max(za, zb) + th / 2 }); };
     const gate = Math.abs(f.x) > Math.abs(f.z) ? (f.x > 0 ? 'w' : 'e') : (f.z > 0 ? 'n' : 's'); // barrière du côté du village
     const side = (k, xa, za, xb, zb) => { if (k !== gate) return seg(xa, za, xb, zb); const mx = (xa + xb) / 2, mz = (za + zb) / 2, ux = Math.sign(xb - xa) * 1.8, uz = Math.sign(zb - za) * 1.8; seg(xa, za, mx - ux, mz - uz); seg(mx + ux, mz + uz, xb, zb); };
     side('n', x0, z0, x1, z0); side('s', x0, z1, x1, z1); side('w', x0, z0, x0, z1); side('e', x1, z0, x1, z1);
