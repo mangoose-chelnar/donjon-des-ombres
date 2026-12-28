@@ -182,6 +182,13 @@ genévriers dans les collines, saules et ronces au marais, peupliers et fruitier
 espèce a quatre modèles, un par saison ; le feuillage du moment suit `vegSeason` : floraison au
 printemps, roux dès avant Mittherbst, branches nues en Kaldezeit, conifères enneigés l'hiver.
 
+**De près en 3D, au loin en image.** Jusqu'à 58 m, un arbre est son modèle ; au-delà, deux plans
+croisés portent son image, dessinée à partir du modèle lui-même (`impostor` dans `src/models.js`),
+par espèce et par saison. Les forêts profondes (là où le milieu « forêt » dépasse 0,72) reçoivent
+un second semis serré, un pied tous les 4 à 5 m, avec un sous-bois de noisetiers, de ronces et de
+prunelliers qui ne barre pas le passage. On y voit vingt mille arbres pour le tiers des triangles
+qu'en coûtaient deux mille auparavant.
+
 ### Fêtes
 
 Sept fêtes tombent aux mêmes jours partout : les six jours intercalaires et la fête de Sigmar

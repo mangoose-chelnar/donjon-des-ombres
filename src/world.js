@@ -1,7 +1,7 @@
 // Monde : registre des zones (extensible) et construction 3D des zones extérieures et des donjons.
 import * as THREE from '../vendor/three.module.min.js';
 import { glow } from './art.js';
-import { createActor, prop, modelsOf, modelGeometry } from './models.js';
+import { createActor, prop, modelsOf, modelGeometry, impostor } from './models.js';
 import { DB } from './registry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { ROLES, settlement, localRoads, roadExits, roadKm, crossroadsNear } from './province.js';
@@ -113,7 +113,7 @@ function buildOutdoor(id, cfg, flags) {
     river: new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.86 }), stone: new THREE.MeshLambertMaterial({ map: tex('stone', 1) }),
     water: new THREE.MeshLambertMaterial({ color: 0x26342c, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   }, [...localRoads(place), ...streetSegs(cfg)], (h, x, z) => (hill ? lerp(h, hill.h, Math.exp(-((x - hill.x) ** 2 + (z - hill.z) ** 2) / hill.s)) : h),
-    { season: flags?.vegSeason || 'ete', geo: (sp, s) => modelGeometry(`v_${sp}_${s}`) }) : null; // routes de la province + rues du lieu
+    { season: flags?.vegSeason || 'ete', geo: (sp, s) => modelGeometry(`v_${sp}_${s}`), image: (sp, s) => impostor(`v_${sp}_${s}`) }) : null; // routes de la province + rues du lieu
   const heightAt = stream ? (x, z) => stream.heightAt(x, z) : (x, z) => {
     const k = sstep(flat, flat + 46, Math.hypot(x, z));
     let h = (noise2(x * 0.028 + 5, z * 0.028 + 9) * 10 + noise2(x * 0.09, z * 0.09) * 2.2 - 3.5) * k * (0.6 + 0.4 * sstep(-40, 60, x));

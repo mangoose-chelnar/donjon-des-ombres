@@ -77,6 +77,7 @@ export const FLORA = {
   marsh: ['saule', 'bouleau', 'saule', 'ronce', 'ronce'],
   plain: ['chene', 'peuplier', 'frene', 'prunellier', 'pommier', 'poirier', 'peuplier', 'ronce', 'cerisier', 'prunier', 'chene'],
 };
+const DEEP_TREES = ['hetre', 'chene', 'sapin', 'epicea', 'hetre', 'chene', 'frene', 'erable', 'if'], DEEP_UNDER = ['noisetier', 'ronce', 'noisetier', 'prunellier'];
 export const FLORA_ALL = [...new Set(Object.values(FLORA).flat().concat(['cerisier', 'prunier']))];
 // veg : { geo(espece, saison) → géométrie ou null, season } ; sans lui (ou sans modèles), on retombe sur des cônes
 export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg = null) {
@@ -173,6 +174,15 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       const list = FLORA[b.marsh > 0.5 ? 'marsh' : b.forest > 0.5 ? 'forest' : b.hills > 0.5 ? 'hills' : 'plain'];
       c.trees.push({ x, z, y: H(x, z), s: 1 + hash(gi, gj + 5.5) * 1.1, k: hash(gi + 9, gj), dead: b.marsh > 0.5, sp: list[Math.floor(hash(gi * 3.1 + 1, gj * 1.9 + 4) * list.length)] });
     }
+    // Forêt profonde : un second semis, serré (un pied tous les 4 à 5 m), là où la forêt est la plus épaisse. On y sent
+    // la densité : sous-bois de noisetiers et de ronces, troncs partout, peu de ciel.
+    if (veg) for (let j = 0; j < CHUNK / 4; j++) for (let i = 0; i < CHUNK / 4; i++) {
+      const gi = cx * 24 + i, gj = cz * 24 + j, x = lx0 + (i + hash(gi * 1.3 + 40, gj * 0.7)) * 4, z = lz0 + (j + hash(gi * 0.9, gj * 1.1 + 70)) * 4, b = biomeAt(x + ax, z + az);
+      const deep = sstep(0.72, 0.95, b.forest) * (1 - b.marsh); if (deep <= 0 || hash(gi * 0.31 + 5, gj * 0.57 + 2) > deep * 0.78) continue;
+      if (!offRoad(x, z, 3) || !clear(x, z, 12) || !dry(x, z, 6)) continue;
+      const u = hash(gi * 2.7, gj * 3.3), sp = u < 0.3 ? DEEP_UNDER[Math.floor(hash(gi, gj * 5) * DEEP_UNDER.length)] : DEEP_TREES[Math.floor(hash(gi * 7, gj) * DEEP_TREES.length)];
+      c.trees.push({ x, z, y: H(x, z), s: 1 + hash(gi, gj + 5.5) * 1.2, k: hash(gi + 9, gj), sp, soft: u < 0.3 });
+    }
     // mares des marais
     const pools = [];
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
@@ -193,17 +203,29 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v3 = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   // Arbres du pack : un lot d'instances par espèce, dont la géométrie change avec la saison
   const flora = new Map(); let season = veg?.season || 'ete';
+  const NEAR = 58, farLots = new Map(), crossGeo = (() => { // deux plans croisés, normales vers le haut pour un éclairage uniforme
+    const g = new THREE.BufferGeometry(), p = [], uv = [], nn = [];
+    const quad = (ux, uz) => { const v = [[-0.5, 0, 0, 0], [0.5, 0, 1, 0], [0.5, 1, 1, 1], [-0.5, 0, 0, 0], [0.5, 1, 1, 1], [-0.5, 1, 0, 1]]; for (const [s, y, u, vv] of v) { p.push(s * ux, y, s * uz); uv.push(u, vv); nn.push(0, 1, 0); } };
+    quad(1, 0); quad(0, 1);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); return g; })();
+  const farLot = (sp) => { let f = farLots.get(sp); if (f === undefined) { const im = veg?.image?.(sp, season); f = im ? new THREE.InstancedMesh(crossGeo, new THREE.MeshLambertMaterial({ map: im.tex, alphaTest: 0.5, side: THREE.DoubleSide }), 5200) : null; if (f) { f.frustumCulled = false; f.count = 0; f.userData.im = im; group.add(f); } farLots.set(sp, f); } return f; };
+  let plantAt = null;
   const lot = (sp) => { let f = flora.get(sp); if (f === undefined) { const g = veg?.geo(sp, season); f = g ? new THREE.InstancedMesh(g, mats.veg, 1400) : null; if (f) { f.frustumCulled = false; f.count = 0; group.add(f); } flora.set(sp, f); } return f; };
   function plant() {
     if (veg) { // modèles : on range chaque arbre dans le lot de son espèce
       const cnt = new Map(); let fallback = 0;
       for (const f of flora.values()) if (f) f.count = 0;
+      const px = plantAt ? plantAt[0] : 0, pz = plantAt ? plantAt[1] : 0, fc = new Map();
+      for (const f of farLots.values()) if (f) f.count = 0;
       for (const c of chunks.values()) for (const t of c.trees) {
+        const s = 0.8 + (t.s - 1) * 0.36, sy = s * (0.92 + t.k * 0.16), far = (t.x - px) ** 2 + (t.z - pz) ** 2 > NEAR * NEAR, ff = far ? farLot(t.sp) : null;
+        q.setFromAxisAngle(up, t.k * 6.28);
+        if (ff) { const n = fc.get(t.sp) || 0; if (n >= 5200) continue; const im = ff.userData.im; sc.set(im.w * s, im.h * sy, im.w * s); ff.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); fc.set(t.sp, n + 1); continue; } // au loin : l'image de l'arbre
         const f = lot(t.sp); if (!f) { fallback++; continue; } const n = cnt.get(t.sp) || 0; if (n >= 1400) continue;
-        const s = 0.8 + (t.s - 1) * 0.36; q.setFromAxisAngle(up, t.k * 6.28); sc.set(s, s * (0.92 + t.k * 0.16), s);
-        f.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); cnt.set(t.sp, n + 1);
+        sc.set(s, sy, s); f.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); cnt.set(t.sp, n + 1);
       }
       for (const [sp, f] of flora) if (f) { f.count = cnt.get(sp) || 0; f.instanceMatrix.needsUpdate = true; }
+      for (const [sp, f] of farLots) if (f) { f.count = fc.get(sp) || 0; f.instanceMatrix.needsUpdate = true; }
       trunks.count = leaves.count = 0; if (!fallback) return;
     }
     let n = 0;
@@ -224,7 +246,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   return {
     chunkAt,
     // Changement de saison : chaque espèce prend le feuillage du moment (les positions ne bougent pas)
-    setSeason(s) { if (!veg || s === season) return; season = s; for (const [sp, f] of flora) { const g = f && veg.geo(sp, s); if (g) f.geometry = g; } },
+    setSeason(s) { if (!veg || s === season) return; season = s; for (const [sp, f] of flora) { const g = f && veg.geo(sp, s); if (g) f.geometry = g; } for (const [sp, f] of farLots) { const im = f && veg.image?.(sp, s); if (im) { f.material.map = im.tex; f.material.needsUpdate = true; f.userData.im = im; } } if (plantAt) plant(); },
     // Sur un pont, on marche sur le tablier ; ailleurs, sur le sol
     heightAt(lx, lz) {
       const c = chunkAt(lx, lz), h = c ? c.H(lx, lz) : shape(height(lx + ax, lz + az, placesNear(lx + ax, lz + az, 900)), lx, lz);
@@ -236,7 +258,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     solidAt(lx, lz, los) {
       if (los) return false;
       const c = chunkAt(lx, lz); if (!c) return false;
-      for (const t of c.trees) if ((lx - t.x) ** 2 + (lz - t.z) ** 2 < 0.2) return true;
+      for (const t of c.trees) if (!t.soft && (lx - t.x) ** 2 + (lz - t.z) ** 2 < 0.2) return true; // les buissons du sous-bois ne barrent pas le passage
       const r = riverNear(lx + ax, lz + az);
       return !!r && r.w > FORD && r.d < r.w + 1.5 && !c.roads.some((s) => segDist(lx, lz, s) < Math.max(s.w / 2, BRIDGE_HW) + 0.2); // dès que l'eau monte aux genoux
     },
@@ -254,7 +276,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         for (const o of c.objs) { group.remove(o); o.geometry.dispose(); }
         chunks.delete(k); changed = true;
       }
-      if (changed) plant();
+      if (changed || !plantAt || (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 144) { plantAt = [px, pz]; plant(); } // on replante tous les 12 m : ce qui s'approche redevient un vrai modèle
     },
     takeSpawns() { return fresh.splice(0); },
   };
