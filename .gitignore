@@ -8,3 +8,5 @@ assets/models/pack-veg.json
 assets/models/pack-veg2.json
 assets/models/pack-pv.json
 sauvegardes/
+src/strategie/poids-candidat.js
+src/strategie/poids-precedent.js

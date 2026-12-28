@@ -157,6 +157,41 @@ export function advanceDay(s,days=1){if(!Number.isInteger(days)||days<1||days>10
  finish(s);snapshot(s);
  }return s}
 export function applyEvent(s,e){let p=getSpot(s,e.id);if(e.type==='alerte'){let q=s.sectors[e.sector];if(!q)throw Error('Secteur invalide');report(s,q,CLAMP(Number(e.amount)||35,1,100),'joueur',e.faction)}else if(e.type==='chasse'||e.type==='pertes'){if(!p||!p.pop||e.type==='chasse'&&p.kind!=='faune')throw Error('Spot invalide');if(!Number.isInteger(e.count)||e.count<1)throw Error('Effectif invalide');kill(s,p,e.count,'joueur');event(s,e.type+'_joueur',p.sector,{id:p.id,effectif:e.count})}else if(e.type==='detruire_camp'){if(!p||p.kind!=='camp'||p.status==='detruit')throw Error('Camp invalide');kill(s,p,p.pop,'joueur');p.status='detruit';event(s,'camp_detruit',p.sector,{id:p.id,faction:p.faction})}else throw Error('Événement inconnu');return snapshot(s)}
+// ---------------------------------------------------------------------------
+// Added for the Stirland integration (CC0, same licence). Demographic corrections, applied once a day after advanceDay.
+// They do not pin any faction to a target: each one names a real pressure, so a faction can still thrive, decline,
+// vanish from a region or come back.
+//   orques        : rivalités de clans (deux groupes dans le même secteur se battent) ; disette des camps pleins
+//   gobelins      : surpopulation (mortalité des camps trop pleins) ; prédation par les loups et les ours du secteur
+//   hommes-bêtes  : capacité d'accueil des forêts (au-delà, la harde s'éclaircit)
+//   morts-vivants : les réserves nécromantiques se reconstituent lentement
+//   brigands      : déserteurs et fugitifs rejoignent les repaires là où l'on s'est battu, ou quand la route est peu sûre
+//   Empire        : les garnisons ne dépassent pas ce que la démographie et le trésor permettent
+// ---------------------------------------------------------------------------
+export const REGULATION={rivalite:.008,disette:.012,surpopulation:.022,predation:1,foretParSecteur:13,foret:.018,rituel:.1,rituelMax:60,recrue:.8,fugitifs:.13,garnison:1.3};
+export function regulate(s,R=REGULATION){
+ const groups=active(s).filter(p=>p.kind!=='faune'),bySec={};
+ for(const p of groups)if(p.faction==='orques')(bySec[p.sector]??=[]).push(p);
+ for(const l of Object.values(bySec))if(l.length>1){let dead=0;for(const p of l)dead+=kill(s,p,stochastic(s,p.pop*R.rivalite),'rivalite');if(dead&&rand(s)<.08)event(s,'rivalite_clans',l[0].sector,{faction:'orques'})}
+ for(const p of groups){
+  if(p.kind==='camp'&&p.faction==='orques'&&p.pop>p.capacity*.85)kill(s,p,stochastic(s,p.pop*R.disette),'disette');
+  if(p.kind==='camp'&&p.faction==='gobelins'){if(p.pop>p.capacity*.7)kill(s,p,stochastic(s,p.pop*R.surpopulation),'surpopulation');
+   if(s.spots.some(a=>a.kind==='faune'&&a.sector===p.sector&&a.pop>1&&(a.species==='loup'||a.species==='ours')))kill(s,p,stochastic(s,R.predation*.5),'predation')}
+  if(p.kind==='camp'&&p.faction==='morts_vivants'&&p.status==='actif')p.ritual=Math.min(R.rituelMax,Math.round(p.ritual??0)+stochastic(s,R.rituel));
+ }
+ // forêts : capacité d'accueil des hommes-bêtes
+ s.forestCap??=Math.round(R.foretParSecteur*s.sectors.filter(q=>(q.biomes.dense_forest??0)+(q.biomes.forest??0)>.45).length);
+ const hb=groups.filter(p=>p.faction==='hommes_betes'),tot=sum(hb.map(p=>p.pop));
+ if(tot>s.forestCap)for(const p of hb)kill(s,p,stochastic(s,p.pop*R.foret*Math.min(3,tot/s.forestCap)),'foret');
+ // brigands : recrues là où le désordre règne
+ const trouble=new Set(s.events.filter(e=>e.jour>s.day-30&&(e.type==='affrontement'||e.type==='raid_reussi')).map(e=>e.secteur));
+ for(const p of groups)if(p.kind==='camp'&&p.faction==='brigands'&&p.pop<p.capacity){const q=s.sectors[p.sector];
+  const n=stochastic(s,trouble.has(q.id)||q.neighbors.some(n=>trouble.has(n))||(q.security??1)<.6?R.recrue:R.fugitifs);if(n){p.pop+=n;addLiving(s,'brigands',n,'recrutes')}}
+ // Empire : garnisons plafonnées (les hommes en trop sont rendus à la réserve)
+ const init=s.ledger.empire?.initial??0;let over=sum(s.sectors.map(q=>q.garrison))-Math.round(init*R.garnison);
+ if(over>0)for(const q of [...s.sectors].sort((a,b)=>b.garrison-a.garrison)){if(over<=0)break;const n=Math.min(over,Math.max(0,q.garrison-Math.ceil(q.garrisonCap*.6)),6);if(n>0){q.garrison-=n;q.reserve+=n;addLiving(s,'empire',n,'morts');over-=n}}
+ for(const p of s.spots)if(p.pop===0&&p.status==='actif')markEmpty(s,p,'regulation');
+ return snapshot(s)}
 export function exportWeights(s){return Object.fromEntries(Object.entries(s.brains).map(([k,b])=>[k,weights(b)]))}
 export function validateWorld(s){let errors=[],ids=new Set(),actual={};for(const p of s.spots){if(ids.has(p.id))errors.push('Identifiant doublon '+p.id);ids.add(p.id);if(!Number.isInteger(p.pop)||p.pop<0||p.pop>p.capacity)errors.push('Effectif '+p.id);if((p.pop>0)!==(p.status==='actif'))errors.push('Statut '+p.id);if(!s.sectors[p.sector])errors.push('Secteur '+p.id);if(p.kind==='faune'&&p.pop!==p.males+p.females+sum(p.young.map(y=>y.n)))errors.push('Démographie '+p.id);actual[p.faction]=(actual[p.faction]??0)+p.pop}actual.empire=(actual.empire??0)+sum(s.sectors.map(q=>q.garrison));for(const q of s.sectors)if(q.garrison<0||q.reserve<0||q.alert<0)errors.push('Secteur négatif '+q.id);for(const [f,l] of Object.entries(s.ledger))if((actual[f]??0)!==l.initial+l.naissances+l.recrutes-l.morts)errors.push('Bilan '+f);for(const [k,b] of Object.entries(s.brains))if([...b.w1,...b.w2,...b.b1,...b.b2].some(x=>!Number.isFinite(x)))errors.push('Poids '+k);return errors}
 export function saveState(s){return JSON.stringify(s)}

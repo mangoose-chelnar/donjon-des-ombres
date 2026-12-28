@@ -12,7 +12,7 @@ import { biomeAt, height } from './terrain.js';
 import { riverNear } from './rivers.js';
 import { placesNear } from './province.js';
 import { faunaFor, SPECIES } from './fauna.js';
-import { createWorld, advanceDay, applyEvent, snapshot, saveState, loadState } from './strategie/monde.js';
+import { createWorld, advanceDay, regulate, applyEvent, snapshot, saveState, loadState } from './strategie/monde.js';
 import WEIGHTS from './strategie/poids.js';
 
 const CELL = 4000, SECTOR = 16000;
@@ -23,7 +23,7 @@ const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
 let S = null, origin = null, base = null; // base : effectif d'origine de chaque harde (secteur:espèce)
 const HAB = { deep: 'dense_forest', forest: 'forest', edge: 'forest', plain: 'plain', field: 'field', garden: 'field', hills: 'plain', mount: 'rock', alp: 'rock', rock: 'rock', marsh: 'marsh', water: 'marsh' };
 
-function build(seed = 2522) {
+function build({ seed = 2522, weights = WEIGHTS, learn = false } = {}) {
   const L = DB.province.list, x0 = Math.min(...L.map((s) => s.gx)) - 6000, z0 = Math.min(...L.map((s) => s.gz)) - 6000, x1 = Math.max(...L.map((s) => s.gx)) + 6000, z1 = Math.max(...L.map((s) => s.gz)) + 6000;
   const w = Math.ceil((x1 - x0) / CELL), h = Math.ceil((z1 - z0) / CELL), terrain = new Array(w * h), elevation = new Array(w * h); origin = { x0, z0, w, h };
   // distance aux habitations, lue sur une trame de 4 km (le calcul exact par point serait trop long au démarrage)
@@ -40,18 +40,20 @@ function build(seed = 2522) {
     for (let k = 0; k < 3; k++) { const fa = faunaFor({ forest: b.forest, marsh: b.marsh, hills: b.hills, mount: b.mount, land: null, water: rv && rv.d < rv.w + 60, dist, alt, slope: b.mount > 0.3 ? 20 : 3, season: 'ete' }, hash(gx * 1e-3 + k * 7, gz * 1e-3) * 0.45, hash(gz * 1e-3, gx * 1e-3 + k)); // (trois tirages favorables : le secteur porte plusieurs espèces)
       if (fa && TRACKED.includes(fa.sp)) zones.push({ id: 'f' + zones.length, espece: fa.sp, position: [gx - x0, alt, gz - z0], groupe: fa.n + 2 }); } }
   const especes = Object.entries(SPECIES).filter(([id]) => TRACKED.includes(id)).map(([id, sp]) => ({ id, nom: DB.monsters[id]?.name || id, habitats: [...new Set(Object.keys(sp.m).map((k) => HAB[k]))], groupe: sp.g, aquatique: !!sp.dens }));
-  const s = createWorld({ nom: 'Stirland', width: w, height: h, cell_m: CELL, terrain, elevation, settlements }, { troncons }, { zones }, { especes }, { seed, camps: 12, cols: Math.max(2, Math.round((x1 - x0) / SECTOR)), rows: Math.max(2, Math.round((z1 - z0) / SECTOR)), weights: WEIGHTS, learn: true });
+  const s = createWorld({ nom: 'Stirland', width: w, height: h, cell_m: CELL, terrain, elevation, settlements }, { troncons }, { zones }, { especes }, { seed, camps: 12, cols: Math.max(2, Math.round((x1 - x0) / SECTOR)), rows: Math.max(2, Math.round((z1 - z0) / SECTOR)), weights, learn }); // en jeu : réseaux validés, poids figés (l'apprentissage se fait hors jeu, tools/populations.mjs)
   s.origin = origin; s.base0 = {}; for (const p of s.spots) if (p.kind === 'faune') s.base0[p.sector + ':' + p.species] = (s.base0[p.sector + ':' + p.species] || 0) + p.pop; // effectif d'origine de chaque harde
   return s;
 }
 function index() { base = new Map(Object.entries(S.base0 || {})); }
-export function initPopulations(saved) {
+// opts (pour les outils hors jeu) : { seed, weights, learn }. En jeu, rien : graine fixe, poids validés, apprentissage coupé.
+export function initPopulations(saved, opts) {
   if (S) return S;
-  if (saved) { try { S = loadState(saved); origin = S.origin; } catch (e) { S = null; } }
-  if (!S) S = build();
-  index(); return S;
+  if (saved) { try { S = loadState(saved); origin = S.origin; S.learn = !!opts?.learn; } catch (e) { S = null; } }
+  if (!S) S = build(opts);
+  index(); if (!S.pos) march(); return S;
 }
 export const populationsReady = () => !!S;
+export const populationsState = () => S;
 export function resetPopulations() { S = null; origin = null; base = null; }
 export const savePopulations = () => (S ? saveState(S) : null);
 export function sectorAt(gx, gz) { if (!S) return null; const c = Math.min(S.cols - 1, Math.max(0, Math.floor((gx - origin.x0) / (origin.w * CELL) * S.cols))), r = Math.min(S.rows - 1, Math.max(0, Math.floor((gz - origin.z0) / (origin.h * CELL) * S.rows))); return S.sectors[r * S.cols + c]; }
@@ -88,7 +90,7 @@ function findSite(sec, seed, faction, nearRoad) {
 let siteIndex = null, siteDay = -1;
 function sites() {
   if (siteIndex && siteDay === S.day) return siteIndex; siteDay = S.day; siteIndex = new Map(); S.sites = S.sites || {};
-  for (const p of S.spots) { if (p.kind === 'faune') continue; const camp = p.kind === 'camp'; if (!camp && !live(p)) continue;
+  for (const p of S.spots) { if (p.kind !== 'camp') continue; const camp = true; // (hordes et détachements : voir march et groupsNear)
     const key = camp ? p.id : p.id + ':' + Math.floor(S.day / 3); let at = S.sites[key];
     if (at === undefined) { at = findSite(S.sectors[p.sector], camp ? p.id.length * 31 + (+p.id.replace(/\D/g, '') || 0) : (+p.id.replace(/\D/g, '') || 0) * 7 + Math.floor(S.day / 3), p.faction === 'empire' ? null : p.faction) || null; S.sites[key] = at; if (!camp) for (const k of Object.keys(S.sites)) if (k.startsWith(p.id + ':') && k !== key) delete S.sites[k]; }
     if (!at) continue; const ck = Math.floor(at[0] / 96) + ',' + Math.floor(at[1] / 96);
@@ -102,6 +104,33 @@ export function sitesNear(gx, gz, r) { if (!S) return []; const out = []; for (c
 export function playerKillSpot(id) { const p = S && S.spots.find((q) => q.id === id); if (!p || !live(p)) return null; try { applyEvent(S, { type: 'pertes', id, count: 1 }); if (Math.random() < 0.3) applyEvent(S, { type: 'alerte', sector: p.sector, amount: 10, faction: p.faction }); } catch (e) { return null; } siteDay = -1; return { id, reste: p.pop, faction: p.faction }; }
 // Le joueur incendie un campement vidé de ses défenseurs : il est détruit pour de bon
 export function destroyCamp(id) { const p = S && S.spots.find((q) => q.id === id); if (!p || p.kind !== 'camp' || p.status === 'detruit') return false; try { applyEvent(S, { type: 'detruire_camp', id }); } catch (e) { return false; } siteDay = -1; return true; }
+
+// ---------------------------------------------------------------------------
+// Hordes et détachements en mouvement. Le simulateur dit dans quel secteur est un groupe ; ici il a une position, une
+// destination et une allure. Chaque jour il avance vers sa destination : le bivouac qu'il s'est choisi dans son
+// secteur ou, s'il vient de changer de secteur, un replat du nouveau (pour un détachement impérial : les abords de la
+// localité principale). Arrivé, il bivouaque et change de place tous les trois jours. La marche est en ligne droite :
+// rivières et montagnes ne la détournent pas encore.
+// ---------------------------------------------------------------------------
+const PACE = { orques: 10000, gobelins: 8000, brigands: 11000, hommes_betes: 12000, morts_vivants: 6000, empire: 16000 }; // mètres par jour
+const num = (id) => +String(id).replace(/\D/g, '') || 0;
+function goal(p) { const q = S.sectors[p.sector];
+  if (p.faction === 'empire' && q.settlements[0]) { const s = DB.province.byId?.[q.settlements[0].id] || DB.province.list.find((x) => x.id === q.settlements[0].id); if (s) return [s.gx + 260, s.gz + 180]; }
+  return findSite(q, num(p.id) * 7 + Math.floor(S.day / 3), p.faction === 'empire' ? null : p.faction) || [origin.x0 + q.x, origin.z0 + q.z]; }
+function march() { S.pos = S.pos || {}; const alive = new Set();
+  for (const p of S.spots) { if (p.kind !== 'horde' && p.kind !== 'armee') continue; if (!live(p)) continue; alive.add(p.id); let m = S.pos[p.id];
+    if (!m) { const g = goal(p); m = S.pos[p.id] = { x: g[0], z: g[1], px: g[0], pz: g[1], tx: g[0], tz: g[1], sec: p.sector, since: S.day }; continue; }
+    m.px = m.x; m.pz = m.z;
+    if (m.sec !== p.sector || (Math.hypot(m.tx - m.x, m.tz - m.z) < 50 && S.day - m.since >= 3)) { const g = goal(p); m.tx = g[0]; m.tz = g[1]; m.sec = p.sector; m.since = S.day; }
+    const d = Math.hypot(m.tx - m.x, m.tz - m.z), step = Math.min(d, PACE[p.faction] || 9000); if (d > 1) { m.x += (m.tx - m.x) / d * step; m.z += (m.tz - m.z) / d * step; } }
+  for (const k of Object.keys(S.pos)) if (!alive.has(k)) delete S.pos[k]; }
+const STATE = { repli: 'repli', migrer: 'migration', objectif_hostile: 'raid', regroupement: 'regroupement' };
+// Groupes mobiles à moins de r mètres ; frac : part de la journée écoulée (0 à 1), pour une position continue
+export function groupsNear(gx, gz, r, frac = 1) { if (!S || !S.pos) return []; const out = [];
+  for (const p of S.spots) { const m = S.pos[p.id]; if (!m || !live(p)) continue; const x = m.px + (m.x - m.px) * frac, z = m.pz + (m.z - m.pz) * frac; if (Math.hypot(x - gx, z - gz) > r) continue;
+    const moving = Math.hypot(m.x - m.px, m.z - m.pz) > 30, act = p.memoire?.derniere_action;
+    out.push({ id: p.id, kind: p.kind, faction: p.faction, pop: p.pop, gx: x, gz: z, dx: m.x - m.px, dz: m.z - m.pz, moving, etat: p.age < 2 ? 'formation' : moving ? (STATE[act] === 'repli' ? 'repli' : STATE[act] === 'migration' ? 'migration' : 'marche') : STATE[act] === 'raid' && S.sectors[p.sector].settlements.length ? 'raid' : 'bivouac', vers: S.sectors[m.sec]?.settlements?.[0]?.nom || null }); }
+  return out; }
 
 // ---------------------------------------------------------------------------
 // Échelle locale : la chasse pèse d'abord sur le bois où elle a lieu. Chaque case de 2 km garde le compte des prises
@@ -125,7 +154,7 @@ const LABEL = { orques: 'orques', gobelins: 'gobelins', morts_vivants: 'morts-vi
 export function advanceTo(day, gx, gz) {
   if (!S) return []; if (S.day0 === undefined) S.day0 = day - S.day; // day0 : jour du calendrier où la simulation a commencé
   const late = day - (S.day0 + S.day); if (late < 1) return [];
-  const from = S.day; advanceDay(S, 1); if (late > 40) S.day0 = day - S.day; // un jour par appel : le jeu rappelle tant qu'il y a du retard (au-delà de 40 jours, on ne rattrape pas)
+  const from = S.day; advanceDay(S, 1); regulate(S); march(); if (late > 40) S.day0 = day - S.day; // un jour par appel : le jeu rappelle tant qu'il y a du retard (au-delà de 40 jours, on ne rattrape pas)
   const q = sectorAt(gx, gz), news = []; if (!q) return news;
   const place = (sec) => { const t = S.sectors[sec]; return t?.settlements?.[0]?.nom ? 'près de ' + t.settlements[0].nom : 'dans les terres sauvages'; }, close = (sec) => sec === q.id || q.neighbors.includes(sec) || S.sectors[sec]?.neighbors.some((k) => q.neighbors.includes(k));
   for (const e of S.events) { if (e.jour <= from || !close(e.secteur)) continue; const f = LABEL[e.faction] || e.faction;

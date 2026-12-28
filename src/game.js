@@ -11,7 +11,7 @@ import { prop } from './models.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
 import { vegSeason } from './calendar.js';
-import { initPopulations, resetPopulations, populationsReady, savePopulations, advanceTo, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, threatAt, herdFactor, provinceReport } from './populations.js';
+import { initPopulations, resetPopulations, populationsReady, savePopulations, advanceTo, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
@@ -50,7 +50,7 @@ export function newGame() {
     return ch;
   });
   Object.assign(G, { bag: ['potion_soin', 'potion_soin', 'potion_magie'], gold: 60, food: 4, time: 8 * 60, sel: 0, quests: {}, buffs: { bless: 0, shield: 0 } });
-  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {}, popFresh: true }; resetPopulations(); // nouvelle partie : la province repart de son état initial
+  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {}, popFresh: true }; resetPopulations(); popWait = null; popDisk = null; // nouvelle partie : la province repart de son état initial
   start(DB.startZone);
   log('Votre compagnie arrive à Leicheberg, aux confins orientaux du Stirland.', 'good');
   log('Entrez dans les bâtiments et parlez aux habitants : approchez-vous et appuyez sur E.');
@@ -60,22 +60,46 @@ export function serialize() {
 }
 let memSave = null;
 // Populations de la province : gardées à part (l'état pèse plus d'un mégaoctet), sans les tampons d'apprentissage
-const POP_KEY = SAVE_KEY + '-populations'; let popMem = null, popServer = null, popWait = null;
+const POP_KEY = SAVE_KEY + '-populations'; let popMem = null, popServer = null, popWait = null, popDisk = null;
 // Le jeu tourne-t-il derrière « node serveur.js » ? (lui seul répond à /__maj ; ailleurs on ne tente aucune écriture)
 const hasServer = () => (popServer = popServer || fetch('/__maj').then((r) => r.ok, () => false)); // popServer : le serveur local accepte-t-il les sauvegardes ? (null : pas encore essayé)
 function savePop() { if (!populationsReady()) return; const raw = savePopulations(); try { const s = JSON.parse(raw); for (const b of Object.values(s.brains || {})) if (Array.isArray(b.replay)) { b.replay = []; b.cursor = 0; } popMem = JSON.stringify(s); } catch (e) { return; }
   try { localStorage.setItem(POP_KEY, popMem); } catch (e) { /* stockage plein ou indisponible */ }
   hasServer().then((ok) => { if (ok) fetch('/__sauvegarde/populations', { method: 'PUT', body: popMem }).catch(() => {}); }); } // copie sur disque quand le jeu tourne avec « node serveur.js »
 function loadPop() { try { return localStorage.getItem(POP_KEY) || popMem; } catch (e) { return popMem; } }
+// Hordes et détachements en marche : quand un groupe mobile passe à portée de vue, ses membres paraissent et le suivent.
+// Hostiles : des monstres, tirés de l'effectif du groupe (chacun tué en est retiré). Empire : des soldats qui
+// marchent en colonne. Hors de portée, ils sont retirés sans être tués : le groupe continue sa route dans le simulateur.
+const BAND = { orques: ['orque', 'orque_pillard', 'orque_eclaireur', 'orque', 'troll'], gobelins: ['gobelin', 'gobelin_archer', 'snotling', 'gobelin_pillard', 'hobgobelin'], brigands: ['brigand', 'brigand_tireur', 'pillard'], hommes_betes: ['ungor'], morts_vivants: ['squelette', 'squelette_archer', 'squelette', 'goule'] };
+const ETAT = { formation: 'se rassemble', marche: 'est en marche', migration: 'cherche un nouveau territoire', repli: 'se replie', raid: 'est en maraude', bivouac: 'bivouaque', regroupement: 'se regroupe' };
+const NOM = { orques: 'orques', gobelins: 'gobelins', brigands: 'brigands', hommes_betes: 'hommes-bêtes', morts_vivants: 'morts-vivants', empire: "l'Empire" };
+let grpTick = 0; const GROUPS = new Map();
+function dropGroup(id) { const g = GROUPS.get(id); if (!g) return; for (const m of g.mons) if (!m.dying) { scene.remove(m.sprite); m.gone = true; } for (const n of g.men) G.zone.group.remove(n.actor.obj); const i = G.zone.interactables.indexOf(g.it); if (i >= 0) G.zone.interactables.splice(i, 1); GROUPS.delete(id); }
+function updateGroups(dt, light) {
+  const z = G.zone; if (!z?.place || z.indoor || !populationsReady()) { if (GROUPS.size) for (const id of [...GROUPS.keys()]) dropGroup(id); return; }
+  for (const g of GROUPS.values()) { // la colonne impériale avance à chaque image
+    for (const n of g.men) { const tx = g.x + n.ox, tz = g.z + n.oz, d = Math.hypot(tx - n.x, tz - n.z); if (d > 0.4) { const st = Math.min(d, 1.9 * dt); n.x += (tx - n.x) / d * st; n.z += (tz - n.z) / d * st; n.actor.face(Math.atan2(tx - n.x, tz - n.z)); }
+      if ((d > 0.4) !== n.walking) { n.walking = d > 0.4; n.actor.pose(n.walking ? 'walk' : 'idle'); } n.actor.obj.position.set(n.x, z.heightAt(n.x, n.z), n.z); n.actor.update(dt, light, false); } }
+  grpTick -= dt; if (grpTick > 0) return; grpTick = 1;
+  const gx = z.place.gx + G.pos.x, gz = z.place.gz + G.pos.z, frac = (G.time % 1440) / 1440, day = Math.floor(G.time / 1440), near = groupsNear(gx, gz, 520, frac), seen = new Set(near.map((q) => q.id));
+  for (const id of [...GROUPS.keys()]) if (!seen.has(id) || GROUPS.get(id).zone !== z) dropGroup(id);
+  for (const q of near) { const x = q.gx - z.place.gx, zz = q.gz - z.place.gz, d = Math.hypot(x - G.pos.x, zz - G.pos.z); let g = GROUPS.get(q.id);
+    if (!g) { if (d > 380) continue; g = { zone: z, mons: [], men: [], x, z: zz, it: { kind: 'camp', group: q.kind, mobile: q.id, faction: q.faction, x, z: zz, r: 5, label: '' } }; GROUPS.set(q.id, g); z.interactables.push(g.it);
+      if (q.faction === 'empire') { for (let k = 0; k < Math.min(10, q.pop); k++) { const actor = createActor({ kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'], tint: '#b8c0b0' }, 1.85, 'npc:armee' + q.id + k), n = { actor, ox: (k % 2) * 1.6 - 0.8, oz: -Math.floor(k / 2) * 1.8, x: x + (k % 2) * 1.6, z: zz - Math.floor(k / 2) * 1.8, walking: false }; z.group.add(actor.obj); g.men.push(n); } }
+      else { const list = BAND[q.faction] || ['brigand']; for (let k = 0; k < Math.min(12, q.pop); k++) { const id = `g${q.id}_${k}_${Math.floor(day / 5)}`; if (G.flags.dead[id] || G.monsters.length >= 40) continue; spawn({ id, type: list[k % list.length], x: x + (k % 4) * 2.2 - 3.3, z: zz + Math.floor(k / 4) * 2.4 - 2.4 }); const m = G.monsters[G.monsters.length - 1]; m.wild = true; m.spot = q.id; m.ox = m.x - x; m.oz = m.z - zz; g.mons.push(m); } } }
+    g.x = x; g.z = zz; g.it.x = x; g.it.z = zz; g.it.label = q.faction === 'empire' ? `Détachement impérial (${q.pop} hommes)` : `Horde de ${NOM[q.faction]}`; g.info = q;
+    for (const m of g.mons) if (!m.dying && m.state === 'idle') { m.hx = x + m.ox; m.hz = zz + m.oz; if (q.moving && Math.hypot(m.hx - m.x, m.hz - m.z) > 5) { m.wx = m.hx; m.wz = m.hz; m.wt = 3; } } } // les membres suivent le groupe tant qu'ils n'ont pas vu le joueur
+}
 // La province vit : un jour de simulation par jour de jeu (rattrapé un jour à la fois après un voyage ou un repos)
 let popTick = 0;
 function updatePopulations(dt) {
   popTick -= dt; if (popTick > 0 || !G.started || !G.zone?.place) return; popTick = 2.5;
   if (!populationsReady()) {
     // partie reprise sans copie dans le navigateur : on demande celle du disque avant de construire la province
-    if (!G.flags.popFresh && !loadPop() && popWait === null) { popWait = hasServer().then((ok) => (ok ? fetch('/__sauvegarde/populations').then((r) => (r.ok ? r.text() : null), () => null) : null)).then((t) => { if (t) popMem = t; popWait = false; }); return; }
+    // le disque fait référence : sa copie est prise avant celle du navigateur, qui peut être périmée
+    if (!G.flags.popFresh && popWait === null) { popWait = hasServer().then((ok) => (ok ? fetch('/__sauvegarde/populations').then((r) => (r.ok ? r.text() : null), () => null) : null)).then((t) => { if (t) popDisk = t; popWait = false; }); return; }
     if (popWait) return; // réponse du serveur attendue
-    initPopulations(G.flags.popFresh ? null : loadPop()); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport().jour; ecology.sites = sitesIn; }
+    initPopulations(G.flags.popFresh ? null : popDisk || loadPop()); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport().jour; ecology.sites = sitesIn; }
   const day = Math.floor(G.time / 1440), gx = G.zone.place.gx + G.pos.x, gz = G.zone.place.gz + G.pos.z;
   const news = advanceTo(day, gx, gz); for (const n of news) log('Nouvelles : ' + n, 'info');
   if (news.length || !populationsLate(day)) { if (updatePopulations.saved !== day) { updatePopulations.saved = day; savePop(); } }
@@ -92,7 +116,7 @@ export function readSave() {
 }
 export function setMemSave(d) { if (d && d.party) memSave = JSON.stringify(d); }
 export function loadGame(d) {
-  resetPopulations();
+  resetPopulations(); popWait = null; popDisk = null;
   const ok = (id) => !id || DB.items[id];
   G.party = d.party.filter((c) => DB.classes[c.cls]);
   for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; }
@@ -136,6 +160,7 @@ export const api = {
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
+  groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
   mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
   here: () => currentSettlement(),
@@ -622,6 +647,7 @@ export function interact() {
   switch (it.kind) {
     case 'npc': G.ui.dialogue(z.npcs.find((n) => n.id === it.npc)); break;
     case 'camp': { const NAME = { orques: 'orques', gobelins: 'gobelins', brigands: 'brigands', hommes_betes: 'hommes-bêtes', morts_vivants: 'morts-vivants', empire: "l'Empire" }[it.faction] || it.faction;
+      if (it.mobile) { const q = GROUPS.get(it.mobile)?.info; if (q) log(q.faction === 'empire' ? `Un détachement de ${q.pop} hommes de l'Empire ${ETAT[q.etat] || 'passe'}${q.vers ? ', du côté de ' + q.vers : ''}.` : `Une horde de ${q.pop} ${NAME} ${ETAT[q.etat] || 'rôde'}${q.vers ? ', du côté de ' + q.vers : ''}.`, q.faction === 'empire' ? 'info' : 'bad'); break; }
       const s = sitesNear(z.place.gx + it.x, z.place.gz + it.z, 30).find((q) => q.id === it.site);
       if (it.ruin || !s) { log('Des pieux calcinés, des cendres froides : il ne reste rien de ce campement.'); break; }
       if (it.faction === 'empire') { log(`Un détachement de ${s.pop} hommes de l'Empire bivouaque ici.`); break; }
@@ -866,7 +892,7 @@ function updateSky(dt = 0.016) {
   const wl = weather.update(dt, weatherNow(), camera, G.zone.group, f, G.time), marsh = G.zone.cfg.biome === 'marsh';
   scene.fog.far = (marsh ? 130 : 275) * weather.cur.fog; /* par temps clair, on voit le relief jusqu'au bord du terrain bâti */ scene.fog.near = Math.min(marsh ? 12 : 45, scene.fog.far * 0.2);
   updateSkyline(c);
-  updatePopulations(dt);
+  updatePopulations(dt); updateGroups(dt, 0.35 + 0.65 * f);
   const cloud = 1 - 0.55 * weather.cur.grey * night; // les nuages voilent les lunes
   hemi.intensity = (0.1 + 1.18 * f + 1.5 * ml * cloud) * Math.min(1.6, wl); sun.intensity = 1.7 * f * Math.min(1, wl) * (1 - 0.6 * weather.cur.grey);
   hemi.color.set(0xdfe8ff).lerp(new THREE.Color(0xcfd6e6), night * 0.6).lerp(new THREE.Color(0x9fe08a), night * mo.green * 0.6);

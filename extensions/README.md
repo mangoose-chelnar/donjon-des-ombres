@@ -250,21 +250,36 @@ Stirland par `src/populations.js` :
   pour les morts-vivants. Ses défenseurs sortent de son effectif ; chacun tué en est retiré
   (`playerKillSpot`). Une fois les défenseurs présents abattus, on peut l'incendier : il est détruit
   pour de bon et ne laisse que des pieux calcinés ;
-- **Hordes et détachements** : une horde en campagne et un détachement impérial ont un bivouac dans
-  leur secteur, qui change tous les trois jours ; la horde s'y tient en nombre ;
+- **Hordes et détachements en marche** : chaque groupe mobile a une position, une destination et une
+  allure (6 km par jour pour les morts-vivants, 8 à 12 pour les hordes, 16 pour l'Empire). Il avance
+  chaque jour vers le bivouac qu'il s'est choisi dans son secteur, ou vers le secteur voisin quand
+  le simulateur l'y envoie ; un détachement impérial gagne les abords de la localité principale.
+  Son état se lit : formation, marche, migration, repli, maraude, bivouac. À portée de vue (380 m),
+  ses membres paraissent et le suivent : jusqu'à douze guerriers pour une horde, tirés de son
+  effectif, ou dix soldats en colonne pour l'Empire. Hors de portée ils sont retirés sans être tués.
+  La marche est en ligne droite : routes, rivières et montagnes ne la guident pas encore ;
 - **Échelle locale** : la chasse pèse d'abord sur la case de 2 km où elle a lieu (trois prises dans
   le même bois : moitié moins de rencontres de l'espèce) ; la trace s'efface de 3 % par jour ;
 - **Sauvegarde** : l'état est gardé à part de la partie (plus d'un mégaoctet), dans le navigateur
   et, avec `node serveur.js`, sur disque dans `sauvegardes/populations.json` (écriture atomique). Au
-  chargement, la copie du navigateur est prise, sinon celle du disque. Restauration vérifiée dans
-  les deux cas ;
+  chargement, la copie du disque fait référence ; celle du navigateur ne sert que sans serveur ;
 - `api.populations()` donne l'état : populations par faction, groupes, garnison, et pour le secteur
   du joueur la menace et les hardes.
 
-Mesuré sur trois ans de jeu sans intervention : les orques et les hommes-bêtes triplent en un an
-et demi puis plafonnent, les gobelins quintuplent et montent encore, les morts-vivants retombent à
-540 puis ne bougent plus, les brigands tombent de moitié, l'Empire passe de 3 700 à 5 700 hommes,
-la faune reste entre 23 000 et 30 000 têtes. Rien n'explose, mais l'équilibre reste à régler.
+**Équilibrage.** `regulate` (dans `src/strategie/monde.js`, réglages `REGULATION`) applique chaque
+jour des pressions nommées, sans fixer de cible : rivalités de clans et disette chez les orques,
+surpopulation et prédation chez les gobelins, capacité d'accueil des forêts pour les hommes-bêtes,
+reconstitution lente des réserves nécromantiques, recrutement de déserteurs et de fugitifs pour les
+brigands là où l'on s'est battu, plafond des garnisons impériales. Sur trois ans sans intervention :
+orques entre 700 et 1 300, gobelins vers 870, morts-vivants vers 780, brigands vers 170 à 220,
+hommes-bêtes jusqu'à 2 200, Empire vers 4 900, faune entre 24 000 et 29 000.
+
+**Garde-fous de l'apprentissage.** En jeu les poids des réseaux sont figés. `node
+tools/populations.mjs` a trois modes : `mesurer` (évolution sur N années), `apprendre`
+(apprentissage ouvert, écrit des poids candidats), `valider` (poids en service contre candidats,
+sur trois graines identiques, poids figés ; verdict sur les comptes, l'explosion d'une faction,
+la tenue de l'Empire et le nombre de raids réussis ; `--adopter` remplace les poids si le verdict
+est bon et garde les précédents).
 
 ### Fêtes
 
