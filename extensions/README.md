@@ -273,6 +273,12 @@ Stirland par `src/populations.js` :
 - `api.populations()` donne l'état : populations par faction, groupes, garnison, et pour le secteur
   du joueur la menace et les hardes.
 
+**Économie provinciale (à l'essai).** Marchés, stocks, prix, convois de marchandises, pénuries et
+dégâts des raids : voir `docs/economie-provinciale.md` (`src/economie.js`, branché sur le Stirland
+par `src/economie-province.js`, vérifié par `node tools/economie.mjs 90`). Elle avance avec les
+populations, un jour par jour de jeu, et voyage dans la même sauvegarde. Le journal (J) montre le
+marché du lieu ; le prix d'une ration suit celui du pain. `api.economie()` donne l'état.
+
 **Équilibrage.** `regulate` (dans `src/strategie/monde.js`, réglages `REGULATION`) applique chaque
 jour des pressions nommées, sans fixer de cible : rivalités de clans et disette chez les orques ;
 surpopulation et prédation chez les gobelins ; pour les hommes-bêtes, une capacité par secteur de
