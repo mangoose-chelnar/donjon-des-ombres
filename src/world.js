@@ -106,7 +106,7 @@ function buildOutdoor(id, cfg) {
   const stream = place ? createStreamer(place, group, {
     ground: new THREE.MeshLambertMaterial({ map: tex('grass', 1), vertexColors: true }),
     road: new THREE.MeshLambertMaterial({ map: tex('path', 1), vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
-    pave: new THREE.MeshLambertMaterial({ map: tex('cobble', 1), vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
+    pave: new THREE.MeshLambertMaterial({ map: tex('cobble', 1), color: 0xd6cdbf, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
     planks: new THREE.MeshLambertMaterial({ map: tex('planks', 1), color: 0xf0dcb8, vertexColors: true, side: THREE.DoubleSide }),
     bark: new THREE.MeshLambertMaterial({ map: tex('bark', 1, 2) }), leaf: new THREE.MeshLambertMaterial({ color: 0xffffff }),
     river: new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.86 }), stone: new THREE.MeshLambertMaterial({ map: tex('stone', 1) }),
@@ -289,6 +289,18 @@ function buildOutdoor(id, cfg) {
     if (yd.kind === 'enclos' && hash(yd.x, yd.z) < 0.5) deco('trough', 0, -yd.hd * 0.6, 1, 0.7);
     if (townCourt) { pl.material = courtMat; if (hash(yd.x, yd.z + 1) < 0.5) deco(hash(yd.z, 2) < 0.5 ? 't_barrel_open_water' : 't_woodpile', -yd.hw * 0.5, yd.hd * 0.3, 1.1, 0.6); }
     if (yd.kind === 'cour' && hash(yd.z, yd.x) < 0.6) deco(hash(yd.x, 3) < 0.5 ? 'tas_de_bois' : 'barrel', yd.hw * 0.5, -yd.hd * 0.5, 1.1, 0.6);
+  }
+  // Port fluvial : ponton de planches sur pieux, barques amarrées, ballots sur le quai
+  if (cfg.quay) { const Q = cfg.quay, ang = Math.atan2(Q.nx, Q.nz), yq = Math.max(heightAt(Q.x, Q.z), -0.1) + 0.25, Mb = new THREE.MeshLambertMaterial({ map: tex('planks', 1), color: 0x8a7458 });
+    const at = (geo, m, lx, y, lz, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(Q.x + lx * Q.nz + lz * Q.nx, y, Q.z - lx * Q.nx + lz * Q.nz); o.rotation.y = ang + ry; group.add(o); return o; }; // lz : vers le bourg ; lx : le long de la berge
+    at(new THREE.BoxGeometry(14, 0.18, 3), Mb, 0, yq, 0);                                   // quai le long de la berge
+    at(new THREE.BoxGeometry(2.2, 0.16, 9), Mb, 0, yq - 0.02, -5.5);                         // ponton avancé sur l'eau
+    for (const lx of [-6.5, -2, 2, 6.5]) at(new THREE.BoxGeometry(0.28, 2.2, 0.28), M.timber, lx, yq - 0.9, -1.3);
+    for (const lz of [-4, -7, -9.7]) for (const lx of [-1, 1]) at(new THREE.BoxGeometry(0.24, 2.6, 0.24), M.timber, lx, yq - 1.0, lz);
+    for (const [lx, lz, ry] of [[3.4, -6.5, 0.2], [-3.6, -4.5, -0.3], [4.2, -2.8, 1.4]]) { // barques : fond, bordés, banc
+      at(new THREE.BoxGeometry(1.5, 0.2, 4.4), Mb, lx, -0.38, lz, ry); for (const sx of [-0.75, 0.75]) at(new THREE.BoxGeometry(0.12, 0.55, 4.4), M.timber, lx + sx * Math.cos(ry), -0.12, lz - sx * Math.sin(ry), ry); at(new THREE.BoxGeometry(1.4, 0.1, 0.4), M.timber, lx, -0.05, lz, ry); }
+    for (const [m, lx, lz] of [['t_crate_stack', -5, 0.3], ['t_barrel', 5.2, 0.4], ['t_sack_pile', -2.6, 0.6], ['t_rope_coil', 2.4, 0.7]]) { const o = prop(m, 1.15); if (o) { o.position.set(Q.x + lx * Q.nz + lz * Q.nx, yq + 0.09, Q.z - lx * Q.nx + lz * Q.nz); group.add(o); } }
+    surfaces.push({ x: Q.x, z: Q.z, hw: 7, hd: 1.5, rot: ang, c: Math.cos(ang), s: Math.sin(ang), y0: yq + 0.09, y1: yq + 0.09 });
   }
   // Regards d'égout : une grille de fer dans la rue, par où l'on descend
   for (const gr of cfg.grates || []) {
@@ -483,7 +495,7 @@ function buildOutdoor(id, cfg) {
   }
   for (const [m, list] of batches) { const g = mergeGeometries(list); if (g) group.add(new THREE.Mesh(g, m)); }
 
-  return { group, indoor: false, surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
+  return { group, indoor: false, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); } };
 }
 
@@ -646,7 +658,7 @@ function buildDungeon(id, cfg, flags) {
 
 // Modèles 3D dont les zones enregistrées ont besoin (décors, PNJ) : sert au préchargement.
 export function zoneModels() {
-  const out = ['chest', 'chest_gold', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
+  const out = ['chest', 'chest_gold', 't_crate_stack', 't_barrel', 't_sack_pile', 't_rope_coil', 'q_stall_cart_empty', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {

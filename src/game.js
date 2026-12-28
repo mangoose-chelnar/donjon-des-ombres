@@ -6,9 +6,10 @@ import { glow } from './art.js';
 import { createActor } from './models.js';
 import { rand, clamp, xpForLevel } from './data.js';
 import { weatherAt, createWeather, seasonOf, moons, createSky } from './weather.js';
-import { updatePeople, dayName, festival, nextFestival } from './people.js';
+import { updatePeople, updateTravellers, dayName, festival, nextFestival } from './people.js';
 import { prop } from './models.js';
-import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH } from './province.js';
+import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
+import { WATER_Y } from './terrain.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
 // (une heure de jeu = 5 minutes). Une extension ou la console peut le changer : __game.G.flags.clock = 1 (journée de 24 min).
@@ -108,6 +109,7 @@ export const api = {
   alert: (placeId, minutes = 240) => { (G.flags.alerts = G.flags.alerts || {})[placeId] = minutes ? G.time + minutes : 0; },
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
   here: () => currentSettlement(),
+  boat: { lines: () => (currentSettlement() ? boatLines(currentSettlement()) : []), take: (id) => (boatTo(id) ? 'close' : undefined) }, produce: (s) => produceOf(s),
   coach: { lines: () => (currentSettlement() ? coachLines(currentSettlement()) : []), take: (id) => (coachTo(id) ? 'close' : undefined) },
   province: { nearest, gamePop, distKm, journey, settlement },
 };
@@ -166,7 +168,25 @@ export function coachTo(id) {
   log(`${wait > 5 ? `Après ${wait >= 60 ? Math.floor(wait / 60) + ' h ' : ''}${wait % 60} min d'attente, la` : 'La'} diligence de ${hm(dep ?? line.departs[0])} s'ébranle vers ${line.to.name} : ${Math.round(line.km)} km${line.relays ? `, ${line.relays} relais` : ''}.`, 'good');
   return true;
 }
-let coachObj = null;
+// Voyage en bateau : même principe que la diligence, au fil de la rivière ; on descend le courant plus vite qu'on ne le remonte
+export function boatTo(id) {
+  const from = currentSettlement(), line = from && boatLines(from).find((l) => l.to.id === id);
+  if (!line) return false;
+  if (hourOf() < 5.5 || hourOf() > 19) { log('« On ne navigue pas de nuit. Revenez au lever du jour. »', 'bad'); return false; }
+  if (!api.pay(line.price)) return false;
+  G.paused = false; G.ui.closePanel?.();
+  const pts = boatPath(line), cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+  const len = cum[cum.length - 1], sp = line.down ? BOAT.speedDown : BOAT.speedUp;
+  if (G.zone.id !== zoneOf(from)) enterZone(zoneOf(from), null, true);
+  G.ride = { line, boat: true, speed: sp, pts, cum, len, d: 0, k: 0, pause: 0, stops: [], rate: line.minutes / Math.max(1, len / sp) };
+  log(`La barque quitte le quai et ${line.down ? 'descend' : 'remonte'} ${line.river} vers ${line.to.name} : ${Math.round(line.km)} km.`, 'good');
+  return true;
+}
+function boatModel() { const grp = new THREE.Group(), m = (c) => new THREE.MeshLambertMaterial({ color: c }), bx = (w, h, d, x, y, z, mt) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); o.position.set(x, y, z); grp.add(o); return o; };
+  const wood = m(0x5a4630), dark = m(0x3a2c20);
+  bx(1.9, 0.2, 6.5, 0, 0.1, -1.2, wood); for (const sx of [-0.95, 0.95]) bx(0.14, 0.6, 6.5, sx, 0.4, -1.2, dark); bx(1.9, 0.6, 0.14, 0, 0.4, -4.45, dark); bx(1.8, 0.1, 0.45, 0, 0.45, -2.6, wood); bx(0.1, 0.1, 3.2, 1.3, 0.7, -1.4, dark); // coque, bordés, proue, banc, rame
+  return grp; }
+let coachObj = null, boatObj = null;
 function coachModel() { // la voiture vue depuis le siège : croupes des chevaux, timon, rebord de la caisse
   const grp = new THREE.Group(), m = (c) => new THREE.MeshLambertMaterial({ color: c }), bx = (w, h, d, x, y, z, mt) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); o.position.set(x, y, z); grp.add(o); return o; };
   const wood = m(0x4a3524), dark = m(0x2a2018);
@@ -176,11 +196,11 @@ function coachModel() { // la voiture vue depuis le siège : croupes des chevaux
 }
 function updateRide(dt) {
   const R = G.ride, z = G.zone;
-  if (!coachObj) { coachObj = coachModel(); scene.add(coachObj); }
-  coachObj.visible = true;
+  if (!coachObj) { coachObj = coachModel(); scene.add(coachObj); boatObj = boatModel(); scene.add(boatObj); }
+  const veh = R.boat ? boatObj : coachObj; coachObj.visible = !R.boat; boatObj.visible = !!R.boat;
   if (R.pause > 0) { R.pause -= dt; if (R.pause <= 0) log('Les chevaux frais sont attelés : la diligence repart.', 'dim'); }
   else {
-    R.d = Math.min(R.len, R.d + COACH.speed * dt); G.time += dt * R.rate;
+    R.d = Math.min(R.len, R.d + (R.speed || COACH.speed) * dt); G.time += dt * R.rate;
     const st = R.stops[0]; if (st && R.d >= st.d) { R.stops.shift(); R.pause = 6; R.at = st.place; log(`Relais de ${st.place.name} : on change les chevaux. Appuyez sur E pour descendre ici.`, 'good'); }
   }
   while (R.k < R.cum.length - 2 && R.cum[R.k + 1] < R.d) R.k++;
@@ -188,11 +208,11 @@ function updateRide(dt) {
   if (z.place) { G.pos.x = gx - z.place.gx; G.pos.z = gz - z.place.gz; }
   const dir = Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])); let dy = dir - (R.yaw ?? dir); dy = Math.atan2(Math.sin(dy), Math.cos(dy)); R.yaw = (R.yaw ?? dir) + dy * Math.min(1, dt * 2.5);
   const turn = R.yaw - (R.prevYaw ?? R.yaw); R.prevYaw = R.yaw; G.yaw += turn; // le regard suit les virages, mais on tourne la tête librement
-  const y = z.heightAt(G.pos.x, G.pos.z); G.y = y + 1.15;
-  coachObj.position.set(G.pos.x, y + 0.35, G.pos.z); coachObj.rotation.y = R.yaw;
-  if (R.d >= R.len) { const to = R.line.to; endRide(); enterZone(zoneOf(to)); log(`La diligence vous dépose à ${to.name} après ${Math.round(R.line.km)} km de route.`, 'good'); }
+  const y = R.boat ? WATER_Y - 0.1 : z.heightAt(G.pos.x, G.pos.z); G.y = y + (R.boat ? -0.55 : 1.15);
+  veh.position.set(G.pos.x, y + (R.boat ? 0 : 0.35), G.pos.z); veh.rotation.y = R.yaw;
+  if (R.d >= R.len) { const to = R.line.to, boat = R.boat; endRide(); const q = boat ? resolveZone(zoneOf(to))?.quay : null; enterZone(zoneOf(to), q ? { x: q.x + q.nx * 2.5, z: q.z + q.nz * 2.5, yaw: Math.atan2(q.nx, q.nz) } : undefined); log(boat ? `La barque accoste au quai de ${to.name} après ${Math.round(R.line.km)} km de rivière.` : `La diligence vous dépose à ${to.name} après ${Math.round(R.line.km)} km de route.`, 'good'); }
 }
-function endRide() { G.ride = null; if (coachObj) coachObj.visible = false; }
+function endRide() { G.ride = null; if (coachObj) { coachObj.visible = false; boatObj.visible = false; } }
 const hook = (ev, ...a) => { for (const h of DB.hooks) try { h[ev]?.(api, ...a); } catch (e) { console.error(e); } };
 function restore(k) { for (const c of G.party) { c.hp = Math.max(c.hp, Math.ceil(maxHp(c) * k)); c.mp = Math.max(c.mp, Math.ceil(maxMp(c) * k)); } }
 
@@ -760,7 +780,7 @@ function updateSky(dt = 0.016) {
   scene.fog.far = (marsh ? 130 : 210) * weather.cur.fog; scene.fog.near = Math.min(marsh ? 12 : 45, scene.fog.far * 0.2);
   const cloud = 1 - 0.55 * weather.cur.grey * night; // les nuages voilent les lunes
   hemi.intensity = (0.1 + 1.18 * f + 1.5 * ml * cloud) * Math.min(1.6, wl); sun.intensity = 1.7 * f * Math.min(1, wl) * (1 - 0.6 * weather.cur.grey);
-  hemi.color.set(0xdfe8ff).lerp(new THREE.Color(0xa8bcff), night * 0.6).lerp(new THREE.Color(0x9fe08a), night * mo.green * 0.6);
+  hemi.color.set(0xdfe8ff).lerp(new THREE.Color(0xcfd6e6), night * 0.6).lerp(new THREE.Color(0x9fe08a), night * mo.green * 0.6);
   sky.update(G.time, camera, Math.max(0, night * 1.4 - 0.4), weather.cur.grey, false, fearMoons());
   return 0.22 + 0.78 * f + 0.5 * ml * cloud;
 }
@@ -783,6 +803,7 @@ export function frame(now) {
     const wn = weatherNow();
     updateFestival();
     if (G.zone.festGroup) for (const o of G.zone.festGroup.children) if (o.userData.flame) { o.scale.y = 1 + Math.sin(t * 9 + o.userData.flame * 3) * 0.12; o.rotation.y = t * 2; } // les flammes dansent
+    updateTravellers(G.zone, { time: G.time, weather: wn?.type, alert: alertAt(G.zone.place?.id), pos: G.pos, dt, light, produce: produceOf });
     updatePeople(G.zone, { time: G.time, season: wn?.season, weather: wn?.type, alert: alertAt(G.zone.place?.id), fest: festNow(), pos: G.pos, dt, light }); // les habitants vaquent à leurs occupations
     for (const n of G.zone.npcs) {
       if (n.home) continue; // (géré ci-dessus)

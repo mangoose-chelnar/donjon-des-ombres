@@ -4,6 +4,7 @@
 // événements (la nuit et sous alerte, chacun rentre et le guet tient les portes). Les trajets suivent les rues.
 // Seuls les habitants proches de la compagnie marchent vraiment ; les autres sont replacés d'un coup.
 import { seasonOf, dateOf, doy, doyOf, YEAR, WEEK } from './calendar.js';
+import { createActor } from './models.js';
 export { WEEK };
 
 export const dayName = (time) => dateOf(time).label;
@@ -187,3 +188,46 @@ export function updatePeople(z, ctx) {
   }
 }
 function place(n, z) { n.actor.obj.position.set(n.x, z.heightAt(n.x, n.z), n.z); if (n.it) { n.it.x = n.x; n.it.z = n.z; } }
+
+// ---------------------------------------------------------------------------
+// La vie sur les routes. Autour de la compagnie, des voyageurs vont d'un lieu à l'autre : paysans, colporteurs,
+// pèlerins, marchands, patrouilles. Chacun suit sa route, dit d'où il vient, où il va et ce qu'il transporte ;
+// plus la voie est importante, plus on y croise de monde. Personne ne voyage de nuit, sous l'orage ou sous alerte.
+// ---------------------------------------------------------------------------
+const WAYFARERS = [
+  { title: 'Paysan', min: 0, art: (t) => ({ kind: 'model', model: 'rogue_hooded', tint: t }), does: (a, b, p) => `porte ${p} de ${a} au marché de ${b}` },
+  { title: 'Colporteur', min: 0, art: (t) => ({ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: t }), does: (a, b) => `va de porte en porte, de ${a} à ${b}, sa balle sur le dos` },
+  { title: 'Pèlerin', min: 1, art: () => ({ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: '#d8d0c0' }), does: (a, b) => `marche de ${a} vers le sanctuaire de ${b}` },
+  { title: 'Marchand', min: 2, art: (t) => ({ kind: 'model', model: 'barbarian', tint: t }), does: (a, b, p) => `mène ${p} de ${a} à ${b}` },
+  { title: 'Patrouilleur', min: 2, art: () => ({ kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'], tint: '#b8c0b0' }), does: (a, b) => `patrouille la route entre ${a} et ${b}` },
+];
+const NAMES = ['Anselm', 'Berta', 'Conrad', 'Dietlinde', 'Emmerich', 'Frida', 'Gunther', 'Hedwig', 'Ignaz', 'Jutta', 'Karl', 'Lene', 'Matthias', 'Notburga', 'Oswin', 'Petra'];
+export function updateTravellers(z, ctx) {
+  if (z.indoor || !z.roadSegs?.length) return;
+  const T = (z.travellers = z.travellers || { list: [], t: 0, n: 0 }), hour = (ctx.time / 60) % 24, quiet = hour < 6 || hour > 20 || ctx.alert || ctx.weather === 'orage';
+  T.t -= ctx.dt;
+  if (T.t <= 0 && T.list.length < 7 && !quiet) { // un voyageur de plus, sur une voie des environs, hors de vue rapprochée
+    T.t = 3 + Math.random() * 4;
+    const built = (z.cfg.built || 60) + 15, cand = z.roadSegs.filter((s) => { const mx = (s.ax + s.bx) / 2, mz = (s.az + s.bz) / 2, d = Math.hypot(mx - ctx.pos.x, mz - ctx.pos.z); return d > 80 && d < 250 && Math.hypot(mx, mz) > built && Math.random() < 0.2 + 0.2 * s.rank; });
+    const s = cand[Math.floor(Math.random() * cand.length)];
+    if (s) {
+      const segs = z.roadSegs.filter((q) => q.e === s.e), i = segs.indexOf(s), dir = Math.random() < 0.5 ? 1 : -1, from = dir > 0 ? s.e.a : s.e.b, to = dir > 0 ? s.e.b : s.e.a;
+      const kinds = WAYFARERS.filter((k) => k.min <= s.rank), k = kinds[Math.floor(Math.random() * kinds.length)], tint = ['#a08a60', '#8a9a80', '#b09080', '#7c6a58'][T.n % 4];
+      const n = { id: `${z.id}:route${T.n++}`, name: NAMES[Math.floor(Math.random() * NAMES.length)], title: k.title, role: 'traveller', doing: k.does(from.name, to.name, ctx.produce(from)), state: s.state, x: dir > 0 ? s.ax : s.bx, z: dir > 0 ? s.az : s.bz, segs, i, dir, side: (Math.random() - 0.5) * s.w * 0.5 };
+      n.actor = createActor(k.art(tint), 1.85, 'npc:' + n.id); n.sprite = n.actor.obj; n.actor.pose('walk'); z.group.add(n.actor.obj);
+      n.it = { kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 3.6, label: `Parler à ${n.name} (${k.title.toLowerCase()} de passage)` };
+      z.npcs.push(n); z.interactables.push(n.it); T.list.push(n);
+    }
+  }
+  for (const n of [...T.list]) {
+    const s = n.segs[n.i], tx = n.dir > 0 ? s.bx : s.ax, tz = n.dir > 0 ? s.bz : s.az, l = Math.hypot(tx - n.x, tz - n.z), d = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z), talk = d < 4.5;
+    if (!talk) { const step = 1.9 * ctx.dt; if (l <= step) { n.x = tx; n.z = tz; n.i += n.dir; } else { n.x += (tx - n.x) / l * step; n.z += (tz - n.z) / l * step; } }
+    if (talk !== n.stopped) { n.stopped = talk; n.actor.pose(talk ? 'idle' : 'walk'); }
+    const gone = n.i < 0 || n.i >= n.segs.length || d > 330 || (quiet && d > 120);
+    if (gone) { z.group.remove(n.actor.obj); T.list.splice(T.list.indexOf(n), 1); z.npcs.splice(z.npcs.indexOf(n), 1); z.interactables.splice(z.interactables.indexOf(n.it), 1); continue; }
+    const ox = -(tz - n.z) / (l || 1) * n.side, oz = (tx - n.x) / (l || 1) * n.side;
+    n.actor.obj.position.set(n.x + ox, z.heightAt(n.x + ox, n.z + oz), n.z + oz); n.it.x = n.x + ox; n.it.z = n.z + oz;
+    n.actor.face(talk ? Math.atan2(ctx.pos.x - n.x, ctx.pos.z - n.z) : Math.atan2(tx - n.x, tz - n.z));
+    if (d < 120) n.actor.update(ctx.dt, ctx.light, false);
+  }
+}

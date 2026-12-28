@@ -252,6 +252,29 @@ En ville, les grandes rues sont pavées (toutes les rues dans la capitale) ; ail
 La texture suit la position dans le monde : pas de couture d'un tronçon à l'autre. Les collines
 montent à une cinquantaine de mètres ; il n'y a pas de montagnes au Stirland.
 
+### Marches, galeries et estrades
+
+Le sol n'est plus le seul plancher : une zone porte des `surfaces` (rampes et paliers au-dessus du
+sol). On monte d'un pas de 50 cm au plus ; on gagne donc une galerie par son escalier, on passe
+dessous sans y être hissé, et l'on tombe si l'on quitte le bord. Les coursives ont un escalier et
+un palier praticables, et la porte de l'étage s'ouvre depuis la galerie. Dans une recette
+d'intérieur, `dais: 0.45` sur une pièce surélève son fond d'un quart d'étage.
+
+### Diligences, relais et bateaux
+
+- **Lignes** : chaque ligne de diligence a ses étapes, ses heures de départ et un relais tous les
+  18 km environ, dans un village de la route (`relay` sur le lieu). Le relais a une auberge où
+  dormir, une écurie, des palefreniers et des postillons avec leur journée.
+- **Trajet** : on monte aux bouts de ligne et aux relais, à l'heure de passage. Le trajet se fait
+  réellement, à `COACH.speed` mètres par seconde (trois fois le pas) : le pays défile, on s'arrête
+  aux relais et l'on peut y descendre (E). L'horloge avance de la durée du trajet.
+- **Ports** : un bourg au bord d'une rivière navigable a un quai, des barques et un batelier
+  (`port` sur le lieu, `quay` sur la zone). Il propose les ports voisins de la même rivière ;
+  on descend le courant deux fois plus vite qu'on ne le remonte (`BOAT`).
+- **Voyageurs** : sur les routes autour de la compagnie passent paysans, colporteurs, pèlerins,
+  marchands et patrouilles ; plus la voie est importante, plus on en croise. Chacun dit d'où il
+  vient, où il va, ce qu'il porte (`produceOf` : le produit du pays d'origine) et l'état du chemin.
+
 ### Habitants
 
 Environ un habitant sur trente est visible dans les rues (2 au hameau, jusqu'à 140 dans la capitale).

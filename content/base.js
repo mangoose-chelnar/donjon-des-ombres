@@ -228,6 +228,14 @@ const roles = {
   farmer: { talk: (api) => ({ text: '« On est loin de tout, ici. Si vous payez, il y a de la soupe et une place dans le foin. »', options: [{ label: 'Dormir dans la grange (4 co)', go: () => api.inn(4) }, { label: 'Acheter une ration (3 co)', go: () => api.buyFood(3) }] }) },
   abbot: { talk: (api) => ({ text: '« La règle nous commande d\'accueillir le voyageur. Reposez-vous, soignez-vous, et laissez ce que vous pouvez pour les pauvres. »', options: [{ label: 'Demander l\'hospitalité pour la nuit (5 co)', go: () => api.inn(5) }, { label: 'Demander des soins (10 co)', go: () => api.heal(10) }] }) },
   priest: { talk: (api) => ({ text: '« Que Sigmar vous garde. Les routes du Stirland ne sont plus sûres pour personne. »', options: [{ label: 'Demander des soins pour la compagnie (15 co)', go: () => api.heal(15) }] }) },
+  // Voyageur croisé sur la route : il dit d'où il vient, où il va, ce qu'il porte et l'état du chemin
+  traveller: { talk: (api, npc) => ({ text: `${npc.name}, ${npc.title.toLowerCase()}, ${npc.doing}. « Bien le bonjour ! ${npc.state === 'boueuse' ? 'La route est un bourbier, prenez garde à vos bottes.' : npc.state === 'abandonnée' ? "Plus personne n'entretient ce chemin, et l'on y fait de mauvaises rencontres." : npc.state === 'dégradée' ? 'Le chemin est défoncé, mais il passe.' : 'La route est bonne, Sigmar soit loué.'} »` }) },
+  // Batelier d'un port fluvial : passages vers les ports voisins, en aval et en amont
+  boatman: { talk: (api) => {
+    const lines = api.boat.lines(), fmt = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
+    return { text: lines.length ? '« La rivière porte mieux qu\'un cheval, et sans cahots. Où voulez-vous aller ? Compter le double de temps pour remonter le courant. »' : '« Pas de bateau à louer aujourd\'hui. »',
+      options: lines.map((l) => ({ label: `${l.down ? 'Descendre' : 'Remonter'} ${l.river} jusqu'à ${l.to.name} : ${Math.round(l.km)} km, ${fmt(l.minutes)} (${l.price} co)`, go: () => api.boat.take(l.to.id) })) };
+  } },
   villager: { talk: (api, npc) => {
     const here = api.here(), pop = here ? api.province.gamePop(here) : 0;
     const lines = [`« ${here?.name || 'Ici'} ? ${pop} âmes, et tout le monde se connaît. »`, '« On dit que les morts marchent, du côté de la Sylvanie. Moi, je ferme ma porte à la nuit tombée. »', '« Le comte ne pense à nous que pour lever l\'impôt. »', '« Si vous cherchez du travail, voyez l\'aubergiste : c\'est là que passent les nouvelles. »'];

@@ -7,7 +7,7 @@
 import { DB } from './registry.js';
 import { generateInteriors } from './interiors.js';
 import { biomeName, biomeAt } from './terrain.js';
-import { riverNear, toMeters, toLonLat, FORD } from './rivers.js';
+import { riverNear, toMeters, toLonLat, FORD, RIVERS } from './rivers.js';
 import { SCALE } from './scale.js';
 import { jobsFor } from './people.js';
 export { SCALE };
@@ -88,7 +88,7 @@ export function initProvince(rows) {
     const s = DB.province.byId[z.settlement || z.place];
     if (s && z.kind === 'outdoor') { s.zone = zid; z.settlement = s.id; }
   }
-  buildRoads(list, all);
+  buildRoads(list, all); initPorts();
 }
 
 // --------------------------------------------------------------------------- Routes
@@ -153,6 +153,34 @@ export function journey(a, b) {
 }
 // Diligences au départ d'une ville : 8 km/h, repas et relais compris dans le prix
 export const COACH = { kmh: 10, perKm: 0.45, relayKm: 18, relayMin: 15, speed: 15 }; // allure et prix en jeu, relais ; speed : mètres par seconde réelle pendant le trajet (trois fois la marche)
+// ---------------------------------------------------------------------------
+// Réseau fluvial. Un bourg au bord d'une rivière navigable (demi-largeur de 6 m et plus) a un port : s.port.
+// Les ports d'une même rivière sont reliés par bateau ; on descend le courant deux fois plus vite qu'on ne le remonte.
+// ---------------------------------------------------------------------------
+export const BOAT = { downKmh: 8, upKmh: 4, perKm: 0.3, speedDown: 16, speedUp: 9, reach: 4 }; // allures en jeu, prix, mètres par seconde réelle, nombre d'escales proposées
+function initPorts() {
+  const P = DB.province; P.ports = [];
+  for (const s of P.list) {
+    if (s.type) continue; const r = riverNear(s.gx, s.gz); if (!r || r.w < 6 || r.d > 320) continue;
+    let best = null; RIVERS.forEach((rv, ri) => { if (rv.name !== r.name) return; rv.pts.forEach((q, i) => { const d = Math.hypot(q[0] - r.px, q[1] - r.pz); if (!best || d < best.d) best = { d, ri, i }; }); });
+    if (!best) continue;
+    s.port = { river: r.name, ri: best.ri, i: best.i }; P.ports.push(s);
+  }
+}
+const riverKm = (ri, i, j) => { const p = RIVERS[ri].pts; let d = 0; for (let k = Math.min(i, j); k < Math.max(i, j); k++) d += Math.hypot(p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1]); return d / 1000; };
+// Bateaux au départ d'un port : les escales voisines sur la même rivière, vers l'aval et vers l'amont
+export function boatLines(s) {
+  if (!s?.port) return [];
+  const same = DB.province.ports.filter((o) => o !== s && o.port.ri === s.port.ri).sort((a, b) => a.port.i - b.port.i), out = [];
+  const down = same.filter((o) => o.port.i > s.port.i).slice(0, BOAT.reach), up = same.filter((o) => o.port.i < s.port.i).slice(-BOAT.reach).reverse();
+  for (const [list, dn] of [[down, true], [up, false]]) for (const o of list) { const km = riverKm(s.port.ri, s.port.i, o.port.i); out.push({ to: o, km, down: dn, river: s.port.river, price: Math.max(2, Math.round(km * BOAT.perKm * (dn ? 1 : 1.4))), minutes: Math.round(km / (dn ? BOAT.downKmh : BOAT.upKmh) * 60), from: s }); }
+  return out;
+}
+// Trajet d'un bateau, au fil de la rivière, en mètres absolus
+export function boatPath(line) { const p = RIVERS[line.from.port.ri].pts, a = line.from.port.i, b = line.to.port.i; return a < b ? p.slice(a, b + 1) : p.slice(b, a + 1).reverse(); }
+// Ce qu'un lieu produit et envoie sur les routes, selon son pays
+export function produceOf(s) { const b = biomeName(s.gx, s.gz); return isTown(s) ? 'des draps et des outils' : b === 'forest' ? 'du bois de charpente' : b === 'hills' ? (rngOf('eco:' + s.id)() < 0.5 ? 'de la pierre de taille' : 'du minerai de fer') : b === 'marsh' ? 'de la tourbe et du poisson fumé' : 'du blé et de la bière'; }
+
 // Diligences qu'on peut prendre en ce lieu : aux deux bouts d'une ligne et à ses relais. Pour chaque destination
 // (terminus ou relais), la distance réelle, le prix, la durée, les heures de passage ici, et le trajet à suivre.
 export function coachLines(s) {
@@ -899,6 +927,13 @@ function populate(zid, cfg, s) {
       DB.zones[sid] = { kind: 'dungeon', sewer: true, name: `Égouts de ${s.name}`, sub: 'Sous les rues de la ville', place: s.id, map: g.map((row) => row.join('')), ambient: 0.22,
         letters: { r: 'rat', s: 'skaven', f: 'skaven_frondeur', O: 'rat_ogre' }, links, decor: ['rubble_half', 'rubble_large', 'skull', 'ribcage', 'barrel_large', 'crates_stacked'],
         chests: [{ gold: 60 + Math.floor(R() * 60), items: ['potion_soin', 'potion_magie'] }, { gold: 30 + Math.floor(R() * 40), items: ['potion_soin'] }] };
+    }
+    if (s.port && !authored.length) { // port fluvial : un quai sur la berge, côté bourg, des barques, et le batelier
+      const rv = riverNear(s.gx, s.gz), sd = Math.sign((s.gx - rv.px) * rv.tz - (s.gz - rv.pz) * rv.tx) || 1, nx = rv.tz * sd, nz = -rv.tx * sd; // (nx, nz) : de l'eau vers le bourg
+      const qx = rv.px + nx * (rv.w + 5) - s.gx, qz = rv.pz + nz * (rv.w + 5) - s.gz;
+      cfg.quay = { x: qx, z: qz, nx, nz, w: rv.w, river: rv.name };
+      cfg.npcs.push({ id: `${zid}:batelier`, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: 'Batelier', role: 'boatman', x: qx + nx * 2, z: qz + nz * 2, art: { kind: 'model', model: 'rogue_hooded', tint: '#7a94a8' }, face: face(R) });
+      extent = Math.max(extent, Math.hypot(qx, qz) + 12);
     }
     if (!cfg.plaza && !authored.length) cfg.plaza = { x: 0, z: 0, r: plazaR };
     if (!authored.length && !cfg.buildings.some((b) => b.kind === 'well')) cfg.buildings.push(cfg.forme === 'groupee' ? { kind: 'well', x: 0, z: 14 } : { kind: 'well', x: 0, z: 0 });
