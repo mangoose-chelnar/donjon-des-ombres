@@ -31,7 +31,7 @@ const NAMES = { ble: 'champ de blé', seigle: 'champ de seigle', orge: "champ d'
 const SUPER = 900; // quartier de terroir : les parcelles y ont toutes la même orientation
 
 // Parcelle au point (gx, gz). places : lieux des environs (avec .flat, rayon bâti) ; b : milieu (biomeAt). null hors terroir.
-export function landAt(gx, gz, places, b, flatOf) {
+export function landAt(gx, gz, places, b, flatOf, orient) {
   if (!places.length || b.marsh > 0.35 || (b.mount || 0) > 0.1) return null;
   let f = 9, place = null;
   for (const p of places) { const cr = crownOf(p); if (!cr) continue; const v = (Math.hypot(gx - p.gx, gz - p.gz) - flatOf(p)) / cr; if (v < f) { f = v; place = p; } }
@@ -39,8 +39,9 @@ export function landAt(gx, gz, places, b, flatOf) {
   f = f * (1 + 0.45 * Math.min(1, b.forest * 1.4)) + (noise2(gx / 240 + 7.7, gz / 240 + 3.1) - 0.5) * 0.42 + (noise2(gx / 70, gz / 70 + 9) - 0.5) * 0.1; // clairière plus petite en forêt ; lisière irrégulière
   if (f > 1.22) return null; f = Math.max(0.02, f); // (les jardins commencent au bord bâti, sans vide)
   if (f > 1) return { kind: 'friche', crop: 'friche', f, place, d: 99, edge: 'none', h: 0.5 };
-  // la parcelle : lanière en plaine, clos trapu dans les collines
-  const si = Math.floor(gx / SUPER), sj = Math.floor(gz / SUPER), th = hash(si * 1.3 + 2, sj * 2.1 + 5) * Math.PI, ct = Math.cos(th), st = Math.sin(th);
+  // la parcelle : lanière en plaine, clos trapu dans les collines. L'orientation du quartier vient du terrain quand
+  // il y a lieu (orient) : en éventail autour du village, perpendiculaire à la rivière le long de l'eau.
+  const si = Math.floor(gx / SUPER), sj = Math.floor(gz / SUPER), th = orient ? orient(si, sj, SUPER) : hash(si * 1.3 + 2, sj * 2.1 + 5) * Math.PI, ct = Math.cos(th), st = Math.sin(th);
   const x = gx - si * SUPER, z = gz - sj * SUPER, u = x * ct + z * st + 2000, v = -x * st + z * ct + 2000, bocage = b.hills > 0.45;
   const Wp = bocage ? 55 + 35 * hash(si + 7, sj) : 26 + 30 * hash(si + 7, sj), Lp = bocage ? 70 + 40 * hash(si, sj + 3) : 120 + 130 * hash(si, sj + 3);
   const iu = Math.floor(u / Wp), vo = v + hash(iu * 3.7 + si, sj * 1.9) * Lp, iv = Math.floor(vo / Lp), h = hash(iu * 12.9 + si * 3.1 + 1, iv * 7.7 + sj * 5.3 + 2), h2 = hash(iv * 4.1 + sj + 9, iu * 9.3 + si);
@@ -59,8 +60,14 @@ export function landAt(gx, gz, places, b, flatOf) {
       else if (q < 0.95 || !bocage) { kind = crop = 'fauche'; }
       else { kind = crop = 'vigne'; } }
   } else { kind = crop = h < 0.62 ? 'pature' : h < 0.86 ? 'fauche' : 'jachere'; }
-  const e = hash(iu * 2.3 + sj, iv * 6.1 + si), edge = kind === 'pature' ? (e < 0.7 ? 'haie' : 'muret') : bocage ? (e < 0.6 ? 'haie' : e < 0.8 ? 'muret' : 'none') : f < 0.14 ? (e < 0.7 ? 'haie' : 'none') : e < 0.22 ? 'haie' : 'none';
-  return { kind, crop, f, place, d, edge, h, h2, id: si + ':' + sj + ':' + iu + ':' + iv, cx, cz, w: Wp, l: Lp, th };
+  // la limite la plus proche : elle a sa propre nature, la même vue des deux parcelles qu'elle sépare
+  const du = Math.min(fu, 1 - fu) * Wp, dv = Math.min(fv, 1 - fv) * Lp, long = du < dv, off = long ? (fu < 0.5 ? -fu : 1 - fu) * Wp : (fv < 0.5 ? -fv : 1 - fv) * Lp;
+  const e = long ? hash((fu < 0.5 ? iu : iu + 1) * 5.3 + si * 1.7 + 11, iv * 3.9 + sj * 2.3 + 7) : hash(iu * 6.1 + si + 3, (fv < 0.5 ? iv : iv + 1) * 4.7 + sj * 1.3 + 5);
+  const pick = (t) => { let a = 0; for (const [k, p] of t) { a += p; if (e < a) return k; } return 'none'; };
+  const edge = bocage ? pick([['haie', 0.45], ['muret', 0.3], ['cloture', 0.13]]) : f < 0.14 ? pick([['haie', 0.35], ['cloture', 0.33], ['muret', 0.15]])
+    : f > 0.68 ? pick([['cloture', 0.4], ['haie', 0.28], ['muret', 0.1]]) : pick([['haie', 0.15], ['fosse', 0.12], ['chemin', long ? 0.1 : 0], ['cloture', 0.06], ['muret', 0.04]]); // grande plaine : champs ouverts, fossés, chemins de desserte
+  const ex = long ? gx + off * ct : gx - off * st, ez = long ? gz + off * st : gz + off * ct, ea = long ? th + Math.PI / 2 : th;
+  return { kind, crop, f, place, d, edge, eh: e, ex, ez, ea, h, h2, id: si + ':' + sj + ':' + iu + ':' + iv, cx, cz, w: Wp, l: Lp, th };
 }
 export const landName = (l) => (l ? NAMES[l.crop] || l.crop : null);
 

@@ -62,7 +62,19 @@ function valley(gx, gz) {
 // (l'altitude est celle du terrain réel ; un sommet ou un col noyé dans la vallée d'un village n'est pas retenu)
 // Parcelle agricole en un point du monde (null hors des terroirs) : { kind, crop, place, name… }
 const flatOf = (p) => layoutOf(p).flat;
-export function landUse(gx, gz) { const r = riverNear(gx, gz); if (r && r.d < r.w + 10) return null; const l = landAt(gx, gz, placesNear(gx, gz, CROWN_MAX + 700).filter(crownOf), biomeAt(gx, gz), flatOf); return l ? { ...l, name: landName(l) } : null; }
+// Orientation des parcelles d'un quartier de terroir : perpendiculaire à la rivière quand elle est proche (les
+// lanières descendent à l'eau et suivent ses courbes), sinon tournée vers le village le plus proche (en éventail
+// autour de lui), sinon quelconque.
+const orientCache = new Map();
+function orient(si, sj, S) {
+  const k = si + ',' + sj; let th = orientCache.get(k); if (th !== undefined) return th;
+  const x = (si + 0.5) * S, z = (sj + 0.5) * S, r = riverNear(x, z);
+  if (r && r.d < 420) th = Math.atan2(r.tz, r.tx);
+  else { let best = null, bd = 1e9; for (const p of placesNear(x, z, 2600)) { if (!crownOf(p)) continue; const d = Math.hypot(p.gx - x, p.gz - z); if (d < bd) { bd = d; best = p; } }
+    th = best && bd > 150 ? Math.atan2(z - best.gz, x - best.gx) + Math.PI / 2 : hash(si * 1.3 + 2, sj * 2.1 + 5) * Math.PI; }
+  orientCache.set(k, th); return th;
+}
+export function landUse(gx, gz) { const r = riverNear(gx, gz); if (r && r.d < r.w + 10) return null; const l = landAt(gx, gz, placesNear(gx, gz, CROWN_MAX + 700).filter(crownOf), biomeAt(gx, gz), flatOf, orient); return l ? { ...l, name: landName(l) } : null; }
 export const mountainFeatures = (gx, gz, r) => (biomeAt(gx, gz).mount > 0 ? MASSIF.featuresNear(gx, gz, r).map((f) => ({ ...f, nominal: f.alt, alt: Math.round(height(f.gx, f.gz, [])) })).filter((f) => f.alt > f.nominal * 0.7 && f.alt > 300) : []);
 export function height(gx, gz, places) {
   const w = flatWeight(gx, gz, places);
@@ -134,7 +146,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     const gx0 = cx * CHUNK, gz0 = cz * CHUNK, lx0 = gx0 - ax, lz0 = gz0 - az;
     const places = placesNear(gx0 + CHUNK / 2, gz0 + CHUNK / 2, 900);
     const H = (lx, lz) => benchAt(lx, lz, shape(height(lx + ax, lz + az, places), lx, lz)) - cutAt(lx, lz);
-    const c = { cx, cz, places, trees: [], objs: [], H };
+    const c = { cx, cz, places, trees: [], objs: [], H, blocks: [] };
     // sol
     let rocky = false;
     const n = RES + 1, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
@@ -162,11 +174,11 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     }
     // Terroir : les lieux dont la couronne agricole peut atteindre la parcelle, puis la parcelle de chaque sommet
     const farms = placesNear(gx0 + CHUNK / 2, gz0 + CHUNK / 2, CROWN_MAX + 700).filter((p) => crownOf(p) && Math.hypot(p.gx - gx0 - CHUNK / 2, p.gz - gz0 - CHUNK / 2) < flatOf(p) + crownOf(p) * 1.7 + CHUNK);
-    const landOf = (lx, lz, b) => { if (!farms.length) return null; const r = riverNear(lx + ax, lz + az); return r && r.d < r.w + 10 ? null : landAt(lx + ax, lz + az, farms, b || biomeAt(lx + ax, lz + az), flatOf); };
+    const landOf = (lx, lz, b) => { if (!farms.length) return null; const r = riverNear(lx + ax, lz + az); return r && r.d < r.w + 10 ? null : landAt(lx + ax, lz + az, farms, b || biomeAt(lx + ax, lz + az), flatOf, orient); };
     c.landOf = landOf;
     if (farms.length) { c.base = col.slice(); c.lands = new Array(n * n); let any = false; for (let k = 0; k < n * n; k++) { const l = landOf(pos[k * 3], pos[k * 3 + 2]); c.lands[k] = l; if (l) any = true; } if (!any) c.lands = null; }
     c.paint = () => { if (!c.lands) return; col.set(c.base);
-      for (let k = 0; k < n * n; k++) { const l = c.lands[k]; if (!l) continue; const m = landColor(l, season), v = (0.86 + 0.2 * noise2((pos[k * 3] + ax) * 0.09, (pos[k * 3 + 2] + az) * 0.09)) * (l.d < 2.2 && l.edge !== 'none' ? 0.8 : 1) * (0.94 + 0.12 * l.h);
+      for (let k = 0; k < n * n; k++) { const l = c.lands[k]; if (!l) continue; const m = landColor(l, season), v = (0.86 + 0.2 * noise2((pos[k * 3] + ax) * 0.09, (pos[k * 3 + 2] + az) * 0.09)) * (l.d < 2.2 && (l.edge === 'haie' || l.edge === 'fosse') ? 0.8 : 1) * (0.94 + 0.12 * l.h);
         const w = l.kind === 'friche' ? 0.6 : 1; for (let q = 0; q < 3; q++) col[k * 3 + q] = lerp(col[k * 3 + q], m[q] * v * [0.98, 1, 0.85][q], w); }
       if (c.colAttr) c.colAttr.needsUpdate = true; };
     c.paint();
@@ -261,20 +273,38 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     if (pools.length) c.objs.push(new THREE.Mesh(mergeGeometries(pools), mats.water));
     // Terroir : haies vives le long des parcelles closes, fruitiers des vergers, ceps des vignes, et le petit mobilier
     // des champs (meules en été et en automne, épouvantails, abreuvoirs, ruches)
-    if (c.lands && veg) { const parcels = new Map(), BUSH = ['noisetier', 'prunellier', 'ronce', 'noisetier'], hay = [], props = [];
+    if (c.lands && veg) { const parcels = new Map(), BUSH = ['noisetier', 'prunellier', 'ronce', 'noisetier'], hay = [], props = [], walls = [], ditch = [], track = [], barns = [], roofs = [], fur = [];
+      const piece = (list, w, h, d, x, y, z, a) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateY(-a); g.translate(x, y, z); list.push(g); };
       for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { const x = lx0 + i * 3 + 1.5, z = lz0 + j * 3 + 1.5, l = landOf(x, z); if (!l || l.kind === 'friche') continue; parcels.set(l.id, l);
         const gi = Math.round((x + ax) / 3), gj = Math.round((z + az) / 3), r = hash(gi * 1.7 + 3, gj * 2.3 + 1);
         if (l.edge === 'haie' && l.d < 1.7) { if (r < 0.72 && offRoad(x, z, 1.2)) { const big = r < 0.05; c.trees.push({ x: x + (r - 0.4) * 1.5, z: z + (hash(gi, gj) - 0.5) * 1.5, y: H(x, z), s: big ? 1.6 : 1 + r * 0.5, k: hash(gi + 9, gj), sp: big ? (r < 0.025 ? 'chene' : 'frene') : BUSH[Math.floor(hash(gi * 5, gj * 3) * 4)], soft: !big }); } continue; }
+        if (l.d < 1.6 && l.edge !== 'none' && l.edge !== 'haie') { const px = l.ex - ax, pz = l.ez - az, o = hash(Math.round(l.ex / 3.3) * 1.1 + 5, Math.round(l.ez / 3.3) * 0.7);
+          if (o > 0.06 && offRoad(px, pz, 1.6) && dry(px, pz, 4)) { const y = H(px, pz); // (une lacune de loin en loin : l'entrée du champ)
+            if (l.edge === 'muret') piece(walls, 3.7, 0.95 + o * 0.25, 0.5, px, y + 0.35, pz, l.ea); // muret de pierres sèches
+            else if (l.edge === 'cloture') { piece(props, 3.7, 0.08, 0.06, px, y + 0.5, pz, l.ea); piece(props, 3.7, 0.08, 0.06, px, y + 0.9, pz, l.ea); piece(props, 0.12, 1.1, 0.12, px, y + 0.5, pz, l.ea); } // lisses et piquet
+            else if (l.edge === 'fosse') piece(ditch, 3.7, 0.06, 1.1, px, y + 0.05, pz, l.ea); // fossé de drainage
+            else if (l.edge === 'chemin') piece(track, 3.7, 0.06, 2.3, px, y + 0.06, pz, l.ea); } // chemin de desserte entre deux lanières
+          continue; }
         if (l.d < 3.5 || !offRoad(x, z, 2)) continue;
+        if (['cereale', 'legumineuse', 'textile', 'legume', 'potager'].includes(l.kind)) { const y = H(x, z) + 0.07, ux = Math.cos(l.th + Math.PI / 2), uz = Math.sin(l.th + Math.PI / 2); // sillons, dans le sens de la lanière
+          for (const s of [-0.75, 0.75]) { const ox = x + uz * s, oz = z - ux * s; fur.push(ox - ux * 1.7, H(ox - ux * 1.7, oz - uz * 1.7) + 0.07, oz - uz * 1.7, ox + ux * 1.7, H(ox + ux * 1.7, oz + uz * 1.7) + 0.07, oz + uz * 1.7); } }
         if (l.kind === 'verger' && gi % 3 === 0 && gj % 3 === 0) c.trees.push({ x, z, y: H(x, z), s: 1.1 + r * 0.5, k: hash(gi + 9, gj), sp: l.crop });
         else if (l.kind === 'vigne' && gj % 2 === 0) c.trees.push({ x, z, y: H(x, z) - 0.5, s: 1, k: r, sp: 'prunellier', soft: true }); }
       for (const l of parcels.values()) { const x = l.cx - ax, z = l.cz - az; if (x < lx0 || x >= lx0 + CHUNK || z < lz0 || z >= lz0 + CHUNK || !offRoad(x, z, 4) || !dry(x, z, 8) || !landOf(x, z)) continue; const y = H(x, z), at = (g, dx, dy, dz) => { g.translate(x + dx, y + dy, z + dz); return g; };
         if ((l.kind === 'cereale' || l.kind === 'fauche') && l.h2 > 0.35) for (let q = 0; q < 2 + Math.floor(l.h * 3); q++) { const dx = (hash(q + l.h * 9, l.h2) - 0.5) * l.w * 0.5, dz = (hash(l.h2 * 7, q + 2) - 0.5) * 14, g = new THREE.ConeGeometry(1.5, 2.6, 8); g.translate(x + dx, H(x + dx, z + dz) + 1.3, z + dz); hay.push(g); }
         if ((l.kind === 'cereale' || l.kind === 'potager' || l.kind === 'legume') && l.h < 0.3) { props.push(at(new THREE.BoxGeometry(0.1, 2.1, 0.1), 3, 1.05, 2), at(new THREE.BoxGeometry(1.5, 0.1, 0.1), 3, 1.6, 2), at(new THREE.BoxGeometry(0.34, 0.34, 0.34), 3, 2.2, 2)); } // épouvantail
+        if (l.f > 0.25 && l.h2 > 0.9 && ['cereale', 'fauche', 'pature'].includes(l.kind)) { const bx = x + Math.cos(l.th) * 6, bz = z + Math.sin(l.th) * 6, by = H(bx, bz), open = l.kind === 'pature'; // grange des champs, ou abri à bêtes
+          if (offRoad(bx, bz, 6) && Math.abs(H(bx + 3, bz) - by) + Math.abs(H(bx, bz + 3) - by) < 1.6) { piece(barns, open ? 6 : 7.5, open ? 2.2 : 3.2, open ? 4 : 5.5, bx, by + (open ? 1.1 : 1.6) - 0.3, bz, l.th);
+            const rg = new THREE.ConeGeometry(open ? 4.4 : 5.6, open ? 1.6 : 2.6, 4); rg.rotateY(Math.PI / 4); rg.scale(1.15, 1, 0.85); rg.rotateY(-l.th); rg.translate(bx, by + (open ? 2.7 : 4.2), bz); roofs.push(rg); c.blocks.push({ x: bx, z: bz, r: open ? 2.6 : 3.4 }); } }
         if (l.kind === 'pature' && l.h < 0.35) props.push(at(new THREE.BoxGeometry(2.2, 0.5, 0.7), 0, 0.25, 0)); // abreuvoir
         if (l.kind === 'verger' && l.h < 0.5) for (let q = 0; q < 3; q++) props.push(at(new THREE.BoxGeometry(0.5, 0.6, 0.5), q * 0.9 - 0.9, 0.5, -4)); } // ruches
       if (hay.length) { c.hay = new THREE.Mesh(mergeGeometries(hay), STRAW); c.hay.visible = season === 'ete' || season === 'automne'; c.objs.push(c.hay); }
-      if (props.length) c.objs.push(new THREE.Mesh(mergeGeometries(props), mats.bark)); }
+      if (props.length) c.objs.push(new THREE.Mesh(mergeGeometries(props), mats.bark));
+      if (walls.length) c.objs.push(new THREE.Mesh(mergeGeometries(walls), mats.stone));
+      if (ditch.length) c.objs.push(new THREE.Mesh(mergeGeometries(ditch), DITCH));
+      if (track.length) c.objs.push(new THREE.Mesh(mergeGeometries(track), TRACK));
+      if (barns.length) { c.objs.push(new THREE.Mesh(mergeGeometries(barns), BARN)); c.objs.push(new THREE.Mesh(mergeGeometries(roofs), THATCH)); }
+      if (fur.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(fur, 3)); c.fur = new THREE.LineSegments(g, FURROW); c.fur.visible = season !== 'ete'; c.objs.push(c.fur); } }
     // rencontres : loin de tout bourg, de temps en temps
     const mx = lx0 + CHUNK / 2, mz = lz0 + CHUNK / 2;
     if (clear(mx, mz, 140) && dry(mx, mz, 30) && !landOf(mx, mz) && hash(cx * 1.3 + 7, cz * 2.1 + 3) < 0.13) { // jamais dans les champs
@@ -286,7 +316,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v3 = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   // Arbres du pack : un lot d'instances par espèce, dont la géométrie change avec la saison
-  const flora = new Map(), STRAW = new THREE.MeshLambertMaterial({ color: 0xcfae55 }); let season = veg?.season || 'ete';
+  const flora = new Map(), STRAW = new THREE.MeshLambertMaterial({ color: 0xcfae55 }), DITCH = new THREE.MeshLambertMaterial({ color: 0x27332c }), TRACK = new THREE.MeshLambertMaterial({ color: 0x74664f }), BARN = new THREE.MeshLambertMaterial({ color: 0x6e5338 }), THATCH = new THREE.MeshLambertMaterial({ color: 0x8f7c48 }), FURROW = new THREE.LineBasicMaterial({ color: 0x3a2a1c, transparent: true, opacity: 0.55 }); let season = veg?.season || 'ete';
   const CLOSE = 24, hiLots = new Map(); // tout près : le modèle détaillé
   const hiLot = (sp) => { let f = hiLots.get(sp); if (f === undefined) { const g = veg?.geoHi?.(sp, season); f = g ? new THREE.InstancedMesh(g, mats.veg, 260) : null; if (f) { f.frustumCulled = false; f.count = 0; group.add(f); } hiLots.set(sp, f); } return f; };
   const NEAR = 105, farLots = new Map(), crossGeo = (() => { // deux plans croisés, normales vers le haut pour un éclairage uniforme
@@ -336,7 +366,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   return {
     chunkAt,
     // Changement de saison : chaque espèce prend le feuillage du moment (les positions ne bougent pas)
-    setSeason(s) { if (!veg || s === season) return; season = s; for (const c of chunks.values()) { c.paint?.(); if (c.hay) c.hay.visible = s === 'ete' || s === 'automne'; } for (const [sp, f] of flora) { const g = f && veg.geo(sp, s); if (g) f.geometry = g; } for (const [sp, f] of hiLots) { const g = f && veg.geoHi?.(sp, s); if (g) f.geometry = g; } for (const [sp, f] of farLots) { const im = f && veg.image?.(sp, s); if (im) { f.material.map = im.tex; f.material.needsUpdate = true; f.userData.im = im; } } if (plantAt) plant(); },
+    setSeason(s) { if (!veg || s === season) return; season = s; for (const c of chunks.values()) { c.paint?.(); if (c.hay) c.hay.visible = s === 'ete' || s === 'automne'; if (c.fur) c.fur.visible = s !== 'ete'; } for (const [sp, f] of flora) { const g = f && veg.geo(sp, s); if (g) f.geometry = g; } for (const [sp, f] of hiLots) { const g = f && veg.geoHi?.(sp, s); if (g) f.geometry = g; } for (const [sp, f] of farLots) { const im = f && veg.image?.(sp, s); if (im) { f.material.map = im.tex; f.material.needsUpdate = true; f.userData.im = im; } } if (plantAt) plant(); },
     // Sur un pont, on marche sur le tablier ; ailleurs, sur le sol
     heightAt(lx, lz) {
       const c = chunkAt(lx, lz), h = c ? c.H(lx, lz) : benchAt(lx, lz, raw(lx, lz)) - cutAt(lx, lz);
@@ -348,6 +378,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     solidAt(lx, lz, los) {
       if (los) return false;
       const c = chunkAt(lx, lz); if (!c) return false;
+      for (const q of c.blocks) if ((lx - q.x) ** 2 + (lz - q.z) ** 2 < q.r * q.r) return true; // granges des champs
       for (const t of c.trees) if (!t.soft && (lx - t.x) ** 2 + (lz - t.z) ** 2 < 0.2) return true; // les buissons du sous-bois ne barrent pas le passage
       const r = riverNear(lx + ax, lz + az);
       return !!r && r.w > FORD && r.d < r.w + 1.5 && !c.roads.some((s) => segDist(lx, lz, s) < Math.max(s.w / 2, BRIDGE_HW) + 0.2); // dès que l'eau monte aux genoux

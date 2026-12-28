@@ -273,9 +273,16 @@ terroir appartient à une parcelle qui a sa forme, sa clôture, sa culture et so
   (bocage). L'orientation change tous les 900 m ;
 - **Cultures** : blé, seigle, orge, avoine, épeautre, pois, fèves, lin, chanvre, choux, navets,
   jachère, prairie de fauche, pâturage, vergers des quatre fruitiers, vigne sur les coteaux ;
-- **Clôtures** : haies vives (noisetiers, prunelliers, ronces, un chêne ou un frêne de loin en loin),
-  ou champs ouverts dans les grandes plaines ;
-- **Mobilier** : meules en été et en automne, épouvantails, abreuvoirs, ruches ;
+- **Orientation** : les lanières d'un quartier sont tournées vers le village le plus proche (en
+  éventail autour de lui) ; près d'une rivière elles descendent à l'eau et en suivent les courbes ;
+- **Limites** : chaque limite de parcelle a sa nature, la même des deux côtés : haie vive (noisetiers,
+  prunelliers, ronces, un chêne ou un frêne de loin en loin), muret de pierres sèches, clôture de
+  bois à deux lisses, fossé de drainage, chemin de desserte entre deux lanières, ou rien (champs
+  ouverts des grandes plaines). Bocage dans les collines, enclos autour des pâturages. Une lacune
+  de loin en loin sert d'entrée ; murets et clôtures s'enjambent ;
+- **Sillons** : les labours sont rayés dans le sens de la lanière, sauf en été sous les cultures ;
+- **Mobilier** : meules en été et en automne, épouvantails, abreuvoirs, ruches, granges des champs
+  et abris à bêtes dans la couronne extérieure ;
 - **Saisons** : `landColor` donne la teinte de chaque culture (semis verts au printemps, blés dorés et
   lin bleu en été, chaumes et labours en automne, terre nue l'hiver) ; les parcelles sont repeintes
   quand la saison change ;
