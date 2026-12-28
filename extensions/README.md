@@ -230,6 +230,23 @@ et chaque tronçon additionne ce qui lui passe dessus. Le réseau se hiérarchis
 | Grande route (diligence) | 4,6 m | terre, deux ornières |
 | Chaussée (les plus passantes) | 5,4 m | pavé |
 
+**Tracé.** Chaque route cherche le trajet le moins coûteux sur le terrain (A*, `trace`) : plaine 1,
+collines 2, forêt 3, forêt dense 5, marais 8, plus un forfait pour franchir une rivière et une forte
+pénalité près d'un village ou d'une ferme qui n'est pas sa destination (`COST`, réglable). Les routes
+contournent donc marais et forêts profondes au lieu de les traverser en ligne droite.
+
+**Propriétés d'un tronçon.** `roadKm(e)` : longueur réelle le long du tracé ; `e.tier` : importance ;
+`e.flow` : fréquentation ; `stateOf(e)` : entretien (entretenue, dégradée, boueuse, abandonnée), qui
+règle l'aspect (boue sombre, herbe qui regagne un sentier abandonné) et l'allure de marche.
+`journey(a, b)` additionne les longueurs réelles et les allures.
+
+**Signalisation.** Poteau à chaque sortie (destination, distance réelle par la route, nature et état
+de la voie), panneau au nom du lieu à chaque entrée, bornes de pierre tous les 500 m le long des
+grandes routes et des chaussées.
+
+**Diligences.** Départs à 6 h, 10 h et 14 h ; 10 km/h, un quart d'heure de relais tous les 20 km,
+prix à la distance réelle (`COACH`). On attend le prochain départ.
+
 En ville, les grandes rues sont pavées (toutes les rues dans la capitale) ; ailleurs, terre battue.
 À un carrefour, la voie la plus importante continue et la plus petite vient buter contre son bord.
 La texture suit la position dans le monde : pas de couture d'un tronçon à l'autre. Les collines

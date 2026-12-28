@@ -4,7 +4,7 @@ import { glow } from './art.js';
 import { createActor, prop, modelsOf } from './models.js';
 import { DB } from './registry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { ROLES, settlement, localRoads, roadExits } from './province.js';
+import { ROLES, settlement, localRoads, roadExits, roadKm } from './province.js';
 import { createStreamer } from './terrain.js';
 import { buildBuilding } from './buildings.js';
 
@@ -56,6 +56,7 @@ export function buildZone(id, flags) {
   return zone;
 }
 
+const TIER_NAME = { sentier: 'le sentier', chemin: 'le chemin', route: 'la route', grande: 'la grande route', chaussee: 'la chaussée' };
 // Rues d'un lieu, découpées en tronçons courts ; celles qui traverseraient un terrain réservé
 // (cfg.keepOut : un tumulus, un cimetière…) sont interrompues.
 function streetSegs(cfg) {
@@ -209,6 +210,8 @@ function buildOutdoor(id, cfg) {
     } else if (['house', 'temple', 'palace', 'keep'].includes(b.kind)) {
       const built = buildBuilding({ group, tex, y: y0, arch: cfg.arch }, b); // forme, murs, toit, fenêtres, enseigne : voir buildings.js
       if (b.interiorId) interactables.push({ kind: 'enter', to: b.interiorId, x: built.out.x, z: built.out.z, r: 2.8, label: `Entrer : ${b.sign || (b.kind === 'temple' ? 'la chapelle' : 'la maison')}` });
+      // L'escalier de la coursive mène droit à l'étage
+      if (b.interiorId && built.stair && DB.zones[b.interiorId.replace(/~0$/, '~1')]) interactables.push({ kind: 'enter', to: b.interiorId.replace(/~0$/, '~1'), at: { link: '-' }, x: built.stair.x, z: built.stair.z, r: 2.4, label: `Monter à l'étage par la coursive${b.sign ? ' : ' + b.sign : ''}` });
       for (const o of built.boxes) addBox(o);
     } else if (b.kind === 'well') {
       const w = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.3, 1.1, 12), M.stone); w.position.set(b.x, y0 + 0.55, b.z); group.add(w);
@@ -248,7 +251,19 @@ function buildOutdoor(id, cfg) {
   }
   // Routes qui partent du lieu : un poteau indicateur à chaque sortie
   const roadsOut = stream ? roadExits(place) : [];
-  const roadSigns = roadsOut.map((r) => { const l = Math.hypot(r.fx - r.x, r.fz - r.z) || 1; return { x: r.x - (r.fz - r.z) / l * (r.w / 2 + 1.2), z: r.z + (r.fx - r.x) / l * (r.w / 2 + 1.2), text: `${r.to.name} · ${r.km < 10 ? r.km.toFixed(1).replace('.', ',') : Math.round(r.km)} km` }; });
+  const roadSigns = roadsOut.map((r) => { const l = Math.hypot(r.fx - r.x, r.fz - r.z) || 1; return { x: r.x - (r.fz - r.z) / l * (r.w / 2 + 1.2), z: r.z + (r.fx - r.x) / l * (r.w / 2 + 1.2), text: `${r.to.name} · ${r.km < 10 ? r.km.toFixed(1).replace('.', ',') : Math.round(r.km)} km par ${TIER_NAME[r.tier] || 'le chemin'}${r.state && r.state !== 'entretenue' ? ` (${r.state === 'abandonnée' ? 'voie abandonnée' : 'voie ' + r.state})` : ''}` }; });
+  // Panneau du lieu à chaque entrée, de l'autre côté de la voie
+  for (const r of roadsOut) { const l = Math.hypot(r.fx - r.x, r.fz - r.z) || 1; roadSigns.push({ x: r.x + (r.fz - r.z) / l * (r.w / 2 + 1.2), z: r.z - (r.fx - r.x) / l * (r.w / 2 + 1.2), text: `${cfg.name}${cfg.sub ? ' — ' + cfg.sub : ''}`, name: true }); }
+  // Bornes de pierre le long des grandes routes et des chaussées, tous les 500 m : distance du lieu et de la prochaine étape
+  if (place) { const seen = new Map();
+    for (const s of localRoads(place, 1800)) { if (s.rank < 3) continue; if (!seen.has(s.e)) seen.set(s.e, []); seen.get(s.e).push(s); }
+    for (const [e, segs] of seen) { const fromA = e.a === place, other = fromA ? e.b : e.a; if (e.a !== place && e.b !== place) continue; const list = fromA ? segs : [...segs].reverse(), total = roadKm(e);
+      let d = Math.hypot(fromA ? list[0].ax : list[0].bx, fromA ? list[0].az : list[0].bz), next = Math.ceil(d / 500) * 500;
+      for (const s of list) { const p = fromA ? [s.ax, s.az] : [s.bx, s.bz], q = fromA ? [s.bx, s.bz] : [s.ax, s.az], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        while (next <= d + len && next <= 1500) { const t = (next - d) / len, x = p[0] + (q[0] - p[0]) * t - (q[1] - p[1]) / len * (s.w / 2 + 0.9), z = p[1] + (q[1] - p[1]) * t + (q[0] - p[0]) / len * (s.w / 2 + 0.9), y = heightAt(x, z);
+          box(M.stone, 0.42, 1.0, 0.3, x, y + 0.5, z); addCircle(x, z, 0.35);
+          interactables.push({ kind: 'sign', text: `${cfg.name} ${(next / 1000).toFixed(1).replace('.', ',')} km · ${other.name} ${Math.max(0, total - next / 1000).toFixed(1).replace('.', ',')} km`, x, z, r: 2.6, label: 'Lire la borne' }); next += 500; }
+        d += len; } } }
   // Dépendances : potagers, vergers, cours, enclos, cimetières, champ de foire, terrain de la milice
   const YARD = { potager: 0x5d4a2c, verger: 0x648c3e, cour: 0x8b7a5c, enclos: 0x7a9a46, cimetiere: 0x5a7a3e, foire: 0x8f7d58, milice: 0x95845f }, yardMat = {};
   const Mrow = new THREE.MeshLambertMaterial({ color: 0x4e8a34 }), Mleaf = new THREE.MeshLambertMaterial({ color: 0x3f7a30 }), Mrail = new THREE.MeshLambertMaterial({ map: tex('planks', 1), color: 0x7a6248 });
@@ -380,6 +395,7 @@ function buildOutdoor(id, cfg) {
     side('n', x0, z0, x1, z0); side('s', x0, z1, x1, z1); side('w', x0, z0, x0, z1); side('e', x1, z0, x1, z1);
   }
   for (const s of [...(cfg.signs || []), ...roadSigns]) {
+    if (s.name) { const y = heightAt(s.x, s.z); box(M.timber, 0.16, 1.9, 0.16, s.x - 0.9, y + 0.95, s.z); box(M.timber, 0.16, 1.9, 0.16, s.x + 0.9, y + 0.95, s.z); box(M.plaster, 2.1, 0.7, 0.1, s.x, y + 1.6, s.z); interactables.push({ kind: 'sign', text: s.text, x: s.x, z: s.z, r: 3.2, label: 'Lire le panneau' }); continue; }
     const y = heightAt(s.x, s.z);
     box(M.timber, 0.2, 2.4, 0.2, s.x, y + 1.2, s.z); box(M.timber, 1.6, 0.5, 0.12, s.x, y + 2.1, s.z);
     interactables.push({ kind: 'sign', text: s.text, to: s.to, at: s.at, x: s.x, z: s.z, r: 3.5, label: s.to ? s.text : 'Lire le panneau' });

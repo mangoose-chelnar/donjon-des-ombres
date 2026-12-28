@@ -109,10 +109,11 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
     // rien plus haut : à un carrefour, c'est elle qui continue, et le petit chemin vient buter contre son bord.
     // La texture est plaquée selon la position dans le monde : elle se poursuit sans couture d'un tronçon à l'autre.
     const SURF = { terre: { v: [], uv: [], c: [], k: 3.2 }, pave: { v: [], uv: [], c: [], k: 2.4 }, pilotis: { v: [], uv: [], c: [], k: 1.6 } }, parapets = [], posts = [];
-    const cols = (s) => (s.surf === 'pilotis' ? [0.86, 1, 0.94, 1, 0.86] : s.surf === 'pave' ? [0.84, 1, 1, 1, 0.84] : s.w < 2 ? [0.7, 0.86, 0.92, 0.86, 0.7] : s.ruts ? [0.8, 0.6, 1, 0.6, 0.8] : [0.8, 1, 1, 1, 0.8]);
+    // l'état de la voie se voit : boue sombre et ornières, ou herbe qui regagne un sentier abandonné
+    const cols = (s) => (s.state === 'abandonnée' ? [0.5, 0.66, 0.74, 0.66, 0.5] : s.state === 'boueuse' && s.surf === 'terre' ? [0.62, 0.46, 0.7, 0.46, 0.62] : s.surf === 'pilotis' ? [0.86, 1, 0.94, 1, 0.86] : s.surf === 'pave' ? [0.84, 1, 1, 1, 0.84] : s.w < 2 ? [0.7, 0.86, 0.92, 0.86, 0.7] : s.ruts ? [0.8, 0.6, 1, 0.6, 0.8] : [0.8, 1, 1, 1, 0.8]);
     const T = [-1, -0.45, 0, 0.45, 1];
     for (const s of near) {
-      const len = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, dx = (s.bx - s.ax) / len, dz = (s.bz - s.az) / len, hw = s.w / 2, S = SURF[s.surf] || SURF.terre, C = cols(s), up = 0.14 + (s.rank || 0) * 0.012, lift = s.surf === 'pilotis' ? PILOTIS : 0;
+      const len = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, dx = (s.bx - s.ax) / len, dz = (s.bz - s.az) / len, hw = s.w / 2 * (s.state === 'abandonnée' ? 0.65 : 1), S = SURF[s.surf] || SURF.terre, C = cols(s), up = 0.14 + (s.rank || 0) * 0.012, lift = s.surf === 'pilotis' ? PILOTIS : 0;
       const yAt = (x, z) => Math.max(H(x, z) + up, deckAt(x + ax, z + az)) + lift, put = (x, y, z, c) => { S.v.push(x, y, z); S.uv.push((x + ax) / S.k, (z + az) / S.k); S.c.push(c, c, c); };
       if (!lift) for (const [ex, ez] of [[s.ax, s.az], [s.bx, s.bz]]) { // bouts arrondis : les angles se comblent dans les virages et aux raccords
         if (!(ex > lx0 - 3 && ex < lx0 + CHUNK + 3 && ez > lz0 - 3 && ez < lz0 + CHUNK + 3)) continue;

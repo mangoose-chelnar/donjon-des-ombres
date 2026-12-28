@@ -6,7 +6,7 @@
 // (Leicheberg…) sont conservées comme cœur du bourg, et complétées jusqu'à la bonne taille.
 import { DB } from './registry.js';
 import { generateInteriors } from './interiors.js';
-import { biomeName } from './terrain.js';
+import { biomeName, biomeAt } from './terrain.js';
 import { riverNear, toMeters, toLonLat, FORD } from './rivers.js';
 import { SCALE } from './scale.js';
 import { jobsFor } from './people.js';
@@ -142,24 +142,82 @@ export function routes(from, maxKm = 1e9, allow = () => true) {
 export const REACH_KM = 45; // portée d'une étape à pied
 // Voyage à pied : 4 km/h, 10 h de marche par jour, une ration par jour entamé
 export function journey(a, b) {
-  const km = routes(a, 400).get(b.id)?.km ?? distKm(a, b) * 1.2, hours = km / 4, days = Math.ceil(hours / 10);
+  const r = routes(a, 400).get(b.id); // distance réellement parcourue sur la route, et allure selon l'état des voies (5 km/h sur bonne route)
+  const km = r ? r.edges.reduce((t, e) => t + roadKm(e), 0) : distKm(a, b) * 1.3, hours = r ? r.edges.reduce((t, e) => t + roadKm(e) / (5 * STATES[stateOf(e)] * (tierOf(e) === 'sentier' ? 0.85 : 1)), 0) : km / 4, days = Math.ceil(hours / 10);
   return { km, hours, days, minutes: Math.round((hours + Math.floor(hours / 10) * 14) * 60), rations: days };
 }
 // Diligences au départ d'une ville : 8 km/h, repas et relais compris dans le prix
+export const COACH = { departs: [6, 10, 14], kmh: 10, perKm: 0.45, relayKm: 20, relayMin: 15 }; // départs, allure, prix, relais
 export function coachLines(s) {
-  return DB.province.coach.filter((l) => l.a === s || l.b === s).map((l) => ({ to: l.a === s ? l.b : l.a, km: l.km, price: Math.max(4, Math.round(l.km * 0.45)), minutes: Math.round(l.km / 8 * 60 + Math.floor(l.km / 80) * 14 * 60) })).sort((a, b) => a.km - b.km);
+  return DB.province.coach.filter((l) => l.a === s || l.b === s).map((l) => {
+    const to = l.a === s ? l.b : l.a, r = routes(s, 1e9, (e) => e.cls !== 'chemin').get(to.id), km = r ? r.edges.reduce((t, e) => t + roadKm(e), 0) : l.km;
+    return { to, km, price: Math.max(4, Math.round(km * COACH.perKm)), minutes: Math.round(km / COACH.kmh * 60 + Math.floor(km / COACH.relayKm) * COACH.relayMin), relays: Math.floor(km / COACH.relayKm), departs: COACH.departs };
+  });
 }
 export function nearest(s, n = 8) { return DB.province.list.filter((o) => o !== s && !o.type).map((o) => ({ s: o, km: distKm(s, o) })).sort((a, b) => a.km - b.km).slice(0, n); }
 
 // Tracé d'une route : elle serpente entre ses deux bouts (toujours le même tracé pour une route donnée)
 const n1 = (x) => { const i = Math.floor(x), f = x - i, h = (k) => { const s = Math.sin(k * 127.1) * 43758.5453; return s - Math.floor(s); }, u = f * f * (3 - 2 * f); return h(i) * (1 - u) + h(i + 1) * u; };
+// Coût de passage d'un terrain, par mètre parcouru (plaine = 1). Une route cherche le trajet le moins coûteux :
+// elle contourne le marais et la forêt profonde, suit la plaine, et ne franchit l'eau que là où il le faut.
+export const COST = { plaine: 1, collines: 2, foret: 3, foretDense: 5, marais: 8, pont: 14, gue: 2, bourg: 6 };
+function terrainCost(gx, gz, S, others) {
+  const b = biomeAt(gx, gz);
+  let k = COST.plaine + b.hills * (COST.collines - 1) + (b.forest > 0.85 ? COST.foretDense - 1 : b.forest * (COST.foret - 1)) + b.marsh * (COST.marais - 1);
+  const r = riverNear(gx, gz); if (r && r.d < r.w + S * 0.6) k += r.w > FORD ? COST.pont : COST.gue; // franchir une rivière se paie : on ne le fait qu'une fois
+  for (const o of others) { const rr = o.type && o.type !== 'hamlet' ? 140 : o.type ? 220 : 300; if (Math.abs(o.gx - gx) < rr && Math.abs(o.gz - gz) < rr) { k += COST.bourg * 3; break; } } // on ne traverse ni le village ni la ferme d'à côté
+  return k;
+}
+// Tracé au moindre coût entre les deux bouts d'une route (A* sur une grille), lissé. null pour un trajet très court.
+function trace(e) {
+  const ax = e.a.gx, az = e.a.gz, bx = e.b.gx, bz = e.b.gz, L = Math.hypot(bx - ax, bz - az);
+  if (L < 450) return null;
+  const S = L > 14000 ? 170 : L > 5000 ? 120 : 80, m = Math.min(2200, L * 0.3 + 350), x0 = Math.min(ax, bx) - m, z0 = Math.min(az, bz) - m;
+  const W = Math.ceil((Math.abs(bx - ax) + 2 * m) / S) + 1, H = Math.ceil((Math.abs(bz - az) + 2 * m) / S) + 1, N = W * H;
+  const others = DB.province.list.filter((o) => o !== e.a && o !== e.b && o.gx > x0 - 300 && o.gx < x0 + W * S + 300 && o.gz > z0 - 300 && o.gz < z0 + H * S + 300);
+  const cost = new Float32Array(N), g = new Float32Array(N).fill(1e12), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+  const ci = (x, z) => Math.round((z - z0) / S) * W + Math.round((x - x0) / S), cOf = (i) => cost[i] || (cost[i] = terrainCost(x0 + (i % W) * S, z0 + Math.floor(i / W) * S, S, others));
+  const start = ci(ax, az), goal = ci(bx, bz), gx2 = goal % W, gz2 = Math.floor(goal / W), heap = [[0, start]]; g[start] = 0;
+  const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const u = (k - 1) >> 1; if (heap[u][0] <= heap[k][0]) break; [heap[u], heap[k]] = [heap[k], heap[u]]; k = u; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { let mm = k; const l = 2 * k + 1, r = l + 1; if (l < heap.length && heap[l][0] < heap[mm][0]) mm = l; if (r < heap.length && heap[r][0] < heap[mm][0]) mm = r; if (mm === k) break; [heap[mm], heap[k]] = [heap[k], heap[mm]]; k = mm; } } return top; };
+  while (heap.length) {
+    const [, i] = pop(); if (done[i]) continue; done[i] = 1; if (i === goal) break;
+    const x = i % W, z = Math.floor(i / W), c0 = cOf(i);
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue; const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
+      const j = nz * W + nx; if (done[j]) continue;
+      const ng = g[i] + (dx && dz ? 1.4142 : 1) * (c0 + cOf(j)) / 2;
+      if (ng < g[j]) { g[j] = ng; prev[j] = i; push(ng + Math.hypot(nx - gx2, nz - gz2), j); }
+    }
+  }
+  if (prev[goal] < 0) return null;
+  let pts = []; for (let i = goal; i >= 0; i = prev[i]) pts.push([x0 + (i % W) * S, z0 + Math.floor(i / W) * S]);
+  pts.reverse(); pts[0] = [ax, az]; pts[pts.length - 1] = [bx, bz];
+  for (let pass = 0; pass < 3; pass++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const p = pts[i], q2 = pts[i + 1]; o.push([p[0] * 0.75 + q2[0] * 0.25, p[1] * 0.75 + q2[1] * 0.25], [p[0] * 0.25 + q2[0] * 0.75, p[1] * 0.25 + q2[1] * 0.75]); } o.push(pts[pts.length - 1]); pts = o; } // lissage
+  const out = [pts[0]]; let acc = 0; // points régulièrement espacés d'environ 35 m
+  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); acc += d; if (acc >= 35) { out.push(pts[i]); acc = 0; } }
+  if (out[out.length - 1] !== pts[pts.length - 1]) out.push(pts[pts.length - 1]);
+  return out.length > 2 ? out : null;
+}
+// Longueur réelle d'une route, en kilomètres, le long de son tracé
+export function roadKm(e) { if (e.len == null) { const p = roadPoints(e); let d = 0; for (let i = 1; i < p.length; i++) d += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); e.len = d / 1000; } return e.len; }
+// État d'entretien d'une voie : les grandes sont entretenues, les petites se dégradent, s'embourbent au marais, et
+// quelques sentiers écartés sont à l'abandon. Il règle l'aspect de la voie et la vitesse de marche.
+export const STATES = { entretenue: 1, 'dégradée': 0.9, boueuse: 0.7, 'abandonnée': 0.6 };
+export function stateOf(e) {
+  if (e.state) return e.state;
+  const t = tierOf(e), h = rngOf('etat:' + e.a.id + e.b.id)(), marsh = biomeName((e.a.gx + e.b.gx) / 2, (e.a.gz + e.b.gz) / 2) === 'marsh', east = (e.a.gx + e.b.gx) / 2000 > 395;
+  return (e.state = t === 'chaussee' ? 'entretenue' : t === 'grande' ? (h < 0.8 ? 'entretenue' : 'dégradée') : t === 'route' ? (marsh ? 'boueuse' : h < 0.45 ? 'entretenue' : 'dégradée') : marsh ? 'boueuse' : t === 'sentier' && h < (east ? 0.3 : 0.12) ? 'abandonnée' : h < 0.55 ? 'dégradée' : h < 0.75 ? 'boueuse' : 'entretenue');
+}
 function roadPoints(e) {
   if (e.pts) return e.pts;
+  const tr = trace(e); if (tr) e.pts = tr; else {
   const L = e.km * 1000, n = Math.max(2, Math.round(L / 35)), dx = (e.b.gx - e.a.gx) / L, dz = (e.b.gz - e.a.gz) / L, amp = Math.min(150, L * 0.1), seed = (e.a.gx * 0.013 + e.b.gz * 0.007) % 1000;
   e.pts = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n, s = t * L, off = Math.sin(Math.PI * t) * amp * ((n1(seed + s / 700) * 2 - 1) + 0.45 * (n1(seed * 1.7 + s / 240) * 2 - 1));
     e.pts.push([e.a.gx + dx * s - dz * off, e.a.gz + dz * s + dx * off]);
+  }
   }
   // Une route ne longe pas le lit d'une rivière : elle reste sur sa berge et franchit l'eau au plus court
   const pts = e.pts, wet = (q) => { const r = riverNear(q[0], q[1]); return r && r.d < r.w + 14 ? r : null; };
@@ -183,7 +241,7 @@ export const TIERS = ['sentier', 'chemin', 'route', 'grande', 'chaussee'];
 const tierOf = (e) => e.tier || (e.cls === 'grande' ? 'grande' : e.cls === 'route' ? 'route' : 'chemin');
 const widthOf = (e) => ({ sentier: 1.5, chemin: 2.4, route: 3.4, grande: 4.6, chaussee: 5.4 })[tierOf(e)];
 // Revêtement d'un tronçon : pavé pour les chaussées, platelage sur pilotis pour les petits chemins du marais, terre sinon (avec ornières sur les routes)
-const surfOf = (e, gx, gz) => { const t = tierOf(e), marsh = biomeName(gx, gz) === 'marsh'; return { surf: t === 'chaussee' ? 'pave' : marsh && (t === 'sentier' || t === 'chemin') ? 'pilotis' : 'terre', ruts: t === 'route' || t === 'grande', rank: TIERS.indexOf(t) }; };
+const surfOf = (e, gx, gz) => { const t = tierOf(e), marsh = biomeName(gx, gz) === 'marsh'; const st = stateOf(e); return { surf: t === 'chaussee' ? 'pave' : marsh && (t === 'sentier' || t === 'chemin') ? 'pilotis' : 'terre', ruts: t === 'route' || t === 'grande' || st === 'dégradée' || st === 'boueuse', rank: TIERS.indexOf(t), state: st }; };
 // Fréquentation de chaque route : les échanges entre bourgs (d'autant plus forts qu'ils sont peuplés et proches)
 // empruntent le plus court chemin, et chaque tronçon additionne ce qui lui passe dessus. Les plus passants deviennent
 // chaussées pavées et grandes routes, les moins passants de simples sentiers : le réseau se hiérarchise de lui-même.
@@ -216,7 +274,7 @@ export function roadExits(place) {
     let pts = openRoad(e); if (pts.length < 2) continue;
     if (e.b === place) pts = [...pts].reverse();
     const far = pts[Math.min(pts.length - 1, 9)];
-    out.push({ x: pts[0][0] - place.gx, z: pts[0][1] - place.gz, fx: far[0] - place.gx, fz: far[1] - place.gz, to, km: e.km, w: widthOf(e) });
+    out.push({ x: pts[0][0] - place.gx, z: pts[0][1] - place.gz, fx: far[0] - place.gx, fz: far[1] - place.gz, to, km: roadKm(e), w: widthOf(e), tier: tierOf(e), state: stateOf(e) });
   }
   return out;
 }
@@ -344,7 +402,7 @@ function organicPlan(s, R, ok, o) {
   const sts = [];
   for (const { e } of DB.province.adj.get(s.id) || []) { // les routes de la province entrent en ville et deviennent ses grandes rues
     let pts = roadPoints(e); if (e.b === s) pts = [...pts].reverse();
-    const loc = []; for (const q of pts) { loc.push([q[0] - s.gx, q[1] - s.gz]); if (Math.hypot(q[0] - s.gx, q[1] - s.gz) > Rmax) break; }
+    const loc = []; for (const q of pts) { loc.push([q[0] - s.gx, q[1] - s.gz]); if (Math.hypot(q[0] - s.gx, q[1] - s.gz) > Rmax + 160) break; } // au-delà des dernières maisons : jardins et pâtures évitent aussi la route
     if (loc.length > 1) sts.push({ pts: loc, w: capital ? 10 : o.town ? Math.max(5, Math.min(8, widthOf(e) + 2)) : Math.max(3.5, Math.min(6, widthOf(e) + 1.4)), main: true, road: true, ...(o.town ? {} : surfOf(e, s.gx, s.gz)) }); /* rue principale 5 à 8 m, avenue de capitale 8 à 12 m */
   }
   const angs = sts.map((a) => Math.atan2(a.pts[1][1], a.pts[1][0]));
@@ -764,7 +822,8 @@ function populate(zid, cfg, s) {
       const others = [...cfg.buildings.filter((b) => b.w).map((b) => ({ x: b.x, z: b.z, hw: b.w / 2, hd: b.d / 2, rot: b.rot || 0 })), ...(cfg.yards || [])];
       const north = Math.max(core + 6, ...(outer ? outer.pts.filter((q) => q[1] < 0 && Math.abs(q[0]) < pw / 2 + mg + 6).map((q) => -q[1] + 6) : []));
       let pz = pal ? pal.z : -(north + pd / 2 + mg);
-      while (pz > far && others.some((o) => Math.abs(o.x) < 90 && overlap({ x: 0, z: pz, hw: pw / 2 + mg, hd: pd / 2 + mg, rot: 0 }, o))) pz -= 4;
+      const onRoad = (z0) => { if (!op) return false; for (let x = -pw / 2 - 2; x <= pw / 2 + 2; x += 2) for (let z = z0 - pd / 2 - 2; z <= z0 + pd / 2 + 2; z += 2) if (Math.abs(x) > 6 && op.onStreet(x, z, 1)) return true; return false; }; // une route qui file au nord ne traverse pas le manoir
+      while (pz > far && (others.some((o) => Math.abs(o.x) < 90 && overlap({ x: 0, z: pz, hw: pw / 2 + mg, hd: pd / 2 + mg, rot: 0 }, o)) || onRoad(pz))) pz -= 4;
       cfg.buildings.push({ kind: 'palace', id: 'palais', x: 0, z: pz, w: pw, d: pd, door: 's', use: big ? 'palace' : 'manor', sign: big ? `Palais de ${s.name}` : `Manoir de ${s.name}`, floors: big ? 2 : 1, cellar: true, wealth: 'rich', keeper: keeperOf(cfg, zid, 'p', 'keep', R) });
       if (wl >= 3) cfg.enclosure = { x: 0, z: pz + 2, w: pw + 18, d: pd + 22, gate: 's', towers: true }; // la citadelle : troisième enceinte
       keep.push([0, pz, pw * 0.75 + (wl >= 3 ? 12 : 0)]); extent = Math.max(extent, -pz + pd / 2 + (wl >= 3 ? 16 : 4));

@@ -153,9 +153,11 @@ export function coachTo(id) {
   const from = currentSettlement(), line = from && coachLines(from).find((l) => l.to.id === id);
   if (!line) return false;
   if (!api.pay(line.price)) return false;
-  G.time += line.minutes; G.paused = false; G.ui.closePanel?.();
+  // La diligence part à heures fixes : on attend le prochain départ, puis on roule (relais compris)
+  const hour = hourOf(), dep = line.departs.find((d) => d > hour + 0.05), wait = Math.round(((dep ?? line.departs[0] + 24) - hour) * 60);
+  G.time += wait + line.minutes; G.paused = false; G.ui.closePanel?.();
   enterZone(zoneOf(line.to));
-  log(`La diligence vous dépose à ${line.to.name} après ${Math.round(line.km)} km de grande route.`, 'good');
+  log(`Départ à ${dep ?? line.departs[0]} h${dep == null ? ' le lendemain' : ''}, après ${wait >= 60 ? Math.floor(wait / 60) + ' h ' : ''}${wait % 60} min d'attente. La diligence vous dépose à ${line.to.name} après ${Math.round(line.km)} km${line.relays ? ` et ${line.relays} relais` : ''}.`, 'good');
   return true;
 }
 const hook = (ev, ...a) => { for (const h of DB.hooks) try { h[ev]?.(api, ...a); } catch (e) { console.error(e); } };
@@ -519,7 +521,7 @@ export function interact() {
   const z = G.zone, rm = () => { z.interactables.splice(z.interactables.indexOf(it), 1); };
   switch (it.kind) {
     case 'npc': G.ui.dialogue(z.npcs.find((n) => n.id === it.npc)); break;
-    case 'enter': enterZone(it.to); break;
+    case 'enter': enterZone(it.to, it.at); break;
     case 'exit': enterZone(z.cfg.exitTo, z.cfg.exitPos); break;
     case 'link': enterZone(it.to, { link: it.link }); break;
     case 'sign':
