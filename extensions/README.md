@@ -168,6 +168,11 @@ heures. Six temps : clair, couvert, brume, pluie, orage, neige. Les saisons dure
 partie commence à l'automne. L'hiver, et dès qu'il neige, le pays prend son manteau blanc : sols,
 toits et feuillages. La saison et le temps s'affichent à côté de l'heure.
 
+La nuit est éclairée par les deux lunes. Mannslieb, blanche, suit un cycle régulier de 25 jours :
+une nuit de pleine lune est claire, une nuit de lune nouvelle est d'encre. Morrslieb, verdâtre, est
+erratique : sa taille et son éclat changent chaque nuit, et grosse, elle verdit le pays. Les nuages
+voilent les lunes et les étoiles. De nuit, leurs phases s'affichent à côté de l'heure.
+
 Une extension peut imposer un temps ou une saison : `api.weather('neige')`,
 `api.weather(null, 'hiver')`, et `api.weather()` pour revenir au temps du pays.
 

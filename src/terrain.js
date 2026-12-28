@@ -103,6 +103,14 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
     const rv = [], ruv = [], parapets = [];
     for (const s of near) {
       const len = Math.hypot(s.bx - s.ax, s.bz - s.az), dx = (s.bx - s.ax) / len, dz = (s.bz - s.az) / len, hw = s.w / 2;
+      // Bouts arrondis : un disque à chaque extrémité du tronçon comble les coins dans les virages, raccorde en douceur
+      // deux voies de largeurs différentes et termine proprement une rue qui s'arrête.
+      for (const [ex, ez] of [[s.ax, s.az], [s.bx, s.bz]]) {
+        if (!(ex > lx0 - 3 && ex < lx0 + CHUNK + 3 && ez > lz0 - 3 && ez < lz0 + CHUNK + 3)) continue;
+        const cy = Math.max(H(ex, ez) + 0.13, deckAt(ex + ax, ez + az)), N = 10;
+        for (let k = 0; k < N; k++) { const a0 = k / N * 6.2832, a1 = (k + 1) / N * 6.2832, x0 = ex + Math.cos(a0) * hw, z0 = ez + Math.sin(a0) * hw, x1 = ex + Math.cos(a1) * hw, z1 = ez + Math.sin(a1) * hw;
+          rv.push(ex, cy, ez, x1, Math.max(H(x1, z1) + 0.13, cy - 0.4), z1, x0, Math.max(H(x0, z0) + 0.13, cy - 0.4), z0); ruv.push(0.5, 0.5, 0.5 + Math.cos(a1) * 0.5, 0.5 + Math.sin(a1) * 0.5, 0.5 + Math.cos(a0) * 0.5, 0.5 + Math.sin(a0) * 0.5); }
+      }
       let prev = null;
       for (let d = 0; d <= len + 2.9; d += 3) {
         const t = Math.min(d, len), x = s.ax + dx * t, z = s.az + dz * t;

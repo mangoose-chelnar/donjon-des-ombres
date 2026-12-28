@@ -76,7 +76,61 @@ export function createWeather(scene) {
       }
       return cur.light + flash * 1.5;
     },
-    tint(color) { grey.setScalar(0.42 + 0.3 * (color.r + color.g + color.b) / 3); color.lerp(grey, cur.grey); if (flash > 0.5) color.lerp(new THREE.Color(0xdfe6ff), 0.6); return color; },
+    tint(color) { grey.setScalar(0.1 + 0.75 * (color.r + color.g + color.b) / 3); /* un ciel couvert reste sombre la nuit */ color.lerp(grey, cur.grey); if (flash > 0.5) color.lerp(new THREE.Color(0xdfe6ff), 0.6); return color; },
     clear(group) { group?.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m.emissive && m.userData.snowW) m.emissive.setScalar(0); }); pts.visible = false; },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Les deux lunes. Mannslieb, blanche, suit un cycle régulier de 25 jours. Morrslieb, verdâtre, est erratique :
+// sa taille et son éclat changent d'une nuit à l'autre sans règle. Leur lumière éclaire la nuit : une nuit de
+// pleine Mannslieb est claire, une nuit sans lune est d'encre, et Morrslieb grosse verdit le pays.
+// ---------------------------------------------------------------------------
+export const MANN_CYCLE = 25;
+export function moons(time) {
+  const day = time / 1440, ph = ((day + 6) % MANN_CYCLE) / MANN_CYCLE;              // 0 = nouvelle, 0,5 = pleine
+  const mann = { phase: ph, lit: (1 - Math.cos(ph * 2 * Math.PI)) / 2 };
+  const n = Math.floor(day + 0.5), r1 = h3(n, 7.3, 1.1), r2 = h3(n, 2.9, 5.7);       // change à chaque nuit (bascule à midi)
+  const morr = { lit: r1 < 0.25 ? 0 : (r1 - 0.25) / 0.75, size: 0.6 + r2 * 1.3, rise: 18 + r2 * 6 };
+  morr.full = morr.lit > 0.75 && morr.size > 1.4;                                  // « pleine » : grosse et brillante, nuit de mauvais augure
+  const names = ['nouvelle', 'en croissant', 'au premier quartier', 'gibbeuse', 'pleine', 'gibbeuse', 'au dernier quartier', 'en croissant'];
+  mann.label = 'Mannslieb ' + names[Math.round(ph * 8) % 8];
+  morr.label = morr.lit < 0.05 ? '' : morr.full ? 'Morrslieb pleine' : morr.size > 1.3 ? 'Morrslieb grosse' : 'Morrslieb pâle';
+  return { mann, morr, light: 0.07 + 0.5 * mann.lit + 0.2 * morr.lit * Math.min(1.4, morr.size), green: Math.min(1, 0.55 * morr.lit * morr.size / (0.3 + mann.lit)) };
+}
+
+export function createSky(scene) {
+  const disc = (px) => { const c = document.createElement('canvas'); c.width = c.height = px; const t = new THREE.CanvasTexture(c); return { c, t, key: '' }; };
+  const mk = (d) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: d.t, transparent: true, fog: false, depthWrite: false })); m.renderOrder = -5; m.visible = false; scene.add(m); return m; };
+  const dm = disc(96), dr = disc(96), mann = mk(dm), morr = mk(dr);
+  const draw = (d, col, shade, lit, waxing) => { // disque éclairé d'un côté : le terminateur est une demi-ellipse
+    const g = d.c.getContext('2d'), R = d.c.width / 2 - 3, cx = d.c.width / 2; g.clearRect(0, 0, d.c.width, d.c.width);
+    g.fillStyle = shade; g.beginPath(); g.arc(cx, cx, R, 0, 6.2832); g.fill();
+    g.fillStyle = col; g.beginPath(); const s = waxing ? 1 : -1, k = 1 - 2 * lit; // k : -1 pleine … 1 nouvelle
+    g.arc(cx, cx, R, -Math.PI / 2, Math.PI / 2, s < 0); g.ellipse(cx, cx, Math.abs(k) * R, R, 0, Math.PI / 2, -Math.PI / 2, (k > 0) === (s > 0)); g.fill();
+    g.fillStyle = 'rgba(0,0,0,0.13)'; for (const [x, y, r] of [[0.3, -0.25, 0.2], [-0.2, 0.3, 0.26], [0.05, 0.05, 0.12], [-0.4, -0.3, 0.1]]) { g.beginPath(); g.arc(cx + x * R, cx + y * R, r * R, 0, 6.2832); g.fill(); }
+    d.t.needsUpdate = true;
+  };
+  // étoiles
+  const N = 420, sp = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const a = Math.random() * 6.2832, e = Math.asin(Math.random() * 0.95 + 0.04), r = 340; sp[i * 3] = Math.cos(a) * Math.cos(e) * r; sp[i * 3 + 1] = Math.sin(e) * r; sp[i * 3 + 2] = Math.sin(a) * Math.cos(e) * r; }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); stars.frustumCulled = false; stars.renderOrder = -6; scene.add(stars);
+  const place = (m, hour, rise, span, tilt, size, cam, vis) => { // course d'est en ouest ; t : part de la traversée
+    const t = (((hour - rise) % 24) + 24) % 24 / span; m.visible = vis > 0.02 && t >= 0 && t <= 1; if (!m.visible) return;
+    const el = 0.1 + Math.sin(t * Math.PI) * tilt, az = Math.PI * t, r = 320; // lever à l'est (+x), culmination au sud (+z), coucher à l'ouest
+    m.position.set(cam.position.x + Math.cos(az) * Math.cos(el) * r, cam.position.y + Math.sin(el) * r, cam.position.z + Math.sin(az) * Math.cos(el) * r * 0.8);
+    m.scale.setScalar(size); m.lookAt(cam.position); m.material.opacity = vis;
+  };
+  return {
+    update(time, cam, night, grey, indoor) {
+      if (indoor) { mann.visible = morr.visible = false; stars.material.opacity = 0; return; }
+      const mo = moons(time), hour = (time / 60) % 24, clear = Math.max(0, 1 - grey * 1.15), vis = night * clear;
+      const km = Math.round(mo.mann.phase * 32) + '', kr = Math.round(mo.morr.lit * 16) + ':' + Math.round(mo.morr.size * 8);
+      if (dm.key !== km) { dm.key = km; draw(dm, '#eef0f4', 'rgba(60,66,84,0.55)', mo.mann.lit, mo.mann.phase < 0.5); }
+      if (dr.key !== kr) { dr.key = kr; draw(dr, '#9fe08a', 'rgba(30,60,36,0.5)', mo.morr.lit, true); }
+      place(mann, hour, 18.5, 12, 0.85, 26, cam, vis);
+      place(morr, hour, mo.morr.rise, 9, 0.55, 13 * mo.morr.size, cam, mo.morr.lit < 0.05 ? 0 : vis);
+      stars.position.copy(cam.position); stars.material.opacity = vis * 0.9;
+    },
   };
 }

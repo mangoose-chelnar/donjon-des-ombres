@@ -5,7 +5,7 @@ import { buildZone, canvasTex } from './world.js';
 import { glow } from './art.js';
 import { createActor } from './models.js';
 import { rand, clamp, xpForLevel } from './data.js';
-import { weatherAt, createWeather, seasonOf } from './weather.js';
+import { weatherAt, createWeather, seasonOf, moons, createSky } from './weather.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes } from './province.js';
 
 const SAVE_KEY = 'donjon-des-ombres-save-v1';
@@ -32,7 +32,7 @@ export function spellsOf(ch) { return (DB.classSpells[ch.cls] || []).filter((id)
 export const alive = (ch) => ch.hp > 0;
 export const canUse = (ch, it) => !it.who || it.who.includes(ch.cls);
 const hourOf = () => (G.time / 60) % 24;
-export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.time % 60); const w = weatherNow(); return `Jour ${Math.floor(G.time / 1440) + 1}, ${h}h${String(m).padStart(2, '0')} · ${w ? w.season : seasonOf(G.time)}${w ? ', ' + w.label : ''}`; };
+export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.time % 60); const w = weatherNow(), mo = h >= 20 || h < 6 ? moons(G.time) : null; return `Jour ${Math.floor(G.time / 1440) + 1}, ${h}h${String(m).padStart(2, '0')} · ${w ? w.season : seasonOf(G.time)}${w ? ', ' + w.label : ''}${mo && w ? ' · ' + mo.mann.label + (mo.morr.label ? ', ' + mo.morr.label : '') : ''}`; };
 
 export function newGame() {
   G.party = DB.heroes.map((h) => {
@@ -201,7 +201,7 @@ export function sfx(kind) {
 }
 
 // --------------------------------------------------------------------------- Rendu et zones
-let renderer, scene, camera, hemi, sun, torch, weather;
+let renderer, scene, camera, hemi, sun, torch, weather, sky;
 export const weatherNow = () => (G.zone && !G.zone.indoor ? weatherAt(G.time, G.zone.cfg.biome, G.zone.place?.gx, G.zone.place?.gz, G.flags.weather) : null);
 const glowTex = {};
 const gtex = (c) => (glowTex[c] = glowTex[c] || canvasTex(glow(c, 32), false));
@@ -216,7 +216,7 @@ export function initRenderer(canvas) {
   hemi = new THREE.HemisphereLight(0xdfe8ff, 0x4a4a30, 1); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xfff0d0, 1.5); sun.position.set(60, 90, 30); scene.add(sun);
   torch = new THREE.PointLight(0xffb070, 0, 40, 0.9); scene.add(torch);
-  weather = createWeather(scene);
+  weather = createWeather(scene); sky = createSky(scene);
   const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   window.addEventListener('resize', resize); resize();
   G.camera = camera;
@@ -236,7 +236,7 @@ export function enterZone(id, at, quiet) {
   for (const sp of z.spawns) if (!G.flags.dead[sp.id] && DB.monsters[sp.type]) spawn(sp);
   for (const it of z.interactables) if (it.kind === 'chest' && G.flags.chests[it.key]) it.label = 'Coffre vide';
   if (z.indoor) {
-    weather.clear(null); weather.update(0, null, camera, null, 1, G.time);
+    weather.clear(null); weather.update(0, null, camera, null, 1, G.time); sky.update(G.time, camera, 0, 0, true); hemi.color.set(0xdfe8ff);
     scene.background = new THREE.Color(0x000000); scene.fog.color.set(0x000000); scene.fog.near = 10; scene.fog.far = 60;
     hemi.intensity = 0.3 + z.ambient * 1.6; sun.intensity = 0; torch.intensity = 20;
   } else {
@@ -661,13 +661,18 @@ function updateSky(dt = 0.016) {
   const h = hourOf(), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const f = ss(5, 8, h) * (1 - ss(18.5, 21.5, h));
   const dusk = Math.max(0, 1 - Math.abs(f - 0.5) * 2) * 0.6;
-  const c = weather.tint(new THREE.Color(0x0a1022).lerp(new THREE.Color(0xa4bccc), f).lerp(new THREE.Color(0xd88a50), dusk * 0.5));
+  // La nuit, la clarté vient des deux lunes : Mannslieb selon sa phase, Morrslieb selon son caprice (et elle verdit le pays)
+  const mo = moons(G.time), night = 1 - f, ml = mo.light * night, nightSky = new THREE.Color(0x05070f).lerp(new THREE.Color(0x1b2740), Math.min(1, mo.light * 1.5)).lerp(new THREE.Color(0x12301c), mo.green * 0.5);
+  const c = weather.tint(nightSky.lerp(new THREE.Color(0xa4bccc), f).lerp(new THREE.Color(0xd88a50), dusk * 0.5));
   scene.background.copy(c); scene.fog.color.copy(c);
   // météo : lumière, brume et précipitations du pays traversé
   const wl = weather.update(dt, weatherNow(), camera, G.zone.group, f, G.time), marsh = G.zone.cfg.biome === 'marsh';
   scene.fog.far = (marsh ? 130 : 210) * weather.cur.fog; scene.fog.near = Math.min(marsh ? 12 : 45, scene.fog.far * 0.2);
-  hemi.intensity = (0.28 + 1.0 * f) * Math.min(1.6, wl); sun.intensity = 1.7 * f * Math.min(1, wl) * (1 - 0.6 * weather.cur.grey);
-  return 0.35 + 0.65 * f;
+  const cloud = 1 - 0.55 * weather.cur.grey * night; // les nuages voilent les lunes
+  hemi.intensity = (0.1 + 1.18 * f + 1.5 * ml * cloud) * Math.min(1.6, wl); sun.intensity = 1.7 * f * Math.min(1, wl) * (1 - 0.6 * weather.cur.grey);
+  hemi.color.set(0xdfe8ff).lerp(new THREE.Color(0xa8bcff), night * 0.6).lerp(new THREE.Color(0x9fe08a), night * mo.green * 0.6);
+  sky.update(G.time, camera, Math.max(0, night * 1.4 - 0.4), weather.cur.grey, false);
+  return 0.22 + 0.78 * f + 0.5 * ml * cloud;
 }
 
 // --------------------------------------------------------------------------- Boucle
