@@ -234,8 +234,12 @@ Stirland par `src/populations.js` :
 - **La province du simulateur** : 588 secteurs de 16 km, les 396 localités avec leur garnison, les
   routes, 60 campements (12 par faction : orques, gobelins, morts-vivants, brigands, hommes-bêtes)
   et environ 2 000 hardes des douze espèces suivies (gibier et fauves) ;
-- **Le temps** : un jour de simulation par jour de jeu, soit environ 65 ms toutes les deux heures
-  réelles ; après un voyage ou un repos, le retard est rattrapé un jour à la fois ;
+- **Le temps** : un jour de simulation par jour de jeu. Le calcul d'une journée (populations, marche
+  des groupes, influence, économie) pèse environ 230 ms ; il est découpé en une soixantaine
+  d'étapes de 30 ms au plus, étalées entre 2 % et 90 % de la journée de jeu, une seule par image :
+  le changement de jour ne fait pas d'à-coup. Les étapes donnent exactement le même résultat que
+  le calcul d'une traite (`daySteps`, `dayParts`, `economieEtapes`). Après un voyage ou un repos,
+  les journées en retard s'enchaînent, toujours une étape par image ;
 - **Rencontres** : la faction qui tient le secteur fournit la bande, d'autant plus souvent qu'elle est
   nombreuse ; un secteur vidé ou bien gardé devient sûr (`ecology.threat` dans `src/terrain.js`) ;
 - **Chasse et combat** : chaque bête ou ennemi tué par le joueur est retiré de sa population

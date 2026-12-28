@@ -12,7 +12,7 @@ import { biomeAt, height } from './terrain.js';
 import { riverNear, FORD } from './rivers.js';
 import { placesNear, allRoads } from './province.js';
 import { faunaFor, SPECIES } from './fauna.js';
-import { createWorld, advanceDay, regulate, applyEvent, snapshot, saveState, loadState } from './strategie/monde.js';
+import { createWorld, advanceDay, dayParts, regulate, applyEvent, snapshot, saveState, loadState } from './strategie/monde.js';
 import WEIGHTS from './strategie/poids.js';
 
 const CELL = 4000, SECTOR = 16000;
@@ -143,20 +143,22 @@ const num = (id) => +String(id).replace(/\D/g, '') || 0;
 function goal(p) { const q = S.sectors[p.sector];
   if (p.faction === 'empire' && q.settlements[0]) { const s = DB.province.byId?.[q.settlements[0].id] || DB.province.list.find((x) => x.id === q.settlements[0].id); if (s) return [s.gx + 260, s.gz + 180]; }
   return findSite(q, num(p.id) * 7 + Math.floor(S.day / 3), p.faction === 'empire' ? null : p.faction) || [origin.x0 + q.x, origin.z0 + q.z]; }
-function march() { S.pos = S.pos || {}; const alive = new Set();
-  for (const p of S.spots) { if (p.kind !== 'horde' && p.kind !== 'armee') continue; if (!live(p)) continue; alive.add(p.id); let m = S.pos[p.id];
-    if (!m) { const g = goal(p); m = S.pos[p.id] = { x: g[0], z: g[1], px: g[0], pz: g[1], tx: g[0], tz: g[1], sec: p.sector, since: S.day }; continue; }
+const mobiles = () => S.spots.filter((p) => (p.kind === 'horde' || p.kind === 'armee') && live(p));
+function march(list = mobiles(), now, last = true) { S.pos = S.pos || {};
+  for (const p of list) { let m = S.pos[p.id]; if (m) m.t0 = now;
+    if (!m) { const g = goal(p); m = S.pos[p.id] = { x: g[0], z: g[1], px: g[0], pz: g[1], tx: g[0], tz: g[1], sec: p.sector, since: S.day, t0: now }; continue; }
     m.px = m.x; m.pz = m.z;
     if (m.sec !== p.sector || !m.path || (m.pi >= m.path.length && S.day - m.since >= 3)) { const g = goal(p); m.tx = g[0]; m.tz = g[1]; m.sec = p.sector; m.since = S.day; m.path = routeFor(p.faction, m.x, m.z, g[0], g[1]); m.pi = 0;
       if (!m.path) { m.path = []; m.bloque = true; } else m.bloque = false; } // pas de passage : le groupe reste sur sa rive jusqu'au prochain ordre
     let budget = PACE[p.faction] || 9000; const W = MOVE[p.faction] || MOVE.orques;
     while (budget > 0 && m.pi < m.path.length) { const q = m.path[m.pi], L = Math.hypot(q[0] - m.x, q[1] - m.z), t = terrainAt(Math.floor(q[0] / RC), Math.floor(q[1] / RC)), cost = L * (t === T_EAU ? 1 : W[t]);
       if (cost <= budget) { m.x = q[0]; m.z = q[1]; m.pi++; budget -= cost; } else { m.x += (q[0] - m.x) * budget / cost; m.z += (q[1] - m.z) * budget / cost; budget = 0; } } }
-  for (const k of Object.keys(S.pos)) if (!alive.has(k)) delete S.pos[k]; }
+  if (last) { const alive = new Set(mobiles().map((q) => q.id)); for (const k of Object.keys(S.pos)) if (!alive.has(k)) delete S.pos[k]; } }
 const STATE = { repli: 'repli', migrer: 'migration', objectif_hostile: 'raid', regroupement: 'regroupement' };
 // Groupes mobiles à moins de r mètres ; frac : part de la journée écoulée (0 à 1), pour une position continue
-export function groupsNear(gx, gz, r, frac = 1) { if (!S || !S.pos) return []; const out = [];
-  for (const p of S.spots) { const m = S.pos[p.id]; if (!m || !live(p)) continue; const x = m.px + (m.x - m.px) * frac, z = m.pz + (m.z - m.pz) * frac; if (Math.hypot(x - gx, z - gz) > r) continue;
+// now : heure du jeu en minutes ; chaque groupe a parcouru sa journée de marche 24 h après son dernier calcul. Sans now : positions d'arrivée.
+export function groupsNear(gx, gz, r, now) { if (!S || !S.pos) return []; const out = [];
+  for (const p of S.spots) { const m = S.pos[p.id]; if (!m || !live(p)) continue; const frac = now === undefined || m.t0 === undefined ? 1 : Math.max(0, Math.min(1, (now - m.t0) / 1440)), x = m.px + (m.x - m.px) * frac, z = m.pz + (m.z - m.pz) * frac; if (Math.hypot(x - gx, z - gz) > r) continue;
     const moving = Math.hypot(m.x - m.px, m.z - m.pz) > 30, act = p.memoire?.derniere_action;
     out.push({ id: p.id, kind: p.kind, faction: p.faction, pop: p.pop, terrain: terrainName(x, z), bloque: !!m.bloque, gx: x, gz: z, dx: m.x - m.px, dz: m.z - m.pz, moving, etat: p.age < 2 ? 'formation' : moving ? (STATE[act] === 'repli' ? 'repli' : STATE[act] === 'migration' ? 'migration' : 'marche') : STATE[act] === 'raid' && S.sectors[p.sector].settlements.length ? 'raid' : 'bivouac', vers: S.sectors[m.sec]?.settlements?.[0]?.nom || null }); }
   return out; }
@@ -180,23 +182,35 @@ export function playerKill(type, gx, gz) {
 // Fait vivre la province d'un jour vers le jour donné ; rend les nouvelles des environs du joueur. À rappeler tant que
 // populationsLate(day) est vrai.
 const LABEL = { orques: 'orques', gobelins: 'gobelins', morts_vivants: 'morts-vivants', brigands: 'brigands', hommes_betes: 'hommes-bêtes', empire: "l'Empire" };
-export function advanceTo(day, gx, gz) {
+// La journée de la province, en étapes. Faites d'une traite, elles coûtent près d'un dixième de seconde ; le jeu les
+// étale donc sur la journée (une étape à la fois, à des heures différentes), et les outils les enchaînent.
+//   1. le simulateur avance d'un jour   2. pressions démographiques   3. marche des groupes, par paquets de douze
+//   4. influence territoriale           5. nouvelles des environs (la dernière étape rend la liste)
+export function daySteps(day, gx, gz, now) {
   if (!S) return []; if (S.day0 === undefined) S.day0 = day - S.day; // day0 : jour du calendrier où la simulation a commencé
   const late = day - (S.day0 + S.day); if (late < 1) return [];
-  const from = S.day, before = controlAt(gx, gz)?.dominant; advanceDay(S, 1); regulate(S); march(); influence(); if (late > 40) S.day0 = day - S.day; // un jour par appel : le jeu rappelle tant qu'il y a du retard (au-delà de 40 jours, on ne rattrape pas)
-  const q = sectorAt(gx, gz), news = []; if (!q) return news;
-  const place = (sec) => { const t = S.sectors[sec]; return t?.settlements?.[0]?.nom ? 'près de ' + t.settlements[0].nom : 'dans les terres sauvages'; }, close = (sec) => sec === q.id || q.neighbors.includes(sec) || S.sectors[sec]?.neighbors.some((k) => q.neighbors.includes(k));
-  for (const e of S.events) { if (e.jour <= from || !close(e.secteur)) continue; const f = LABEL[e.faction] || e.faction;
-    if (e.type === 'horde_formee') news.push(`Une horde de ${f} s'est formée ${place(e.secteur)}.`);
-    else if (e.type === 'affrontement') news.push(`On s'est battu ${place(e.secteur)}.`);
-    else if (e.type === 'mobilisation_empire') news.push(`L'Empire lève un détachement ${place(e.secteur)}.`);
-    else if (e.type === 'camp_detruit') news.push(`Un campement de ${f} a été détruit ${place(e.secteur)}.`);
-    else if (e.type === 'raid_reussi') news.push(`Des ${f || 'pillards'} ont pillé ${place(e.secteur)}.`);
-    else if (e.type === 'raid_repousse') news.push(`Un raid a été repoussé ${place(e.secteur)}.`);
-    else if (e.type === 'camp_evacue') news.push(`Des ${f} ont abandonné leur campement ${place(e.secteur)}.`); }
-  const now = controlAt(gx, gz); if (now && now.dominant !== before && before !== undefined && now.dominant) news.push(now.dominant === 'empire' ? "L'Empire reprend la main sur ce canton." : `Les ${LABEL[now.dominant] || now.dominant} pèsent désormais plus que l'Empire dans ce canton.`);
-  return [...new Set(news)].slice(-4);
+  let from = 0, before; const parts = dayParts(S), steps = [() => { from = S.day; before = controlAt(gx, gz)?.dominant; parts[0](); if (late > 40) S.day0 = day - S.day; }, ...parts.slice(1), () => { regulate(S); }]; // (au-delà de 40 jours de retard, on ne rattrape pas)
+  const n = Math.max(1, Math.ceil(mobiles().length / 12) + 1); for (let k = 0; k < n; k++) steps.push(() => { const l = mobiles(); march(l.slice(k * 12, k === n - 1 ? undefined : (k + 1) * 12), now, k === n - 1); });
+  steps.push(() => { influence(); });
+  steps.push(() => {
+    const q = sectorAt(gx, gz), news = []; if (!q) return news;
+    const place = (sec) => { const t = S.sectors[sec]; return t?.settlements?.[0]?.nom ? 'près de ' + t.settlements[0].nom : 'dans les terres sauvages'; }, close = (sec) => sec === q.id || q.neighbors.includes(sec) || S.sectors[sec]?.neighbors.some((k) => q.neighbors.includes(k));
+    for (const e of S.events) { if (e.jour <= from || !close(e.secteur)) continue; const f = LABEL[e.faction] || e.faction;
+      if (e.type === 'horde_formee') news.push(`Une horde de ${f} s'est formée ${place(e.secteur)}.`);
+      else if (e.type === 'affrontement') news.push(`On s'est battu ${place(e.secteur)}.`);
+      else if (e.type === 'mobilisation_empire') news.push(`L'Empire lève un détachement ${place(e.secteur)}.`);
+      else if (e.type === 'camp_detruit') news.push(`Un campement de ${f} a été détruit ${place(e.secteur)}.`);
+      else if (e.type === 'raid_reussi') news.push(`Des ${f || 'pillards'} ont pillé ${place(e.secteur)}.`);
+      else if (e.type === 'raid_repousse') news.push(`Un raid a été repoussé ${place(e.secteur)}.`);
+      else if (e.type === 'camp_evacue') news.push(`Des ${f} ont abandonné leur campement ${place(e.secteur)}.`); }
+    const now = controlAt(gx, gz); if (now && now.dominant !== before && before !== undefined && now.dominant) news.push(now.dominant === 'empire' ? "L'Empire reprend la main sur ce canton." : `Les ${LABEL[now.dominant] || now.dominant} pèsent désormais plus que l'Empire dans ce canton.`);
+    return [...new Set(news)].slice(-4); });
+  return steps;
 }
+// Fait vivre la province d'un jour vers le jour donné, d'une traite ; rend les nouvelles des environs du joueur. À rappeler
+// tant que populationsLate(day) est vrai.
+export function advanceTo(day, gx, gz, now) { let news = []; for (const s of daySteps(day, gx, gz, now)) { const r = s(); if (Array.isArray(r)) news = r; } return news; }
+
 // ---------------------------------------------------------------------------
 // Influence territoriale. Un secteur a un propriétaire officiel (l'Empire) et, pour chaque faction, une influence qui
 // monte avec sa présence (campements, hordes, garnison, détachements ; un tiers chez les voisins) et s'efface de 3 % par

@@ -3,7 +3,7 @@ import { DB } from './registry.js';
 import { gamePop, stateOf, STATES } from './province.js';
 import { biomeAt } from './terrain.js';
 import { YEAR, START_DOY } from './calendar.js';
-import { createEconomy, tick, applyRaid, repair, record, validate, rationOffer, sellRation, GOODS } from './economie.js';
+import { createEconomy, tick, dayBegin, dayLocal, tradeBegin, tradeSome, applyRaid, repair, record, validate, rationOffer, sellRation, GOODS } from './economie.js';
 import { sectorAt, populationsState } from './populations.js';
 
 export function construireEconomie(options={}) {
@@ -51,6 +51,21 @@ export function actualiserEconomie(){
   // Reconstruction graduelle, soumise à la présence de bois et d'outils.
   if(e.day%7===0)for(const t of e.settlements)if(t.damage>0)repair(e,t.id,.015);
   return e
+}
+// La même journée qu'actualiserEconomie, en étapes à étaler sur la journée de jeu (voir daySteps dans populations.js) :
+// raids et risques des routes, convois, puis les marchés par paquets de cent, enfin le commerce et les réparations.
+export function economieEtapes(){
+  let e=null,skip=false;const steps=[()=>{const p=populationsState();if(!p){skip=true;return}e=p.economie;
+    if(!e){e=p.economie=construireEconomie();e.day=p.day;e.history=[];e.lastRaidDay=p.day;record(e);skip=true;return}
+    if(e.day>=p.day){skip=true;return}
+    for(const evt of p.events)if(evt.type==='raid_reussi'&&evt.jour>(e.lastRaidDay??e.day)&&evt.jour<=p.day){const t=e.settlements.filter(t=>sectorAt(t.x,t.z)?.id===evt.secteur).sort((a,b)=>b.pop-a.pop||a.id.localeCompare(b.id))[0];if(t)applyRaid(e,t.id,.12)}
+    e.lastRaidDay=p.day;refreshRisk(e);dayBegin(e)}];
+  const n=Math.ceil((populationsState()?.economie?.settlements.length??900)/100);
+  for(let k=0;k<n;k++)steps.push(()=>{if(!skip)dayLocal(e,k*100,(k+1)*100)});
+  let tr=null;steps.push(()=>{if(!skip)tr=tradeBegin(e)});
+  for(let k=0;k<14;k++)steps.push(()=>{if(!skip&&tr&&!tr.done)tradeSome(e,tr,8)}); // commerce : huit demandes à la fois
+  steps.push(()=>{if(skip)return e;while(tr&&!tr.done)tradeSome(e,tr,8);record(e);if(e.day%7===0)for(const t of e.settlements)if(t.damage>0)repair(e,t.id,.015);return e});
+  return steps;
 }
 export function economieReport(id){
   const e=economieState();if(!e)return null;

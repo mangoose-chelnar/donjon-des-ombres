@@ -156,6 +156,19 @@ export function advanceDay(s,days=1){if(!Number.isInteger(days)||days<1||days>10
  if(s.settings.empire){for(const q of s.sectors)if(q.settlements.length&&q.garrison&&hostile(s,q)>0)report(s,q,Math.min(18,hostile(s,q)*.22),'observation_locale',s.spots.filter(p=>p.kind==='horde'&&p.pop&&p.sector===q.id).sort((a,b)=>b.pop-a.pop)[0]?.faction);if(s.settings.incidentEvery&&s.day%s.settings.incidentEvery===0){let q=s.sectors.filter(t=>t.settlements.length)[rndInt(s,s.sectors.filter(t=>t.settlements.length).length)];if(q)report(s,q,35,'scenario')}commandTick(s);for(const p of active(s))if(p.kind==='armee')armyTick(s,p);encounters(s)}
  finish(s);snapshot(s);
  }return s}
+// Added for the Stirland integration: the same day as advanceDay(s,1), cut into parts to be run one per frame.
+// Same operations in the same order, so the result is identical. Fauna by slices of 250 herds, hordes by slices of 20.
+export function dayParts(s){let today=null;const parts=[()=>{s.day++;
+ for(const q of s.sectors){q.alert*=.87;for(const k in q.intel)q.intel[k]*=.87;q.security=CLAMP(q.security+.008,0,1);q.economy=Math.min(q.economy+q.settlements.length*.045,q.settlements.length*24);q.stores=Math.min(200,q.stores+q.settlements.length*.4)}
+ s.treasury=Math.min(2000,s.treasury+sum(s.sectors.map(q=>q.economy))*.009);today=active(s)}];
+ const nf=Math.ceil(active(s).filter(p=>p.kind==='faune').length/250)+1,nh=Math.ceil(active(s).filter(p=>p.kind==='horde').length/20)+1;
+ for(let k=0;k<nf;k++)parts.push(()=>{const l=today.filter(p=>p.kind==='faune');for(const p of l.slice(k*250,k===nf-1?undefined:(k+1)*250))faunaTick(s,p)});
+ parts.push(()=>{for(const p of today)if(p.kind==='camp')campTick(s,p)});
+ for(let k=0;k<nh;k++)parts.push(()=>{const l=today.filter(p=>p.kind==='horde');for(const p of l.slice(k*20,k===nh-1?undefined:(k+1)*20))if(p.pop)hordeTick(s,p)});
+ parts.push(()=>{if(!s.settings.empire)return;for(const q of s.sectors)if(q.settlements.length&&q.garrison&&hostile(s,q)>0)report(s,q,Math.min(18,hostile(s,q)*.22),'observation_locale',s.spots.filter(p=>p.kind==='horde'&&p.pop&&p.sector===q.id).sort((a,b)=>b.pop-a.pop)[0]?.faction);if(s.settings.incidentEvery&&s.day%s.settings.incidentEvery===0){let q=s.sectors.filter(t=>t.settlements.length)[rndInt(s,s.sectors.filter(t=>t.settlements.length).length)];if(q)report(s,q,35,'scenario')}commandTick(s)});
+ parts.push(()=>{if(!s.settings.empire)return;for(const p of active(s))if(p.kind==='armee')armyTick(s,p);encounters(s)});
+ parts.push(()=>{finish(s);snapshot(s)});
+ return parts}
 export function applyEvent(s,e){let p=getSpot(s,e.id);if(e.type==='alerte'){let q=s.sectors[e.sector];if(!q)throw Error('Secteur invalide');report(s,q,CLAMP(Number(e.amount)||35,1,100),'joueur',e.faction)}else if(e.type==='chasse'||e.type==='pertes'){if(!p||!p.pop||e.type==='chasse'&&p.kind!=='faune')throw Error('Spot invalide');if(!Number.isInteger(e.count)||e.count<1)throw Error('Effectif invalide');kill(s,p,e.count,'joueur');event(s,e.type+'_joueur',p.sector,{id:p.id,effectif:e.count})}else if(e.type==='detruire_camp'){if(!p||p.kind!=='camp'||p.status==='detruit')throw Error('Camp invalide');kill(s,p,p.pop,'joueur');p.status='detruit';event(s,'camp_detruit',p.sector,{id:p.id,faction:p.faction})}else throw Error('Événement inconnu');return snapshot(s)}
 // ---------------------------------------------------------------------------
 // Added for the Stirland integration (CC0, same licence). Demographic corrections, applied once a day after advanceDay.

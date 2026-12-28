@@ -11,8 +11,8 @@ import { prop } from './models.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
 import { vegSeason } from './calendar.js';
-import { actualiserEconomie, economieReport, offreRation, acheterRation } from './economie-province.js';
-import { initPopulations, resetPopulations, populationsReady, savePopulations, advanceTo, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
+import { economieEtapes, economieReport, offreRation, acheterRation } from './economie-province.js';
+import { initPopulations, resetPopulations, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
@@ -51,7 +51,7 @@ export function newGame() {
     return ch;
   });
   Object.assign(G, { bag: ['potion_soin', 'potion_soin', 'potion_magie'], gold: 60, food: 4, time: 8 * 60, sel: 0, quests: {}, buffs: { bless: 0, shield: 0 } });
-  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {}, popFresh: true }; resetPopulations(); popWait = null; popDisk = null; // nouvelle partie : la province repart de son état initial
+  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {}, popFresh: true }; resetPopulations(); popWait = null; popDisk = null; dayPlan = null; updatePopulations.eco0 = false; // nouvelle partie : la province repart de son état initial
   start(DB.startZone);
   log('Votre compagnie arrive à Leicheberg, aux confins orientaux du Stirland.', 'good');
   log('Entrez dans les bâtiments et parlez aux habitants : approchez-vous et appuyez sur E.');
@@ -82,7 +82,7 @@ function updateGroups(dt, light) {
     for (const n of g.men) { const tx = g.x + n.ox, tz = g.z + n.oz, d = Math.hypot(tx - n.x, tz - n.z); if (d > 0.4) { const st = Math.min(d, 1.9 * dt); n.x += (tx - n.x) / d * st; n.z += (tz - n.z) / d * st; n.actor.face(Math.atan2(tx - n.x, tz - n.z)); }
       if ((d > 0.4) !== n.walking) { n.walking = d > 0.4; n.actor.pose(n.walking ? 'walk' : 'idle'); } n.actor.obj.position.set(n.x, z.heightAt(n.x, n.z), n.z); n.actor.update(dt, light, false); } }
   grpTick -= dt; if (grpTick > 0) return; grpTick = 1;
-  const gx = z.place.gx + G.pos.x, gz = z.place.gz + G.pos.z, frac = (G.time % 1440) / 1440, day = Math.floor(G.time / 1440), near = groupsNear(gx, gz, 520, frac), seen = new Set(near.map((q) => q.id));
+  const gx = z.place.gx + G.pos.x, gz = z.place.gz + G.pos.z, day = Math.floor(G.time / 1440), near = groupsNear(gx, gz, 520, G.time), seen = new Set(near.map((q) => q.id));
   for (const id of [...GROUPS.keys()]) if (!seen.has(id) || GROUPS.get(id).zone !== z) dropGroup(id);
   for (const q of near) { const x = q.gx - z.place.gx, zz = q.gz - z.place.gz, d = Math.hypot(x - G.pos.x, zz - G.pos.z); let g = GROUPS.get(q.id);
     if (!g) { if (d > 380) continue; g = { zone: z, mons: [], men: [], x, z: zz, it: { kind: 'camp', group: q.kind, mobile: q.id, faction: q.faction, x, z: zz, r: 5, label: '' } }; GROUPS.set(q.id, g); z.interactables.push(g.it);
@@ -92,7 +92,7 @@ function updateGroups(dt, light) {
     for (const m of g.mons) if (!m.dying && m.state === 'idle') { m.hx = x + m.ox; m.hz = zz + m.oz; if (q.moving && Math.hypot(m.hx - m.x, m.hz - m.z) > 5) { m.wx = m.hx; m.wz = m.hz; m.wt = 3; } } } // les membres suivent le groupe tant qu'ils n'ont pas vu le joueur
 }
 // La province vit : un jour de simulation par jour de jeu (rattrapé un jour à la fois après un voyage ou un repos)
-let popTick = 0;
+let popTick = 0, dayPlan = null;
 function updatePopulations(dt) {
   popTick -= dt; if (popTick > 0 || !G.started || !G.zone?.place) return; popTick = 2.5;
   if (!populationsReady()) {
@@ -102,10 +102,19 @@ function updatePopulations(dt) {
     if (popWait) { popTick = 0.2; return; } // réponse du serveur attendue : on repasse vite
     initPopulations(G.flags.popFresh ? null : popDisk || loadPop()); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport().jour; ecology.sites = sitesIn; }
   const day = Math.floor(G.time / 1440), gx = G.zone.place.gx + G.pos.x, gz = G.zone.place.gz + G.pos.z;
-  const news = advanceTo(day, gx, gz);
-  try { const e = actualiserEconomie(); const here = G.zone.place.id, market = e?.settlements.find(t => t.id === here); if (market && market.shortageDays && (market.shortageDays === 1 || market.shortageDays % 14 === 0) && updatePopulations.ecoNews !== e.day) { updatePopulations.ecoNews = e.day; log('Nouvelles : les vivres manquent à ' + market.nom + '.', 'info'); } } catch (err) { if (!updatePopulations.ecoError) { updatePopulations.ecoError = true; console.warn('Économie provinciale :', err); } }
-  for (const n of news) log('Nouvelles : ' + n, 'info');
-  if (news.length || !populationsLate(day)) { if (updatePopulations.saved !== day) { updatePopulations.saved = day; savePop(); } }
+  // La journée de la province se calcule par étapes, étalées entre 2 % et 90 % de la journée de jeu : aucune image ne
+  // porte plus d'une étape, et le changement de jour ne fait pas d'à-coup. En retard de plus d'un jour (voyage, repos),
+  // les étapes s'enchaînent, toujours une par image.
+  if (!dayPlan) { const a = daySteps(day, gx, gz, G.time); if (a.length) { const b = economieEtapes(); dayPlan = { steps: [...a, ...b], i: 0, nNews: a.length - 1, news: [], eco: null }; } else if (!updatePopulations.eco0) { updatePopulations.eco0 = true; for (const s of economieEtapes()) s(); } } // (première fois : l'économie s'installe)
+  if (!dayPlan) return;
+  const frac = (G.time % 1440) / 1440, due = 0.02 + 0.88 * dayPlan.i / dayPlan.steps.length, rush = populationsLate(day) && dayPlan.i > 0 || populationsLate(day - 1);
+  if (!rush && frac < due) { popTick = 1; return; }
+  try { const r = dayPlan.steps[dayPlan.i](); if (dayPlan.i === dayPlan.nNews && Array.isArray(r)) dayPlan.news = r; else if (r && r.settlements) dayPlan.eco = r; } catch (err) { if (!updatePopulations.ecoError) { updatePopulations.ecoError = true; console.warn('Province :', err); } }
+  dayPlan.i++; popTick = rush ? 0.03 : 0.25;
+  if (dayPlan.i < dayPlan.steps.length) return;
+  const news = dayPlan.news, e = dayPlan.eco; dayPlan = null; for (const n of news) log('Nouvelles : ' + n, 'info');
+  const market = e?.settlements.find((t) => t.id === G.zone.place.id); if (market && market.shortageDays && (market.shortageDays === 1 || market.shortageDays % 14 === 0)) log('Nouvelles : les vivres manquent à ' + market.nom + '.', 'info');
+  if (!populationsLate(day) && updatePopulations.saved !== day) { updatePopulations.saved = day; savePop(); }
 }
 export function save(silent) {
   if (!G.started) return;
@@ -119,7 +128,7 @@ export function readSave() {
 }
 export function setMemSave(d) { if (d && d.party) memSave = JSON.stringify(d); }
 export function loadGame(d) {
-  resetPopulations(); popWait = null; popDisk = null;
+  resetPopulations(); popWait = null; popDisk = null; dayPlan = null; updatePopulations.eco0 = false;
   const ok = (id) => !id || DB.items[id];
   G.party = d.party.filter((c) => DB.classes[c.cls]);
   for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; }
