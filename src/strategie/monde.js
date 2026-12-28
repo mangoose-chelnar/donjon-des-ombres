@@ -169,6 +169,11 @@ export function dayParts(s){let today=null;const parts=[()=>{s.day++;
  parts.push(()=>{if(!s.settings.empire)return;for(const p of active(s))if(p.kind==='armee')armyTick(s,p);encounters(s)});
  parts.push(()=>{finish(s);snapshot(s)});
  return parts}
+// Added for the Stirland integration: what a road patrol does to the simulation. A patrol reports what it sees
+// (same channel as a garrison's observation), may skirmish with a small band, and may lose men (taken from the garrison).
+export function patrolReport(s,sector,amount,faction){const q=s.sectors[sector];if(q)report(s,q,CLAMP(amount,1,60),'patrouille',faction)}
+export function patrolSkirmish(s,id,n){const p=getSpot(s,id);if(!p||!p.pop||p.kind==='faune'||p.faction==='empire')return 0;const k=kill(s,p,n,'patrouille');if(k)event(s,'escarmouche',p.sector,{id:p.id,faction:p.faction,pertes:k});return k}
+export function patrolLoss(s,sector,n){const q=s.sectors[sector];if(!q)return 0;n=Math.min(n,q.garrison);if(n>0){q.garrison-=n;addLiving(s,'empire',n,'morts')}return n}
 export function applyEvent(s,e){let p=getSpot(s,e.id);if(e.type==='alerte'){let q=s.sectors[e.sector];if(!q)throw Error('Secteur invalide');report(s,q,CLAMP(Number(e.amount)||35,1,100),'joueur',e.faction)}else if(e.type==='chasse'||e.type==='pertes'){if(!p||!p.pop||e.type==='chasse'&&p.kind!=='faune')throw Error('Spot invalide');if(!Number.isInteger(e.count)||e.count<1)throw Error('Effectif invalide');kill(s,p,e.count,'joueur');event(s,e.type+'_joueur',p.sector,{id:p.id,effectif:e.count})}else if(e.type==='detruire_camp'){if(!p||p.kind!=='camp'||p.status==='detruit')throw Error('Camp invalide');kill(s,p,p.pop,'joueur');p.status='detruit';event(s,'camp_detruit',p.sector,{id:p.id,faction:p.faction})}else throw Error('Événement inconnu');return snapshot(s)}
 // ---------------------------------------------------------------------------
 // Added for the Stirland integration (CC0, same licence). Demographic corrections, applied once a day after advanceDay.

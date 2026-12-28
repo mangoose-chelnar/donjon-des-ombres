@@ -264,6 +264,14 @@ Stirland par `src/populations.js` :
   marche, migration, repli, maraude, bivouac. À portée de vue (380 m), ses membres paraissent et le
   suivent : jusqu'à douze guerriers pour une horde, tirés de son effectif, ou dix soldats en
   colonne pour l'Empire ; hors de portée ils sont retirés sans être tués ;
+- **Patrouilles** : une garnison d'au moins douze hommes envoie de temps en temps quatre à douze
+  soldats (un huitième de son effectif) sur une route qui part de sa localité : aller jusqu'à la
+  localité voisine, halte, retour, à 20 km par jour, en suivant le tracé de la chaussée. Les hommes
+  restent comptés dans la garnison. Elle part plus souvent quand le secteur est en alerte ou en
+  crise, de préférence vers le voisin le plus menacé. La route parcourue devient plus sûre (ce qui
+  baisse le risque des convois) ; elle signale au commandement les bandes du secteur, accroche une
+  horde plus faible qu'elle et peut y laisser un homme. À portée de vue, les soldats paraissent en
+  file sur la route ; on peut leur demander d'où ils viennent ;
 - **Influence territoriale** : chaque secteur a un propriétaire officiel (l'Empire) et une influence
   par faction, qui monte avec sa présence (campements, hordes, garnison, détachements ; un tiers
   chez les voisins) et s'efface de 3 % par jour. `controlAt` donne la faction dominante, si elle
