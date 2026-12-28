@@ -60,10 +60,12 @@ export function serialize() {
 }
 let memSave = null;
 // Populations de la province : gardées à part (l'état pèse plus d'un mégaoctet), sans les tampons d'apprentissage
-const POP_KEY = SAVE_KEY + '-populations'; let popMem = null, popServer = null, popWait = null; // popServer : le serveur local accepte-t-il les sauvegardes ? (null : pas encore essayé)
+const POP_KEY = SAVE_KEY + '-populations'; let popMem = null, popServer = null, popWait = null;
+// Le jeu tourne-t-il derrière « node serveur.js » ? (lui seul répond à /__maj ; ailleurs on ne tente aucune écriture)
+const hasServer = () => (popServer = popServer || fetch('/__maj').then((r) => r.ok, () => false)); // popServer : le serveur local accepte-t-il les sauvegardes ? (null : pas encore essayé)
 function savePop() { if (!populationsReady()) return; const raw = savePopulations(); try { const s = JSON.parse(raw); for (const b of Object.values(s.brains || {})) if (Array.isArray(b.replay)) { b.replay = []; b.cursor = 0; } popMem = JSON.stringify(s); } catch (e) { return; }
   try { localStorage.setItem(POP_KEY, popMem); } catch (e) { /* stockage plein ou indisponible */ }
-  if (popServer !== false) fetch('/__sauvegarde/populations', { method: 'PUT', body: popMem }).then((r) => { popServer = r.ok; }, () => { popServer = false; }); } // copie sur disque quand le jeu tourne avec « node serveur.js »
+  hasServer().then((ok) => { if (ok) fetch('/__sauvegarde/populations', { method: 'PUT', body: popMem }).catch(() => {}); }); } // copie sur disque quand le jeu tourne avec « node serveur.js »
 function loadPop() { try { return localStorage.getItem(POP_KEY) || popMem; } catch (e) { return popMem; } }
 // La province vit : un jour de simulation par jour de jeu (rattrapé un jour à la fois après un voyage ou un repos)
 let popTick = 0;
@@ -71,7 +73,7 @@ function updatePopulations(dt) {
   popTick -= dt; if (popTick > 0 || !G.started || !G.zone?.place) return; popTick = 2.5;
   if (!populationsReady()) {
     // partie reprise sans copie dans le navigateur : on demande celle du disque avant de construire la province
-    if (!G.flags.popFresh && !loadPop() && popWait === null && popServer !== false) { popWait = fetch('/__sauvegarde/populations').then((r) => (r.ok ? r.text() : null), () => null).then((t) => { if (t) popMem = t; popWait = false; }); return; }
+    if (!G.flags.popFresh && !loadPop() && popWait === null) { popWait = hasServer().then((ok) => (ok ? fetch('/__sauvegarde/populations').then((r) => (r.ok ? r.text() : null), () => null) : null)).then((t) => { if (t) popMem = t; popWait = false; }); return; }
     if (popWait) return; // réponse du serveur attendue
     initPopulations(G.flags.popFresh ? null : loadPop()); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport().jour; ecology.sites = sitesIn; }
   const day = Math.floor(G.time / 1440), gx = G.zone.place.gx + G.pos.x, gz = G.zone.place.gz + G.pos.z;
