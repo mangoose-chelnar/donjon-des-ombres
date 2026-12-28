@@ -11,7 +11,8 @@ import { prop } from './models.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
 import { vegSeason } from './calendar.js';
-import { economieEtapes, economieReport, offreRation, acheterRation } from './economie-province.js';
+import { updateConvois, retirerConvois, convoiVisible, bilanConvoisVisibles } from './convois.js';
+import { economieEtapes, economieReport, economieState, offreRation, acheterRation, GOODS } from './economie-province.js';
 import { initPopulations, resetPopulations, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
 
@@ -105,9 +106,9 @@ function updatePopulations(dt) {
   // La journée de la province se calcule par étapes, étalées entre 2 % et 90 % de la journée de jeu : aucune image ne
   // porte plus d'une étape, et le changement de jour ne fait pas d'à-coup. En retard de plus d'un jour (voyage, repos),
   // les étapes s'enchaînent, toujours une par image.
-  if (!dayPlan) { const a = daySteps(day, gx, gz, G.time); if (a.length) { const b = economieEtapes(); dayPlan = { steps: [...a, ...b], i: 0, nNews: a.length - 1, news: [], eco: null }; } else if (!updatePopulations.eco0) { updatePopulations.eco0 = true; for (const s of economieEtapes()) s(); } } // (première fois : l'économie s'installe)
+  if (!dayPlan) { const a = daySteps(day, gx, gz, G.time); if (a.length) { const b = economieEtapes(); dayPlan = { steps: [a[0], b[0], ...a.slice(1), ...b.slice(1)], i: 0, nNews: a.length, news: [], eco: null }; } /* le pas des convois suit aussitôt le changement de jour : leur position à l'écran en dépend */ else if (!updatePopulations.eco0) { updatePopulations.eco0 = true; for (const s of economieEtapes()) s(); } } // (première fois : l'économie s'installe)
   if (!dayPlan) return;
-  const frac = (G.time % 1440) / 1440, due = 0.02 + 0.88 * dayPlan.i / dayPlan.steps.length, rush = populationsLate(day) && dayPlan.i > 0 || populationsLate(day - 1);
+  const frac = (G.time % 1440) / 1440, due = dayPlan.i < 2 ? 0 : 0.02 + 0.88 * dayPlan.i / dayPlan.steps.length, rush = populationsLate(day) && dayPlan.i > 0 || populationsLate(day - 1);
   if (!rush && frac < due) { popTick = 1; return; }
   try { const r = dayPlan.steps[dayPlan.i](); if (dayPlan.i === dayPlan.nNews && Array.isArray(r)) dayPlan.news = r; else if (r && r.settlements) dayPlan.eco = r; } catch (err) { if (!updatePopulations.ecoError) { updatePopulations.ecoError = true; console.warn('Province :', err); } }
   dayPlan.i++; popTick = rush ? 0.03 : 0.25;
@@ -175,6 +176,7 @@ export const api = {
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
+  convois: () => bilanConvoisVisibles(G.zone), // convois économiques chargés à proximité
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
   mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
@@ -358,7 +360,7 @@ export function initRenderer(canvas) {
 
 export function enterZone(id, at, quiet) {
   if (!resolveZone(id)) return log("Cette route n'est pas encore ouverte.", 'bad');
-  if (G.zone) scene.remove(G.zone.group);
+  if (G.zone) { retirerConvois(G.zone); scene.remove(G.zone.group); }
   for (const m of G.monsters) scene.remove(m.sprite);
   for (const p of G.projectiles) scene.remove(p.sprite);
   for (const f of G.fx) scene.remove(f.sprite);
@@ -660,6 +662,7 @@ export function interact() {
   const it = G.prompt; if (!it) return;
   const z = G.zone, rm = () => { z.interactables.splice(z.interactables.indexOf(it), 1); };
   switch (it.kind) {
+    case 'convoi': { const q = convoiVisible(z, it.convoi); if (q) log(`Le marchand transporte ${Math.round(q.qty)} lots de ${GOODS[q.good].nom.toLowerCase()} de ${q.origine} à ${q.destination}. ${q.escort ? q.escort + ' garde(s) de caravane.' : 'Sans escorte.'}${q.blocked ? ' La route est fermée.' : q.arrived ? ' Le convoi est arrivé, en attente de déchargement.' : q.moving ? ' Le convoi est en route.' : ' Le convoi se repose.'}`, 'info'); break; }
     case 'npc': G.ui.dialogue(z.npcs.find((n) => n.id === it.npc)); break;
     case 'camp': { const NAME = { orques: 'orques', gobelins: 'gobelins', brigands: 'brigands', hommes_betes: 'hommes-bêtes', morts_vivants: 'morts-vivants', empire: "l'Empire" }[it.faction] || it.faction;
       if (it.mobile) { const q = GROUPS.get(it.mobile)?.info; if (q) log(q.faction === 'empire' ? `Un détachement de ${q.pop} hommes de l'Empire ${ETAT[q.etat] || 'passe'}${q.vers ? ', du côté de ' + q.vers : ''}.` : `Une horde de ${q.pop} ${NAME} ${ETAT[q.etat] || 'rôde'}${q.vers ? ', du côté de ' + q.vers : ''}.`, q.faction === 'empire' ? 'info' : 'bad'); break; }
@@ -934,7 +937,8 @@ export function frame(now) {
     if (G.zone.stream?.setSeason) { const vs = vegSeason(G.time); if (vs !== G.flags.vegSeason) { G.flags.vegSeason = vs; G.zone.stream.setSeason(vs); G.zone.setVegSeason?.(vs); } } // le feuillage change avec la saison
     updateFestival();
     if (G.zone.festGroup) for (const o of G.zone.festGroup.children) if (o.userData.flame) { o.scale.y = 1 + Math.sin(t * 9 + o.userData.flame * 3) * 0.12; o.rotation.y = t * 2; } // les flammes dansent
-    updateTravellers(G.zone, { time: G.time, weather: wn?.type, alert: alertAt(G.zone.place?.id), pos: G.pos, dt, light, produce: produceOf });
+    updateTravellers(G.zone, { time: G.time, weather: wn?.type, alert: alertAt(G.zone.place?.id), pos: G.pos, dt, light, produce: produceOf, simulatedTrade: !!economieState() });
+    updateConvois(G.zone, { time: G.time, pos: G.pos, dt, light });
     updatePeople(G.zone, { time: G.time, season: wn?.season, weather: wn?.type, alert: alertAt(G.zone.place?.id), fest: festNow(), pos: G.pos, dt, light }); // les habitants vaquent à leurs occupations
     for (const n of G.zone.npcs) {
       if (n.home) continue; // (géré ci-dessus)

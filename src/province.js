@@ -428,7 +428,7 @@ export function stateOf(e) {
   const t = tierOf(e), h = rngOf('etat:' + e.a.id + e.b.id)(), marsh = biomeName((e.a.gx + e.b.gx) / 2, (e.a.gz + e.b.gz) / 2) === 'marsh', east = (e.a.gx + e.b.gx) / 2000 > 395;
   return (e.state = t === 'chaussee' ? 'entretenue' : t === 'grande' ? (h < 0.8 ? 'entretenue' : 'dégradée') : t === 'route' ? (marsh ? 'boueuse' : h < 0.45 ? 'entretenue' : 'dégradée') : marsh ? 'boueuse' : t === 'sentier' && h < (east ? 0.3 : 0.12) ? 'abandonnée' : h < 0.55 ? 'dégradée' : h < 0.75 ? 'boueuse' : 'entretenue');
 }
-function roadPoints(e) {
+export function roadPoints(e) {
   if (e.pts) return e.pts;
   const pre = tracedCells(e), tr = pre ? finishPath(pre.map((c) => [c[0] * GRID, c[1] * GRID]), e.a, e.b, ROUTES.fine?.[e.a.id + '>' + e.b.id]) : trace(e); if (tr) e.pts = tr; else {
   const L = e.km * 1000, n = Math.max(2, Math.round(L / 35)), dx = (e.b.gx - e.a.gx) / L, dz = (e.b.gz - e.a.gz) / L, amp = Math.min(150, L * 0.1), seed = (e.a.gx * 0.013 + e.b.gz * 0.007) % 1000;
