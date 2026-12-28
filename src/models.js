@@ -30,6 +30,8 @@ export async function preloadModels(names, onProgress) {
       if (packed) delete p[n];
       const box = new THREE.Box3().setFromObject(g.scene);
       g.scene.traverse((o) => { if (o.isMesh) o.frustumCulled = !o.isSkinnedMesh; });
+      // Les modèles d'un même kit embarquent chacun leur copie de la même texture : on n'en garde qu'une en mémoire
+      g.scene.traverse((o) => { for (const mt of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) { const t = mt.map; if (!t?.name || !/^T_Trim|ff_tavern/i.test(t.name)) continue; const k = t.name + ':' + (t.image?.width || 0); if (shared[k] && shared[k] !== t) { mt.map = shared[k]; t.dispose(); } else shared[k] = t; } });
       cache[n] = { scene: g.scene, clips: g.animations, height: box.max.y - Math.min(0, box.min.y) || 1, box };
     } catch (e) { console.warn('Modèle introuvable :', n, e.message); }
     onProgress?.(++done, list.length);
@@ -40,6 +42,7 @@ function decode(b64) {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out.buffer;
 }
+const shared = {};
 export const hasModel = (n) => !!cache[low(n)];
 
 // Meubles construits par programme, pour ce qui manque aux packs libres. Même usage qu'un modèle

@@ -265,7 +265,7 @@ function buildOutdoor(id, cfg) {
     const deco = (model, lx, lz, sc = 1, solid = 0) => { const o = prop(model, sc); if (!o) return; const [x, z] = L(lx, lz); o.position.set(x, y0, z); o.rotation.y = yd.rot + (hash(x, z) - 0.5) * 0.6; group.add(o); if (solid) addCircle(x, z, solid); };
     if (stone) for (let k = 0; k < 9; k++) deco(['gravestone', 'grave_A', 'gravemarker_A', 'grave_B'][k % 4], (hash(k, yd.x) - 0.5) * yd.hw * 1.6, (hash(yd.z, k) - 0.5) * yd.hd * 1.6, 0.85);
     if (yd.kind === 'foire') { deco('trough', -yd.hw * 0.5, -yd.hd * 0.6, 1.2, 0.8); deco('trough', yd.hw * 0.4, -yd.hd * 0.55, 1.2, 0.8); deco('hay_bale', yd.hw * 0.6, yd.hd * 0.3, 1.2, 0.7); deco('hay_pile', -yd.hw * 0.6, yd.hd * 0.2, 1.3, 0.8); }
-    if (yd.kind === 'milice') { for (const lx of [-0.55, 0, 0.55]) deco('cible', lx * yd.hw, -yd.hd * 0.75, 1, 0.4); deco('weaponrack', yd.hw * 0.7, yd.hd * 0.4, 1.4, 0.6); deco('hay_bale', -yd.hw * 0.7, yd.hd * 0.4, 1.1, 0.7); }
+    if (yd.kind === 'milice') { for (const lx of [-0.55, 0.55]) deco('cible', lx * yd.hw, -yd.hd * 0.75, 1, 0.4); deco('q_dummy', 0, -yd.hd * 0.5, 1.1, 0.4); deco('q_dummy', -yd.hw * 0.35, yd.hd * 0.1, 1.1, 0.4); deco('q_weaponstand', yd.hw * 0.7, yd.hd * 0.4, 1.2, 0.8); deco('hay_bale', -yd.hw * 0.7, yd.hd * 0.4, 1.1, 0.7); }
     if (yd.kind === 'enclos' && hash(yd.x, yd.z) < 0.5) deco('trough', 0, -yd.hd * 0.6, 1, 0.7);
     if (yd.kind === 'cour' && hash(yd.z, yd.x) < 0.6) deco(hash(yd.x, 3) < 0.5 ? 'tas_de_bois' : 'barrel', yd.hw * 0.5, -yd.hd * 0.5, 1.1, 0.6);
   }
@@ -597,7 +597,7 @@ function buildDungeon(id, cfg, flags) {
 
 // Modèles 3D dont les zones enregistrées ont besoin (décors, PNJ) : sert au préchargement.
 export function zoneModels() {
-  const out = ['chest', 'chest_gold', 't_fireplace', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
+  const out = ['chest', 'chest_gold', 't_fireplace', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {

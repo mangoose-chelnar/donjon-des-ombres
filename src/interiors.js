@@ -21,7 +21,7 @@ export const RECIPES = {
       { name: 'Cuisine', w: 3, depth: 0.85, min: 2, prio: 1, wall: ['t_shelf', 't_cauldron', 't_crate_produce', 't_sack_open', 't_stool_three', 't_barrel_tub'] },
       { name: 'Chambre', w: 3, depth: 0.9, min: 2, prio: 2, single: true, door: true, wall: ['t_bed', 't_chest', 't_cupboard'] },
       { name: 'Cellier', w: 1.2, depth: 1, min: 1, prio: 3, door: true, wall: ['t_sack_pile', 't_barrel', 't_keg', 't_crate_large', 't_rope_coil'], density: 0.8 },
-      { name: 'Garde-manger', w: 0.9, depth: 1, min: 1, prio: 5, door: true, wall: ['t_crate_produce', 't_bucket', 't_crate_open', 't_sack', 't_crate_open'], density: 0.8 },
+      { name: 'Garde-manger', w: 0.9, depth: 1, min: 1, prio: 5, door: true, wall: ['t_crate_produce', 't_bucket', 't_crate_open', 't_sack', 't_crate_open', 'q_farmcrate_carrot', 'q_barrel_apples', 'q_farmcrate_apple'], density: 0.8 },
     ] },
     upper: { plan: 'cloison', rooms: [
       { name: 'Palier', w: 1.6, depth: 0.5, min: 2, prio: 0, hub: true, wall: ['t_chest', 't_crate_large'], density: 0.3 },
@@ -37,14 +37,14 @@ export const RECIPES = {
       { name: ['Ouvroir', 'Atelier', 'Pièce sur rue'], w: 4, depth: 0, min: 3, prio: 0, entry: true, hub: true, wall: ['workbench', 't_shelf', 't_crate_large', 't_stool_square', 't_barrel'] },
       { hearth: true, name: 'Cuisine', w: 3, depth: 1, min: 2, prio: 1, wall: ['t_shelf', 't_cauldron', 't_crate_produce', 't_sack_open', 't_stool_three'], center: ['t_table_long'], top: ['t_cutting_board', 't_food_ham', 't_food_bread', 't_food_cheese_whole', 't_food_carrots', 't_food_fish', 't_pitcher', 't_food_sausages', 't_food_rolls', 't_jar', 't_bottle_jug'] },
       { name: 'Chambre', w: 2.8, depth: 0.8, min: 2, prio: 2, single: true, door: true, wall: ['t_bed', 't_chest'] },
-      { name: ['Garde-manger', 'Resserre'], w: 0.9, depth: 1, min: 1, prio: 4, door: true, wall: ['t_sack', 't_barrel', 't_shelf'], density: 0.8 },
+      { name: ['Garde-manger', 'Resserre'], w: 0.9, depth: 1, min: 1, prio: 4, door: true, wall: ['t_sack', 't_barrel', 't_shelf', 'q_farmcrate_carrot', 'q_barrel_apples', 'q_farmcrate_apple'], density: 0.8 },
     ] },
     upper: [
       { plan: 'cloison', rooms: [
         { name: 'Palier', w: 1.5, depth: 0.5, min: 1, prio: 0, hub: true, wall: ['t_crate_large'], density: 0.3 },
         { name: 'Pièce de vie', w: 4, depth: 0, min: 3, prio: 1, wall: ['t_cupboard', 't_chair_spindle', 't_chest', 't_bench_back'], center: ['t_table_long'], top: ['t_cutting_board', 't_food_ham', 't_food_bread', 't_food_cheese_whole', 't_food_carrots', 't_food_fish', 't_pitcher', 't_food_sausages', 't_food_rolls', 't_jar', 't_bottle_jug'], rug: ['t_rug'] },
         { name: 'Chambre', w: 3, depth: 1, min: 2, prio: 2, door: true, wall: ['t_bed', 't_chest', 't_cupboard'] },
-        { name: ['Cabinet', 'Chambre'], w: 1.8, depth: 0.5, min: 2, prio: 4, door: true, wall: ['t_shelf', 't_chair_slat', 't_bed'] },
+        { name: ['Cabinet', 'Chambre'], w: 1.8, depth: 0.5, min: 2, prio: 4, door: true, wall: ['q_bookcase_2', 'q_nightstand_shelf', 't_shelf', 't_chair_slat', 't_bed'] },
       ] },
       { plan: 'cloison', rooms: [
         { name: 'Palier', w: 1.5, depth: 0.5, min: 1, prio: 0, hub: true, wall: ['t_crate_large'], density: 0.3 },
@@ -60,7 +60,7 @@ export const RECIPES = {
       { hearth: true, name: 'Salle commune', w: 7, depth: 0, min: 6, prio: 0, entry: true, hub: true, wall: ['t_keg', 't_bench_long', 't_stool_bar', 't_barrel', 't_bench_back', 't_coat_rack'], center: ['t_table_long', 't_table_round', 't_table_round'], top: ['t_tankard', 't_plate_meal', 't_bowl_stew', 't_tray_drinks', 't_mug_clay', 't_cards', 't_dice', 't_bottle_wine', 't_candle_dish', 't_bottle_square', 't_coin_stack', 't_goblet'], counter: 't_counter', density: 0.45 },
       { name: 'Cuisine', w: 3, depth: 1, min: 2, prio: 1, wall: ['t_shelf', 't_cauldron', 't_crate_produce', 't_sack_open', 't_barrel_tub', 't_cauldron'], center: ['t_table_long'], top: ['t_cutting_board', 't_food_ham', 't_food_bread', 't_food_cheese_whole', 't_food_carrots', 't_food_fish', 't_pitcher', 't_food_sausages', 't_food_rolls', 't_jar', 't_bottle_jug'] },
       { name: 'Réserve', w: 1.5, depth: 1, min: 1, prio: 3, door: true, wall: ['t_keg', 't_crate_stack', 't_barrel_stack', 't_sack'], density: 0.8 },
-      { name: 'Garde-manger', w: 1, depth: 1, min: 1, prio: 2, door: true, wall: ['t_crate_produce', 't_crate_open', 't_bucket', 't_sack', 't_crate_open'], density: 0.8 },
+      { name: 'Garde-manger', w: 1, depth: 1, min: 1, prio: 2, door: true, wall: ['t_crate_produce', 't_crate_open', 't_bucket', 't_sack', 't_crate_open', 'q_farmcrate_carrot', 'q_barrel_apples', 'q_farmcrate_apple'], density: 0.8 },
     ] },
     upper: { plan: 'cloison', rooms: [
       { name: 'Couloir', w: 2, depth: 0.5, min: 2, prio: 0, hub: true, wall: ['candle_triple', 't_stool_square'], density: 0.2 },
@@ -70,7 +70,7 @@ export const RECIPES = {
   },
   shop: {
     ground: { plan: 'cloison', rooms: [
-      { name: 'Boutique', w: 4, depth: 0, min: 3, prio: 0, entry: true, hub: true, wall: ['t_shelf', 't_shelf_empty', 't_crate_large', 't_shelf', 't_barrel'], counter: 't_table_long', density: 0.7 },
+      { name: 'Boutique', w: 4, depth: 0, min: 3, prio: 0, entry: true, hub: true, wall: ['q_shelf_arch', 'q_barrel_apples', 'q_farmcrate_apple', 'q_cabinet', 't_shelf', 't_shelf_empty', 't_crate_large', 't_shelf', 't_barrel'], counter: 't_table_long', density: 0.7 },
       { name: 'Atelier', w: 3, depth: 0.7, min: 2, prio: 1, wall: ['workbench', 't_shelf', 't_crate_large', 't_stool_square'] },
       { name: 'Arrière-boutique', w: 1.5, depth: 1, min: 1, prio: 2, door: true, wall: ['t_crate_stack', 't_sack', 't_chest', 't_crate_large', 't_barrel'], density: 0.8 },
     ] },
@@ -83,7 +83,7 @@ export const RECIPES = {
   },
   forge: {
     ground: {
-      front: { name: 'Atelier', wall: ['weaponrack', 'workbench', 't_barrel', 'sword_shield', 'weaponrack', 't_crate_large'], center: ['anvil'], altar: 'forge_hearth', counter: 'workbench', density: 0.65 },
+      front: { name: 'Atelier', wall: ['weaponrack', 'workbench', 't_barrel', 'sword_shield', 'weaponrack', 't_crate_large', 'q_weaponstand', 'q_whetstone', 'q_barrel_holder', 'q_bucket_metal'], center: ['q_anvil_log'], altar: 'forge_hearth', counter: 'workbench', density: 0.65 },
       back: [{ name: 'Réserve de charbon', door: true, wall: ['t_sack', 't_crate_stack', 't_barrel', 't_sack'], density: 0.8 }], backDepth: 0.3,
     },
     upper: {
@@ -121,49 +121,49 @@ export const RECIPES = {
   // upper peut être une liste : un plan par étage.
   manor: {
     ground: { plan: 'cloison', rooms: [
-      { hearth: true, name: 'Grande salle', w: 6, depth: 0.4, min: 6, prio: 0, entry: true, hub: true, wall: ['t_bench_back', 't_cupboard', 'candle_triple', 't_chair_spindle'], center: ['t_table_long'], top: ['t_cutting_board', 't_food_ham', 't_food_bread', 't_food_cheese_whole', 't_food_carrots', 't_food_fish', 't_pitcher', 't_food_sausages', 't_food_rolls', 't_jar', 't_bottle_jug'], rug: ['t_rug'], density: 0.4 },
-      { name: 'Salle à manger', w: 3.5, depth: 0.6, min: 4, prio: 1, wall: ['t_shelf_empty', 't_chair_slat', 'candle_triple'], center: ['t_table_long'] },
+      { hearth: true, name: 'Grande salle', w: 6, depth: 0.4, min: 6, prio: 0, entry: true, hub: true, wall: ['q_banner_1', 'q_candlestick_stand', 'q_banner_2', 'q_vase_2', 't_bench_back', 't_cupboard', 'candle_triple', 't_chair_spindle'], center: ['t_table_long'], top: ['t_cutting_board', 't_food_ham', 't_food_bread', 't_food_cheese_whole', 't_food_carrots', 't_food_fish', 't_pitcher', 't_food_sausages', 't_food_rolls', 't_jar', 't_bottle_jug'], rug: ['t_rug'], density: 0.4 },
+      { name: 'Salle à manger', w: 3.5, depth: 0.6, min: 4, prio: 1, wall: ['q_cabinet', 'q_candlestick_stand', 't_shelf_empty', 't_chair_slat', 'candle_triple'], center: ['t_table_long'] },
       { name: 'Cuisine', w: 3, depth: 0.9, min: 3, prio: 1, wall: ['t_shelf', 't_barrel', 't_sack', 't_keg'], center: ['t_table_long'] },
-      { name: ['Bibliothèque', 'Bureau'], w: 2.5, depth: 0.4, min: 3, prio: 2, door: true, wall: ['t_shelf', 't_shelf', 't_bench_back', 'candle_triple', 't_cupboard'], center: ['t_table_small'], top: ['t_book_open', 't_book_stack', 't_scroll', 't_candle_dish', 't_book', 't_pouch', 't_key', 't_candles_group'], rug: ['t_rug'] },
+      { name: ['Bibliothèque', 'Bureau'], w: 2.5, depth: 0.4, min: 3, prio: 2, door: true, wall: ['q_bookcase_2', 'q_cabinet', 'q_bookcase_2', 'q_bookstand', 'q_bookcase_2', 't_shelf', 't_shelf', 't_bench_back', 'candle_triple', 't_cupboard'], center: ['t_table_small'], top: ['t_book_open', 't_book_stack', 't_scroll', 't_candle_dish', 't_book', 't_pouch', 't_key', 't_candles_group', 'q_bookgroup_small_1', 'q_book_stack_1', 'q_scroll_1', 'q_candlestick_triple'], rug: ['t_rug'] },
       { name: 'Office', w: 1, depth: 1, min: 1, prio: 3, door: true, wall: ['t_shelf', 't_crate_large', 't_sack'], density: 0.8 },
       { name: 'Communs', w: 2, depth: 1, min: 2, prio: 4, door: true, wall: ['t_bed', 't_stool_square', 't_chest'] },
-      { name: 'Chapelle', w: 2.5, depth: 0.5, min: 3, prio: 5, chance: 0.5, door: true, wall: ['candle_triple', 't_stool_square'], altar: 'shrine_candles', density: 0.3 },
+      { name: 'Chapelle', w: 2.5, depth: 0.5, min: 3, prio: 5, chance: 0.5, door: true, wall: ['q_candlestick_stand', 'q_bookstand', 'q_bench', 'candle_triple', 't_stool_square'], altar: 'shrine_candles', density: 0.3 },
     ] },
     upper: { plan: 'cloison', rooms: [
       { name: 'Galerie', w: 2.2, depth: 0.5, min: 3, prio: 0, hub: true, wall: ['candle_triple', 't_chair_slat'], density: 0.25 },
-      { name: 'Chambre du maître', w: 3, depth: 0.2, min: 4, prio: 1, door: true, wall: ['t_bed', 't_chest', 't_bench_back', 't_cupboard'], rug: ['t_rug'] },
+      { name: 'Chambre du maître', w: 3, depth: 0.2, min: 4, prio: 1, door: true, wall: ['q_bed_twin1', 'q_nightstand_shelf', 'q_chest_wood', 'q_vase_4', 't_bed', 't_chest', 't_bench_back', 't_cupboard'], rug: ['t_rug'] },
       { name: 'Chambre', w: 3, depth: 0.8, min: 3, prio: 2, door: true, wall: ['t_bed', 't_chest', 't_stool_square'] },
       { name: 'Bains', w: 1.2, depth: 1, min: 1, prio: 3, door: true, wall: ['t_barrel_stack', 't_stool_square'], density: 0.5 },
       { name: 'Chambre', w: 2.8, depth: 0.4, min: 3, prio: 4, door: true, wall: ['t_bed', 't_chest', 't_chair_slat'] },
-      { name: ['Cabinet', 'Bibliothèque'], w: 2.4, depth: 0.5, min: 2, prio: 5, door: true, wall: ['t_shelf', 't_chair_slat', 't_chest'] },
+      { name: ['Cabinet', 'Bibliothèque'], w: 2.4, depth: 0.5, min: 2, prio: 5, door: true, wall: ['q_bookcase_2', 'q_nightstand_shelf', 'q_bookcase_2', 'q_bookstand', 'q_bookcase_2', 't_shelf', 't_chair_slat', 't_chest'] },
       { name: 'Chambre des enfants', w: 2, depth: 0.7, min: 2, prio: 6, door: true, wall: ['t_bed', 't_bed', 't_crate_large'] },
     ] },
-    cellar: { plan: 'corridor', roomW: 3, rooms: [{ name: 'Cave à vin', wall: ['t_keg', 't_barrel_stack', 't_keg'], density: 0.8 }, { name: 'Garde-manger', wall: ['t_sack', 't_barrel', 't_shelf'], density: 0.8 }, { name: 'Resserre', wall: ['t_crate_stack', 't_crate_large'], density: 0.7 }] },
+    cellar: { plan: 'corridor', roomW: 3, rooms: [{ name: 'Cave à vin', wall: ['t_keg', 't_barrel_stack', 't_keg'], density: 0.8 }, { name: 'Garde-manger', wall: ['t_sack', 't_barrel', 't_shelf', 'q_farmcrate_carrot', 'q_barrel_apples', 'q_farmcrate_apple'], density: 0.8 }, { name: 'Resserre', wall: ['t_crate_stack', 't_crate_large'], density: 0.7 }] },
   },
   palace: {
     ground: { plan: 'corridor', hall: 'Vestibule d\'honneur', roomW: 4, rooms: [
-      { name: 'Salle d\'audience', wall: ['candle_triple', 't_chair_slat', 'candle_triple'], center: ['column'], density: 0.3 }, { name: 'Salle des gardes', wall: ['weaponrack', 'sword_shield', 't_stool_square', 'weaponrack'], center: ['t_table_long'] },
-      { name: 'Salle à manger', wall: ['t_shelf_empty', 't_chair_slat', 'candle_triple'], center: ['t_table_long'] }, { name: 'Cuisines', wall: ['t_shelf', 't_barrel', 't_keg', 't_sack', 't_shelf'], center: ['t_table_long'] }, { name: 'Chancellerie', wall: ['t_shelf', 't_shelf', 't_chair_slat', 't_chest'], center: ['t_table_long'] },
-      { name: 'Antichambre', wall: ['t_chair_slat', 't_chair_slat', 'candle_triple'] }, { name: 'Salle du trésor', door: true, wall: ['t_chest', 't_chest', 't_crate_large'], density: 0.8 }, { name: 'Bibliothèque', wall: ['t_shelf', 't_shelf', 't_shelf', 't_chair_slat'], center: ['t_table_long'], density: 0.8 }] },
+      { name: 'Salle d\'audience', wall: ['candle_triple', 't_chair_slat', 'candle_triple'], center: ['column'], density: 0.3 }, { name: 'Salle des gardes', wall: ['weaponrack', 'sword_shield', 't_stool_square', 'weaponrack', 'q_weaponstand', 'q_dummy', 'q_bench'], center: ['t_table_long'] },
+      { name: 'Salle à manger', wall: ['q_cabinet', 'q_candlestick_stand', 't_shelf_empty', 't_chair_slat', 'candle_triple'], center: ['t_table_long'] }, { name: 'Cuisines', wall: ['t_shelf', 't_barrel', 't_keg', 't_sack', 't_shelf'], center: ['t_table_long'] }, { name: 'Chancellerie', wall: ['t_shelf', 't_shelf', 't_chair_slat', 't_chest'], center: ['t_table_long'] },
+      { name: 'Antichambre', wall: ['t_chair_slat', 't_chair_slat', 'candle_triple'] }, { name: 'Salle du trésor', door: true, wall: ['q_crate_metal', 'q_chest_wood', 'q_crate_metal', 't_chest', 't_chest', 't_crate_large'], density: 0.8 }, { name: 'Bibliothèque', wall: ['q_bookcase_2', 'q_bookstand', 'q_bookcase_2', 't_shelf', 't_shelf', 't_shelf', 't_chair_slat'], center: ['t_table_long'], density: 0.8 }] },
     upper: [
-      { plan: 'corridor', roomW: 4, rooms: [{ name: 'Appartements du comte', wall: ['t_bed', 't_chest', 't_chair_slat', 't_shelf_empty', 'candle_triple'] }, { name: 'Cabinet', wall: ['t_shelf', 't_chair_slat', 't_chest'], center: ['t_table_long'] }, { name: 'Appartements de la comtesse', wall: ['t_bed', 't_chest', 't_chair_slat', 'candle_triple'] }, { name: 'Salon de musique', wall: ['t_chair_slat', 't_chair_slat', 't_stool_square', 'candle_triple'] }, { name: 'Chambre d\'apparat', wall: ['t_bed', 't_chair_slat', 't_chest'] }, { name: 'Galerie', wall: ['candle_triple', 'sword_shield', 'candle_triple'], density: 0.4 }] },
+      { plan: 'corridor', roomW: 4, rooms: [{ name: 'Appartements du comte', wall: ['q_bed_twin2', 'q_nightstand_shelf', 'q_chest_wood', 'q_banner_1', 'q_candlestick_stand', 't_bed', 't_chest', 't_chair_slat', 't_shelf_empty', 'candle_triple'] }, { name: 'Cabinet', wall: ['q_bookcase_2', 'q_nightstand_shelf', 't_shelf', 't_chair_slat', 't_chest'], center: ['t_table_long'] }, { name: 'Appartements de la comtesse', wall: ['t_bed', 't_chest', 't_chair_slat', 'candle_triple'] }, { name: 'Salon de musique', wall: ['t_chair_slat', 't_chair_slat', 't_stool_square', 'candle_triple'] }, { name: 'Chambre d\'apparat', wall: ['t_bed', 't_chair_slat', 't_chest'] }, { name: 'Galerie', wall: ['candle_triple', 'sword_shield', 'candle_triple'], density: 0.4 }] },
       { plan: 'corridor', roomW: 3, rooms: [{ name: 'Chambre de courtisan', wall: ['t_bed', 't_chest', 't_stool_square'] }, { name: 'Chambre de domestique', wall: ['t_bed', 't_stool_square'] }, { name: 'Lingerie', wall: ['t_chest', 't_shelf', 't_crate_large'] }, { name: 'Chambre de page', wall: ['t_bed', 't_chest'] }] },
     ],
-    cellar: { plan: 'corridor', roomW: 4, rooms: [{ name: 'Cave à vin', wall: ['t_keg', 't_barrel_stack', 't_keg', 't_keg'], density: 0.85 }, { name: 'Garde-manger', wall: ['t_sack', 't_barrel', 't_shelf', 't_sack'], density: 0.8 }, { name: 'Cachot', door: true, wall: ['skull', 't_stool_square'], density: 0.3 }, { name: 'Resserre', wall: ['t_crate_stack', 't_crate_large', 't_barrel'], density: 0.7 }] },
+    cellar: { plan: 'corridor', roomW: 4, rooms: [{ name: 'Cave à vin', wall: ['t_keg', 't_barrel_stack', 't_keg', 't_keg'], density: 0.85 }, { name: 'Garde-manger', wall: ['t_sack', 't_barrel', 't_shelf', 't_sack', 'q_farmcrate_carrot', 'q_barrel_apples', 'q_farmcrate_apple'], density: 0.8 }, { name: 'Cachot', door: true, wall: ['skull', 't_stool_square'], density: 0.3 }, { name: 'Resserre', wall: ['t_crate_stack', 't_crate_large', 't_barrel'], density: 0.7 }] },
   },
   keep: {
-    ground: { front: { name: 'Salle des gardes', wall: ['weaponrack', 'sword_shield', 't_stool_square', 't_barrel'], center: ['t_table_long'], counter: 't_table_long' }, back: [{ name: 'Armurerie', door: true, wall: ['weaponrack', 'weaponrack', 'sword_shield', 't_crate_large'], density: 0.85 }], backDepth: 0.35 },
+    ground: { front: { name: 'Salle des gardes', wall: ['weaponrack', 'sword_shield', 't_stool_square', 't_barrel', 'q_weaponstand', 'q_dummy', 'q_bench'], center: ['t_table_long'], counter: 't_table_long' }, back: [{ name: 'Armurerie', door: true, wall: ['q_weaponstand', 'q_crate_metal', 'q_weaponstand', 'weaponrack', 'weaponrack', 'sword_shield', 't_crate_large'], density: 0.85 }], backDepth: 0.35 },
     upper: [
-      { front: { name: 'Grande salle', wall: ['candle_triple', 't_chair_slat', 't_shelf_empty'], center: ['t_table_long'], altar: 't_chair_slat' }, back: [{ name: 'Chapelle', door: true, wall: ['candle_triple', 't_stool_square'] }], backDepth: 0.3 },
-      { front: { name: 'Antichambre', wall: ['t_chair_slat', 't_chest'], density: 0.4 }, back: [{ name: 'Chambre du seigneur', door: true, wall: ['t_bed', 't_chest', 't_chair_slat', 't_shelf_empty'] }, { name: 'Trésor', door: true, wall: ['t_chest', 't_crate_large'] }], backDepth: 0.55 },
+      { front: { name: 'Grande salle', wall: ['q_banner_1', 'q_candlestick_stand', 'q_banner_2', 'q_vase_2', 'candle_triple', 't_chair_slat', 't_shelf_empty'], center: ['t_table_long'], altar: 't_chair_slat' }, back: [{ name: 'Chapelle', door: true, wall: ['q_candlestick_stand', 'q_bookstand', 'q_bench', 'candle_triple', 't_stool_square'] }], backDepth: 0.3 },
+      { front: { name: 'Antichambre', wall: ['t_chair_slat', 't_chest'], density: 0.4 }, back: [{ name: 'Chambre du seigneur', door: true, wall: ['q_bed_twin1', 'q_chest_wood', 'q_banner_2', 't_bed', 't_chest', 't_chair_slat', 't_shelf_empty'] }, { name: 'Trésor', door: true, wall: ['t_chest', 't_crate_large'] }], backDepth: 0.55 },
       { front: { name: 'Chemin de ronde couvert', wall: ['weaponrack', 't_stool_square', 't_barrel'], density: 0.4 } },
     ],
-    cellar: { front: { name: 'Cachots', wall: ['skull', 'ribcage', 't_stool_square', 't_barrel'], center: ['pillar'], density: 0.5 } },
+    cellar: { front: { name: 'Cachots', wall: ['q_cage_small', 'q_cage_small', 'skull', 'ribcage', 't_stool_square', 't_barrel'], center: ['pillar'], density: 0.5 } },
   },
   temple: {
     ground: {
-      front: { name: 'Nef', wall: ['candle_triple', 't_stool_square', 't_stool_square'], center: ['column'], altar: 'shrine_candles', density: 0.35 },
-      back: [{ name: 'Sacristie', door: true, wall: ['t_shelf', 't_chest', 't_chair_slat', 'candle_triple'] }], backDepth: 0.25,
+      front: { name: 'Nef', wall: ['q_candlestick_stand', 'q_bookstand', 'q_bench', 'q_banner_1', 'candle_triple', 't_stool_square', 't_stool_square'], center: ['column'], altar: 'shrine_candles', density: 0.35 },
+      back: [{ name: 'Sacristie', door: true, wall: ['q_shelf_arch', 'q_cabinet', 't_shelf', 't_chest', 't_chair_slat', 'candle_triple'] }], backDepth: 0.25,
     },
     upper: { front: { name: 'Tribune', wall: ['t_stool_square', 'candle_triple'], density: 0.3 } },
     cellar: { front: { name: 'Crypte', wall: ['coffin', 'coffin', 'skull', 'candle_triple', 'ribcage'], center: ['pillar'], density: 0.6 } },
@@ -238,8 +238,8 @@ function genLevel(spec, W, D, o, R) {
 
 // Mobilier du Medieval Tavern Kit (préfixe t_) : largeur, profondeur, hauteur en mètres. On en tire l'échelle,
 // le recul vers le mur et la hauteur des plateaux. Les autres modèles gardent leurs réglages propres.
-const SIZE = {"t_barrel":[0.9,0.88,1],"t_barrel_open_water":[0.9,0.88,1],"t_barrel_stack":[1.62,0.8,1.49],"t_barrel_tub":[0.99,0.99,0.66],"t_bed":[2.06,1.04,0.82],"t_bench_back":[1.7,0.49,0.97],"t_bench_long":[1.7,0.36,0.45],"t_bucket":[0.44,0.37,0.56],"t_cauldron":[0.6,0.59,0.81],"t_chair_slat":[0.46,0.46,1],"t_chair_spindle":[0.5,0.5,0.95],"t_chest":[0.91,0.59,0.68],"t_coat_rack":[0.61,0.68,1.88],"t_counter":[2.1,0.81,1.05],"t_crate_large":[0.8,0.8,0.82],"t_crate_open":[0.88,0.7,0.73],"t_crate_produce":[0.71,0.45,0.3],"t_crate_stack":[1.47,0.76,1.18],"t_cupboard":[0.96,0.52,1.71],"t_fireplace":[1.96,0.96,2.5],"t_hay_bale":[0.97,0.52,0.46],"t_keg":[0.67,0.6,0.66],"t_notice_board":[1.16,0.32,1.91],"t_rug":[1.95,1.2,0.01],"t_sack":[0.43,0.4,0.67],"t_sack_open":[0.53,0.45,0.45],"t_sack_pile":[0.89,0.43,0.67],"t_shelf":[1.14,0.38,1.75],"t_shelf_empty":[1.14,0.38,1.75],"t_stool_bar":[0.4,0.4,0.78],"t_stool_square":[0.36,0.36,0.45],"t_stool_three":[0.48,0.48,0.49],"t_strongbox":[0.51,0.38,0.32],"t_stump_axe":[0.55,0.49,1.08],"t_table_long":[1.9,0.9,0.8],"t_table_round":[1.14,1.13,0.78],"t_table_small":[0.75,0.75,0.72],"t_woodpile":[0.81,0.71,0.3]};
-const KS = 1.15, layOf = (m) => { const n = m.toLowerCase(), z = SIZE[n]; if (z) { const s = n === 't_bed' ? 0.95 : n === 't_fireplace' || n === 't_counter' ? 1 : KS; return { s, off: Math.max(0, Math.min(0.4, 0.5 - z[1] * s / 4 - 0.02)), top: /^t_(table|counter)/.test(n) ? z[2] * s : 0 }; } return n.startsWith('t_') ? { s: 1.3, off: 0.24 } : { off: n.startsWith('bed') ? 0.1 : 0.24, top: { table_medium: 1, table_long_decorated_a: 1 }[n] || 0 }; };
+const SIZE = {"t_barrel":[0.9,0.88,1],"t_barrel_open_water":[0.9,0.88,1],"t_barrel_stack":[1.62,0.8,1.49],"t_barrel_tub":[0.99,0.99,0.66],"t_bed":[2.06,1.04,0.82],"t_bench_back":[1.7,0.49,0.97],"t_bench_long":[1.7,0.36,0.45],"t_bucket":[0.44,0.37,0.56],"t_cauldron":[0.6,0.59,0.81],"t_chair_slat":[0.46,0.46,1],"t_chair_spindle":[0.5,0.5,0.95],"t_chest":[0.91,0.59,0.68],"t_coat_rack":[0.61,0.68,1.88],"t_counter":[2.1,0.81,1.05],"t_crate_large":[0.8,0.8,0.82],"t_crate_open":[0.88,0.7,0.73],"t_crate_produce":[0.71,0.45,0.3],"t_crate_stack":[1.47,0.76,1.18],"t_cupboard":[0.96,0.52,1.71],"t_fireplace":[1.96,0.96,2.5],"t_hay_bale":[0.97,0.52,0.46],"t_keg":[0.67,0.6,0.66],"t_notice_board":[1.16,0.32,1.91],"t_rug":[1.95,1.2,0.01],"t_sack":[0.43,0.4,0.67],"t_sack_open":[0.53,0.45,0.45],"t_sack_pile":[0.89,0.43,0.67],"t_shelf":[1.14,0.38,1.75],"t_shelf_empty":[1.14,0.38,1.75],"t_stool_bar":[0.4,0.4,0.78],"t_stool_square":[0.36,0.36,0.45],"t_stool_three":[0.48,0.48,0.49],"t_strongbox":[0.51,0.38,0.32],"t_stump_axe":[0.55,0.49,1.08],"t_table_long":[1.9,0.9,0.8],"t_table_round":[1.14,1.13,0.78],"t_table_small":[0.75,0.75,0.72],"t_woodpile":[0.81,0.71,0.3],"q_anvil":[1.08,0.4,0.56],"q_anvil_log":[0.93,0.82,1.07],"q_banner_1":[1.61,0.19,2.39],"q_banner_2":[1.61,0.19,2.08],"q_barrel_apples":[0.7,0.7,0.9],"q_barrel_holder":[1.36,0.74,1.26],"q_bed_twin1":[1.88,2.41,0.81],"q_bed_twin2":[1.88,2.41,0.76],"q_bench":[2.78,0.53,0.53],"q_bookstand":[0.51,0.51,1.45],"q_bookcase_2":[1.46,0.43,2.54],"q_bucket_metal":[0.49,0.45,0.37],"q_cabinet":[1.36,0.36,1],"q_cage_small":[0.85,0.88,0.81],"q_candlestick_stand":[0.73,0.73,1.31],"q_chest_wood":[1.28,0.76,0.72],"q_crate_metal":[0.86,0.87,0.87],"q_dummy":[0.81,0.58,1.86],"q_farmcrate_apple":[0.71,0.41,0.24],"q_farmcrate_carrot":[0.71,0.57,0.41],"q_farmcrate_empty":[0.71,0.41,0.24],"q_nightstand_shelf":[0.69,0.39,1.22],"q_shelf_arch":[1.25,0.31,1.59],"q_stall_cart_empty":[3.02,1.06,2.63],"q_stall_empty":[1.84,0.93,2.63],"q_table_large":[2.85,1.1,0.81],"q_vase_2":[0.69,0.69,0.52],"q_vase_4":[0.36,0.36,0.49],"q_weaponstand":[1.39,0.98,1.11],"q_whetstone":[1.14,0.9,1.17],"q_workbench":[2.02,1.02,0.89]};
+const KS = 1.15, layOf = (m) => { const n = m.toLowerCase(), z = SIZE[n]; if (z) { const s = n === 't_bed' ? 0.95 : n === 't_fireplace' || n === 't_counter' ? 1 : n.startsWith('q_bed') ? 0.8 : n === 'q_table_large' ? 0.68 : n === 'q_bench' ? 0.7 : n.startsWith('q_banner') || n === 'q_bookcase_2' ? 1 : KS; return { s, off: Math.max(0, Math.min(0.4, 0.5 - z[1] * s / 4 - 0.02)), top: /^(t_(table|counter)|q_table)/.test(n) ? z[2] * s : 0 }; } return /^[tq]_/.test(n) ? { s: 1.3, off: 0.24 } : { off: n.startsWith('bed') ? 0.1 : 0.24, top: { table_medium: 1, table_long_decorated_a: 1 }[n] || 0 }; };
 // Plan par programme de pièces. La méthode suit celle du générateur de logis `mde_dwelling` de silveray
 // (Town Medieval Generator, licence MIT, https://github.com/silveray/Town-Medieval-Generator) : l'emprise est
 // une grille de cases (rectangle, ou en L), le programme de l'étage est réparti par découpe récursive selon les
