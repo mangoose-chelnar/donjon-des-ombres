@@ -11,6 +11,9 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { placesNear, layoutOf } from './province.js';
 import { riverNear, riverSegsIn, FORD } from './rivers.js';
 import { createMassif } from './massif.js';
+import { torrentsIn } from './torrents.js';
+import { ROCKS, ROCK_MODELS } from './rocks.js';
+export { ROCK_MODELS };
 import { landAt, landColor, landName, crownOf, CROWN_MAX } from './farmland.js';
 
 export const CHUNK = 96, RES = 24, RADIUS = 3;
@@ -146,7 +149,12 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   function build(cx, cz) {
     const gx0 = cx * CHUNK, gz0 = cz * CHUNK, lx0 = gx0 - ax, lz0 = gz0 - az;
     const places = placesNear(gx0 + CHUNK / 2, gz0 + CHUNK / 2, 900);
-    const H0 = (lx, lz) => benchAt(lx, lz, shape(height(lx + ax, lz + az, places), lx, lz)) - cutAt(lx, lz);
+    // Torrents et lacs de montagne qui touchent la parcelle : le torrent creuse une ravine de 1,4 m, le lac une cuvette
+    const tw = torrentsIn(gx0, gz0, CHUNK, 26), tsegs = tw.segs.map((s) => ({ ax: s.ax - ax, az: s.az - az, bx: s.bx - ax, bz: s.bz - az, w: s.w })), tlakes = tw.lakes.map((l) => ({ x: l.x - ax, z: l.z - az, r: l.r }));
+    const tcut = (lx, lz) => { let c0 = 0; for (const s of tsegs) { const d = segDist(lx, lz, s); if (d < s.w / 2 + 5) c0 = Math.max(c0, 1.4 * (1 - sstep(s.w / 2, s.w / 2 + 5, d))); }
+      for (const l of tlakes) { const d = Math.hypot(lx - l.x, lz - l.z) - l.r; if (d < 7) c0 = Math.max(c0, 2.8 * (1 - sstep(-l.r * 0.6, 7, d))); } return c0; };
+    const wet = tsegs.length || tlakes.length;
+    const H0 = (lx, lz) => benchAt(lx, lz, shape(height(lx + ax, lz + az, places), lx, lz)) - cutAt(lx, lz) - (wet ? tcut(lx, lz) : 0);
     // Terrasses : là où une parcelle cultivée tient sur un versant (vigne, champs proches du village), la pente est
     // refaite en gradins de 2,4 m : un replat presque horizontal, puis un mur de soutènement. terr donne, à chaque
     // sommet de la parcelle, la part de terrasse (0 ailleurs) ; elle est interpolée entre les sommets.
@@ -250,7 +258,13 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       for (const i of [0, 2, 1, 1, 2, 3]) wv.push(q[i][0], WATER_Y, q[i][1]);
     }
     if (wv.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wv, 3)); g.computeVertexNormals(); c.objs.push(new THREE.Mesh(g, mats.river)); }
-    const dry = (x, z, m) => { const r = riverNear(x + ax, z + az); return !r || r.d > r.w + m; };
+    if (wet) { const tv = [], put3 = (a, b, c2) => tv.push(...a, ...b, ...c2);
+      for (const s of tsegs) { const len = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, dx = (s.bx - s.ax) / len, dz = (s.bz - s.az) / len, hw = s.w / 2 + 0.6; let prev = null;
+        for (let d = 0; d <= len + 2.9; d += 3) { const q = Math.min(d, len), x = s.ax + dx * q, z = s.az + dz * q; if (!(x > lx0 - 3 && x < lx0 + CHUNK + 3 && z > lz0 - 3 && z < lz0 + CHUNK + 3)) { prev = null; continue; }
+          const y = H(x, z) + 0.4, cur = [[x - dz * hw, y, z + dx * hw], [x + dz * hw, y, z - dx * hw]]; if (prev) { put3(prev[0], cur[0], prev[1]); put3(prev[1], cur[0], cur[1]); } prev = cur; } }
+      for (const l of tlakes) { const y = H(l.x, l.z) + 1.9, N = 20, R = l.r + 4; for (let k = 0; k < N; k++) { const a0 = k / N * 6.2832, a1 = (k + 1) / N * 6.2832; put3([l.x, y, l.z], [l.x + Math.cos(a1) * R, y, l.z + Math.sin(a1) * R], [l.x + Math.cos(a0) * R, y, l.z + Math.sin(a0) * R]); } }
+      if (tv.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tv, 3)); g.computeVertexNormals(); c.objs.push(new THREE.Mesh(g, mats.torrent || mats.river)); } }
+    const dry = (x, z, m) => { const r = riverNear(x + ax, z + az); return (!r || r.d > r.w + m) && !(wet && tcut(x, z) > 0.15); };
     const offRoad = (x, z, m) => !near.some((s) => segDist(x, z, s) < s.w / 2 + m);
     const clear = (x, z, m) => !places.some((p) => Math.hypot(x + ax - p.gx, z + az - p.gz) < layoutOf(p).flat + m);
     // arbres
@@ -282,6 +296,19 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       const g = new THREE.CircleGeometry(4 + hash(gi, gj) * 6, 12); g.rotateX(-Math.PI / 2); g.translate(x, H(x, z) + 0.1, z); pools.push(g);
     }
     if (pools.length) c.objs.push(new THREE.Mesh(mergeGeometries(pools), mats.water));
+    // Roches (Pack Montagne) : parois et strates sur les pentes raides, éboulis et pierriers à leur pied, blocs,
+    // monolithes et aiguilles sur les replats de montagne, quelques pierres dans les collines ; un cairn à chaque
+    // sommet ou col nommé. Roche enneigée au-dessus de 2 500 m.
+    if (veg) { const pickR = (fam, r) => ROCKS[fam][Math.floor(r * ROCKS[fam].length) % ROCKS[fam].length];
+      const rock = (fam, x, z, y, r, sc, rot, solid) => { const [id, hw] = pickR(fam, r); c.trees.push({ x, z, y, sp: (y > 2500 ? 'rn_' : 'r_') + id, sc, k: rot / 6.2832, soft: true }); if (solid) c.blocks.push({ x, z, r: hw * sc * 0.8 }); };
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const gi = cx * 8 + i, gj = cz * 8 + j, x = lx0 + (i + hash(gi * 1.9 + 3, gj * 0.7)) * 12, z = lz0 + (j + hash(gi * 0.6, gj * 2.3 + 8)) * 12, b = biomeAt(x + ax, z + az), r = hash(gi * 3.3 + 1, gj * 1.7 + 6), r2 = hash(gi * 0.9 + 4, gj * 5.1);
+        if (b.mount < 0.15 && !(b.hills > 0.6 && r < 0.035)) continue; if (!offRoad(x, z, 9) || !clear(x, z, 30) || !dry(x, z, 6) || landOf(x, z, b)) continue;
+        const y = H(x, z), gx = H(x + 3, z) - H(x - 3, z), gz = H(x, z + 3) - H(x, z - 3), sl = Math.atan(Math.hypot(gx, gz) / 6) * 57.3, down = Math.atan2(-gx, -gz);
+        if (b.mount < 0.15) rock(r2 < 0.6 ? 'pierre' : 'bloc', x, z, y - 0.15, r2, 0.9 + r2 * 0.6, r2 * 6.28, r2 >= 0.6);
+        else if (sl > 40) { if (r < 0.55) rock(r2 < 0.5 ? 'falaise' : r2 < 0.85 ? 'strate' : 'surplomb', x, z, y - 3, r, 0.8 + r2 * 0.5, down, true); }
+        else if (sl > 24) { if (r < 0.4) rock(r2 < 0.55 ? 'eboulis' : 'pierrier', x, z, y - 0.7, r, 0.7 + r2 * 0.4, down, false); }
+        else if (r < 0.2) rock(r2 < 0.5 ? 'bloc' : r2 < 0.82 ? 'pierre' : r2 < 0.95 || y < 1000 ? 'monolithe' : 'aiguille', x, z, y - 0.3, r, 0.7 + r * 4.5 * 0.2, r2 * 6.28, r2 < 0.5 || r2 >= 0.82); }
+      for (const f of mountainFeatures(gx0 + CHUNK / 2, gz0 + CHUNK / 2, CHUNK)) { const x = f.gx - ax + 2.5, z = f.gz - az + 1.5; if (x >= lx0 && x < lx0 + CHUNK && z >= lz0 && z < lz0 + CHUNK) rock('cairn', x, z, H(x, z) - 0.05, hash(f.gx, f.gz), 1.3, 0, true); } }
     // Terroir : haies vives le long des parcelles closes, fruitiers des vergers, ceps des vignes, et le petit mobilier
     // des champs (meules en été et en automne, épouvantails, abreuvoirs, ruches)
     if (c.lands && veg) { const parcels = new Map(), BUSH = ['noisetier', 'prunellier', 'ronce', 'noisetier'], hay = [], props = [], walls = [], ditch = [], track = [], barns = [], roofs = [], fur = [], tcell = new Uint8Array(32 * 32);
@@ -350,7 +377,8 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); return g; })();
   const farLot = (sp) => { let f = farLots.get(sp); if (f === undefined) { const im = veg?.image?.(sp, season); f = im ? new THREE.InstancedMesh(crossGeo, new THREE.MeshLambertMaterial({ map: im.tex, alphaTest: 0.5, side: THREE.DoubleSide }), 5200) : null; if (f) { f.frustumCulled = false; f.count = 0; f.userData.im = im; group.add(f); } farLots.set(sp, f); } return f; };
   let plantAt = null;
-  const lot = (sp) => { let f = flora.get(sp); if (f === undefined) { const g = veg?.geo(sp, season); f = g ? new THREE.InstancedMesh(g, mats.veg, 2600) : null; if (f) { f.frustumCulled = false; f.count = 0; group.add(f); } flora.set(sp, f); } return f; };
+  const isRock = (sp) => sp.startsWith('r_') || sp.startsWith('rn_');
+  const lot = (sp) => { let f = flora.get(sp); if (f === undefined) { const g = isRock(sp) ? veg?.rock?.(sp) : veg?.geo(sp, season); f = g ? new THREE.InstancedMesh(g, isRock(sp) ? mats.rockProp || mats.veg : mats.veg, isRock(sp) ? 500 : 2600) : null; if (f) { f.frustumCulled = false; f.count = 0; group.add(f); } flora.set(sp, f); } return f; };
   function plant() {
     if (veg) { // modèles : on range chaque arbre dans le lot de son espèce
       const cnt = new Map(); let fallback = 0;
@@ -359,12 +387,12 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       for (const f of hiLots.values()) if (f) f.count = 0;
       for (const f of farLots.values()) if (f) f.count = 0;
       for (const c of chunks.values()) for (const t of c.trees) {
-        const s = 0.8 + (t.s - 1) * 0.36, sy = s * (0.92 + t.k * 0.16), far = (t.x - px) ** 2 + (t.z - pz) ** 2 > NEAR * NEAR, ff = far ? farLot(t.sp) : null;
+        const s = t.sc || 0.8 + (t.s - 1) * 0.36, sy = t.sc || s * (0.92 + t.k * 0.16), far = (t.x - px) ** 2 + (t.z - pz) ** 2 > NEAR * NEAR, ff = far ? farLot(t.sp) : null;
         q.setFromAxisAngle(up, t.k * 6.28);
         if (ff) { const n = fc.get(t.sp) || 0; if (n >= 5200) continue; const im = ff.userData.im; sc.set(im.w * s, im.h * sy, im.w * s); ff.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); fc.set(t.sp, n + 1); continue; } // au loin : l'image de l'arbre
         const d2 = (t.x - px) ** 2 + (t.z - pz) ** 2, fh = d2 < CLOSE * CLOSE ? hiLot(t.sp) : null;
         if (fh && (hc.get(t.sp) || 0) < 260) { const n = hc.get(t.sp) || 0; sc.set(s, sy, s); fh.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); hc.set(t.sp, n + 1); continue; }
-        const f = lot(t.sp); if (!f) { fallback++; continue; } const n = cnt.get(t.sp) || 0; if (n >= 2600) continue;
+        const f = lot(t.sp); if (!f) { fallback++; continue; } const n = cnt.get(t.sp) || 0; if (n >= (t.sc ? 500 : 2600)) continue;
         sc.set(s, sy, s); f.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); cnt.set(t.sp, n + 1);
       }
       for (const [sp, f] of flora) if (f) { f.count = cnt.get(sp) || 0; f.instanceMatrix.needsUpdate = true; }

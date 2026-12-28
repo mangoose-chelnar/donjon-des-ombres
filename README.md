@@ -102,6 +102,8 @@ zones à venir (Hirtenfeld) ; il suffit d'enregistrer une zone portant cet ident
 - Forge, armes, mobilier noble et religieux, étals : **Fantasy Props MegaKit** (Quaternius, CC0,
   https://quaternius.com/packs/fantasypropsmegakit), 56 modèles importés par `tools/import-quaternius.mjs` (préfixe `q_`).
 - Créatures animées (homme-bête, homme-rat, goule, démons) : **Bestiaire des Landres** v0.1 (CC0), six modèles
+- Roches de montagne (parois, strates, éboulis, blocs, monolithes, aiguilles, cairns) : **Pack Montagne modulaire**
+  v0.1 (CC0), 96 modèles en deux surfaces, nue et enneigée (`assets/models/r_*.glb`, `rn_*.glb`)
 - Peaux-vertes (orques, gobelins, hobgobelins, trolls, snotlings) : **Atelier modulaire des Peaux-Vertes** v0.1 (CC0),
   quinze modèles animés préparés (`assets/models/pv_*.glb`)
   avec leurs animations, dans `assets/models/`.

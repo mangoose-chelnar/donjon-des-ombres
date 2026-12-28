@@ -256,6 +256,14 @@ Le relief suit la carte de la province (`biomeAt` et `height` dans `src/terrain.
   autour d'eux ;
 - **Sommets et cols nommés** : `mountainFeatures(gx, gz, r)` (ou `api.mountains()` en jeu) donne nom,
   nature et altitude ; le jeu annonce celui qu'on atteint ;
+- **Torrents et lacs** : une source tous les 2,4 km environ au-dessus de 800 m ; l'eau descend la plus
+  grande pente jusqu'à sortir du massif, rejoindre une rivière ou un autre torrent, ou se perdre dans
+  une cuvette, où une fois sur trois elle forme un lac. Le torrent creuse une ravine de 1,4 m et
+  s'élargit vers l'aval ; les routes le passent à gué. Tracés calculés par
+  `node tools/tracer-torrents.mjs` (`content/stirland-torrents.js`, lus par `src/torrents.js`) ;
+- **Roches** : parois, strates et surplombs sur les pentes de plus de 40°, éboulis et pierriers entre
+  24 et 40°, blocs, pierres, monolithes et aiguilles sur les replats, un cairn à chaque sommet ou col
+  nommé, quelques pierres dans les collines ; roche enneigée au-dessus de 2 500 m (`src/rocks.js`) ;
 - **Routes** : en montagne le tracé paie la pente (rien jusqu'à 5°, très cher au-delà de 15°, presque
   interdit au-delà de 25°) et cherche donc les vallées et les cols ;
 - **Lointains** : le relief qui domine le joueur de plus de 50 m se détache au-delà de la brume, en

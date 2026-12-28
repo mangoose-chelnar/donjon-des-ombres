@@ -5,7 +5,7 @@ import { createActor, prop, modelsOf, modelGeometry, impostor } from './models.j
 import { DB } from './registry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { ROLES, settlement, localRoads, roadExits, roadKm, crossroadsNear } from './province.js';
-import { createStreamer, FLORA_ALL } from './terrain.js';
+import { createStreamer, FLORA_ALL, ROCK_MODELS } from './terrain.js';
 import { buildBuilding } from './buildings.js';
 
 // ---------------------------------------------------------------------------
@@ -117,6 +117,7 @@ function buildOutdoor(id, cfg, flags) {
   const stream = place ? createStreamer(place, group, {
     ground: new THREE.MeshLambertMaterial({ map: tex('grass', 1), vertexColors: true }),
     rock: new THREE.MeshLambertMaterial({ map: tex('rock', 1), vertexColors: true }),
+    rockProp: new THREE.MeshLambertMaterial({ vertexColors: true }), torrent: new THREE.MeshLambertMaterial({ color: 0x9cc3cc, transparent: true, opacity: 0.82 }), // roches du pack ; eau vive des torrents
     road: new THREE.MeshLambertMaterial({ map: tex('path', 1), vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
     pave: new THREE.MeshLambertMaterial({ map: tex('cobble', 1), color: 0xd6cdbf, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
     planks: new THREE.MeshLambertMaterial({ map: tex('planks', 1), color: 0xf0dcb8, vertexColors: true, side: THREE.DoubleSide }),
@@ -125,7 +126,7 @@ function buildOutdoor(id, cfg, flags) {
     river: new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.86 }), stone: new THREE.MeshLambertMaterial({ map: tex('stone', 1) }),
     water: new THREE.MeshLambertMaterial({ color: 0x26342c, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   }, [...localRoads(place), ...streetSegs(cfg)], (h, x, z) => (hill ? lerp(h, hill.h, Math.exp(-((x - hill.x) ** 2 + (z - hill.z) ** 2) / hill.s)) : h),
-    { season: flags?.vegSeason || 'ete', geo: (sp, s) => smoothed(`v_${sp}_${s}`), geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), image: (sp, s) => impostor(`v_${sp}_${s}`) }) : null; // routes de la province + rues du lieu
+    { season: flags?.vegSeason || 'ete', geo: (sp, s) => smoothed(`v_${sp}_${s}`), geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), rock: (sp) => modelGeometry(sp), image: (sp, s) => impostor(`v_${sp}_${s}`) }) : null; // routes de la province + rues du lieu
   const heightAt = stream ? (x, z) => stream.heightAt(x, z) : (x, z) => {
     const k = sstep(flat, flat + 46, Math.hypot(x, z));
     let h = (noise2(x * 0.028 + 5, z * 0.028 + 9) * 10 + noise2(x * 0.09, z * 0.09) * 2.2 - 3.5) * k * (0.6 + 0.4 * sstep(-40, 60, x));
@@ -709,7 +710,7 @@ function buildDungeon(id, cfg, flags) {
 
 // Modèles 3D dont les zones enregistrées ont besoin (décors, PNJ) : sert au préchargement.
 export function zoneModels() {
-  const out = [...FLORA_ALL.flatMap((sp) => ['printemps', 'ete', 'automne', 'hiver'].flatMap((s) => [`v_${sp}_${s}`, `vh_${sp}_${s}`])), 'chest', 'chest_gold', 't_crate_stack', 't_barrel', 't_sack_pile', 't_rope_coil', 'q_stall_cart_empty', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
+  const out = [...ROCK_MODELS, ...FLORA_ALL.flatMap((sp) => ['printemps', 'ete', 'automne', 'hiver'].flatMap((s) => [`v_${sp}_${s}`, `vh_${sp}_${s}`])), 'chest', 'chest_gold', 't_crate_stack', 't_barrel', 't_sack_pile', 't_rope_coil', 'q_stall_cart_empty', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {
