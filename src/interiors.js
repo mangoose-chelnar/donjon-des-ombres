@@ -336,13 +336,20 @@ function planLevel(spec, W, D, o, R) {
   // 7. Mobilier : contre les murs de chaque pièce, face à la pièce ; au centre dans les grandes
   parts.forEach((p, i) => {
     const list = p.spec.wall || []; let wi = Math.floor(R() * (list.length || 1));
-    for (const [c, r] of p.cells) {
+    // les cases du milieu d'abord, pour que les tables se groupent au centre de la pièce
+    const mc = p.cells.reduce((t, x) => t + x[0], 0) / p.cells.length, mr = p.cells.reduce((t, x) => t + x[1], 0) / p.cells.length, tables = [], maxT = Math.max(1, Math.round(p.cells.length / 10));
+    for (const [c, r] of [...p.cells].sort((a, b) => Math.hypot(a[0] - mc, a[1] - mr) - Math.hypot(b[0] - mc, b[1] - mr))) {
       if (!free(c, r)) continue;
       const n = N4.find(([a, b]) => at(c + a, r + b) !== i);
       if (n) { if (!list.length || R() > (p.spec.density ?? 0.55)) continue; const m = list[wi++ % list.length], L = layOf(m); furn.push({ model: m, x: c + 0.5 + n[0] * L.off, z: r + 0.5 + n[1] * L.off, ry: Math.atan2(-n[0], -n[1]), solid: 0.2, s: L.s }); }
-      else if (p.spec.center && (c + r) % 2 === 0) {
+      else if (p.spec.center && tables.length < maxT && !tables.some(([tc, tr]) => Math.max(Math.abs(tc - c), Math.abs(tr - r)) < 3) && tables.push([c, r])) { // tables espacées : on circule entre elles
         const m = p.spec.center[Math.floor(R() * p.spec.center.length)], L = layOf(m), h = L.top;
-        furn.push({ model: m, x: c + 0.5, z: r + 0.5, ry: R() < 0.5 ? 0 : Math.PI / 2, solid: 0.3, s: L.s });
+        const ry = R() < 0.5 ? 0 : Math.PI / 2, long = /table_(long|large)/.test(m.toLowerCase());
+        furn.push({ model: m, x: c + 0.5, z: r + 0.5, ry, solid: 0.3, s: L.s });
+        if (h && /^[tq]_table/.test(m.toLowerCase())) for (const sd of [-1, 1]) { // des sièges de part et d'autre : bancs le long des grandes tables, tabourets autour des petites
+          const d = long ? 0.37 : 0.4, ox = ry ? sd * d : 0, oz = ry ? 0 : sd * d;
+          furn.push({ model: long ? 't_bench_long' : 't_stool_three', x: c + 0.5 + ox, z: r + 0.5 + oz, ry: ry + (sd > 0 ? 0 : Math.PI), s: long ? 1.05 : 1.1 });
+        }
         if (h && p.spec.top) for (let k = 0, nb = 1 + Math.floor(R() * 2); k < nb; k++) furn.push({ model: p.spec.top[Math.floor(R() * p.spec.top.length)], x: c + 0.5 + (k ? 0.14 : -0.1) + (R() - 0.5) * 0.06, z: r + 0.5 + (R() - 0.5) * 0.16, y: h, ry: R() * 6.28, s: 1.3 }); // vaisselle et vivres sur la table
       }
     }

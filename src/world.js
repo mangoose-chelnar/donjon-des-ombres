@@ -597,7 +597,7 @@ function buildDungeon(id, cfg, flags) {
 
 // Modèles 3D dont les zones enregistrées ont besoin (décors, PNJ) : sert au préchargement.
 export function zoneModels() {
-  const out = ['chest', 'chest_gold', 't_fireplace', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
+  const out = ['chest', 'chest_gold', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {
