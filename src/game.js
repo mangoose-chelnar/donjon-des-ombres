@@ -803,7 +803,7 @@ export function frame(now) {
     const light = G.zone.indoor ? 1 : updateSky(dt);
     updateGates();
     const wn = weatherNow();
-    if (G.zone.stream?.setSeason) { const vs = vegSeason(G.time); if (vs !== G.flags.vegSeason) { G.flags.vegSeason = vs; G.zone.stream.setSeason(vs); } } // le feuillage change avec la saison
+    if (G.zone.stream?.setSeason) { const vs = vegSeason(G.time); if (vs !== G.flags.vegSeason) { G.flags.vegSeason = vs; G.zone.stream.setSeason(vs); G.zone.setVegSeason?.(vs); } } // le feuillage change avec la saison
     updateFestival();
     if (G.zone.festGroup) for (const o of G.zone.festGroup.children) if (o.userData.flame) { o.scale.y = 1 + Math.sin(t * 9 + o.userData.flame * 3) * 0.12; o.rotation.y = t * 2; } // les flammes dansent
     updateTravellers(G.zone, { time: G.time, weather: wn?.type, alert: alertAt(G.zone.place?.id), pos: G.pos, dt, light, produce: produceOf });

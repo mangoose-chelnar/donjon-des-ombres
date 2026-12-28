@@ -75,7 +75,7 @@ export const FLORA = {
   forest: ['chene', 'hetre', 'chene', 'epicea', 'sapin', 'bouleau', 'frene', 'erable', 'pin', 'meleze', 'hetre', 'noisetier', 'noisetier', 'if'],
   hills: ['pin', 'genevrier', 'bouleau', 'epicea', 'prunellier', 'meleze', 'genevrier', 'hetre'],
   marsh: ['saule', 'bouleau', 'saule', 'ronce', 'ronce'],
-  plain: ['chene', 'peuplier', 'frene', 'prunellier', 'pommier', 'poirier', 'peuplier', 'ronce'],
+  plain: ['chene', 'peuplier', 'frene', 'prunellier', 'pommier', 'poirier', 'peuplier', 'ronce', 'cerisier', 'prunier', 'chene'],
 };
 export const FLORA_ALL = [...new Set(Object.values(FLORA).flat().concat(['cerisier', 'prunier']))];
 // veg : { geo(espece, saison) → géométrie ou null, season } ; sans lui (ou sans modèles), on retombe sur des cônes

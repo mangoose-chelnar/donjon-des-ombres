@@ -278,6 +278,10 @@ function buildOutdoor(id, cfg, flags) {
   // Dépendances : potagers, vergers, cours, enclos, cimetières, champ de foire, terrain de la milice
   const YARD = { potager: 0x5d4a2c, verger: 0x648c3e, cour: 0x8b7a5c, enclos: 0x7a9a46, cimetiere: 0x5a7a3e, foire: 0x8f7d58, milice: 0x95845f }, yardMat = {};
   const Mrow = new THREE.MeshLambertMaterial({ color: 0x4e8a34 }), Mleaf = new THREE.MeshLambertMaterial({ color: 0x3f7a30 }), Mrail = new THREE.MeshLambertMaterial({ map: tex('planks', 1), color: 0x7a6248 });
+  // Fruitiers plantés un à un (vergers, cours) : on garde leur place pour changer de feuillage avec la saison
+  const FRUIT = ['pommier', 'poirier', 'cerisier', 'prunier'], orchard = [];
+  const fruit = (sp, x, z, s) => { const t = { sp, x, y: heightAt(x, z), z, s, ry: hash(x * 3.1, z * 1.3) * 6.28, obj: null }; orchard.push(t); addCircle(x, z, 0.3); };
+  const dressOrchard = (season) => { for (const t of orchard) { if (t.obj) group.remove(t.obj); t.obj = prop(`v_${t.sp}_${season}`, t.s); if (!t.obj) { t.obj = new THREE.Mesh(new THREE.ConeGeometry(1.25 * t.s * 2, 2.4 * t.s * 2, 7), Mleaf); t.obj.position.y = 2.5; } t.obj.position.set(t.x, t.y + (t.obj.isMesh ? 2.2 : 0), t.z); t.obj.rotation.y = t.ry; group.add(t.obj); } };
   const courtMat = new THREE.MeshLambertMaterial({ map: tex('cobble', 2), color: 0xb0a898, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -1.5 });
   for (const yd of cfg.yards || []) {
     const c = Math.cos(yd.rot), s = Math.sin(yd.rot), L = (lx, lz) => [yd.x + lx * c + lz * s, yd.z - lx * s + lz * c], y0 = heightAt(yd.x, yd.z);
@@ -286,7 +290,10 @@ function buildOutdoor(id, cfg, flags) {
     const g = new THREE.PlaneGeometry(yd.hw * 2, yd.hd * 2); g.rotateX(-Math.PI / 2);
     const pl = new THREE.Mesh(g, m); pl.position.set(yd.x, y0 + 0.08, yd.z); pl.rotation.y = yd.rot; group.add(pl);
     if (yd.kind === 'potager') for (let k = 0, n = Math.max(2, Math.floor(yd.hd * 2 / 1.3)); k < n; k++) at(Mrow, yd.hw * 1.7, 0.28, 0.45, 0, 0.2, -yd.hd + (k + 0.5) * yd.hd * 2 / n); // rangs de légumes
-    if (yd.kind === 'verger') for (let i = -1; i <= 1; i += 2) for (let j = -1; j <= 1; j += 2) { if (hash(yd.x + i, yd.z + j) < 0.2) continue; const [x, z] = L(i * yd.hw * 0.5, j * yd.hd * 0.5); box(M.timber, 0.28, 1.5, 0.28, x, y0 + 0.75, z); const cn = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.4, 7), Mleaf); cn.position.set(x, y0 + 2.5, z); group.add(cn); addCircle(x, z, 0.35); }
+    // Verger : des fruitiers du pack, une espèce par verger ; ailleurs, un arbre fruitier isolé dans une cour ou un potager
+    if (yd.kind === 'verger') { const sp = FRUIT[Math.floor(hash(yd.x * 0.37, yd.z * 0.91) * 4)], nx = yd.hw > 4 ? 3 : 2, nz = yd.hd > 4 ? 3 : 2;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { if (hash(yd.x + i * 3.3, yd.z + j * 7.1) < 0.15) continue; const [x, z] = L((nx > 1 ? i / (nx - 1) - 0.5 : 0) * yd.hw * 1.3, (nz > 1 ? j / (nz - 1) - 0.5 : 0) * yd.hd * 1.3); fruit(sp, x, z, 0.8 + hash(x, z) * 0.25); } }
+    else if (['cour', 'potager', 'enclos'].includes(yd.kind) && hash(yd.x * 1.7, yd.z * 0.3) < 0.3 && yd.hw > 2.6) { const [x, z] = L(-yd.hw * 0.55, -yd.hd * 0.5); fruit(FRUIT[Math.floor(hash(yd.z, yd.x) * 4)], x, z, 0.75 + hash(x, z) * 0.2); }
     // clôture : claie de bois, ou muret de pierre pour un cimetière ; une ouverture au milieu du côté de la maison
     const townCourt = yd.kind === 'cour' && (cfg.ramparts || []).length > 0, stone = yd.kind === 'cimetiere' || townCourt, fm = stone ? M.stone : Mrail, fh = stone ? 0.9 : 1, ft = stone ? 0.45 : 0.12;
     const side = (lx0, lz0, lx1, lz1) => { const len = Math.hypot(lx1 - lx0, lz1 - lz0), mx = (lx0 + lx1) / 2, mz = (lz0 + lz1) / 2, turn = lx0 === lx1 ? Math.PI / 2 : 0; if (stone) at(fm, len + ft, fh, ft, mx, fh / 2, mz, turn); else { at(fm, len, 0.12, ft, mx, 0.9, mz, turn); at(fm, len, 0.12, ft, mx, 0.5, mz, turn); for (let d = 0; d <= len; d += 2.4) at(fm, 0.14, 1, 0.14, lx0 + (lx1 - lx0) * d / len, 0.5, lz0 + (lz1 - lz0) * d / len); } const [x, z] = L(mx, mz); addBox({ x, z, hw: len / 2, hd: 0.25, rot: yd.rot + turn }); };
@@ -505,7 +512,8 @@ function buildOutdoor(id, cfg, flags) {
   }
   for (const [m, list] of batches) { const g = mergeGeometries(list); if (g) group.add(new THREE.Mesh(g, m)); }
 
-  return { group, indoor: false, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
+  dressOrchard(flags?.vegSeason || 'ete');
+  return { group, indoor: false, setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); } };
 }
 
