@@ -225,16 +225,21 @@ export function buildBuilding(env, b) {
   box(g, wallMat('pierre'), door.w + 0.6, 0.16, 0.7, door.x, 0.08, door.z + 0.4); // seuil
   if (door.emblem) { box(g, GOLD(), 0.26, 1.9, 0.12, door.x, door.h + 2, door.z + 0.1); box(g, GOLD(), 1.1, 0.5, 0.14, door.x, door.h + 2.9, door.z + 0.1); } // marteau de Sigmar, ou armes du seigneur
   // Coursive : galerie de bois à l'étage, sur l'arrière, avec son escalier (auberges, maisons de ville aisées)
-  const v0 = V[0]; let stairAt = null;
+  const v0 = V[0], surfs = []; let stairAt = null;
   if (v0 && v0.storeys >= 2 && !v0.open && b.kind === 'house' && (b.coursive ?? (use === 'tavern' || (b.row && b.wealth !== 'poor' && R() < 0.3)))) {
-    const gw = v0.w * 0.94, z0 = v0.z - v0.d / 2, y = v0.sh, zc = z0 - 0.6;
-    box(g, T(), gw, 0.12, 1.2, v0.x, y, zc);                                         // plancher
-    box(g, T(), gw, 0.09, 0.09, v0.x, y + 0.95, zc - 0.55);                          // main courante
-    for (let x = -gw / 2 + 0.06; x <= gw / 2; x += 0.55) box(g, T(), 0.06, 0.9, 0.06, v0.x + x, y + 0.5, zc - 0.55);
-    for (const fx of [-0.5, 0, 0.5]) { box(g, T(), 0.16, y + 2.3, 0.16, v0.x + fx * (gw - 0.2), (y + 2.3) / 2, zc - 0.52); }  // poteaux, jusqu'à l'auvent
-    box(g, T(), gw + 0.3, 0.1, 1.5, v0.x, y + 2.35, zc - 0.05, 0);                    // auvent
-    stairAt = { x: v0.x - gw / 2 - 0.45, z: zc - 0.45 - (Math.ceil(y / 0.28) - 1) * 0.3 + 0.9 - 0.7 }; // pied de l'escalier : on y monte à l'étage
-    const n = Math.ceil(y / 0.28), sx = v0.x - gw / 2 - 0.45; for (let k = 0; k < n; k++) box(g, T(), 0.85, 0.1, 0.3, sx, (k + 1) * y / n - 0.05, zc - 0.45 - (n - 1 - k) * 0.3 + 0.9); // escalier extérieur
+    const gw = v0.w * 0.94, z0 = v0.z - v0.d / 2, y = v0.sh, zc = z0 - 0.8; // galerie de 1,6 m : on y circule
+    box(g, T(), gw, 0.12, 1.6, v0.x, y, zc);                                         // plancher
+    box(g, T(), gw, 0.09, 0.09, v0.x, y + 0.95, zc - 0.75);                          // main courante
+    for (let x = -gw / 2 + 0.06; x <= gw / 2; x += 0.55) box(g, T(), 0.06, 0.9, 0.06, v0.x + x, y + 0.5, zc - 0.75);
+    for (const fx of [-0.5, 0, 0.5]) { box(g, T(), 0.16, y + 2.3, 0.16, v0.x + fx * (gw - 0.2), (y + 2.3) / 2, zc - 0.72); }  // poteaux, jusqu'à l'auvent
+    box(g, T(), gw + 0.3, 0.1, 1.9, v0.x, y + 2.35, zc - 0.05, 0);                    // auvent
+    // escalier extérieur, le long du bout de la galerie : il monte vers le mur et débouche sur le plancher
+    const n = Math.ceil(y / 0.28), sx = v0.x - gw / 2 - 0.5, zTop = zc - 0.2;
+    for (let k = 0; k < n; k++) box(g, T(), 1.0, 0.1, 0.3, sx, (k + 1) * y / n - 0.05, zTop - (n - 1 - k) * 0.3);
+    box(g, T(), 1.0, 0.12, 1.0, sx, y, zc + 0.3);                                     // palier, de plain-pied avec la galerie
+    { const zLow = zTop - (n - 1) * 0.3 - 0.3; // surfaces où l'on marche : la volée de marches, puis le palier et la galerie
+      surfs.push({ x: sx, z: (zLow + zTop) / 2, hw: 0.55, hd: (zTop - zLow) / 2, y0: 0, y1: y + 0.06 }, { x: v0.x - 0.5, z: zc, hw: gw / 2 + 0.55, hd: 0.82, y0: y + 0.06, y1: y + 0.06 });
+      stairAt = { x: v0.x, z: zc, y: y + 0.06 }; } // la porte de l'étage s'ouvre sur la galerie
   }
   sign(g, use, b.sign, door, R);
   if (lift) { // pilotis sous chaque angle, et quelques marches devant la porte
@@ -246,5 +251,6 @@ export function buildBuilding(env, b) {
   const c = Math.cos(turn), s = Math.sin(turn), W = (x, z) => ({ x: b.x + x * c + z * s, z: b.z - x * s + z * c });
   // emprises au sol, orientées comme le bâtiment : { x, z, hw, hd, rot }
   const boxes = [...V.filter((v) => !v.open).map((v) => ({ x: v.x, z: v.z, w: v.w, d: v.d })), ...Rd.map((r) => ({ x: r.x, z: r.z, w: r.r * 2, d: r.r * 2 }))].map((v) => { const p = W(v.x, v.z); return { x: p.x, z: p.z, hw: v.w / 2 + 0.2, hd: v.d / 2 + 0.2, rot: turn }; });
-  return { door: W(door.x, door.z), out: W(door.x, door.z + 1.4), boxes, stair: stairAt ? W(stairAt.x, stairAt.z) : null };
+  return { door: W(door.x, door.z), out: W(door.x, door.z + 1.4), boxes, stair: stairAt ? { ...W(stairAt.x, stairAt.z), y: env.y + lift + stairAt.y } : null,
+    surfaces: surfs.map((q) => ({ ...W(q.x, q.z), hw: q.hw, hd: q.hd, rot: turn, y0: env.y + lift + q.y0, y1: env.y + lift + q.y1 })) }; // y0 au bord arrière (local −z), y1 au bord avant
 }

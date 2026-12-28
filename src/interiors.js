@@ -71,7 +71,7 @@ export const RECIPES = {
   shop: {
     ground: { plan: 'cloison', rooms: [
       { name: 'Boutique', w: 4, depth: 0, min: 3, prio: 0, entry: true, hub: true, wall: ['q_shelf_arch', 'q_barrel_apples', 'q_farmcrate_apple', 'q_cabinet', 't_shelf', 't_shelf_empty', 't_crate_large', 't_shelf', 't_barrel'], counter: 't_table_long', density: 0.7 },
-      { name: 'Atelier', w: 3, depth: 0.7, min: 2, prio: 1, wall: ['workbench', 't_shelf', 't_crate_large', 't_stool_square'] },
+      { dais: 0.45, name: 'Atelier', w: 3, depth: 0.7, min: 2, prio: 1, wall: ['workbench', 't_shelf', 't_crate_large', 't_stool_square'] },
       { name: 'Arrière-boutique', w: 1.5, depth: 1, min: 1, prio: 2, door: true, wall: ['t_crate_stack', 't_sack', 't_chest', 't_crate_large', 't_barrel'], density: 0.8 },
     ] },
     upper: { plan: 'cloison', rooms: [
@@ -122,16 +122,16 @@ export const RECIPES = {
   manor: {
     ground: { plan: 'cloison', rooms: [
       { hearth: true, name: 'Grande salle', w: 6, depth: 0.4, min: 6, prio: 0, entry: true, hub: true, wall: ['q_banner_1', 'q_candlestick_stand', 'q_banner_2', 'q_vase_2', 't_bench_back', 't_cupboard', 'candle_triple', 't_chair_spindle'], center: ['t_table_long'], top: ['t_cutting_board', 't_food_ham', 't_food_bread', 't_food_cheese_whole', 't_food_carrots', 't_food_fish', 't_pitcher', 't_food_sausages', 't_food_rolls', 't_jar', 't_bottle_jug'], rug: ['t_rug'], density: 0.4 },
-      { name: 'Salle à manger', w: 3.5, depth: 0.6, min: 4, prio: 1, wall: ['q_cabinet', 'q_candlestick_stand', 't_shelf_empty', 't_chair_slat', 'candle_triple'], center: ['t_table_long'] },
-      { name: 'Cuisine', w: 3, depth: 0.9, min: 3, prio: 1, wall: ['t_shelf', 't_barrel', 't_sack', 't_keg'], center: ['t_table_long'] },
-      { name: ['Bibliothèque', 'Bureau'], w: 2.5, depth: 0.4, min: 3, prio: 2, door: true, wall: ['q_bookcase_2', 'q_cabinet', 'q_bookcase_2', 'q_bookstand', 'q_bookcase_2', 't_shelf', 't_shelf', 't_bench_back', 'candle_triple', 't_cupboard'], center: ['t_table_small'], top: ['t_book_open', 't_book_stack', 't_scroll', 't_candle_dish', 't_book', 't_pouch', 't_key', 't_candles_group', 'q_bookgroup_small_1', 'q_book_stack_1', 'q_scroll_1', 'q_candlestick_triple'], rug: ['t_rug'] },
+      { dais: 0.45, name: 'Salle à manger', w: 3.5, depth: 0.6, min: 4, prio: 1, wall: ['q_cabinet', 'q_candlestick_stand', 't_shelf_empty', 't_chair_slat', 'candle_triple'], center: ['t_table_long'] },
+      { dais: 0.45, name: 'Cuisine', w: 3, depth: 0.9, min: 3, prio: 1, wall: ['t_shelf', 't_barrel', 't_sack', 't_keg'], center: ['t_table_long'] },
+      { dais: 0.45, name: ['Bibliothèque', 'Bureau'], w: 2.5, depth: 0.4, min: 3, prio: 2, door: true, wall: ['q_bookcase_2', 'q_cabinet', 'q_bookcase_2', 'q_bookstand', 'q_bookcase_2', 't_shelf', 't_shelf', 't_bench_back', 'candle_triple', 't_cupboard'], center: ['t_table_small'], top: ['t_book_open', 't_book_stack', 't_scroll', 't_candle_dish', 't_book', 't_pouch', 't_key', 't_candles_group', 'q_bookgroup_small_1', 'q_book_stack_1', 'q_scroll_1', 'q_candlestick_triple'], rug: ['t_rug'] },
       { name: 'Office', w: 1, depth: 1, min: 1, prio: 3, door: true, wall: ['t_shelf', 't_crate_large', 't_sack'], density: 0.8 },
       { name: 'Communs', w: 2, depth: 1, min: 2, prio: 4, door: true, wall: ['t_bed', 't_stool_square', 't_chest'] },
-      { name: 'Chapelle', w: 2.5, depth: 0.5, min: 3, prio: 5, chance: 0.5, door: true, wall: ['q_candlestick_stand', 'q_bookstand', 'q_bench', 'candle_triple', 't_stool_square'], altar: 'shrine_candles', density: 0.3 },
+      { dais: 0.45, name: 'Chapelle', w: 2.5, depth: 0.5, min: 3, prio: 5, chance: 0.5, door: true, wall: ['q_candlestick_stand', 'q_bookstand', 'q_bench', 'candle_triple', 't_stool_square'], altar: 'shrine_candles', density: 0.3 },
     ] },
     upper: { plan: 'cloison', rooms: [
       { name: 'Galerie', w: 2.2, depth: 0.5, min: 3, prio: 0, hub: true, wall: ['candle_triple', 't_chair_slat'], density: 0.25 },
-      { name: 'Chambre du maître', w: 3, depth: 0.2, min: 4, prio: 1, door: true, wall: ['q_bed_twin1', 'q_nightstand_shelf', 'q_chest_wood', 'q_vase_4', 't_bed', 't_chest', 't_bench_back', 't_cupboard'], rug: ['t_rug'] },
+      { dais: 0.45, name: 'Chambre du maître', w: 3, depth: 0.2, min: 4, prio: 1, door: true, wall: ['q_bed_twin1', 'q_nightstand_shelf', 'q_chest_wood', 'q_vase_4', 't_bed', 't_chest', 't_bench_back', 't_cupboard'], rug: ['t_rug'] },
       { name: 'Chambre', w: 3, depth: 0.8, min: 3, prio: 2, door: true, wall: ['t_bed', 't_chest', 't_stool_square'] },
       { name: 'Bains', w: 1.2, depth: 1, min: 1, prio: 3, door: true, wall: ['t_barrel_stack', 't_stool_square'], density: 0.5 },
       { name: 'Chambre', w: 2.8, depth: 0.4, min: 3, prio: 4, door: true, wall: ['t_bed', 't_chest', 't_chair_slat'] },
@@ -359,7 +359,16 @@ function planLevel(spec, W, D, o, R) {
     }
     if (p.spec.rug && p.cells.length >= 4 && R() < 0.8) { const cx = p.cells.reduce((t, x) => t + x[0], 0) / p.cells.length, cz = p.cells.reduce((t, x) => t + x[1], 0) / p.cells.length, q = [...p.cells].sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz))[0]; furn.push({ model: p.spec.rug[Math.floor(R() * p.spec.rug.length)], x: q[0] + 0.5, z: q[1] + 0.5, y: 0.02, ry: R() < 0.5 ? 0 : Math.PI / 2, s: 1.2 }); }
   });
-  return { g, walls, doors, furn, npcs, rooms: parts.map((p) => { const cs = p.cells.map((x) => x[0]), rs = p.cells.map((x) => x[1]); return { name: p.spec.name, box: [Math.min(...cs), Math.min(...rs), Math.max(...cs) + 1, Math.max(...rs) + 1] }; }) };
+  // Estrades : dans certaines pièces, le fond est surélevé d'un quart d'étage ; on y monte d'un pas
+  const plats = [];
+  parts.forEach((p, i) => {
+    if (!p.spec.dais || i === root || p.cells.length < 6) return;
+    const rmin = Math.min(...p.cells.map((x) => x[1])), row = p.cells.filter((x) => x[1] === rmin).map((x) => x[0]).sort((a, b) => a - b);
+    if (row.length < 2 || row[row.length - 1] - row[0] !== row.length - 1 || row.some((c) => '<+-C'.includes(g[rmin][c]) || doorCells.has(K(c, rmin)))) return;
+    plats.push({ box: [row[0], rmin, row[row.length - 1] + 1, rmin + 1], y: p.spec.dais });
+    for (const f of furn) if (Math.floor(f.z) === rmin && Math.floor(f.x) >= row[0] && Math.floor(f.x) <= row[row.length - 1]) f.y = (f.y || 0) + p.spec.dais;
+  });
+  return { g, walls, doors, furn, npcs, plats, rooms: parts.map((p) => { const cs = p.cells.map((x) => x[0]), rs = p.cells.map((x) => x[1]); return { name: p.spec.name, box: [Math.min(...cs), Math.min(...rs), Math.max(...cs) + 1, Math.max(...rs) + 1] }; }) };
 }
 
 // Mobilier : contre les murs, face à la pièce ; au centre dans les grandes pièces
@@ -433,6 +442,7 @@ function orient(L, W, D, side) {
     furniture: L.furn.map((f) => ({ ...pt(f), ry: f.ry + turn })),
     npcs: L.npcs.map((n) => ({ ...pt(n), yaw: n.yaw + turn })),
     rooms: L.rooms.map((r) => ({ name: r.name, box: seg(r.box) })),
+    platforms: (L.plats || []).map((q) => ({ box: seg(q.box), y: q.y })),
   };
 }
 

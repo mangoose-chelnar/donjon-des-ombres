@@ -91,7 +91,7 @@ function buildOutdoor(id, cfg) {
       }
   };
   // Obstacles rectangulaires orientés (bâtiments, remparts), rangés dans la même grille que les ronds
-  const obbs = [];
+  const obbs = [], surfaces = []; // surfaces : planchers au-dessus du sol (escaliers, galeries), voir floorAt dans game.js
   const addBox = (o) => {
     o.c = Math.cos(o.rot || 0); o.s = Math.sin(o.rot || 0); obbs.push(o);
     const r = Math.hypot(o.hw, o.hd);
@@ -211,7 +211,8 @@ function buildOutdoor(id, cfg) {
       const built = buildBuilding({ group, tex, y: y0, arch: cfg.arch }, b); // forme, murs, toit, fenêtres, enseigne : voir buildings.js
       if (b.interiorId) interactables.push({ kind: 'enter', to: b.interiorId, x: built.out.x, z: built.out.z, r: 2.8, label: `Entrer : ${b.sign || (b.kind === 'temple' ? 'la chapelle' : 'la maison')}` });
       // L'escalier de la coursive mène droit à l'étage
-      if (b.interiorId && built.stair && DB.zones[b.interiorId.replace(/~0$/, '~1')]) interactables.push({ kind: 'enter', to: b.interiorId.replace(/~0$/, '~1'), at: { link: '-' }, x: built.stair.x, z: built.stair.z, r: 2.4, label: `Monter à l'étage par la coursive${b.sign ? ' : ' + b.sign : ''}` });
+      for (const q of built.surfaces || []) surfaces.push({ ...q, c: Math.cos(q.rot), s: Math.sin(q.rot) });
+      if (b.interiorId && built.stair && DB.zones[b.interiorId.replace(/~0$/, '~1')]) interactables.push({ kind: 'enter', to: b.interiorId.replace(/~0$/, '~1'), at: { link: '-' }, x: built.stair.x, z: built.stair.z, r: 2.6, minY: built.stair.y - 0.6, label: `Entrer à l'étage par la galerie${b.sign ? ' : ' + b.sign : ''}` }); // il faut être monté sur la galerie
       for (const o of built.boxes) addBox(o);
     } else if (b.kind === 'well') {
       const w = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.3, 1.1, 12), M.stone); w.position.set(b.x, y0 + 0.55, b.z); group.add(w);
@@ -482,7 +483,7 @@ function buildOutdoor(id, cfg) {
   }
   for (const [m, list] of batches) { const g = mergeGeometries(list); if (g) group.add(new THREE.Mesh(g, m)); }
 
-  return { group, indoor: false, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
+  return { group, indoor: false, surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); } };
 }
 
@@ -603,6 +604,12 @@ function buildDungeon(id, cfg, flags) {
     thin[key] = { s, mesh: slab(s, M.wood, 0.12, WH - 0.5) };
     interactables.push({ kind: 'door', key, x: (s[0] + s[2]) / 2, z: (s[1] + s[3]) / 2, r: 2.6, label: 'Ouvrir la porte' });
   });
+  const surfaces = []; // estrades : un plancher surélevé, où l'on monte d'un pas
+  for (const q of cfg.platforms || []) {
+    const [x0, z0, x1, z1] = q.box, wd = (x1 - x0) * CS, dp = (z1 - z0) * CS, cx = (x0 + x1) / 2 * CS, cz = (z0 + z1) / 2 * CS;
+    box(M.wood, wd - 0.04, q.y, dp - 0.04, cx, q.y / 2, cz); box(M.iron || M.wood, wd - 0.02, 0.06, dp - 0.02, cx, q.y - 0.01, cz);
+    surfaces.push({ x: cx, z: cz, hw: wd / 2, hd: dp / 2, c: 1, s: 0, y0: q.y, y1: q.y });
+  }
   for (const f of cfg.furniture || []) {
     const o = prop(f.model, f.s || 1); if (!o) continue;
     o.position.set(f.x * CS, f.y || 0, f.z * CS); o.rotation.y = f.ry || 0; group.add(o);
@@ -626,7 +633,7 @@ function buildDungeon(id, cfg, flags) {
     return false;
   };
   const zone = {
-    group, indoor: true, cs: CS, ambient: cfg.ambient || 0, linkPos, heightAt: () => 0, solidAt, spawns, npcs, interactables, segs, thin,
+    group, indoor: true, surfaces, cs: CS, ambient: cfg.ambient || 0, linkPos, heightAt: () => 0, solidAt, spawns, npcs, interactables, segs, thin,
     roomAt: (x, z) => rooms.find((r) => x >= r.box[0] && x < r.box[2] && z >= r.box[1] && z < r.box[3])?.name, start, lights, grid, W, H: Hh,
     openDoor(key) {
       if (thin[key]) { group.remove(thin[key].mesh); delete thin[key]; return; }

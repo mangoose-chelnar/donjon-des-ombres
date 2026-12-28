@@ -240,7 +240,7 @@ export function enterZone(id, at, quiet) {
   const z = (G.zone = buildZone(id, G.flags));
   scene.add(z.group);
   const s = (at && at.link ? z.linkPos?.[at.link] || DB.zones[id]?.linkAt?.[at.link] : at) || z.start; // `at.link` : arriver sur l'escalier correspondant
-  G.pos = { x: s.x, z: s.z }; G.yaw = s.yaw ?? G.yaw ?? 0; G.pitch = 0;
+  G.pos = { x: s.x, z: s.z }; G.yaw = s.yaw ?? G.yaw ?? 0; G.pitch = 0; G.y = null;
   for (const sp of z.spawns) if (!G.flags.dead[sp.id] && DB.monsters[sp.type]) spawn(sp);
   for (const it of z.interactables) if (it.kind === 'chest' && G.flags.chests[it.key]) it.label = 'Coffre vide';
   if (z.indoor) {
@@ -509,7 +509,7 @@ function nearestInteractable() {
   const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw);
   for (const it of G.zone.interactables) {
     const dx = it.x - G.pos.x, dz = it.z - G.pos.z, d = Math.hypot(dx, dz);
-    if (it.hidden || d > it.r || d >= bd) continue;
+    if (it.hidden || d > it.r || d >= bd || (it.minY != null && (G.y ?? 0) < it.minY)) continue;
     if (d > 1.5 && (dx * fx + dz * fz) / d < 0.25) continue;
     best = it; bd = d;
   }
@@ -620,6 +620,20 @@ export function initInput(canvas) {
 }
 export function releasePointer() { try { document.exitPointerLock?.(); } catch (e) { /* rien */ } keys.clear(); }
 
+// Hauteur du plancher sous un point, pour quelqu'un dont les pieds sont à la hauteur y : le sol, ou la plus haute
+// surface (marche, galerie, estrade) qu'on peut atteindre d'un pas. On passe donc sous une galerie sans y être
+// hissé, et on la gagne en montant son escalier, marche après marche.
+const STEP = 0.5;
+export function floorAt(x, z, y) {
+  const zn = G.zone; let best = zn.heightAt(x, z);
+  for (const q of zn.surfaces || []) {
+    const dx = x - q.x, dz = z - q.z; if (Math.abs(dx) > q.hw + q.hd + 1 || Math.abs(dz) > q.hw + q.hd + 1) continue;
+    const lx = dx * q.c - dz * q.s, lz = dx * q.s + dz * q.c; if (Math.abs(lx) > q.hw || Math.abs(lz) > q.hd) continue;
+    const h = q.y0 + (q.y1 - q.y0) * (lz + q.hd) / (2 * q.hd);
+    if (h <= y + STEP && h > best) best = h;
+  }
+  return best;
+}
 function updatePlayer(dt) {
   G.yaw -= look.dx * 0.0024; G.pitch = clamp(G.pitch - look.dy * 0.0024, -1.2, 1.2); look.dx = look.dy = 0;
   if (keys.has('ArrowLeft')) G.yaw += 2.3 * dt;
@@ -633,7 +647,9 @@ function updatePlayer(dt) {
   if (!blocked(G.pos.x + dx, G.pos.z, 0.6)) G.pos.x += dx;
   if (!blocked(G.pos.x, G.pos.z + dz, 0.6)) G.pos.z += dz;
   if (l > 0.1) G.bob += dt * 9;
-  camera.position.set(G.pos.x, G.zone.heightAt(G.pos.x, G.pos.z) + EYE + Math.sin(G.bob) * 0.05, G.pos.z);
+  const fl = floorAt(G.pos.x, G.pos.z, G.y ?? 1e9 * 0 + G.zone.heightAt(G.pos.x, G.pos.z)); // on monte d'un pas, on redescend en tombant
+  G.y = G.y == null || fl >= G.y ? (G.y == null ? fl : Math.min(fl, G.y + 9 * dt)) : Math.max(fl, G.y - 11 * dt);
+  camera.position.set(G.pos.x, G.y + EYE + Math.sin(G.bob) * 0.05, G.pos.z);
   camera.rotation.set(G.pitch, G.yaw, 0);
   torch.position.copy(camera.position);
   if (G.zone.indoor) { // cartographie automatique
