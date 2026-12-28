@@ -9,8 +9,8 @@
 //   - advanceTo()  : fait vivre la province jusqu'au jour donné et rend les nouvelles des environs.
 import { DB } from './registry.js';
 import { biomeAt, height } from './terrain.js';
-import { riverNear } from './rivers.js';
-import { placesNear } from './province.js';
+import { riverNear, FORD } from './rivers.js';
+import { placesNear, allRoads } from './province.js';
 import { faunaFor, SPECIES } from './fauna.js';
 import { createWorld, advanceDay, regulate, applyEvent, snapshot, saveState, loadState } from './strategie/monde.js';
 import WEIGHTS from './strategie/poids.js';
@@ -112,6 +112,32 @@ export function destroyCamp(id) { const p = S && S.spots.find((q) => q.id === id
 // localité principale). Arrivé, il bivouaque et change de place tous les trois jours. La marche est en ligne droite :
 // rivières et montagnes ne la détournent pas encore.
 // ---------------------------------------------------------------------------
+// Itinéraires : chaque faction a ses terrains. Le trajet est cherché sur une trame de 500 m, au moindre effort pour
+// la faction ; une rivière profonde ne se passe qu'à un pont (là où une route la franchit), une rivière guéable
+// partout. Ponts, gués et cols deviennent ainsi les passages obligés. L'effort d'un pas : sa longueur × le facteur
+// du terrain (0,7 excellent · 1 bon · 1,5 moyen · 2,6 mauvais).
+const RC = 500, T_ROUTE = 0, T_PLAINE = 1, T_FORET = 2, T_MARAIS = 3, T_MONT = 4, T_EAU = 9;
+export const MOVE = { empire: [0.7, 1, 1.5, 2.6, 2.6], orques: [1, 0.7, 1, 1.5, 1.5], gobelins: [1.5, 1.5, 0.7, 1, 1], hommes_betes: [1.5, 1.5, 0.7, 1.5, 1.5], brigands: [1, 1.5, 0.7, 2.6, 2.6], morts_vivants: [1, 1, 1, 0.7, 1.5] };
+let roadCells = null; const cellT = new Map(), ckey = (i, j) => i * 100003 + j;
+function terrainAt(i, j) { const k = ckey(i, j); let t = cellT.get(k); if (t !== undefined) return t;
+  if (!roadCells) { roadCells = new Set(); for (const pts of allRoads()) for (const q of pts) roadCells.add(ckey(Math.floor(q[0] / RC), Math.floor(q[1] / RC))); }
+  const cx = (i + 0.5) * RC, cz = (j + 0.5) * RC, road = roadCells.has(k); let deep = false;
+  for (const [ox, oz] of [[0, 0], [-170, -170], [170, -170], [-170, 170], [170, 170]]) { const rv = riverNear(cx + ox, cz + oz); if (rv && rv.w > FORD && rv.d < rv.w + 90) { deep = true; break; } }
+  if (deep && !road) t = T_EAU; else if (road) t = T_ROUTE; else { const b = biomeAt(cx, cz); t = b.mount > 0.4 ? T_MONT : b.marsh > 0.5 ? T_MARAIS : b.forest > 0.5 ? T_FORET : T_PLAINE; }
+  cellT.set(k, t); return t; }
+export const terrainName = (gx, gz) => ['route', 'plaine', 'forêt', 'marais', 'montagne'][terrainAt(Math.floor(gx / RC), Math.floor(gz / RC))] || 'rivière';
+// Trajet de (x0, z0) à (x1, z1) pour une faction : suite de points, ou null s'il n'y a pas de passage (rivière sans pont)
+export function routeFor(faction, x0, z0, x1, z1) {
+  const W = MOVE[faction] || MOVE.orques, si = Math.floor(x0 / RC), sj = Math.floor(z0 / RC), gi = Math.floor(x1 / RC), gj = Math.floor(z1 / RC); if (si === gi && sj === gj) return [[x1, z1]];
+  const mg = 16, i0 = Math.min(si, gi) - mg, j0 = Math.min(sj, gj) - mg, w = Math.abs(gi - si) + 2 * mg + 1, h = Math.abs(gj - sj) + 2 * mg + 1; if (w * h > 60000) return null;
+  const g = new Float32Array(w * h).fill(1e9), prev = new Int32Array(w * h).fill(-1), done = new Uint8Array(w * h), idx = (i, j) => (j - j0) * w + (i - i0), start = idx(si, sj), goal = idx(gi, gj), heap = [[0, start]]; g[start] = 0;
+  const push = (f, n) => { heap.push([f, n]); let q = heap.length - 1; while (q > 0) { const u = (q - 1) >> 1; if (heap[u][0] <= heap[q][0]) break; [heap[u], heap[q]] = [heap[q], heap[u]]; q = u; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let q = 0; for (;;) { let m = q; const l = 2 * q + 1, r2 = l + 1; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r2 < heap.length && heap[r2][0] < heap[m][0]) m = r2; if (m === q) break; [heap[m], heap[q]] = [heap[q], heap[m]]; q = m; } } return top; };
+  while (heap.length) { const [, n] = pop(); if (done[n]) continue; done[n] = 1; if (n === goal) break; const i = n % w + i0, j = Math.floor(n / w) + j0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const ni = i + di, nj = j + dj; if (ni < i0 || nj < j0 || ni >= i0 + w || nj >= j0 + h) continue; const m = idx(ni, nj); if (done[m]) continue;
+      const t = terrainAt(ni, nj); if (t === T_EAU && m !== goal) continue; const c = g[n] + (di && dj ? 1.4142 : 1) * (t === T_EAU ? 1 : W[t]); if (c < g[m]) { g[m] = c; prev[m] = n; push(c + Math.hypot(ni - gi, nj - gj) * 0.7, m); } } }
+  if (prev[goal] < 0) return null; const out = [[x1, z1]]; for (let n = prev[goal]; n >= 0 && n !== start; n = prev[n]) out.push([(n % w + i0 + 0.5) * RC, (Math.floor(n / w) + j0 + 0.5) * RC]); return out.reverse();
+}
 const PACE = { orques: 10000, gobelins: 8000, brigands: 11000, hommes_betes: 12000, morts_vivants: 6000, empire: 16000 }; // mètres par jour
 const num = (id) => +String(id).replace(/\D/g, '') || 0;
 function goal(p) { const q = S.sectors[p.sector];
@@ -121,15 +147,18 @@ function march() { S.pos = S.pos || {}; const alive = new Set();
   for (const p of S.spots) { if (p.kind !== 'horde' && p.kind !== 'armee') continue; if (!live(p)) continue; alive.add(p.id); let m = S.pos[p.id];
     if (!m) { const g = goal(p); m = S.pos[p.id] = { x: g[0], z: g[1], px: g[0], pz: g[1], tx: g[0], tz: g[1], sec: p.sector, since: S.day }; continue; }
     m.px = m.x; m.pz = m.z;
-    if (m.sec !== p.sector || (Math.hypot(m.tx - m.x, m.tz - m.z) < 50 && S.day - m.since >= 3)) { const g = goal(p); m.tx = g[0]; m.tz = g[1]; m.sec = p.sector; m.since = S.day; }
-    const d = Math.hypot(m.tx - m.x, m.tz - m.z), step = Math.min(d, PACE[p.faction] || 9000); if (d > 1) { m.x += (m.tx - m.x) / d * step; m.z += (m.tz - m.z) / d * step; } }
+    if (m.sec !== p.sector || !m.path || (m.pi >= m.path.length && S.day - m.since >= 3)) { const g = goal(p); m.tx = g[0]; m.tz = g[1]; m.sec = p.sector; m.since = S.day; m.path = routeFor(p.faction, m.x, m.z, g[0], g[1]); m.pi = 0;
+      if (!m.path) { m.path = []; m.bloque = true; } else m.bloque = false; } // pas de passage : le groupe reste sur sa rive jusqu'au prochain ordre
+    let budget = PACE[p.faction] || 9000; const W = MOVE[p.faction] || MOVE.orques;
+    while (budget > 0 && m.pi < m.path.length) { const q = m.path[m.pi], L = Math.hypot(q[0] - m.x, q[1] - m.z), t = terrainAt(Math.floor(q[0] / RC), Math.floor(q[1] / RC)), cost = L * (t === T_EAU ? 1 : W[t]);
+      if (cost <= budget) { m.x = q[0]; m.z = q[1]; m.pi++; budget -= cost; } else { m.x += (q[0] - m.x) * budget / cost; m.z += (q[1] - m.z) * budget / cost; budget = 0; } } }
   for (const k of Object.keys(S.pos)) if (!alive.has(k)) delete S.pos[k]; }
 const STATE = { repli: 'repli', migrer: 'migration', objectif_hostile: 'raid', regroupement: 'regroupement' };
 // Groupes mobiles à moins de r mètres ; frac : part de la journée écoulée (0 à 1), pour une position continue
 export function groupsNear(gx, gz, r, frac = 1) { if (!S || !S.pos) return []; const out = [];
   for (const p of S.spots) { const m = S.pos[p.id]; if (!m || !live(p)) continue; const x = m.px + (m.x - m.px) * frac, z = m.pz + (m.z - m.pz) * frac; if (Math.hypot(x - gx, z - gz) > r) continue;
     const moving = Math.hypot(m.x - m.px, m.z - m.pz) > 30, act = p.memoire?.derniere_action;
-    out.push({ id: p.id, kind: p.kind, faction: p.faction, pop: p.pop, gx: x, gz: z, dx: m.x - m.px, dz: m.z - m.pz, moving, etat: p.age < 2 ? 'formation' : moving ? (STATE[act] === 'repli' ? 'repli' : STATE[act] === 'migration' ? 'migration' : 'marche') : STATE[act] === 'raid' && S.sectors[p.sector].settlements.length ? 'raid' : 'bivouac', vers: S.sectors[m.sec]?.settlements?.[0]?.nom || null }); }
+    out.push({ id: p.id, kind: p.kind, faction: p.faction, pop: p.pop, terrain: terrainName(x, z), bloque: !!m.bloque, gx: x, gz: z, dx: m.x - m.px, dz: m.z - m.pz, moving, etat: p.age < 2 ? 'formation' : moving ? (STATE[act] === 'repli' ? 'repli' : STATE[act] === 'migration' ? 'migration' : 'marche') : STATE[act] === 'raid' && S.sectors[p.sector].settlements.length ? 'raid' : 'bivouac', vers: S.sectors[m.sec]?.settlements?.[0]?.nom || null }); }
   return out; }
 
 // ---------------------------------------------------------------------------
@@ -154,7 +183,7 @@ const LABEL = { orques: 'orques', gobelins: 'gobelins', morts_vivants: 'morts-vi
 export function advanceTo(day, gx, gz) {
   if (!S) return []; if (S.day0 === undefined) S.day0 = day - S.day; // day0 : jour du calendrier où la simulation a commencé
   const late = day - (S.day0 + S.day); if (late < 1) return [];
-  const from = S.day; advanceDay(S, 1); regulate(S); march(); if (late > 40) S.day0 = day - S.day; // un jour par appel : le jeu rappelle tant qu'il y a du retard (au-delà de 40 jours, on ne rattrape pas)
+  const from = S.day, before = controlAt(gx, gz)?.dominant; advanceDay(S, 1); regulate(S); march(); influence(); if (late > 40) S.day0 = day - S.day; // un jour par appel : le jeu rappelle tant qu'il y a du retard (au-delà de 40 jours, on ne rattrape pas)
   const q = sectorAt(gx, gz), news = []; if (!q) return news;
   const place = (sec) => { const t = S.sectors[sec]; return t?.settlements?.[0]?.nom ? 'près de ' + t.settlements[0].nom : 'dans les terres sauvages'; }, close = (sec) => sec === q.id || q.neighbors.includes(sec) || S.sectors[sec]?.neighbors.some((k) => q.neighbors.includes(k));
   for (const e of S.events) { if (e.jour <= from || !close(e.secteur)) continue; const f = LABEL[e.faction] || e.faction;
@@ -165,10 +194,22 @@ export function advanceTo(day, gx, gz) {
     else if (e.type === 'raid_reussi') news.push(`Des ${f || 'pillards'} ont pillé ${place(e.secteur)}.`);
     else if (e.type === 'raid_repousse') news.push(`Un raid a été repoussé ${place(e.secteur)}.`);
     else if (e.type === 'camp_evacue') news.push(`Des ${f} ont abandonné leur campement ${place(e.secteur)}.`); }
+  const now = controlAt(gx, gz); if (now && now.dominant !== before && before !== undefined && now.dominant) news.push(now.dominant === 'empire' ? "L'Empire reprend la main sur ce canton." : `Les ${LABEL[now.dominant] || now.dominant} pèsent désormais plus que l'Empire dans ce canton.`);
   return [...new Set(news)].slice(-4);
 }
+// ---------------------------------------------------------------------------
+// Influence territoriale. Un secteur a un propriétaire officiel (l'Empire) et, pour chaque faction, une influence qui
+// monte avec sa présence (campements, hordes, garnison, détachements ; un tiers chez les voisins) et s'efface de 3 % par
+// jour. La faction dominante est celle qui pèse le plus ; elle « tient » le secteur si elle pèse la moitié du total.
+// ---------------------------------------------------------------------------
+function influence() { const I = (S.influence = S.influence || {}), add = (sec, f, v) => { const o = (I[sec] = I[sec] || {}); o[f] = (o[f] || 0) + v; };
+  for (const o of Object.values(I)) for (const f in o) { o[f] *= 0.97; if (o[f] < 0.05) delete o[f]; }
+  for (const q of S.sectors) if (q.garrison) { add(q.id, 'empire', q.garrison * 0.03); for (const n of q.neighbors) add(n, 'empire', q.garrison * 0.006); }
+  for (const p of S.spots) { if (p.kind === 'faune' || !live(p)) continue; const v = p.pop * (p.kind === 'camp' ? 0.03 : 0.045); add(p.sector, p.faction, v); for (const n of S.sectors[p.sector].neighbors) add(n, p.faction, v / 3); } }
+export function controlAt(gx, gz) { const q = sectorAt(gx, gz); if (!q) return null; const o = S.influence?.[q.id] || {}, tot = Object.values(o).reduce((a, b) => a + b, 0), top = Object.entries(o).sort((a, b) => b[1] - a[1])[0];
+  return { secteur: q.id, officiel: 'empire', dominant: top ? top[0] : null, tenu: !!top && top[1] > tot * 0.5 && tot > 1, influence: Object.fromEntries(Object.entries(o).map(([f, v]) => [f, Math.round(v / (tot || 1) * 100)])), securite: +(q.security ?? 0).toFixed(2), economie: q.economy, vivres: +(q.food ?? 0).toFixed(2), crise: +(q.crise ?? 0).toFixed(2), garnison: q.garrison, routes: q.roadNeighbors.length }; }
 export const populationsLate = (day) => !!S && S.day0 !== undefined && day - (S.day0 + S.day) >= 1;
 export function provinceReport(gx, gz) {
   if (!S) return null; const snap = snapshot(S), q = gx === undefined ? null : sectorAt(gx, gz);
-  return { jour: S.day, populations: snap.populations, groupes: snap.groupes, garnison: snap.garnison, alerte: snap.alerte, ici: q ? { secteur: q.id, menace: threatAt(gx, gz), garnison: q.garrison, hardes: Object.fromEntries(S.spots.filter((p) => p.kind === 'faune' && p.sector === q.id && p.pop > 0).map((p) => [p.species, p.pop])) } : null };
+  return { jour: S.day, populations: snap.populations, groupes: snap.groupes, garnison: snap.garnison, alerte: snap.alerte, ici: q ? { secteur: q.id, territoire: controlAt(gx, gz), menace: threatAt(gx, gz), garnison: q.garrison, hardes: Object.fromEntries(S.spots.filter((p) => p.kind === 'faune' && p.sector === q.id && p.pop > 0).map((p) => [p.species, p.pop])) } : null };
 }

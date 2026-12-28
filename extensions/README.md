@@ -251,13 +251,20 @@ Stirland par `src/populations.js` :
   (`playerKillSpot`). Une fois les défenseurs présents abattus, on peut l'incendier : il est détruit
   pour de bon et ne laisse que des pieux calcinés ;
 - **Hordes et détachements en marche** : chaque groupe mobile a une position, une destination et une
-  allure (6 km par jour pour les morts-vivants, 8 à 12 pour les hordes, 16 pour l'Empire). Il avance
-  chaque jour vers le bivouac qu'il s'est choisi dans son secteur, ou vers le secteur voisin quand
-  le simulateur l'y envoie ; un détachement impérial gagne les abords de la localité principale.
-  Son état se lit : formation, marche, migration, repli, maraude, bivouac. À portée de vue (380 m),
-  ses membres paraissent et le suivent : jusqu'à douze guerriers pour une horde, tirés de son
-  effectif, ou dix soldats en colonne pour l'Empire. Hors de portée ils sont retirés sans être tués.
-  La marche est en ligne droite : routes, rivières et montagnes ne la guident pas encore ;
+  allure (6 km par jour pour les morts-vivants, 8 à 12 pour les hordes, 16 pour l'Empire), comptée
+  en effort : un pas coûte sa longueur × le facteur du terrain pour la faction (`MOVE` dans
+  `src/populations.js` : 0,7 excellent, 1 bon, 1,5 moyen, 2,6 mauvais). L'itinéraire est cherché
+  sur une trame de 500 m (`routeFor`) : l'Empire prend les routes, gobelins et hommes-bêtes les
+  forêts, les morts-vivants les marais. Une rivière profonde ne se passe qu'à un pont (là où une
+  route la franchit) ; un groupe sans passage reste sur sa rive. Son état se lit : formation,
+  marche, migration, repli, maraude, bivouac. À portée de vue (380 m), ses membres paraissent et le
+  suivent : jusqu'à douze guerriers pour une horde, tirés de son effectif, ou dix soldats en
+  colonne pour l'Empire ; hors de portée ils sont retirés sans être tués ;
+- **Influence territoriale** : chaque secteur a un propriétaire officiel (l'Empire) et une influence
+  par faction, qui monte avec sa présence (campements, hordes, garnison, détachements ; un tiers
+  chez les voisins) et s'efface de 3 % par jour. `controlAt` donne la faction dominante, si elle
+  tient le secteur (la moitié du total), les parts d'influence, la sécurité, l'économie, les vivres,
+  la crise, la garnison et le nombre d'axes routiers ; le journal annonce un changement de main ;
 - **Échelle locale** : la chasse pèse d'abord sur la case de 2 km où elle a lieu (trois prises dans
   le même bois : moitié moins de rencontres de l'espèce) ; la trace s'efface de 3 % par jour ;
 - **Sauvegarde** : l'état est gardé à part de la partie (plus d'un mégaoctet), dans le navigateur
@@ -267,19 +274,23 @@ Stirland par `src/populations.js` :
   du joueur la menace et les hardes.
 
 **Équilibrage.** `regulate` (dans `src/strategie/monde.js`, réglages `REGULATION`) applique chaque
-jour des pressions nommées, sans fixer de cible : rivalités de clans et disette chez les orques,
-surpopulation et prédation chez les gobelins, capacité d'accueil des forêts pour les hommes-bêtes,
-reconstitution lente des réserves nécromantiques, recrutement de déserteurs et de fugitifs pour les
-brigands là où l'on s'est battu, plafond des garnisons impériales. Sur trois ans sans intervention :
-orques entre 700 et 1 300, gobelins vers 870, morts-vivants vers 780, brigands vers 170 à 220,
-hommes-bêtes jusqu'à 2 200, Empire vers 4 900, faune entre 24 000 et 29 000.
+jour des pressions nommées, sans fixer de cible : rivalités de clans et disette chez les orques ;
+surpopulation et prédation chez les gobelins ; pour les hommes-bêtes, une capacité par secteur de
+forêt et la dispute du territoire entre clans ; reconstitution lente des réserves nécromantiques ;
+pour les brigands, un vivier de recrues par secteur qui se remplit avec les combats, l'insécurité
+des routes, l'alerte et la pauvreté, où les repaires puisent et d'où naît un nouveau repaire quand
+la crise dure ; là où la garnison tient la route, les bandes se défont ; plafond des garnisons
+impériales. Aucun groupe ne naît sans origine : les recrues sortent du vivier, les hordes de leur
+campement. Sur trois ans et quatre graines : orques +5 % (−26 à +46), gobelins +58 % (−21 à +102),
+morts-vivants +69 % (+16 à +139), brigands −29 % (−66 à −12), hommes-bêtes +1 % (−20 à +24),
+Empire +31 %, faune +16 %.
 
 **Garde-fous de l'apprentissage.** En jeu les poids des réseaux sont figés. `node
 tools/populations.mjs` a trois modes : `mesurer` (évolution sur N années), `apprendre`
 (apprentissage ouvert, écrit des poids candidats), `valider` (poids en service contre candidats,
-sur trois graines identiques, poids figés ; verdict sur les comptes, l'explosion d'une faction,
-la tenue de l'Empire et le nombre de raids réussis ; `--adopter` remplace les poids si le verdict
-est bon et garde les précédents).
+sur dix graines identiques et cinq ans, poids figés ; six critères par faction : survie, diversité
+des décisions, adaptation au milieu, réaction, ressources, équilibre ; le candidat est accepté s'il
+ne fait pas pire sur aucun ; `--adopter` remplace alors les poids et garde les précédents).
 
 ### Fêtes
 

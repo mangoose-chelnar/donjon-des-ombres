@@ -97,8 +97,8 @@ function updatePopulations(dt) {
   if (!populationsReady()) {
     // partie reprise sans copie dans le navigateur : on demande celle du disque avant de construire la province
     // le disque fait référence : sa copie est prise avant celle du navigateur, qui peut être périmée
-    if (!G.flags.popFresh && popWait === null) { popWait = hasServer().then((ok) => (ok ? fetch('/__sauvegarde/populations').then((r) => (r.ok ? r.text() : null), () => null) : null)).then((t) => { if (t) popDisk = t; popWait = false; }); return; }
-    if (popWait) return; // réponse du serveur attendue
+    if (!G.flags.popFresh && popWait === null) { popWait = hasServer().then((ok) => (ok ? fetch('/__sauvegarde/populations').then((r) => (r.ok ? r.text() : null), () => null) : null)).then((t) => { if (t) popDisk = t; popWait = false; }); popTick = 0.2; return; }
+    if (popWait) { popTick = 0.2; return; } // réponse du serveur attendue : on repasse vite
     initPopulations(G.flags.popFresh ? null : popDisk || loadPop()); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport().jour; ecology.sites = sitesIn; }
   const day = Math.floor(G.time / 1440), gx = G.zone.place.gx + G.pos.x, gz = G.zone.place.gz + G.pos.z;
   const news = advanceTo(day, gx, gz); for (const n of news) log('Nouvelles : ' + n, 'info');

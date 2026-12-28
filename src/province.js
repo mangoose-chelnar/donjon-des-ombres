@@ -451,6 +451,8 @@ function roadPoints(e) {
   return e.pts;
 }
 // La partie d'une route hors des deux lieux qu'elle relie (elle s'arrête à l'entrée des bourgs)
+// Toutes les routes de la province, en points (mètres du monde) : pour qui doit savoir où passe une chaussée
+export const allRoads = () => DB.province.edges.map((e) => openRoad(e));
 function openRoad(e) {
   const ra = layoutOf(e.a).built + 5, rb = layoutOf(e.b).built + 5;
   return roadPoints(e).filter((q) => Math.hypot(q[0] - e.a.gx, q[1] - e.a.gz) > ra && Math.hypot(q[0] - e.b.gx, q[1] - e.b.gz) > rb);

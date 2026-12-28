@@ -168,7 +168,7 @@ export function applyEvent(s,e){let p=getSpot(s,e.id);if(e.type==='alerte'){let 
 //   brigands      : déserteurs et fugitifs rejoignent les repaires là où l'on s'est battu, ou quand la route est peu sûre
 //   Empire        : les garnisons ne dépassent pas ce que la démographie et le trésor permettent
 // ---------------------------------------------------------------------------
-export const REGULATION={rivalite:.008,disette:.012,surpopulation:.022,predation:1,foretParSecteur:13,foret:.018,rituel:.1,rituelMax:60,recrue:.8,fugitifs:.13,garnison:1.3};
+export const REGULATION={rivalite:.004,disette:.012,surpopulation:.022,predation:1,foretSecteur:190,foret:.014,clans:.006,rituel:.1,rituelMax:60,recrue:.6,ordre:.008,vivier:.5,garnison:1.3};
 export function regulate(s,R=REGULATION){
  const groups=active(s).filter(p=>p.kind!=='faune'),bySec={};
  for(const p of groups)if(p.faction==='orques')(bySec[p.sector]??=[]).push(p);
@@ -179,14 +179,26 @@ export function regulate(s,R=REGULATION){
    if(s.spots.some(a=>a.kind==='faune'&&a.sector===p.sector&&a.pop>1&&(a.species==='loup'||a.species==='ours')))kill(s,p,stochastic(s,R.predation*.5),'predation')}
   if(p.kind==='camp'&&p.faction==='morts_vivants'&&p.status==='actif')p.ritual=Math.min(R.rituelMax,Math.round(p.ritual??0)+stochastic(s,R.rituel));
  }
- // forêts : capacité d'accueil des hommes-bêtes
- s.forestCap??=Math.round(R.foretParSecteur*s.sectors.filter(q=>(q.biomes.dense_forest??0)+(q.biomes.forest??0)>.45).length);
- const hb=groups.filter(p=>p.faction==='hommes_betes'),tot=sum(hb.map(p=>p.pop));
- if(tot>s.forestCap)for(const p of hb)kill(s,p,stochastic(s,p.pop*R.foret*Math.min(3,tot/s.forestCap)),'foret');
- // brigands : recrues là où le désordre règne
+ // hommes-bêtes : chaque secteur de forêt ne nourrit qu'un certain nombre de bêtes (selon sa part de bois) ; au-delà les
+ // ressources se raréfient ; deux clans dans le même secteur se disputent le territoire
+ const hbSec={};for(const p of groups)if(p.faction==='hommes_betes')(hbSec[p.sector]??=[]).push(p);
+ for(const [sec,l] of Object.entries(hbSec)){const q=s.sectors[sec],cap=Math.max(8,R.foretSecteur*((q.biomes.dense_forest??0)+.6*(q.biomes.forest??0))),tot=sum(l.map(p=>p.pop));
+  if(tot>cap)for(const p of l)kill(s,p,stochastic(s,p.pop*R.foret*Math.min(3,tot/cap)),'ressources');
+  if(l.length>1)for(const p of l)kill(s,p,stochastic(s,p.pop*R.clans),'clans')}
+ // brigands : ils prospèrent dans la crise et déclinent quand l'ordre revient. Le vivier de recrues d'un secteur (déserteurs,
+ // fugitifs, miséreux) se remplit avec les combats, l'insécurité des routes, l'alerte et la pauvreté ; un repaire y puise.
+ // Là où la garnison tient la route, les bandes sont traquées et se défont.
  const trouble=new Set(s.events.filter(e=>e.jour>s.day-30&&(e.type==='affrontement'||e.type==='raid_reussi')).map(e=>e.secteur));
- for(const p of groups)if(p.kind==='camp'&&p.faction==='brigands'&&p.pop<p.capacity){const q=s.sectors[p.sector];
-  const n=stochastic(s,trouble.has(q.id)||q.neighbors.some(n=>trouble.has(n))||(q.security??1)<.6?R.recrue:R.fugitifs);if(n){p.pop+=n;addLiving(s,'brigands',n,'recrutes')}}
+ for(const q of s.sectors){const crise=(trouble.has(q.id)?.5:0)+(q.neighbors.some(n=>trouble.has(n))?.2:0)+Math.max(0,.8-(q.security??1))+Math.min(.4,q.alert/150)+(q.settlements.length&&q.economy<6?.15:0);
+  q.crise=crise;q.vivier=(q.vivier??0)+R.vivier*crise*(q.settlements.length?1:.5);const whole=Math.floor(q.vivier);if(whole){q.vivier-=whole;q.recruitPool=Math.min(Math.round(q.settlements.length?12+q.economy*.5:8),Math.round(q.recruitPool??0)+whole)}} // (le vivier reste un nombre entier d'hommes) // (les fugitifs gagnent aussi les secteurs sans village)
+ for(const p of groups)if(p.faction==='brigands'&&p.kind==='camp'){const q=s.sectors[p.sector],near=[q,...q.neighbors.map(n=>s.sectors[n])];
+  const pool=near.filter(t=>t.recruitPool>=1).sort((a,b)=>b.recruitPool-a.recruitPool)[0];
+  if(pool&&p.pop<p.capacity){const n=Math.min(p.capacity-p.pop,Math.floor(pool.recruitPool),stochastic(s,R.recrue*(.3+(q.crise??0))));if(n){pool.recruitPool-=n;p.pop+=n;addLiving(s,'brigands',n,'recrutes')}}
+  if((q.security??0)>.85&&q.garrison>=20)kill(s,p,stochastic(s,p.pop*R.ordre),'ordre')}
+ // un nouveau repaire : quand la crise dure dans un secteur et que les fugitifs s'y sont amassés sans bande pour les
+ // accueillir, ils en fondent une (au plus une tous les trente jours ; son effectif sort du vivier du secteur)
+ if(s.day-(s.lastRepaire??-99)>=30){const q=s.sectors.filter(t=>t.recruitPool>=8&&(t.crise??0)>.6&&!groups.some(p=>p.faction==='brigands'&&(p.sector===t.id||t.neighbors.includes(p.sector)))).sort((a,b)=>b.crise-a.crise)[0];
+  if(q){const n=Math.floor(q.recruitPool),f=FACTIONS.brigands,c=addSpot(s,{kind:'camp',faction:'brigands',mode:'regeneratif',sector:q.id,pop:n,capacity:f.minHorde*4+28,supplies:.6,fort:.1,ritual:0,cooldown:30});q.recruitPool-=n;addLiving(s,'brigands',n,'recrutes');s.lastRepaire=s.day;event(s,'repaire_fonde',q.id,{id:c.id,faction:'brigands',effectif:n})}}
  // Empire : garnisons plafonnées (les hommes en trop sont rendus à la réserve)
  const init=s.ledger.empire?.initial??0;let over=sum(s.sectors.map(q=>q.garrison))-Math.round(init*R.garnison);
  if(over>0)for(const q of [...s.sectors].sort((a,b)=>b.garrison-a.garrison)){if(over<=0)break;const n=Math.min(over,Math.max(0,q.garrison-Math.ceil(q.garrisonCap*.6)),6);if(n>0){q.garrison-=n;q.reserve+=n;addLiving(s,'empire',n,'morts');over-=n}}
