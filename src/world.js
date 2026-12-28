@@ -69,7 +69,7 @@ function streetSegs(cfg) {
     }
   };
   for (const q of cfg.paths || []) for (let i = 1; i < q.length; i++) add(q[i - 1], q[i], 3.4, q.generated); // les chemins écrits à la main restent entiers
-  for (const st of cfg.streets || []) add(st.a, st.b, st.w, true);
+  for (const st of cfg.streets || []) { const n0 = out.length; add(st.a, st.b, st.w, true); if (st.bridge) for (let i = n0; i < out.length; i++) out[i].street = false; } // un raccord de route peut porter un pont
   return out;
 }
 
@@ -620,7 +620,7 @@ function buildDungeon(id, cfg, flags) {
 
 // Modèles 3D dont les zones enregistrées ont besoin (décors, PNJ) : sert au préchargement.
 export function zoneModels() {
-  const out = ['chest', 'chest_gold', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
+  const out = ['chest', 'chest_gold', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {

@@ -747,9 +747,9 @@ function populate(zid, cfg, s) {
       cfg.buildings.push({ kind: 'palace', id: 'palais', x: 0, z: pz, w: pw, d: pd, door: 's', use: big ? 'palace' : 'manor', sign: big ? `Palais de ${s.name}` : `Manoir de ${s.name}`, floors: big ? 2 : 1, cellar: true, wealth: 'rich', keeper: keeperOf(cfg, zid, 'p', 'keep', R) });
       if (wl >= 3) cfg.enclosure = { x: 0, z: pz + 2, w: pw + 18, d: pd + 22, gate: 's', towers: true }; // la citadelle : troisième enceinte
       keep.push([0, pz, pw * 0.75 + (wl >= 3 ? 12 : 0)]); extent = Math.max(extent, -pz + pd / 2 + (wl >= 3 ? 16 : 4));
-      if (op) cfg.streets = op.streets(townExtent, okStreet, -(pz + pd / 2) - 2); // les rues, dont celle qui monte au palais
+      if (op) { cfg.streets = op.streets(townExtent, okStreet, -(pz + pd / 2) - 2); cfg.streetReach = townExtent; } // les rues, dont celle qui monte au palais
     } else if (op) {
-      cfg.streets = op.streets(townExtent, okStreet);
+      cfg.streets = op.streets(townExtent, okStreet); cfg.streetReach = townExtent;
     }
     if (op && outer && wl >= 1 && cfg.streets) { // rue du rempart : une venelle court au pied du mur, côté ville
       const q = outer.pts.map(([x, z]) => { const l = Math.hypot(x, z) || 1; return [x - x / l * 4.6, z - z / l * 4.6]; });
@@ -808,6 +808,13 @@ function populate(zid, cfg, s) {
     fields.push({ x, z, w, d, crop: pick(R, ['ble', 'ble', 'vert', 'vert', 'jachere', 'choux']), edge });
   }
   cfg.fields = fields;
+  // Raccord des routes : les rues-routes s'arrêtent au bord des maisons, les routes de la province reprennent au
+  // bord de l'agglomération (jardins et pâtures compris). On comble l'entre-deux, ponts compris.
+  if (cfg.streets && cfg.streetReach != null) for (const { e } of DB.province.adj.get(s.id) || []) {
+    let pts = roadPoints(e); if (e.b === s) pts = [...pts].reverse();
+    const loc = pts.map((q) => [q[0] - s.gx, q[1] - s.gz]), k = loc.findIndex((q) => Math.hypot(q[0], q[1]) > extent + 5);
+    for (let i = 1; i <= (k < 0 ? loc.length - 1 : k); i++) if (Math.hypot(loc[i - 1][0], loc[i - 1][1]) > cfg.streetReach + 5) cfg.streets.push({ a: loc[i - 1], b: loc[i], w: widthOf(e) + 1.4, main: true, bridge: true });
+  }
   cfg.built = extent; cfg.flat = Math.max(40, out + depth + 10);
   cfg.builtFor = { pop, buildings: cfg.buildings.filter((b) => ['house', 'temple', 'palace', 'keep'].includes(b.kind) && !b.dep).length, want: s.type ? null : Math.round(pop / perBuilding(pop)) };
 }

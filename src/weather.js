@@ -4,7 +4,8 @@
 // L'hiver couvre le pays de neige : sols, toits et arbres blanchissent.
 import * as THREE from '../vendor/three.module.min.js';
 
-export const SEASONS = ['automne', 'hiver', 'printemps', 'été'], SEASON_DAYS = 24; // la partie commence à l'automne
+import { seasonOf, landscape, SEASONS } from './calendar.js';
+export { seasonOf, SEASONS };
 export const WEATHER = {
   clair: { label: 'temps clair', grey: 0, fog: 1, light: 1 },
   couvert: { label: 'ciel couvert', grey: 0.55, fog: 0.8, light: 0.8 },
@@ -14,7 +15,6 @@ export const WEATHER = {
   neige: { label: 'neige', grey: 0.6, fog: 0.38, light: 0.8, fall: 'neige' },
 };
 const h3 = (a, b, c) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
-export const seasonOf = (time) => SEASONS[Math.floor((time / 1440 + 10) / SEASON_DAYS) % 4];
 // Temps qu'il fait : `time` en minutes de jeu, `biome` du lieu, gx/gz en mètres. `force` impose un temps (essais, extensions).
 export function weatherAt(time, biome, gx = 0, gz = 0, force) {
   const season = force?.season || seasonOf(time), east = gx / 1000 > 395;
@@ -32,10 +32,11 @@ export function weatherAt(time, biome, gx = 0, gz = 0, force) {
   for (const [k, v] of Object.entries(w)) { if ((r -= v) < 0) { type = k; break; } }
   if (force?.type && WEATHER[force.type]) type = force.type;
   // Manteau de neige : tout l'hiver, et tant qu'il neige ; les collines blanchissent plus tôt
-  const snow = type === 'neige' ? 1 : season === 'hiver' ? 0.8 : 0;
-  return { type, season, snow, ...WEATHER[type] };
+  const land = landscape(time, biome), snow = Math.max(type === 'neige' ? 1 : 0, force?.season === 'hiver' ? 0.85 : force?.season ? 0 : land.snow);
+  return { type, season, snow, land, ...WEATHER[type] };
 }
 
+const AUTUMN = new THREE.Color(0xb8742a), BARE = new THREE.Color(0x5a4a3a);
 const SNOW_ON = { grass: 1, path: 0.6, roof: 0.85, cobble: 0.5, rock: 0.5 }; // part de neige selon la matière
 export function createWeather(scene) {
   const N = 1400, pos = new Float32Array(N * 3), vel = new Float32Array(N);
@@ -43,6 +44,10 @@ export function createWeather(scene) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const mat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, transparent: true, opacity: 0.85, depthWrite: false, fog: false });
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.visible = false; scene.add(pts);
+  // la pluie : des traits obliques plutôt que des points, pour qu'on la voie tomber
+  const NR = 900, rp = new Float32Array(NR * 6), rs = new Float32Array(NR * 3); for (let i = 0; i < NR; i++) { rs[i * 3] = (Math.random() - 0.5) * 50; rs[i * 3 + 1] = Math.random() * 24; rs[i * 3 + 2] = (Math.random() - 0.5) * 50; }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
+  const rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xb8c8dc, transparent: true, opacity: 0.55, fog: false, depthWrite: false })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
   const cur = { grey: 0, fog: 1, near: 45, light: 1, snow: 0 }; let flash = 0, scan = 0, lastSnow = -1, lastLight = -1;
   const grey = new THREE.Color();
   return {
@@ -51,9 +56,15 @@ export function createWeather(scene) {
     update(dt, w, cam, group, daylight, time) {
       const k = Math.min(1, dt * 0.6), t = w || { grey: 0, fog: 1, light: 1, snow: 0 };
       cur.grey += (t.grey - cur.grey) * k; cur.fog += (t.fog - cur.fog) * k; cur.light += (t.light - cur.light) * k; cur.snow += (t.snow - cur.snow) * Math.min(1, dt * 0.25);
-      const fall = w?.fall; pts.visible = !!fall;
-      if (fall) {
-        const rain = fall === 'pluie', sp = rain ? 26 : 1.7;
+      const fall = w?.fall; pts.visible = fall === 'neige'; rain.visible = fall === 'pluie';
+      if (rain.visible) {
+        const storm = w.flash ? 1.5 : 1;
+        for (let i = 0; i < NR; i++) { rs[i * 3 + 1] -= 24 * storm * dt; rs[i * 3] += 3 * storm * dt; if (rs[i * 3 + 1] < -2) { rs[i * 3 + 1] = 22; rs[i * 3] = (Math.random() - 0.5) * 50; rs[i * 3 + 2] = (Math.random() - 0.5) * 50; }
+          rp[i * 6] = rs[i * 3]; rp[i * 6 + 1] = rs[i * 3 + 1]; rp[i * 6 + 2] = rs[i * 3 + 2]; rp[i * 6 + 3] = rs[i * 3] - 0.14 * storm; rp[i * 6 + 4] = rs[i * 3 + 1] + 1.1; rp[i * 6 + 5] = rs[i * 3 + 2]; }
+        rg.attributes.position.needsUpdate = true; rain.position.set(cam.position.x, cam.position.y - 6, cam.position.z);
+      }
+      if (fall === 'neige') {
+        const rain = false, sp = 1.7;
         mat.size = rain ? 0.09 : 0.2; mat.color.set(rain ? 0x9fb4c8 : 0xffffff); mat.opacity = rain ? 0.6 : 0.9;
         for (let i = 0; i < N; i++) {
           pos[i * 3 + 1] -= sp * vel[i] * dt;
@@ -72,12 +83,16 @@ export function createWeather(scene) {
           if (seen.has(m) || !m.emissive) continue; seen.add(m);
           if (m.userData.snowW === undefined) { const c = m.color || { r: 1, g: 1, b: 1 }; m.userData.snowW = SNOW_ON[m.map?.name] ?? (!m.map && c.g > c.r * 1.12 && c.g > c.b * 1.12 ? 0.6 : 0); }
           if (m.userData.snowW) m.emissive.setScalar(m.userData.snowW * cur.snow * 0.62 * (0.25 + 0.75 * daylight));
+          const L = w?.land; if (L && m.color) { // saisons : l'herbe change de teinte, les feuillages roussissent puis tombent
+            if (m.map?.name === 'grass') m.color.setRGB(L.grass[0], L.grass[1], L.grass[2]);
+            else if (m.userData.snowW === 0.6 && !m.map) { if (!m.userData.base) m.userData.base = m.color.clone(); m.color.copy(m.userData.base).lerp(AUTUMN, L.leaf * 0.85).lerp(BARE, L.bare * 0.8); }
+          }
         } });
       }
       return cur.light + flash * 1.5;
     },
     tint(color) { grey.setScalar(0.1 + 0.75 * (color.r + color.g + color.b) / 3); /* un ciel couvert reste sombre la nuit */ color.lerp(grey, cur.grey); if (flash > 0.5) color.lerp(new THREE.Color(0xdfe6ff), 0.6); return color; },
-    clear(group) { group?.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m.emissive && m.userData.snowW) m.emissive.setScalar(0); }); pts.visible = false; },
+    clear(group) { group?.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m.emissive && m.userData.snowW) m.emissive.setScalar(0); }); pts.visible = false; rain.visible = false; },
   };
 }
 
@@ -87,7 +102,7 @@ export function createWeather(scene) {
 // pleine Mannslieb est claire, une nuit sans lune est d'encre, et Morrslieb grosse verdit le pays.
 // ---------------------------------------------------------------------------
 export const MANN_CYCLE = 25;
-export function moons(time) {
+export function moons(time, force) {
   const day = time / 1440, ph = ((day + 6) % MANN_CYCLE) / MANN_CYCLE;              // 0 = nouvelle, 0,5 = pleine
   const mann = { phase: ph, lit: (1 - Math.cos(ph * 2 * Math.PI)) / 2 };
   const n = Math.floor(day + 0.5), r1 = h3(n, 7.3, 1.1), r2 = h3(n, 2.9, 5.7);       // change à chaque nuit (bascule à midi)
@@ -96,6 +111,7 @@ export function moons(time) {
   const names = ['nouvelle', 'en croissant', 'au premier quartier', 'gibbeuse', 'pleine', 'gibbeuse', 'au dernier quartier', 'en croissant'];
   mann.label = 'Mannslieb ' + names[Math.round(ph * 8) % 8];
   morr.label = morr.lit < 0.05 ? '' : morr.full ? 'Morrslieb pleine' : morr.size > 1.3 ? 'Morrslieb grosse' : 'Morrslieb pâle';
+  if (force === 'pleines') { mann.lit = 1; mann.phase = 0.5; mann.label = 'Mannslieb pleine'; morr.lit = 1; morr.size = 1.8; morr.full = true; morr.label = 'Morrslieb pleine'; } // Hexenstag, Geheimnistag
   return { mann, morr, light: 0.07 + 0.5 * mann.lit + 0.2 * morr.lit * Math.min(1.4, morr.size), green: Math.min(1, 0.55 * morr.lit * morr.size / (0.3 + mann.lit)) };
 }
 
@@ -122,9 +138,9 @@ export function createSky(scene) {
     m.scale.setScalar(size); m.lookAt(cam.position); m.material.opacity = vis;
   };
   return {
-    update(time, cam, night, grey, indoor) {
+    update(time, cam, night, grey, indoor, force) {
       if (indoor) { mann.visible = morr.visible = false; stars.material.opacity = 0; return; }
-      const mo = moons(time), hour = (time / 60) % 24, clear = Math.max(0, 1 - grey * 1.15), vis = night * clear;
+      const mo = moons(time, force), hour = (time / 60) % 24, clear = Math.max(0, 1 - grey * 1.15), vis = night * clear;
       const km = Math.round(mo.mann.phase * 32) + '', kr = Math.round(mo.morr.lit * 16) + ':' + Math.round(mo.morr.size * 8);
       if (dm.key !== km) { dm.key = km; draw(dm, '#eef0f4', 'rgba(60,66,84,0.55)', mo.mann.lit, mo.mann.phase < 0.5); }
       if (dr.key !== kr) { dr.key = kr; draw(dr, '#9fe08a', 'rgba(30,60,36,0.5)', mo.morr.lit, true); }

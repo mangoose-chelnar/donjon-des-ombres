@@ -159,14 +159,46 @@ terrasses, en éperon, troglodytique, suspendue, souterraine.
 Les catégories de taille suivent le nombre de bâtiments : hameau (jusqu'à 15), petit village (30),
 grand village (60), bourg (120), petite ville (250), grande ville (500), capitale.
 
-### Météo et saisons
+### Calendrier, horloge et saisons
+
+Le jeu suit le calendrier impérial (`src/calendar.js`) : une année de 400 jours, douze mois de 32
+ou 33 jours (Nachexen, Jahrdrung, Pflugzeit, Sigmarzeit, Sommerzeit, Vorgeheim, Nachgeheim,
+Erntezeit, Brauzeit, Kaldezeit, Ulriczeit, Vorhexen) et six jours intercalaires hors mois et hors
+semaine (Hexenstag, Mitterfruhl, Sonnstill, Geheimnistag, Mittherbst, Mondstille). La semaine a
+huit jours. La partie commence le 32 Erntezeit 2522, deux jours avant Mittherbst.
+
+Une journée de jeu dure 72 minutes réelles (une heure de jeu = 3 minutes). `G.flags.clock`
+change ce rythme : 1 pour une journée de 24 minutes, 0,1 pour quatre heures.
+
+Les saisons vont de fête en fête (printemps à Mitterfruhl, été à Sonnstill, automne à Mittherbst,
+hiver à Mondstille) et le paysage change peu à peu (`landscape`) : l'herbe verdit au printemps,
+jaunit l'été, roussit l'automne ; les feuillages roussissent à partir de Nachgeheim puis tombent ;
+la neige s'installe en Ulriczeit, tient jusqu'en Nachexen et fond en Jahrdrung, plus tôt et plus
+tard dans les collines.
+
+### Fêtes
+
+Sept fêtes tombent aux mêmes jours partout : les six jours intercalaires et la fête de Sigmar
+(18 Sigmarzeit). Chaque lieu a en plus sa fête patronale, et les carrefours marchands une foire
+annuelle de deux jours (`festival` dans `src/people.js`).
+
+- **Jour de joie** : office le matin, puis banquet sur la place (tables dressées, bannières,
+  tonneaux), danse le soir, feu de joie pour les solstices, Mittherbst et la fête de Sigmar ; les
+  portes ferment plus tard.
+- **Foire** : étals et chalands toute la journée sur la place.
+- **Jour de crainte** (Hexenstag, Geheimnistag) : on prie au temple l'après-midi, tout le monde
+  est terré dès 16 h 30, les portes ferment à 17 h et les deux lunes sont pleines.
+
+Les habitants annoncent la fête qui vient. `api.festival()` et `api.nextFestival()` les donnent
+à une extension.
+
+### Météo
 
 Le temps qu'il fait dépend du pays (`src/weather.js`) : brume au marais et en forêt, pluie, orage
 et neige précoce dans les collines, ciel dégagé en plaine, ciel couvert et orages vers la Sylvanie.
 Il est tiré du jour et de la région, donc commun à deux bourgs voisins, et change toutes les quatre
-heures. Six temps : clair, couvert, brume, pluie, orage, neige. Les saisons durent 24 jours ; la
-partie commence à l'automne. L'hiver, et dès qu'il neige, le pays prend son manteau blanc : sols,
-toits et feuillages. La saison et le temps s'affichent à côté de l'heure.
+heures. Six temps : clair, couvert, brume, pluie, orage, neige. Dès qu'il neige, et tout l'hiver,
+le pays prend son manteau blanc : sols, toits et feuillages.
 
 La nuit est éclairée par les deux lunes. Mannslieb, blanche, suit un cycle régulier de 25 jours :
 une nuit de pleine lune est claire, une nuit de lune nouvelle est d'encre. Morrslieb, verdâtre, est

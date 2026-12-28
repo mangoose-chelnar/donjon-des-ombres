@@ -66,6 +66,7 @@ const WILD = { marsh: ['squelette', 'squelette', 'squelette_archer'], hills: ['p
 
 // anchor : { gx, gz } en mètres · roads : tronçons locaux { ax, az, bx, bz, w } · mats : matériaux partagés
 // shape(h, lx, lz) : retouche locale du relief par la zone (une colline dessinée à la main, par exemple)
+const BRIDGE_HW = 2.3; // demi-largeur minimale d'un tablier de pont
 export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
   const ax = anchor.gx, az = anchor.gz, chunks = new Map(), fresh = [];
   const CAP = 5000;
@@ -115,14 +116,14 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
       for (let d = 0; d <= len + 2.9; d += 3) {
         const t = Math.min(d, len), x = s.ax + dx * t, z = s.az + dz * t;
         const inside = x > lx0 - 3 && x < lx0 + CHUNK + 3 && z > lz0 - 3 && z < lz0 + CHUNK + 3;
-        const cur = inside ? [[x - dz * hw, 0, z + dx * hw], [x + dz * hw, 0, z - dx * hw], t] : null;
+        const r = inside ? riverNear(x + ax, z + az) : null, hb = r && r.d < r.w + 3 && !s.street ? Math.max(hw, BRIDGE_HW) : hw; // un pont n'est jamais plus étroit qu'une charrette
+        const cur = inside ? [[x - dz * hb, 0, z + dx * hb], [x + dz * hb, 0, z - dx * hb], t] : null;
         if (cur) {
           for (const p of cur.slice(0, 2)) p[1] = Math.max(H(p[0], p[2]) + 0.14, deckAt(p[0] + ax, p[2] + az));
-          const r = riverNear(x + ax, z + az);
           if (r && r.d < r.w + 3 && !s.street) for (const p of cur.slice(0, 2)) { // parapets de pierre au-dessus de l'eau
             const g = new THREE.BoxGeometry(0.4, 0.85, 3.05); g.rotateY(Math.atan2(dx, dz)); g.translate(p[0], p[1] + 0.42, p[2]); parapets.push(g);
           }
-          if (r && r.d < 1.6 && !s.street) { const g = new THREE.BoxGeometry(s.w + 0.6, 2.4, 1.4); g.rotateY(Math.atan2(dx, dz)); g.translate(x, DECK_Y - 1.3, z); parapets.push(g); } // pile centrale
+          if (r && r.d < 1.6 && !s.street) { const g = new THREE.BoxGeometry(hb * 2 + 0.6, 2.4, 1.4); g.rotateY(Math.atan2(dx, dz)); g.translate(x, DECK_Y - 1.3, z); parapets.push(g); } // pile centrale
         }
         if (cur && prev) { rv.push(...prev[0], ...cur[0], ...prev[1], ...prev[1], ...cur[0], ...cur[1]); ruv.push(0, prev[2] / 4, 0, cur[2] / 4, 1, prev[2] / 4, 1, prev[2] / 4, 0, cur[2] / 4, 1, cur[2] / 4); }
         prev = cur;
@@ -192,7 +193,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
     // Sur un pont, on marche sur le tablier ; ailleurs, sur le sol
     heightAt(lx, lz) {
       const c = chunkAt(lx, lz), h = c ? c.H(lx, lz) : shape(height(lx + ax, lz + az, placesNear(lx + ax, lz + az, 900)), lx, lz);
-      if (c && h < DECK_Y && c.roads.some((s) => segDist(lx, lz, s) < s.w / 2 + 0.5)) return Math.max(h, deckAt(lx + ax, lz + az));
+      if (c && h < DECK_Y && c.roads.some((s) => segDist(lx, lz, s) < Math.max(s.w / 2, BRIDGE_HW) + 0.5)) return Math.max(h, deckAt(lx + ax, lz + az));
       return h;
     },
     // Les rivières barrent le passage hors des ponts ; les ruisseaux se passent à gué
@@ -201,7 +202,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
       const c = chunkAt(lx, lz); if (!c) return false;
       for (const t of c.trees) if ((lx - t.x) ** 2 + (lz - t.z) ** 2 < 0.2) return true;
       const r = riverNear(lx + ax, lz + az);
-      return !!r && r.w > FORD && r.d < r.w + 1.5 && !c.roads.some((s) => segDist(lx, lz, s) < s.w / 2 + 0.2); // dès que l'eau monte aux genoux
+      return !!r && r.w > FORD && r.d < r.w + 1.5 && !c.roads.some((s) => segDist(lx, lz, s) < Math.max(s.w / 2, BRIDGE_HW) + 0.2); // dès que l'eau monte aux genoux
     },
     roadsNear(lx, lz) { return chunkAt(lx, lz)?.roads || []; },
     // Charge les parcelles autour de (px, pz). `all` : tout d'un coup (à l'arrivée), sinon deux par appel.

@@ -232,8 +232,9 @@ const roles = {
     const here = api.here(), pop = here ? api.province.gamePop(here) : 0;
     const lines = [`« ${here?.name || 'Ici'} ? ${pop} âmes, et tout le monde se connaît. »`, '« On dit que les morts marchent, du côté de la Sylvanie. Moi, je ferme ma porte à la nuit tombée. »', '« Le comte ne pense à nous que pour lever l\'impôt. »', '« Si vous cherchez du travail, voyez l\'aubergiste : c\'est là que passent les nouvelles. »'];
     // l'habitant dit ce qu'il est en train de faire
+    const nf = api.nextFestival?.(); if (nf && nf.in <= 6) lines.push(`« Dans ${nf.in === 1 ? 'un jour' : nf.in + ' jours'}, c'est ${nf.name}. ${nf.kind === 'crainte' ? 'Fermez bien vos volets, ce soir-là.' : 'Vous devriez rester : on mangera et on boira sur la place.'} »`);
     const doing = npc.doing ? ` (${npc.title}, ${npc.doing}.)` : '';
-    return { text: lines[npc.name.length % lines.length] + doing };
+    return { text: lines[(npc.name.length + Math.floor(api.day?.() || 0)) % lines.length] + doing };
   } },
 };
 

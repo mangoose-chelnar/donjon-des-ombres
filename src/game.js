@@ -6,9 +6,13 @@ import { glow } from './art.js';
 import { createActor } from './models.js';
 import { rand, clamp, xpForLevel } from './data.js';
 import { weatherAt, createWeather, seasonOf, moons, createSky } from './weather.js';
-import { updatePeople, dayName } from './people.js';
+import { updatePeople, dayName, festival, nextFestival } from './people.js';
+import { prop } from './models.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes } from './province.js';
 
+// Écoulement du temps : minutes de jeu par seconde réelle. À 1/3, une journée dure 72 minutes réelles
+// (une heure de jeu = 3 minutes). Une extension ou la console peut le changer : __game.G.flags.clock = 1 (journée de 24 min).
+export const CLOCK = 1 / 3;
 const SAVE_KEY = 'donjon-des-ombres-save-v1';
 const EYE = 1.7;
 
@@ -33,7 +37,7 @@ export function spellsOf(ch) { return (DB.classSpells[ch.cls] || []).filter((id)
 export const alive = (ch) => ch.hp > 0;
 export const canUse = (ch, it) => !it.who || it.who.includes(ch.cls);
 const hourOf = () => (G.time / 60) % 24;
-export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.time % 60); const w = weatherNow(), mo = h >= 20 || h < 6 ? moons(G.time) : null; return `${dayName(G.time)}, jour ${Math.floor(G.time / 1440) + 1}, ${h}h${String(m).padStart(2, '0')} · ${w ? w.season : seasonOf(G.time)}${w ? ', ' + w.label : ''}${mo && w ? ' · ' + mo.mann.label + (mo.morr.label ? ', ' + mo.morr.label : '') : ''}`; };
+export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.time % 60); const w = weatherNow(), mo = h >= 20 || h < 6 ? moons(G.time, fearMoons()) : null, fe = festNow(); return `${fe && !['hexenstag', 'mitterfruhl', 'sonnstill', 'geheimnistag', 'mittherbst', 'mondstille'].includes(fe.id) ? fe.name + ' · ' : ''}${dayName(G.time)}, ${h}h${String(m).padStart(2, '0')} · ${w ? w.season : seasonOf(G.time)}${w ? ', ' + w.label : ''}${mo && w ? ' · ' + mo.mann.label + (mo.morr.label ? ', ' + mo.morr.label : '') : ''}`; };
 
 export function newGame() {
   G.party = DB.heroes.map((h) => {
@@ -100,6 +104,7 @@ export const api = {
   travel: (zone, at) => enterZone(zone, at),
   // Impose un temps ou une saison (essais, scènes d'extension) : api.weather('neige'), api.weather(null, 'hiver'), api.weather() pour revenir au temps du pays
   // Donne ou lève l'alerte sur un lieu : api.alert('wurtbad', 180) ferme ses portes trois heures ; api.alert('wurtbad', 0) la lève
+  festival: () => festNow(), nextFestival: () => { const z = G.zone, base = z && DB.zones[z.id.split('~')[0]]; return nextFestival(G.time, z?.place ? { id: z.place.id, name: z.place.name } : null, base?.role); }, day: () => G.time / 1440,
   alert: (placeId, minutes = 240) => { (G.flags.alerts = G.flags.alerts || {})[placeId] = minutes ? G.time + minutes : 0; },
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
   here: () => currentSettlement(),
@@ -642,8 +647,38 @@ function updatePlayer(dt) {
 
 // Portes de ville : closes de 21 h à 6 h, et tant qu'une alerte est donnée sur le lieu (api.alert).
 // Une alerte : G.flags.alerts[idDuLieu] = minute de jeu jusqu'à laquelle elle dure.
+// La fête du jour là où se trouve la compagnie (voir people.js), ou null
+export const festNow = () => { const z = G.zone, id = z?.place?.id; if (!id) return festival(G.time, null); const base = DB.zones[z.id.split('~')[0]]; return festival(G.time, { id, name: z.place.name }, base?.role); };
+const fearMoons = () => (festNow()?.kind === 'crainte' ? 'pleines' : null);
+// Décor de fête sur la place : tables dressées, bannières, feu de joie à la nuit. Posé et retiré selon le jour.
+let festKey = '', festLog = '';
+function updateFestival() {
+  const z = G.zone; if (!z || z.indoor) return;
+  const f = festNow(), hour = (G.time / 60) % 24, night = hour >= 19 || hour < 2, key = z.id + ':' + (f ? f.id + (f.fire && night ? ':feu' : '') : '');
+  if (key === festKey && (z.festGroup || !f)) return;
+  const lk = f ? z.id + f.id + Math.floor(G.time / 1440) : ''; if (f && lk !== festLog) { festLog = lk; log(`Aujourd'hui, c'est ${f.name} : ${f.text}.`, f.kind === 'crainte' ? 'bad' : 'good'); }
+  festKey = key;
+  if (z.festGroup) { z.group.remove(z.festGroup); z.festGroup = null; }
+  const pz = z.cfg.plaza; if (!f || f.kind === 'crainte' || !pz) return;
+  const grp = new THREE.Group(), put = (model, x, zz, ry = 0, s = 1, y = 0) => { const o = prop(model, s); if (!o) return; o.position.set(x, z.heightAt(x, zz) + y, zz); o.rotation.y = ry; grp.add(o); };
+  const n = Math.max(3, Math.min(8, Math.round(pz.r / 3))), r = Math.max(3.2, pz.r * 0.55);
+  for (let k = 0; k < n; k++) { // tables du banquet en rond, garnies
+    const a = k / n * 6.283 + 0.3, x = pz.x + Math.cos(a) * r, zz = pz.z + Math.sin(a) * r;
+    put('t_table_long', x, zz, -a + Math.PI / 2, 1.15);
+    for (const [m, o] of [['t_food_ham', -0.5], ['t_food_bread', 0], ['t_pitcher', 0.45], ['t_food_pie', -0.2]].slice(0, 2 + (k % 3))) put(m, x + Math.sin(a) * o, zz - Math.cos(a) * o, a, 1.3, 0.92);
+    put('t_keg', pz.x + Math.cos(a + 0.35) * (r + 1.6), pz.z + Math.sin(a + 0.35) * (r + 1.6), a, 1.2);
+  }
+  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283, rr = pz.r + 0.5; put(k % 2 ? 'q_banner_1' : 'q_banner_2', pz.x + Math.cos(a) * rr, pz.z + Math.sin(a) * rr, -a - Math.PI / 2, 1.2); } // bannières au bord de la place
+  if (f.fire && night) { // feu de joie
+    const fx = pz.x + 2.5, fz = pz.z - 2.5, y = z.heightAt(fx, fz);
+    for (let k = 0; k < 5; k++) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.4, 6), new THREE.MeshLambertMaterial({ color: 0x3a2a1c })); lg.position.set(fx, y + 0.9, fz); lg.rotation.set(0.55, k * 1.257, 0); grp.add(lg); }
+    for (const [h, rad, col] of [[2.6, 1.0, 0xff7a1a], [1.8, 0.65, 0xffc040], [1.1, 0.35, 0xfff0a0]]) { const fl = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 7), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 })); fl.position.set(fx, y + 0.4 + h / 2, fz); fl.userData.flame = h; grp.add(fl); }
+    const li = new THREE.PointLight(0xff9040, 60, 45, 1.2); li.position.set(fx, y + 2.5, fz); grp.add(li);
+  }
+  z.festGroup = grp; z.group.add(grp);
+}
 export const alertAt = (placeId) => !!placeId && (G.flags.alerts?.[placeId] || 0) > G.time;
-export const gatesClosed = () => { const h = hourOf(); return h >= 21 || h < 6 || alertAt(G.zone?.place?.id); };
+export const gatesClosed = () => { const h = hourOf(), f = festNow(); return (f?.kind === 'crainte' ? h >= 17 || h < 7 : f?.kind === 'joie' ? h >= 23.5 || h < 6 : h >= 21 || h < 6) || alertAt(G.zone?.place?.id); }; // jour de crainte : on ferme tôt ; jour de fête : tard
 let gateState = null;
 function updateGates(force) {
   const z = G.zone; if (!z?.gates?.length) return;
@@ -663,7 +698,7 @@ function updateSky(dt = 0.016) {
   const f = ss(5, 8, h) * (1 - ss(18.5, 21.5, h));
   const dusk = Math.max(0, 1 - Math.abs(f - 0.5) * 2) * 0.6;
   // La nuit, la clarté vient des deux lunes : Mannslieb selon sa phase, Morrslieb selon son caprice (et elle verdit le pays)
-  const mo = moons(G.time), night = 1 - f, ml = mo.light * night, nightSky = new THREE.Color(0x05070f).lerp(new THREE.Color(0x1b2740), Math.min(1, mo.light * 1.5)).lerp(new THREE.Color(0x12301c), mo.green * 0.5);
+  const mo = moons(G.time, fearMoons()), night = 1 - f, ml = mo.light * night, nightSky = new THREE.Color(0x05070f).lerp(new THREE.Color(0x1b2740), Math.min(1, mo.light * 1.5)).lerp(new THREE.Color(0x12301c), mo.green * 0.5);
   const c = weather.tint(nightSky.lerp(new THREE.Color(0xa4bccc), f).lerp(new THREE.Color(0xd88a50), dusk * 0.5));
   scene.background.copy(c); scene.fog.color.copy(c);
   // météo : lumière, brume et précipitations du pays traversé
@@ -672,7 +707,7 @@ function updateSky(dt = 0.016) {
   const cloud = 1 - 0.55 * weather.cur.grey * night; // les nuages voilent les lunes
   hemi.intensity = (0.1 + 1.18 * f + 1.5 * ml * cloud) * Math.min(1.6, wl); sun.intensity = 1.7 * f * Math.min(1, wl) * (1 - 0.6 * weather.cur.grey);
   hemi.color.set(0xdfe8ff).lerp(new THREE.Color(0xa8bcff), night * 0.6).lerp(new THREE.Color(0x9fe08a), night * mo.green * 0.6);
-  sky.update(G.time, camera, Math.max(0, night * 1.4 - 0.4), weather.cur.grey, false);
+  sky.update(G.time, camera, Math.max(0, night * 1.4 - 0.4), weather.cur.grey, false, fearMoons());
   return 0.22 + 0.78 * f + 0.5 * ml * cloud;
 }
 
@@ -684,7 +719,7 @@ export function frame(now) {
   if (!G.started || !G.zone) return;
   const t = now / 1000;
   if (!G.paused) {
-    G.time += dt;
+    G.time += dt * (G.flags.clock || CLOCK);
     for (const c of G.party) c.rec = Math.max(0, c.rec - dt);
     for (const b in G.buffs) G.buffs[b] = Math.max(0, G.buffs[b] - dt);
     if (!alive(G.party[G.sel]) || G.party[G.sel].rec > 0) advanceSel();
@@ -692,7 +727,9 @@ export function frame(now) {
     const light = G.zone.indoor ? 1 : updateSky(dt);
     updateGates();
     const wn = weatherNow();
-    updatePeople(G.zone, { time: G.time, season: wn?.season, weather: wn?.type, alert: alertAt(G.zone.place?.id), pos: G.pos, dt, light }); // les habitants vaquent à leurs occupations
+    updateFestival();
+    if (G.zone.festGroup) for (const o of G.zone.festGroup.children) if (o.userData.flame) { o.scale.y = 1 + Math.sin(t * 9 + o.userData.flame * 3) * 0.12; o.rotation.y = t * 2; } // les flammes dansent
+    updatePeople(G.zone, { time: G.time, season: wn?.season, weather: wn?.type, alert: alertAt(G.zone.place?.id), fest: festNow(), pos: G.pos, dt, light }); // les habitants vaquent à leurs occupations
     for (const n of G.zone.npcs) {
       if (n.home) continue; // (géré ci-dessus)
       if (Math.hypot(n.x - G.pos.x, n.z - G.pos.z) < 9) n.actor.face(Math.atan2(G.pos.x - n.x, G.pos.z - n.z));

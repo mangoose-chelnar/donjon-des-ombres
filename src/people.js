@@ -3,10 +3,10 @@
 // office et repos le Festag), le temps qu'il fait (sous la pluie, ceux du dehors restent à l'abri) et les
 // événements (la nuit et sous alerte, chacun rentre et le guet tient les portes). Les trajets suivent les rues.
 // Seuls les habitants proches de la compagnie marchent vraiment ; les autres sont replacés d'un coup.
-import { seasonOf } from './weather.js';
+import { seasonOf, dateOf, doy, doyOf, YEAR, WEEK } from './calendar.js';
+export { WEEK };
 
-export const WEEK = ['Wellentag', 'Aubentag', 'Marktag', 'Backertag', 'Bezahltag', 'Konistag', 'Angestag', 'Festag'];
-export const dayName = (time) => WEEK[Math.floor(time / 1440) % 8];
+export const dayName = (time) => dateOf(time).label;
 // Métiers : où l'on travaille. champs, bois (hors du bourg), eau (puits), atelier (chez soi), marche (étals), garde, mendiant
 export const JOBS = {
   Fermier: 'champs', 'Bergère': 'champs', Journalier: 'champs', Vigneron: 'champs', 'Maraîchère': 'champs',
@@ -24,15 +24,58 @@ export function jobsFor(town, role, res) {
   return [...land, ...land, ...wood, 'Lavandière', 'Charretier', 'Tisserande', ...(role === 'agricole' ? land : []), ...(role === 'artisan' ? [...wood, ...wood] : []), ...(role === 'fluvial' ? ['Batelier', 'Pêcheur', 'Pêcheur'] : []), ...(role === 'carrefour' ? ['Colporteur', 'Charretier', 'Marchande'] : [])];
 }
 
+// ---------------------------------------------------------------------------
+// Fêtes. Les six jours intercalaires du calendrier impérial et la fête de Sigmar tombent aux mêmes jours partout ;
+// chaque lieu a en plus sa fête patronale, et les carrefours marchands leur foire annuelle de deux jours.
+// kind : 'joie' (on festoie sur la place), 'foire' (marché grossi), 'crainte' (on se terre dès le soir, lunes pleines).
+// ---------------------------------------------------------------------------
+export const yearDay = doy;
+export const FEASTS = [
+  { day: doyOf('Hexenstag'), id: 'hexenstag', name: 'Hexenstag', kind: 'crainte', text: "la nuit des sorcières, premier jour de l'an : les morts marchent, on se terre chez soi" },
+  { day: doyOf('Mitterfruhl'), id: 'mitterfruhl', name: 'Mitterfruhl', kind: 'joie', text: "l'équinoxe de printemps : on bénit les semailles, on danse sur la place" },
+  { day: doyOf('Sigmarzeit', 18), id: 'sigmar', name: 'Fête de Sigmar', kind: 'joie', fire: true, text: "le premier jour de l'été de Sigmar : processions, serments et grands feux en l'honneur du dieu-empereur" },
+  { day: doyOf('Sonnstill'), id: 'sonnstill', name: 'Sonnstill', kind: 'joie', fire: true, text: "le solstice d'été : le plus long jour, feux de joie et tonneaux percés" },
+  { day: doyOf('Geheimnistag'), id: 'geheimnistag', name: 'Geheimnistag', kind: 'crainte', text: 'le jour du mystère : les deux lunes sont pleines, nul ne sort après le coucher du soleil' },
+  { day: doyOf('Mittherbst'), id: 'mittherbst', name: 'Mittherbst', kind: 'joie', fire: true, text: "l'équinoxe d'automne : on fête la récolte rentrée, on boit le vin nouveau" },
+  { day: doyOf('Mondstille'), id: 'mondstille', name: 'Mondstille', kind: 'joie', fire: true, text: "le solstice d'hiver : on allume de grands feux contre la plus longue nuit" },
+];
+const SAINTS = ['sainte Hildegarde', 'saint Ottokar', 'sainte Walburge', 'saint Emmeran', 'sainte Gudule', 'saint Rupert', 'sainte Odile', 'saint Wendel', 'sainte Kunigonde', 'saint Leonhard'];
+// La fête du jour en ce lieu, ou null. place : { id, name } · role : rôle économique du bourg
+export function festival(time, place, role) {
+  const d = yearDay(time), common = FEASTS.find((f) => f.day === d);
+  if (common) return common;
+  if (!place?.id) return null;
+  const free = (x) => { while (FEASTS.some((f) => Math.abs(f.day - x) < 2)) x = (x + 3) % YEAR; return x; };
+  const pd = free(Math.floor(hsh(place.id, 71) * YEAR));
+  if (d === pd) { const st = SAINTS[Math.floor(hsh(place.id, 72) * SAINTS.length)]; return { id: 'patron', name: `Fête de ${st}`, kind: 'joie', text: `la fête patronale de ${place.name || 'ce lieu'} : procession de ${st}, puis banquet sur la place` }; }
+  if (role === 'carrefour' || role === 'capitale') { const fd = free((pd + 120 + Math.floor(hsh(place.id, 73) * 160)) % YEAR); if (d === fd || d === (fd + 1) % YEAR) return { id: 'foire', name: `Foire de ${place.name || 'la ville'}`, kind: 'foire', text: 'la grande foire annuelle : marchands et bateleurs sont venus de toute la province' }; }
+  return null;
+}
+// Jours qui restent avant la prochaine fête en ce lieu (pour l'annoncer)
+export function nextFestival(time, place, role) { for (let k = 1; k <= 60; k++) { const f = festival(time + k * 1440, place, role); if (f) return { in: k, ...f }; } return null; }
+
 const hsh = (s, k = 0) => { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
 const HOURS = { 'été': [5.5, 19.5], automne: [6.5, 18], hiver: [8, 16], printemps: [6, 18.5] }; // la journée de travail suit le soleil
 
 // Ce que fait un habitant à cette heure. ctx : { time, weather (type), alert }. Renvoie { at, inside, label }.
 export function activity(n, ctx) {
-  const day = Math.floor(ctx.time / 1440), hour = (ctx.time / 60) % 24, h = hour + (hsh(n.id, 1) - 0.5) * 1.2, kind = JOBS[n.title] || 'atelier', guard = kind === 'garde';
-  const u = (k) => hsh(n.id, day * 31 + k), wd = day % 8, season = ctx.season || seasonOf(ctx.time), [w0, w1] = HOURS[season], out = ['champs', 'bois', 'eau', 'marche', 'mendiant'].includes(kind);
+  const day = Math.floor(ctx.time / 1440), date = dateOf(ctx.time), hour = (ctx.time / 60) % 24, h = hour + (hsh(n.id, 1) - 0.5) * 1.2, kind = JOBS[n.title] || 'atelier', guard = kind === 'garde';
+  const u = (k) => hsh(n.id, day * 31 + k), wd = date.wd, season = ctx.season || seasonOf(ctx.time), [w0, w1] = HOURS[season], out = ['champs', 'bois', 'eau', 'marche', 'mendiant'].includes(kind);
   const bad = ['pluie', 'orage', 'neige'].includes(ctx.weather);
   if (ctx.alert) return guard ? { at: 'gate', label: 'tient la porte, en armes' } : { at: 'home', inside: true, label: "s'est barricadé chez lui" };
+  const F = ctx.fest;
+  if (F && F.kind === 'crainte') { // jour de crainte : travail écourté, tout le monde terré dès la fin d'après-midi
+    if (h >= 16.5 || h < w0) return guard ? { at: 'gate', label: 'veille, la main sur son arme' } : { at: 'home', inside: true, label: `prie derrière ses volets clos (${F.name})` };
+    if (h >= 14 && !guard) return { at: 'temple', label: `demande la protection de Sigmar (${F.name})` };
+  }
+  if (F && F.kind === 'joie' && h >= w0 - 0.7 && h < 23.3) { // jour de fête : office, puis banquet et danse sur la place, feux le soir
+    if (guard) return h >= 11 ? { at: 'plaza', label: 'veille sur la fête, une chope à la main' } : { at: 'gate', label: 'garde la porte' };
+    if (h < 9) return { at: 'home', label: 'met ses habits de fête' };
+    if (h < 11) return { at: 'temple', label: `à l'office de ${F.name}` };
+    const e = u(20 + Math.floor(h / 3));
+    return e < 0.62 ? { at: 'plaza', label: h >= 19 ? (F.fire ? 'danse autour du feu' : 'danse sur la place') : 'banquette sur la place' } : e < 0.82 ? { at: 'tavern', inside: e < 0.72, label: "trinque à l'auberge" } : { at: 'home', label: 'reçoit ses voisins devant sa porte' };
+  }
+  if (F && F.kind === 'foire' && !guard && h >= 8 && h < 19 && u(21 + Math.floor(h / 3)) < (kind === 'marche' ? 1 : 0.6)) return { at: 'plaza', label: kind === 'marche' ? 'tient son étal à la foire' : kind === 'champs' ? 'vend ses bêtes à la foire' : 'court la foire' };
   if (h < w0 - 0.7 || h >= 21.6) { // la nuit
     if (guard) return u(1) < 0.5 ? { at: 'gate', label: 'monte la garde à la porte' } : { at: 'plaza', label: 'fait sa ronde de nuit' };
     if (h >= 21.6 && h < 23.3 && u(2) < 0.12) return { at: 'tavern', inside: true, label: "s'attarde à l'auberge" };
