@@ -15,8 +15,9 @@ async function main() {
   const canvas = document.getElementById('view');
   await loadContent();
   generateInteriors();
-  initRivers(RIVIERES);
-  initProvince(LOCALITES);
+  // Province de base, plus les localités et les rivières apportées par des extensions (autres provinces)
+  initRivers([...RIVIERES, ...(DB.rivieres || [])]);
+  initProvince([...LOCALITES, ...(DB.localites || [])]);
   const need = [...zoneModels(), ...Object.values(DB.monsters).flatMap((d) => modelsOf(d.art))];
   const boot = document.getElementById('boot');
   await preloadModels(need, (n, total) => { if (boot) boot.textContent = `Chargement des modèles… ${n}/${total}`; });

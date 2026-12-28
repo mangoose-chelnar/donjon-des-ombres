@@ -51,6 +51,12 @@ export function nearestPlace(gx, gz) {
   return best ? { s: best, d: bd } : null;
 }
 
+// Pays voisins du Stirland et direction de leur frontière (est, sud). Une extension de province ajoute les siens.
+export const NEIGHBOURS = [
+  { id: 'reikland', name: 'Reikland', article: 'du', dir: [-1, -0.25] }, { id: 'talabecland', name: 'Talabecland', article: 'du', dir: [-0.2, -1] },
+  { id: 'ostermark', name: 'Ostermark', article: "de l'", dir: [0.7, -1] }, { id: 'sylvanie', name: 'Sylvanie', article: 'de', dir: [1, 0.15] },
+  { id: 'moot', name: 'Moot', article: 'du', dir: [0.5, 1] }, { id: 'averland', name: 'Averland', article: "de l'", dir: [-0.3, 1] }, { id: 'wissenland', name: 'Wissenland', article: 'du', dir: [-1, 0.8] },
+];
 export function initProvince(rows) {
   const list = rows.map(([id, name, lon, lat, pop]) => ({ id, name, lon, lat, pop }));
   const authored = new Set(Object.values(DB.zones).filter((z) => z.kind === 'outdoor').map((z) => z.settlement || z.place));
@@ -82,7 +88,16 @@ export function initProvince(rows) {
       all.push(p);
     }
   }
-  DB.province = { list: all, byId: Object.fromEntries(all.map((s) => [s.id, s])), edges: [], adj: new Map(), coach: [] };
+  // Portes de la province : au bout d'une grande route, vers chaque pays voisin, un poste-frontière. C'est le point
+  // de raccord prévu pour les provinces à venir : une extension y branche ses propres routes (voir extensions/README.md).
+  const gates = [];
+  for (const nb of NEIGHBOURS) {
+    const cand = list.filter((s) => gamePop(s) >= 250).sort((a, b) => (b.gx * nb.dir[0] + b.gz * nb.dir[1]) - (a.gx * nb.dir[0] + a.gz * nb.dir[1]))[0]; if (!cand) continue;
+    const l = Math.hypot(nb.dir[0], nb.dir[1]), id = 'porte-' + nb.id; if (ids.has(id)) continue; ids.add(id);
+    const p = { id, name: `Poste-frontière ${nb.article} ${nb.name}`, type: 'hamlet', parent: cand.id, gx: cand.gx + nb.dir[0] / l * 4200, gz: cand.gz + nb.dir[1] / l * 4200, lon: 0, lat: 0, pop: 2 * 14, gate: { to: nb.id, name: nb.name, article: nb.article, from: cand.id } };
+    [p.lon, p.lat] = toLonLat(p.gx, p.gz); ashore(p, 90); all.push(p); gates.push(p);
+  }
+  DB.province = { list: all, byId: Object.fromEntries(all.map((s) => [s.id, s])), edges: [], adj: new Map(), coach: [], gates };
   grid.clear();
   for (const p of all) { const k = gkey(p.gx, p.gz); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(p); }
   for (const [zid, z] of Object.entries(DB.zones)) { // zones écrites à la main rattachées à une localité
@@ -95,6 +110,7 @@ export function initProvince(rows) {
 // --------------------------------------------------------------------------- Routes
 // Chemins : chaque lieu-dit rejoint sa localité. Routes : arbre couvrant des localités, plus les
 // deux voisines les plus proches. Grandes routes : les trajets entre villes, que suit la diligence.
+export const LOOP = { ratio: 1.5, max: 40 }; // détour toléré entre bourgs importants, et nombre de liaisons directes ajoutées au plus
 function buildRoads(towns, all) {
   const P = DB.province, edge = new Map();
   const add = (a, b, cls) => {
@@ -103,18 +119,33 @@ function buildRoads(towns, all) {
     for (const [u, v] of [[a, b], [b, a]]) { if (!P.adj.has(u.id)) P.adj.set(u.id, []); P.adj.get(u.id).push({ to: v, e }); }
     return e;
   };
-  const mst = (nodes, fn) => { // Prim
-    const inT = new Set([nodes[0]]), best = new Map(nodes.slice(1).map((n) => [n, { d: distKm(n, nodes[0]), from: nodes[0] }]));
+  // Distance « ressentie » entre deux lieux : la ligne droite, alourdie par les milieux traversés et les rivières à
+  // franchir. Choisir les liaisons d'après elle évite de relier deux bourgs à travers un marais ou trois rivières
+  // quand un voisin est plus commode. (Les longueurs réelles viennent ensuite du tracé.)
+  const feltCache = new Map();
+  const felt = (a, b) => { const k = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id; let v = feltCache.get(k); if (v !== undefined) return v;
+    const L = Math.hypot(b.gx - a.gx, b.gz - a.gz), n = Math.max(2, Math.ceil(L / 300)); let c = 0, wet = false, cross = 0;
+    for (let i = 1; i < n; i++) { const x = a.gx + (b.gx - a.gx) * i / n, z = a.gz + (b.gz - a.gz) * i / n, bm = biomeAt(x, z), r = riverNear(x, z), w = !!(r && r.w > FORD && r.d < r.w + 150); if (w && !wet) cross++; wet = w;
+      c += COST.plaine + bm.hills * (COST.collines - 1) + (bm.forest > 0.85 ? COST.foretDense - 1 : bm.forest * (COST.foret - 1)) + bm.marsh * (COST.marais - 1); }
+    v = distKm(a, b) * (c / (n - 1)) + cross * 6; feltCache.set(k, v); return v; };
+  const mst = (nodes, fn, dist = distKm) => { // Prim
+    const inT = new Set([nodes[0]]), best = new Map(nodes.slice(1).map((n) => [n, { d: dist(n, nodes[0]), from: nodes[0] }]));
     while (best.size) {
       let pickN = null, bd = 1e9; for (const [n, v] of best) if (v.d < bd) { bd = v.d; pickN = n; }
       fn(best.get(pickN).from, pickN); best.delete(pickN); inT.add(pickN);
-      for (const [n, v] of best) { const d = distKm(n, pickN); if (d < v.d) { v.d = d; v.from = pickN; } }
+      for (const [n, v] of best) { const d = dist(n, pickN); if (d < v.d) { v.d = d; v.from = pickN; } }
     }
   };
-  const knn = (nodes, k, max, fn) => { for (const a of nodes) nodes.filter((b) => b !== a).map((b) => ({ b, d: distKm(a, b) })).sort((x, y) => x.d - y.d).slice(0, k).forEach((o) => { if (o.d < max) fn(a, o.b); }); };
-  mst(towns, (a, b) => add(a, b, 'route'));
-  knn(towns, 2, 30, (a, b) => add(a, b, 'route'));
-  for (const p of all) if (p.parent) add(p, P.byId[p.parent], 'chemin');
+  const knn = (nodes, k, max, fn, dist = distKm) => { for (const a of nodes) nodes.filter((b) => b !== a && distKm(a, b) < max).map((b) => ({ b, d: dist(a, b) })).sort((x, y) => x.d - y.d).slice(0, k).forEach((o) => fn(a, o.b)); };
+  mst(towns, (a, b) => add(a, b, 'route'), felt);
+  knn(towns, 2, 30, (a, b) => add(a, b, 'route'), felt);
+  // Liaisons directes : entre deux bourgs importants et proches, si le réseau impose plus d'une fois et demie la
+  // distance à vol d'oiseau, on ouvre une route. (Idée du générateur routier fourni : « boucles ».)
+  { const major = towns.filter((s) => gamePop(s) >= 300), cand = [];
+    for (const a of major) { const r = routes(a, 1e9); for (const b of major) { if (b.id <= a.id) continue; const d = distKm(a, b); if (d > (gamePop(a) >= 800 && gamePop(b) >= 800 ? 110 : 40) || d < 2) continue; const net = r.get(b.id)?.km ?? 1e9; if (net / d > LOOP.ratio) cand.push({ a, b, d, gain: net / d }); } }
+    cand.sort((x, y) => y.gain - x.gain); let n = 0;
+    for (const c of cand) { if (n >= LOOP.max) break; const now = routes(c.a, 1e9).get(c.b.id)?.km ?? 1e9; if (now / c.d > LOOP.ratio) { add(c.a, c.b, 'route'); n++; } } }
+  for (const p of all) if (p.parent) add(p, P.byId[p.parent], p.gate ? 'route' : 'chemin');
   const big = towns.filter(isTown), lines = new Map();
   const link = (a, b) => { const k = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id; if (!lines.has(k)) lines.set(k, [a, b]); };
   mst(big, link); knn(big, 2, 120, link);
@@ -212,7 +243,7 @@ export function nearest(s, n = 8) { return DB.province.list.filter((o) => o !== 
 const n1 = (x) => { const i = Math.floor(x), f = x - i, h = (k) => { const s = Math.sin(k * 127.1) * 43758.5453; return s - Math.floor(s); }, u = f * f * (3 - 2 * f); return h(i) * (1 - u) + h(i + 1) * u; };
 // Coût de passage d'un terrain, par mètre parcouru (plaine = 1). Une route cherche le trajet le moins coûteux :
 // elle contourne le marais et la forêt profonde, suit la plaine, et ne franchit l'eau que là où il le faut.
-export const COST = { plaine: 1, collines: 2, foret: 3, foretDense: 5, marais: 8, pont: 14, gue: 2, bourg: 6 };
+export const COST = { plaine: 1, collines: 2, foret: 2.2, foretDense: 4, marais: 11, pont: 45, gue: 3, bourg: 6, reuse: 0.4 }; // reuse : part du coût sur un tronçon déjà tracé
 function terrainCost(gx, gz, S, others) {
   const b = biomeAt(gx, gz);
   let k = COST.plaine + b.hills * (COST.collines - 1) + (b.forest > 0.85 ? COST.foretDense - 1 : b.forest * (COST.foret - 1)) + b.marsh * (COST.marais - 1);
@@ -277,8 +308,8 @@ export function traceAll() {
       const [, i] = pop(); if (done[i]) continue; done[i] = 1; if (i === goal) break;
       const x = i % W + x0, z = Math.floor(i / W) + z0, c0 = cc(x, z);
       for (const [dx, dz] of DIRS) { const nx = x + dx, nz = z + dz; if (nx < x0 || nz < z0 || nx >= x0 + W || nz >= z0 + H) continue; const j = (nz - z0) * W + (nx - x0); if (done[j]) continue;
-        const ng = g[i] + (dx && dz ? 1.4142 : 1) * (c0 + cc(nx, nz)) / 2 * (conn.has(ck(x, z) * 8 + DIRS.findIndex((d) => d[0] === dx && d[1] === dz)) ? 0.5 : 1);
-        if (ng < g[j]) { g[j] = ng; prev[j] = i; push(ng + Math.hypot(nx - gx, nz - gz) * 0.5, j); } }
+        const ng = g[i] + (dx && dz ? 1.4142 : 1) * (c0 + cc(nx, nz)) / 2 * (conn.has(ck(x, z) * 8 + DIRS.findIndex((d) => d[0] === dx && d[1] === dz)) ? COST.reuse : 1);
+        if (ng < g[j]) { g[j] = ng; prev[j] = i; push(ng + Math.hypot(nx - gx, nz - gz) * COST.reuse, j); } }
     }
     if (prev[goal] < 0) continue;
     const cells = []; for (let i = goal; i >= 0; i = prev[i]) cells.push([i % W + x0, Math.floor(i / W) + z0]); cells.reverse();
@@ -375,6 +406,7 @@ function traffic() {
     const site = (e.a.type && e.a.type !== 'hamlet') || (e.b.type && e.b.type !== 'hamlet'); // ferme, moulin, monastère, château : un sentier ou un chemin
     e.tier = site ? ([e.a, e.b].some((s) => s.type === 'castle' || s.type === 'monastery') ? 'chemin' : 'sentier') : e.flow >= q94 && e.flow > 0 ? 'chaussee' : e.flow >= q80 && e.flow > 0 ? 'grande' : e.flow >= q45 && e.flow > 0 ? 'route' : e.flow >= q15 ? 'chemin' : 'sentier';
     if (e.cls === 'grande' && TIERS.indexOf(e.tier) < 3) e.tier = 'grande'; // la diligence ne roule pas sur un sentier
+    if ((e.a.gate || e.b.gate) && TIERS.indexOf(e.tier) < 3) e.tier = 'grande'; // la route d'une province voisine
   }
 }
 // Tronçons de route autour d'une ancre, en coordonnées locales
@@ -1017,6 +1049,11 @@ function populate(zid, cfg, s) {
     fields.push({ x, z, w, d, crop: pick(R, ['ble', 'ble', 'vert', 'vert', 'jachere', 'choux']), edge });
   }
   cfg.fields = fields;
+  if (s.gate) { // poste-frontière : barrière, gardes, et le panneau de la route du pays voisin
+    cfg.sub = `Frontière du Stirland · route ${s.gate.article} ${s.gate.name}`; cfg.gate = s.gate;
+    (cfg.signs = cfg.signs || []).push({ x: 5, z: -9, text: `Frontière du Stirland. Au-delà : ${s.gate.article === 'de' ? 'la' : 'le'} ${s.gate.name}. Le passage n'est pas encore ouvert aux voyageurs.` });
+    for (let k = 0; k < 2; k++) cfg.npcs.push({ id: `${zid}:douane${k}`, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: 'Garde-frontière', role: 'villager', x: -3 + k * 6, z: -6, art: { kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'], tint: '#b8c0b0' }, face: face(R) });
+  }
   // Raccord des routes : les rues-routes s'arrêtent au bord des maisons, les routes de la province reprennent au
   // bord de l'agglomération (jardins et pâtures compris). On comble l'entre-deux, ponts compris.
   if (cfg.streets && cfg.streetReach != null) for (const { e } of DB.province.adj.get(s.id) || []) {

@@ -5,7 +5,7 @@ import { RECIPES } from './interiors.js';
 export const DB = {
   items: ITEMS, spells: SPELLS, classSpells: CLASS_SPELLS, monsters: MONSTERS, classes: CLASSES,
   heroes: HEROES, loot: LOOT_TABLE,
-  zones: {}, npcs: {}, quests: {}, shops: {}, roles: {}, interiors: RECIPES, province: { list: [], byId: {} },
+  zones: {}, npcs: {}, quests: {}, shops: {}, roles: {}, interiors: RECIPES, province: { list: [], byId: {} }, localites: [], rivieres: [], // localites, rivieres : apportées par des extensions de province
   map: { outline: [], rivers: [], forests: [], hills: [], borders: [], roads: [], places: {} },
   hooks: [], extensions: [], errors: [], startZone: null,
 };

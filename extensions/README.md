@@ -230,6 +230,11 @@ et chaque tronçon additionne ce qui lui passe dessus. Le réseau se hiérarchis
 | Grande route (diligence) | 4,6 m | terre, deux ornières |
 | Chaussée (les plus passantes) | 5,4 m | pavé |
 
+**Choix des liaisons.** Les bourgs sont reliés d'après une distance « ressentie » (ligne droite
+alourdie par les milieux traversés et les rivières à franchir), puis des liaisons directes sont
+ouvertes entre bourgs importants quand le réseau impose plus d'une fois et demie la distance à vol
+d'oiseau (`LOOP`).
+
 **Tracé.** Chaque route cherche le trajet le moins coûteux sur le terrain (A*, `trace`) : plaine 1,
 collines 2, forêt 3, forêt dense 5, marais 8, plus un forfait pour franchir une rivière et une forte
 pénalité près d'un village ou d'une ferme qui n'est pas sa destination (`COST`, réglable). Les routes
@@ -259,6 +264,36 @@ En ville, les grandes rues sont pavées (toutes les rues dans la capitale) ; ail
 À un carrefour, la voie la plus importante continue et la plus petite vient buter contre son bord.
 La texture suit la position dans le monde : pas de couture d'un tronçon à l'autre. Les collines
 montent à une cinquantaine de mètres ; il n'y a pas de montagnes au Stirland.
+
+### Raccorder une province voisine
+
+Le monde est prévu pour s'étendre : toutes les positions sont en mètres dans un repère unique, tiré
+des longitudes et latitudes de l'Atlas (`toMeters`), et rien dans le moteur ne suppose une seule
+province.
+
+- **Portes.** Au bout d'une grande route, vers chaque pays voisin (`NEIGHBOURS` : Reikland,
+  Talabecland, Ostermark, Sylvanie, Moot, Averland, Wissenland), le Stirland a un poste-frontière :
+  `DB.province.gates`, lieux d'identifiant `porte-<pays>`, avec `gate: { to, name, from }`. Ce sont
+  les points de raccord.
+- **Apporter une province.** Une extension ajoute ses localités et ses rivières, dans le même
+  format que `content/stirland-localites.js` et `content/stirland-rivieres.js` :
+
+  ```js
+  export default {
+    id: 'averland',
+    'localites+': [['averheim', 'Averheim', lon, lat, population], …],
+    'rivieres+': [['Aver', rang, [lon, lat, lon, lat, …]], …],
+  };
+  ```
+
+  Elles sont réunies à celles du Stirland au démarrage : routes, fréquentation, diligences, ports,
+  relais et bourgs sont calculés sur l'ensemble. Préfixer les identifiants de lieux par celui de
+  la province évite les doublons.
+- **Routes.** Les liaisons sont choisies d'après une distance qui tient compte du terrain et des
+  rivières, puis tracées. Relancer `node tools/tracer-routes.mjs` après l'ajout pour figer les
+  tracés ; sans cela, les routes nouvelles sont tracées à la volée, sans réemploi des tronçons.
+- **À faire avec la première province voisine** : remplacer le poste-frontière par la vraie route
+  (le lieu `porte-<pays>` devient un simple relais), et étendre `biomeAt` (milieux) au nouveau pays.
 
 ### Marches, galeries et estrades
 
