@@ -11,6 +11,7 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { placesNear, layoutOf } from './province.js';
 import { riverNear, riverSegsIn, FORD } from './rivers.js';
 import { createMassif } from './massif.js';
+import { landAt, landColor, landName, crownOf, CROWN_MAX } from './farmland.js';
 
 export const CHUNK = 96, RES = 24, RADIUS = 3;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -59,6 +60,9 @@ function valley(gx, gz) {
 }
 // Sommets et cols nommés autour d'un point (mètres)
 // (l'altitude est celle du terrain réel ; un sommet ou un col noyé dans la vallée d'un village n'est pas retenu)
+// Parcelle agricole en un point du monde (null hors des terroirs) : { kind, crop, place, name… }
+const flatOf = (p) => layoutOf(p).flat;
+export function landUse(gx, gz) { const r = riverNear(gx, gz); if (r && r.d < r.w + 10) return null; const l = landAt(gx, gz, placesNear(gx, gz, CROWN_MAX + 700).filter(crownOf), biomeAt(gx, gz), flatOf); return l ? { ...l, name: landName(l) } : null; }
 export const mountainFeatures = (gx, gz, r) => (biomeAt(gx, gz).mount > 0 ? MASSIF.featuresNear(gx, gz, r).map((f) => ({ ...f, nominal: f.alt, alt: Math.round(height(f.gx, f.gz, [])) })).filter((f) => f.alt > f.nominal * 0.7 && f.alt > 300) : []);
 export function height(gx, gz, places) {
   const w = flatWeight(gx, gz, places);
@@ -117,12 +121,19 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   const sunkGrid = new Map(), SG = 32;
   for (const s of roads) if (s.sunk) { const m = s.w / 2 + 9; for (let j = Math.floor((Math.min(s.az, s.bz) - m) / SG); j <= Math.floor((Math.max(s.az, s.bz) + m) / SG); j++) for (let i = Math.floor((Math.min(s.ax, s.bx) - m) / SG); i <= Math.floor((Math.max(s.ax, s.bx) + m) / SG); i++) { const k = i + ',' + j; if (!sunkGrid.has(k)) sunkGrid.set(k, []); sunkGrid.get(k).push(s); } }
   const cutAt = (lx, lz) => { const list = sunkGrid.get(Math.floor(lx / SG) + ',' + Math.floor(lz / SG)); if (!list) return 0; let c0 = 0; for (const s of list) { const d = segDist(lx, lz, s); if (d < s.w / 2 + 9) c0 = Math.max(c0, s.sunk * (1 - sstep(s.w / 2 + 3, s.w / 2 + 9, d))); } if (!c0) return 0; const r = riverNear(lx + ax, lz + az); return r ? c0 * sstep(r.w + 10, r.w + 45, r.d) : c0; };
+  // Routes de montagne : la chaussée est une banquette taillée dans le versant. Sur sa largeur le sol prend la hauteur
+  // de l'axe de la route (prise aux deux bouts du tronçon), puis rejoint le terrain naturel en 5 m par un talus.
+  const benchGrid = new Map(), raw = (lx, lz) => shape(height(lx + ax, lz + az, placesNear(lx + ax, lz + az, 900)), lx, lz);
+  for (const s of roads) if (s.bench) { s.ya = raw(s.ax, s.az); s.yb = raw(s.bx, s.bz); const m = s.w / 2 + 6; for (let j = Math.floor((Math.min(s.az, s.bz) - m) / SG); j <= Math.floor((Math.max(s.az, s.bz) + m) / SG); j++) for (let i = Math.floor((Math.min(s.ax, s.bx) - m) / SG); i <= Math.floor((Math.max(s.ax, s.bx) + m) / SG); i++) { const k = i + ',' + j; if (!benchGrid.has(k)) benchGrid.set(k, []); benchGrid.get(k).push(s); } }
+  const benchAt = (lx, lz, h) => { const list = benchGrid.get(Math.floor(lx / SG) + ',' + Math.floor(lz / SG)); if (!list) return h; let bd = 1e9, y = 0, hw = 0;
+    for (const s of list) { const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.max(0, Math.min(1, ((lx - s.ax) * dx + (lz - s.az) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(lx - s.ax - t * dx, lz - s.az - t * dz) - s.w / 2; if (d < bd) { bd = d; y = s.ya + (s.yb - s.ya) * t; hw = s.w / 2; } }
+    return bd < 5.5 ? lerp(y, h, sstep(0.8, 5.5, bd)) : h; };
   const chunkAt = (lx, lz) => chunks.get(key(Math.floor((lx + ax) / CHUNK), Math.floor((lz + az) / CHUNK)));
 
   function build(cx, cz) {
     const gx0 = cx * CHUNK, gz0 = cz * CHUNK, lx0 = gx0 - ax, lz0 = gz0 - az;
     const places = placesNear(gx0 + CHUNK / 2, gz0 + CHUNK / 2, 900);
-    const H = (lx, lz) => shape(height(lx + ax, lz + az, places), lx, lz) - cutAt(lx, lz);
+    const H = (lx, lz) => benchAt(lx, lz, shape(height(lx + ax, lz + az, places), lx, lz)) - cutAt(lx, lz);
     const c = { cx, cz, places, trees: [], objs: [], H };
     // sol
     let rocky = false;
@@ -149,8 +160,19 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         for (let q = 0; q < 3; q++) col[k * 3 + q] = lerp(lerp(lerp([1.6, 2.2, 0.55][q] * lerp(1, [1.3, 1.02, 1.1][q], alp) * v, [3.6, 3.9, 4.6][q] * v, scree), [1.9, 2.1, 2.8][q] * v, rock), [10.8, 11.5, 14][q], snow); // (la texture de roche est sombre : les teintes la relèvent)
       }
     }
+    // Terroir : les lieux dont la couronne agricole peut atteindre la parcelle, puis la parcelle de chaque sommet
+    const farms = placesNear(gx0 + CHUNK / 2, gz0 + CHUNK / 2, CROWN_MAX + 700).filter((p) => crownOf(p) && Math.hypot(p.gx - gx0 - CHUNK / 2, p.gz - gz0 - CHUNK / 2) < flatOf(p) + crownOf(p) * 1.7 + CHUNK);
+    const landOf = (lx, lz, b) => { if (!farms.length) return null; const r = riverNear(lx + ax, lz + az); return r && r.d < r.w + 10 ? null : landAt(lx + ax, lz + az, farms, b || biomeAt(lx + ax, lz + az), flatOf); };
+    c.landOf = landOf;
+    if (farms.length) { c.base = col.slice(); c.lands = new Array(n * n); let any = false; for (let k = 0; k < n * n; k++) { const l = landOf(pos[k * 3], pos[k * 3 + 2]); c.lands[k] = l; if (l) any = true; } if (!any) c.lands = null; }
+    c.paint = () => { if (!c.lands) return; col.set(c.base);
+      for (let k = 0; k < n * n; k++) { const l = c.lands[k]; if (!l) continue; const m = landColor(l, season), v = (0.86 + 0.2 * noise2((pos[k * 3] + ax) * 0.09, (pos[k * 3 + 2] + az) * 0.09)) * (l.d < 2.2 && l.edge !== 'none' ? 0.8 : 1) * (0.94 + 0.12 * l.h);
+        const w = l.kind === 'friche' ? 0.6 : 1; for (let q = 0; q < 3; q++) col[k * 3 + q] = lerp(col[k * 3 + q], m[q] * v * [0.98, 1, 0.85][q], w); }
+      if (c.colAttr) c.colAttr.needsUpdate = true; };
+    c.paint();
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    c.colAttr = new THREE.BufferAttribute(col, 3);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', c.colAttr); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setIndex(idx); geo.computeVertexNormals();
     c.objs.push(new THREE.Mesh(geo, rocky && mats.rock ? mats.rock : mats.ground));
     // routes qui traversent la parcelle
@@ -213,6 +235,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       const gi = cx * 12 + i, gj = cz * 12 + j, x = lx0 + (i + hash(gi, gj * 1.7)) * 8, z = lz0 + (j + hash(gi * 2.3, gj)) * 8, b = biomeAt(x + ax, z + az);
       const mt = b.mount > 0.12, dens = mt ? 0.3 : lerp(lerp(0.05, 0.5, b.forest), 0.035, b.marsh) + 0.06 * b.hills;
       if (hash(gi * 0.7 + 3, gj * 1.3 + 9) > dens || !offRoad(x, z, 3.5) || !clear(x, z, 4) || !dry(x, z, 6)) continue;
+      const ld = landOf(x, z, b); if (ld && hash(gi * 4.3, gj * 2.9 + 1) > (ld.kind === 'friche' ? 0.4 : ld.kind === 'pature' ? 0.06 : 0.012)) continue; // champs : un arbre isolé de loin en loin
       const list = mt ? FLORA.mount : FLORA[b.marsh > 0.5 ? 'marsh' : b.forest > 0.5 ? 'forest' : b.hills > 0.5 ? 'hills' : 'plain'];
       if (mt) { // étagement : forêt de conifères sur les bas versants, clairsemée plus haut, plus rien au-dessus de 1 900 m ni sur les parois
         const y = H(x, z); if (hash(gi * 1.1, gj * 0.3) < sstep(1100, 1900, y)) continue;
@@ -224,7 +247,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     if (veg) for (let j = 0; j < CHUNK / 4; j++) for (let i = 0; i < CHUNK / 4; i++) {
       const gi = cx * 24 + i, gj = cz * 24 + j, x = lx0 + (i + hash(gi * 1.3 + 40, gj * 0.7)) * 4, z = lz0 + (j + hash(gi * 0.9, gj * 1.1 + 70)) * 4, b = biomeAt(x + ax, z + az);
       const deep = sstep(0.72, 0.95, b.forest) * (1 - b.marsh); if (deep <= 0 || hash(gi * 0.31 + 5, gj * 0.57 + 2) > deep * 0.78) continue;
-      if (!offRoad(x, z, 3) || !clear(x, z, 12) || !dry(x, z, 6)) continue;
+      if (!offRoad(x, z, 3) || !clear(x, z, 12) || !dry(x, z, 6) || landOf(x, z, b)) continue;
       const u = hash(gi * 2.7, gj * 3.3), sp = u < 0.3 ? DEEP_UNDER[Math.floor(hash(gi, gj * 5) * DEEP_UNDER.length)] : DEEP_TREES[Math.floor(hash(gi * 7, gj) * DEEP_TREES.length)];
       c.trees.push({ x, z, y: H(x, z), s: 1 + hash(gi, gj + 5.5) * 1.2, k: hash(gi + 9, gj), sp, soft: u < 0.3 });
     }
@@ -236,9 +259,25 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       const g = new THREE.CircleGeometry(4 + hash(gi, gj) * 6, 12); g.rotateX(-Math.PI / 2); g.translate(x, H(x, z) + 0.1, z); pools.push(g);
     }
     if (pools.length) c.objs.push(new THREE.Mesh(mergeGeometries(pools), mats.water));
+    // Terroir : haies vives le long des parcelles closes, fruitiers des vergers, ceps des vignes, et le petit mobilier
+    // des champs (meules en été et en automne, épouvantails, abreuvoirs, ruches)
+    if (c.lands && veg) { const parcels = new Map(), BUSH = ['noisetier', 'prunellier', 'ronce', 'noisetier'], hay = [], props = [];
+      for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { const x = lx0 + i * 3 + 1.5, z = lz0 + j * 3 + 1.5, l = landOf(x, z); if (!l || l.kind === 'friche') continue; parcels.set(l.id, l);
+        const gi = Math.round((x + ax) / 3), gj = Math.round((z + az) / 3), r = hash(gi * 1.7 + 3, gj * 2.3 + 1);
+        if (l.edge === 'haie' && l.d < 1.7) { if (r < 0.72 && offRoad(x, z, 1.2)) { const big = r < 0.05; c.trees.push({ x: x + (r - 0.4) * 1.5, z: z + (hash(gi, gj) - 0.5) * 1.5, y: H(x, z), s: big ? 1.6 : 1 + r * 0.5, k: hash(gi + 9, gj), sp: big ? (r < 0.025 ? 'chene' : 'frene') : BUSH[Math.floor(hash(gi * 5, gj * 3) * 4)], soft: !big }); } continue; }
+        if (l.d < 3.5 || !offRoad(x, z, 2)) continue;
+        if (l.kind === 'verger' && gi % 3 === 0 && gj % 3 === 0) c.trees.push({ x, z, y: H(x, z), s: 1.1 + r * 0.5, k: hash(gi + 9, gj), sp: l.crop });
+        else if (l.kind === 'vigne' && gj % 2 === 0) c.trees.push({ x, z, y: H(x, z) - 0.5, s: 1, k: r, sp: 'prunellier', soft: true }); }
+      for (const l of parcels.values()) { const x = l.cx - ax, z = l.cz - az; if (x < lx0 || x >= lx0 + CHUNK || z < lz0 || z >= lz0 + CHUNK || !offRoad(x, z, 4) || !dry(x, z, 8) || !landOf(x, z)) continue; const y = H(x, z), at = (g, dx, dy, dz) => { g.translate(x + dx, y + dy, z + dz); return g; };
+        if ((l.kind === 'cereale' || l.kind === 'fauche') && l.h2 > 0.35) for (let q = 0; q < 2 + Math.floor(l.h * 3); q++) { const dx = (hash(q + l.h * 9, l.h2) - 0.5) * l.w * 0.5, dz = (hash(l.h2 * 7, q + 2) - 0.5) * 14, g = new THREE.ConeGeometry(1.5, 2.6, 8); g.translate(x + dx, H(x + dx, z + dz) + 1.3, z + dz); hay.push(g); }
+        if ((l.kind === 'cereale' || l.kind === 'potager' || l.kind === 'legume') && l.h < 0.3) { props.push(at(new THREE.BoxGeometry(0.1, 2.1, 0.1), 3, 1.05, 2), at(new THREE.BoxGeometry(1.5, 0.1, 0.1), 3, 1.6, 2), at(new THREE.BoxGeometry(0.34, 0.34, 0.34), 3, 2.2, 2)); } // épouvantail
+        if (l.kind === 'pature' && l.h < 0.35) props.push(at(new THREE.BoxGeometry(2.2, 0.5, 0.7), 0, 0.25, 0)); // abreuvoir
+        if (l.kind === 'verger' && l.h < 0.5) for (let q = 0; q < 3; q++) props.push(at(new THREE.BoxGeometry(0.5, 0.6, 0.5), q * 0.9 - 0.9, 0.5, -4)); } // ruches
+      if (hay.length) { c.hay = new THREE.Mesh(mergeGeometries(hay), STRAW); c.hay.visible = season === 'ete' || season === 'automne'; c.objs.push(c.hay); }
+      if (props.length) c.objs.push(new THREE.Mesh(mergeGeometries(props), mats.bark)); }
     // rencontres : loin de tout bourg, de temps en temps
     const mx = lx0 + CHUNK / 2, mz = lz0 + CHUNK / 2;
-    if (clear(mx, mz, 140) && dry(mx, mz, 30) && hash(cx * 1.3 + 7, cz * 2.1 + 3) < 0.13) {
+    if (clear(mx, mz, 140) && dry(mx, mz, 30) && !landOf(mx, mz) && hash(cx * 1.3 + 7, cz * 2.1 + 3) < 0.13) { // jamais dans les champs
       const list = WILD[biomeName(mx + ax, mz + az)], nb = 1 + Math.floor(hash(cx, cz + 8) * list.length);
       for (let k = 0; k < nb; k++) fresh.push({ id: `w${cx}_${cz}_${k}`, type: list[k % list.length], x: mx + (hash(cx + k, cz) - 0.5) * 16, z: mz + (hash(cx, cz + k) - 0.5) * 16, wild: true });
     }
@@ -247,17 +286,17 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v3 = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   // Arbres du pack : un lot d'instances par espèce, dont la géométrie change avec la saison
-  const flora = new Map(); let season = veg?.season || 'ete';
-  const CLOSE = 30, hiLots = new Map(); // tout près : le modèle détaillé
+  const flora = new Map(), STRAW = new THREE.MeshLambertMaterial({ color: 0xcfae55 }); let season = veg?.season || 'ete';
+  const CLOSE = 24, hiLots = new Map(); // tout près : le modèle détaillé
   const hiLot = (sp) => { let f = hiLots.get(sp); if (f === undefined) { const g = veg?.geoHi?.(sp, season); f = g ? new THREE.InstancedMesh(g, mats.veg, 260) : null; if (f) { f.frustumCulled = false; f.count = 0; group.add(f); } hiLots.set(sp, f); } return f; };
-  const NEAR = 58, farLots = new Map(), crossGeo = (() => { // deux plans croisés, normales vers le haut pour un éclairage uniforme
+  const NEAR = 105, farLots = new Map(), crossGeo = (() => { // deux plans croisés, normales vers le haut pour un éclairage uniforme
     const g = new THREE.BufferGeometry(), p = [], uv = [], nn = [];
-    const quad = (ux, uz) => { const v = [[-0.5, 0, 0, 0], [0.5, 0, 1, 0], [0.5, 1, 1, 1], [-0.5, 0, 0, 0], [0.5, 1, 1, 1], [-0.5, 1, 0, 1]]; for (const [s, y, u, vv] of v) { p.push(s * ux, y, s * uz); uv.push(u, vv); nn.push(0, 1, 0); } };
-    quad(1, 0); quad(0, 1);
+    const quad = (ux, uz, u0) => { const v = [[-0.5, 0, 0, 0], [0.5, 0, 1, 0], [0.5, 1, 1, 1], [-0.5, 0, 0, 0], [0.5, 1, 1, 1], [-0.5, 1, 0, 1]]; for (const [s, y, u, vv] of v) { p.push(s * ux, y, s * uz); uv.push(u0 + u * 0.5, vv); nn.push(0, 1, 0); } };
+    quad(1, 0, 0); quad(0, -1, 0.5); // le plan de face porte la vue de face, le plan de côté la vue de côté
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); return g; })();
   const farLot = (sp) => { let f = farLots.get(sp); if (f === undefined) { const im = veg?.image?.(sp, season); f = im ? new THREE.InstancedMesh(crossGeo, new THREE.MeshLambertMaterial({ map: im.tex, alphaTest: 0.5, side: THREE.DoubleSide }), 5200) : null; if (f) { f.frustumCulled = false; f.count = 0; f.userData.im = im; group.add(f); } farLots.set(sp, f); } return f; };
   let plantAt = null;
-  const lot = (sp) => { let f = flora.get(sp); if (f === undefined) { const g = veg?.geo(sp, season); f = g ? new THREE.InstancedMesh(g, mats.veg, 1400) : null; if (f) { f.frustumCulled = false; f.count = 0; group.add(f); } flora.set(sp, f); } return f; };
+  const lot = (sp) => { let f = flora.get(sp); if (f === undefined) { const g = veg?.geo(sp, season); f = g ? new THREE.InstancedMesh(g, mats.veg, 2600) : null; if (f) { f.frustumCulled = false; f.count = 0; group.add(f); } flora.set(sp, f); } return f; };
   function plant() {
     if (veg) { // modèles : on range chaque arbre dans le lot de son espèce
       const cnt = new Map(); let fallback = 0;
@@ -271,7 +310,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         if (ff) { const n = fc.get(t.sp) || 0; if (n >= 5200) continue; const im = ff.userData.im; sc.set(im.w * s, im.h * sy, im.w * s); ff.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); fc.set(t.sp, n + 1); continue; } // au loin : l'image de l'arbre
         const d2 = (t.x - px) ** 2 + (t.z - pz) ** 2, fh = d2 < CLOSE * CLOSE ? hiLot(t.sp) : null;
         if (fh && (hc.get(t.sp) || 0) < 260) { const n = hc.get(t.sp) || 0; sc.set(s, sy, s); fh.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); hc.set(t.sp, n + 1); continue; }
-        const f = lot(t.sp); if (!f) { fallback++; continue; } const n = cnt.get(t.sp) || 0; if (n >= 1400) continue;
+        const f = lot(t.sp); if (!f) { fallback++; continue; } const n = cnt.get(t.sp) || 0; if (n >= 2600) continue;
         sc.set(s, sy, s); f.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); cnt.set(t.sp, n + 1);
       }
       for (const [sp, f] of flora) if (f) { f.count = cnt.get(sp) || 0; f.instanceMatrix.needsUpdate = true; }
@@ -297,10 +336,10 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   return {
     chunkAt,
     // Changement de saison : chaque espèce prend le feuillage du moment (les positions ne bougent pas)
-    setSeason(s) { if (!veg || s === season) return; season = s; for (const [sp, f] of flora) { const g = f && veg.geo(sp, s); if (g) f.geometry = g; } for (const [sp, f] of hiLots) { const g = f && veg.geoHi?.(sp, s); if (g) f.geometry = g; } for (const [sp, f] of farLots) { const im = f && veg.image?.(sp, s); if (im) { f.material.map = im.tex; f.material.needsUpdate = true; f.userData.im = im; } } if (plantAt) plant(); },
+    setSeason(s) { if (!veg || s === season) return; season = s; for (const c of chunks.values()) { c.paint?.(); if (c.hay) c.hay.visible = s === 'ete' || s === 'automne'; } for (const [sp, f] of flora) { const g = f && veg.geo(sp, s); if (g) f.geometry = g; } for (const [sp, f] of hiLots) { const g = f && veg.geoHi?.(sp, s); if (g) f.geometry = g; } for (const [sp, f] of farLots) { const im = f && veg.image?.(sp, s); if (im) { f.material.map = im.tex; f.material.needsUpdate = true; f.userData.im = im; } } if (plantAt) plant(); },
     // Sur un pont, on marche sur le tablier ; ailleurs, sur le sol
     heightAt(lx, lz) {
-      const c = chunkAt(lx, lz), h = c ? c.H(lx, lz) : shape(height(lx + ax, lz + az, placesNear(lx + ax, lz + az, 900)), lx, lz) - cutAt(lx, lz);
+      const c = chunkAt(lx, lz), h = c ? c.H(lx, lz) : benchAt(lx, lz, raw(lx, lz)) - cutAt(lx, lz);
       if (c && c.roads.some((s) => s.surf === 'pilotis' && segDist(lx, lz, s) < s.w / 2 + 0.2)) return Math.max(h, deckAt(lx + ax, lz + az)) + PILOTIS; // on marche sur les planches
       if (c && h < DECK_Y && c.roads.some((s) => segDist(lx, lz, s) < Math.max(s.w / 2, BRIDGE_HW) + 0.5)) return Math.max(h, deckAt(lx + ax, lz + az));
       return h;

@@ -323,6 +323,54 @@ export function traceAll() {
   }
   return out;
 }
+// ---------------------------------------------------------------------------
+// Routes de montagne. Sur la grille commune (120 m), une route franchit un versant tout droit. Là où elle entre dans
+// le massif, le parcours est donc refait sur une grille fine (30 m), avec un coût qui dépend de la pente DANS LE SENS
+// DE LA MARCHE : monter de biais ne coûte presque rien, monter droit dans la pente est prohibitif. La route prend le
+// versant en écharpe et tourne en épingle : ce sont les lacets. Elle cherche aussi les cols, évite les parois, et
+// reprend une chaussée de montagne déjà tracée plutôt que d'en ouvrir une seconde à côté.
+// Calcul fait par tools/tracer-routes.mjs ; le résultat (ROUTES.fine) donne, pour chaque route, ses passages refaits.
+// ---------------------------------------------------------------------------
+export const FINE = 30;
+const FDIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [2, 1], [1, 2], [-1, 2], [-2, 1], [-2, -1], [-1, -2], [1, -2], [2, -1]];
+const gradeCost = (deg) => (deg < 4 ? 0 : deg < 7 ? 0.5 : deg < 10 ? 1.6 : deg < 13 ? 5 : deg < 16 ? 16 : deg < 20 ? 60 : 250); // 10° : la limite d'une diligence chargée
+export function traceMountains(routes) {
+  const P = DB.province, S = FINE, hc = new Map(), sc = new Map(), used = new Set(), out = {};
+  const hOf = (x, z) => { const k = ck(x, z); let h = hc.get(k); if (h === undefined) { h = height(x * S, z * S, []); hc.set(k, h); } return h; };
+  const sideOf = (x, z) => { const k = ck(x, z); let s = sc.get(k); if (s === undefined) { const d = Math.atan(Math.hypot(hOf(x + 1, z) - hOf(x - 1, z), hOf(x, z + 1) - hOf(x, z - 1)) / (2 * S)) * 57.3; const r = riverNear(x * S, z * S); s = (d < 28 ? 0 : d < 38 ? 1.5 : d < 50 ? 6 : 30) + (r && r.d < r.w + S * 0.6 ? (r.w > FORD ? COST.pont : COST.gue) : 0); sc.set(k, s); } return s; }; // tailler une route dans une paroi coûte cher
+  const order = [...P.edges].sort((a, b) => TIERS.indexOf(tierOf(b)) - TIERS.indexOf(tierOf(a)) || (b.flow || 0) - (a.flow || 0));
+  for (const e of order) {
+    const key = e.a.id + '>' + e.b.id, s = routes[key]; if (!s) continue;
+    const [head, moves] = s.split(';'), c0 = head.split(',').map(Number), cells = [[c0[0], c0[1]]]; for (const ch of moves) { const d = DIRS[+ch], l = cells[cells.length - 1]; cells.push([l[0] + d[0], l[1] + d[1]]); }
+    const mt = cells.map((c) => biomeAt(c[0] * GRID, c[1] * GRID).mount > 0.05), runs = [];
+    for (let i = 0; i < cells.length; i++) if (mt[i]) { let j = i; while (j + 1 < cells.length && mt[j + 1]) j++; runs.push([Math.max(0, i - 1), Math.min(cells.length - 1, j + 1)]); i = j; }
+    const list = [];
+    for (const [i0, i1] of runs) {
+      if (i1 - i0 < 2) continue;
+      const k = GRID / S, sx = cells[i0][0] * k, sz = cells[i0][1] * k, gx = cells[i1][0] * k, gz = cells[i1][1] * k; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+      for (let i = i0; i <= i1; i++) { x0 = Math.min(x0, cells[i][0] * k); x1 = Math.max(x1, cells[i][0] * k); z0 = Math.min(z0, cells[i][1] * k); z1 = Math.max(z1, cells[i][1] * k); }
+      const m = 34; x0 -= m; z0 -= m; x1 += m; z1 += m; const W = x1 - x0 + 1, H = z1 - z0 + 1, N = W * H; if (N > 4e6) continue;
+      const g = new Float32Array(N).fill(1e12), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N), start = (sz - z0) * W + (sx - x0), goal = (gz - z0) * W + (gx - x0), heap = [[0, start]]; g[start] = 0;
+      const push = (f, i) => { heap.push([f, i]); let q = heap.length - 1; while (q > 0) { const u = (q - 1) >> 1; if (heap[u][0] <= heap[q][0]) break; [heap[u], heap[q]] = [heap[q], heap[u]]; q = u; } };
+      const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let q = 0; for (;;) { let mm = q; const l = 2 * q + 1, r = l + 1; if (l < heap.length && heap[l][0] < heap[mm][0]) mm = l; if (r < heap.length && heap[r][0] < heap[mm][0]) mm = r; if (mm === q) break; [heap[mm], heap[q]] = [heap[q], heap[mm]]; q = mm; } } return top; };
+      while (heap.length) {
+        const [, i] = pop(); if (done[i]) continue; done[i] = 1; if (i === goal) break;
+        const x = i % W + x0, z = Math.floor(i / W) + z0, h = hOf(x, z), on = used.has(ck(x, z));
+        for (const [dx, dz] of FDIRS) { const nx = x + dx, nz = z + dz; if (nx < x0 || nz < z0 || nx > x1 || nz > z1) continue; const j = (nz - z0) * W + (nx - x0); if (done[j]) continue;
+          const len = Math.hypot(dx, dz), deg = Math.atan(Math.abs(hOf(nx, nz) - h) / (len * S)) * 57.3;
+          const ng = g[i] + len * (1 + gradeCost(deg) + (sideOf(x, z) + sideOf(nx, nz)) / 2) * (on && used.has(ck(nx, nz)) ? COST.reuse : 1);
+          if (ng < g[j]) { g[j] = ng; prev[j] = i; push(ng + Math.hypot(nx - gx, nz - gz) * COST.reuse, j); } }
+      }
+      if (prev[goal] < 0) continue;
+      const path = []; for (let i = goal; i >= 0; i = prev[i]) path.push([i % W + x0, Math.floor(i / W) + z0]); path.reverse();
+      let str = path[0][0] + ',' + path[0][1] + ';';
+      for (let q = 0; q < path.length; q++) { used.add(ck(path[q][0], path[q][1])); if (q) str += FDIRS.findIndex((v) => v[0] === path[q][0] - path[q - 1][0] && v[1] === path[q][1] - path[q - 1][1]).toString(16); }
+      list.push([i0, i1, str]);
+    }
+    if (list.length) out[key] = list;
+  }
+  return out;
+}
 // Cases d'une route tracée d'avance : [[ix, iz]…], de e.a vers e.b ; null si elle n'y est pas (lieu ajouté par une extension)
 function tracedCells(e) {
   const s = ROUTES.routes?.[e.a.id + '>' + e.b.id]; if (!s) return null;
@@ -331,8 +379,24 @@ function tracedCells(e) {
   return out;
 }
 // Lissage et rééchantillonnage d'un tracé en cases : une ligne souple, un point tous les 35 m environ
-function finishPath(pts, a, b) {
+const chaikin = (pts, n) => { for (let pass = 0; pass < n; pass++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const p = pts[i], q2 = pts[i + 1]; o.push([p[0] * 0.75 + q2[0] * 0.25, p[1] * 0.75 + q2[1] * 0.25], [p[0] * 0.25 + q2[0] * 0.75, p[1] * 0.25 + q2[1] * 0.75]); } o.push(pts[pts.length - 1]); pts = o; } return pts; };
+const resample = (pts, step) => { const out = [pts[0]]; let acc = 0; for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc >= step) { out.push(pts[i]); acc = 0; } } if (out[out.length - 1] !== pts[pts.length - 1]) out.push(pts[pts.length - 1]); return out; };
+// Avec des passages de montagne (fine : [[i0, i1, tracé]…]) : la plaine est lissée large, les lacets gardent leurs épingles
+function finishPath(pts, a, b, fine) {
   pts = pts.map((p) => [p[0], p[1]]); pts[0] = [a.gx, a.gz]; pts[pts.length - 1] = [b.gx, b.gz];
+  if (fine && fine.length) {
+    const out = []; let at = 0;
+    const plain = (i0, i1) => { if (i1 - i0 < 1) return; const seg = pts.slice(i0, i1 + 1); out.push(...(seg.length > 2 ? resample(chaikin(seg, 3), 35) : seg)); };
+    for (const [i0, i1, str] of fine) {
+      plain(at, i0);
+      const [head, moves] = str.split(';'), c = head.split(',').map(Number), fp = [[c[0] * FINE, c[1] * FINE]]; for (const ch of moves) { const d = FDIRS[parseInt(ch, 16)], l = fp[fp.length - 1]; fp.push([l[0] + d[0] * FINE, l[1] + d[1] * FINE]); }
+      if (i0 === 0) fp[0] = pts[0]; if (i1 === pts.length - 1) fp[fp.length - 1] = pts[pts.length - 1];
+      out.push(...resample(chaikin(fp, 2), 11)); at = i1;
+    }
+    plain(at, pts.length - 1);
+    const clean = [out[0]]; for (let i = 1; i < out.length; i++) if (Math.hypot(out[i][0] - clean[clean.length - 1][0], out[i][1] - clean[clean.length - 1][1]) > 1) clean.push(out[i]);
+    return clean.length > 2 ? clean : null;
+  }
   for (let pass = 0; pass < 3; pass++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const p = pts[i], q2 = pts[i + 1]; o.push([p[0] * 0.75 + q2[0] * 0.25, p[1] * 0.75 + q2[1] * 0.25], [p[0] * 0.25 + q2[0] * 0.75, p[1] * 0.25 + q2[1] * 0.75]); } o.push(pts[pts.length - 1]); pts = o; }
   const out = [pts[0]]; let acc = 0;
   for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc >= 35) { out.push(pts[i]); acc = 0; } }
@@ -366,7 +430,7 @@ export function stateOf(e) {
 }
 function roadPoints(e) {
   if (e.pts) return e.pts;
-  const pre = tracedCells(e), tr = pre ? finishPath(pre.map((c) => [c[0] * GRID, c[1] * GRID]), e.a, e.b) : trace(e); if (tr) e.pts = tr; else {
+  const pre = tracedCells(e), tr = pre ? finishPath(pre.map((c) => [c[0] * GRID, c[1] * GRID]), e.a, e.b, ROUTES.fine?.[e.a.id + '>' + e.b.id]) : trace(e); if (tr) e.pts = tr; else {
   const L = e.km * 1000, n = Math.max(2, Math.round(L / 35)), dx = (e.b.gx - e.a.gx) / L, dz = (e.b.gz - e.a.gz) / L, amp = Math.min(150, L * 0.1), seed = (e.a.gx * 0.013 + e.b.gz * 0.007) % 1000;
   e.pts = [];
   for (let i = 0; i <= n; i++) {
@@ -397,7 +461,8 @@ const tierOf = (e) => e.tier || (e.cls === 'grande' ? 'grande' : e.cls === 'rout
 const widthOf = (e) => ({ sentier: 1.5, chemin: 2.4, route: 3.4, grande: 4.6, chaussee: 5.4 })[tierOf(e)];
 // Revêtement d'un tronçon : pavé pour les chaussées, platelage sur pilotis pour les petits chemins du marais, terre sinon (avec ornières sur les routes)
 const surfOf = (e, gx, gz) => { const t = tierOf(e), marsh = biomeName(gx, gz) === 'marsh'; const st = stateOf(e), hv = rngOf('creux:' + e.a.id + e.b.id)(), sunk = !marsh && (t === 'chemin' || t === 'route' || t === 'sentier') && hv < 0.38 ? 1 + hv * 3.4 : 0; // chemin creux : une voie sur trois, hors marais, encaissée de 1 à 2,3 m
-  return { sunk, surf: t === 'chaussee' ? 'pave' : marsh && (t === 'sentier' || t === 'chemin') ? 'pilotis' : 'terre', ruts: t === 'route' || t === 'grande' || st === 'dégradée' || st === 'boueuse', rank: TIERS.indexOf(t), state: st }; };
+  const bench = biomeAt(gx, gz).mount > 0.05; // en montagne la chaussée est taillée dans le versant (pas de chemin creux)
+  return { bench, sunk: bench ? 0 : sunk, surf: t === 'chaussee' ? 'pave' : marsh && (t === 'sentier' || t === 'chemin') ? 'pilotis' : 'terre', ruts: t === 'route' || t === 'grande' || st === 'dégradée' || st === 'boueuse', rank: TIERS.indexOf(t), state: st }; };
 // Fréquentation de chaque route : les échanges entre bourgs (d'autant plus forts qu'ils sont peuplés et proches)
 // empruntent le plus court chemin, et chaque tronçon additionne ce qui lui passe dessus. Les plus passants deviennent
 // chaussées pavées et grandes routes, les moins passants de simples sentiers : le réseau se hiérarchise de lui-même.

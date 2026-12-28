@@ -60,15 +60,20 @@ const impCache = {};
 export function impostor(name) {
   const n = low(name); if (impCache[n] !== undefined) return impCache[n];
   const g = modelGeometry(n); if (!g) return (impCache[n] = null);
-  g.computeBoundingBox(); const bb = g.boundingBox, w = Math.max(0.4, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z)), h = Math.max(0.4, bb.max.y), cx = (bb.max.x + bb.min.x) / 2;
-  const W = 96, H = Math.max(32, Math.min(256, Math.round(W * h / w))), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const ctx = cv.getContext('2d'), P = g.attributes.position, C = g.attributes.color, N = g.attributes.normal, tris = [];
-  for (let i = 0; i < P.count; i += 3) { let z = 0, r = 0, gg = 0, b = 0, sh = 0; const q = [];
-    for (let k = 0; k < 3; k++) { const j = i + k; q.push([(P.getX(j) - cx) / w * W + W / 2, H - P.getY(j) / h * H]); z += P.getZ(j); if (C) { r += C.getX(j); gg += C.getY(j); b += C.getZ(j); } sh += N ? N.getX(j) * 0.35 + N.getY(j) * 0.6 + N.getZ(j) * 0.45 : 0.5; }
-    const k = 0.72 + 0.28 * Math.max(0, sh / 3), s = (v) => Math.round(255 * Math.pow(Math.min(1, Math.max(0, (C ? v / 3 : 0.5) * k)), 1 / 2.2));
-    tris.push({ z, q, c: `rgb(${s(r)},${s(gg)},${s(b)})` }); }
-  tris.sort((a, b) => a.z - b.z); // du fond vers l'avant
-  for (const t of tris) { ctx.fillStyle = t.c; ctx.strokeStyle = t.c; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(t.q[0][0], t.q[0][1]); ctx.lineTo(t.q[1][0], t.q[1][1]); ctx.lineTo(t.q[2][0], t.q[2][1]); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  g.computeBoundingBox(); const bb = g.boundingBox, w = Math.max(0.4, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z)), h = Math.max(0.4, bb.max.y), cx = (bb.max.x + bb.min.x) / 2, cz = (bb.max.z + bb.min.z) / 2;
+  const W = 96, H = Math.max(32, Math.min(256, Math.round(W * h / w))), cv = document.createElement('canvas'); cv.width = W * 2; cv.height = H;
+  const ctx = cv.getContext('2d'), P = g.attributes.position, C = g.attributes.color, N = g.attributes.normal;
+  // deux vues, une par plan : de face (moitié gauche de l'image) et de côté (moitié droite). Vu de n'importe où,
+  // l'arbre garde ainsi la silhouette de son modèle.
+  for (const side of [0, 1]) { const tris = [];
+    for (let i = 0; i < P.count; i += 3) { let z = 0, r = 0, gg = 0, b = 0, sh = 0; const q = [];
+      for (let k = 0; k < 3; k++) { const j = i + k, hx = side ? -(P.getZ(j) - cz) : P.getX(j) - cx; q.push([side * W + hx / w * W + W / 2, H - P.getY(j) / h * H]); z += side ? P.getX(j) : P.getZ(j); if (C) { r += C.getX(j); gg += C.getY(j); b += C.getZ(j); } sh += N ? N.getY(j) * 0.55 + 0.45 : 0.5; }
+      const k = 0.78 + 0.22 * Math.max(0, sh / 3), s = (v) => Math.round(255 * Math.pow(Math.min(1, Math.max(0, (C ? v / 3 : 0.5) * k)), 1 / 2.2));
+      tris.push({ z, q, c: `rgb(${s(r)},${s(gg)},${s(b)})` }); }
+    tris.sort((a, b) => a.z - b.z); // du fond vers l'avant
+    ctx.save(); ctx.beginPath(); ctx.rect(side * W, 0, W, H); ctx.clip();
+    for (const t of tris) { ctx.fillStyle = t.c; ctx.strokeStyle = t.c; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(t.q[0][0], t.q[0][1]); ctx.lineTo(t.q[1][0], t.q[1][1]); ctx.lineTo(t.q[2][0], t.q[2][1]); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    ctx.restore(); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; // pas de lissage : le fond transparent noircirait les bords
   return (impCache[n] = { tex, w, h });
 }

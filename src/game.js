@@ -9,7 +9,7 @@ import { weatherAt, createWeather, seasonOf, moons, createSky } from './weather.
 import { updatePeople, updateTravellers, dayName, festival, nextFestival } from './people.js';
 import { prop } from './models.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
-import { WATER_Y, height as landHeight, biomeAt, mountainFeatures } from './terrain.js';
+import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
 import { vegSeason } from './calendar.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
@@ -109,6 +109,7 @@ export const api = {
   festival: () => festNow(), nextFestival: () => { const z = G.zone, base = z && DB.zones[z.id.split('~')[0]]; return nextFestival(G.time, z?.place ? { id: z.place.id, name: z.place.name } : null, base?.role); }, day: () => G.time / 1440,
   alert: (placeId, minutes = 240) => { (G.flags.alerts = G.flags.alerts || {})[placeId] = minutes ? G.time + minutes : 0; },
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
+  land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
   here: () => currentSettlement(),
   boat: { lines: () => (currentSettlement() ? boatLines(currentSettlement()) : []), take: (id) => (boatTo(id) ? 'close' : undefined) }, produce: (s) => produceOf(s),
@@ -708,7 +709,7 @@ function updatePlayer(dt) {
   if (G.ride) updateRide(dt);
   const fl = G.ride ? G.y : floorAt(G.pos.x, G.pos.z, G.y ?? 1e9 * 0 + G.zone.heightAt(G.pos.x, G.pos.z)); // on monte d'un pas, on redescend en tombant
   if (!G.ride) G.y = G.y == null || fl >= G.y ? (G.y == null ? fl : Math.min(fl, G.y + 9 * dt)) : Math.max(fl, G.y - 11 * dt);
-  camera.position.set(G.pos.x, G.y + EYE + Math.sin(G.bob) * 0.05, G.pos.z);
+  camera.position.set(G.pos.x, G.y + EYE + (G.flags.lift || 0) + Math.sin(G.bob) * 0.05, G.pos.z);
   camera.rotation.set(G.pitch, G.yaw, 0);
   torch.position.copy(camera.position);
   if (G.zone.indoor) { // cartographie automatique

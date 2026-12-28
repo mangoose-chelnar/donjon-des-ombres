@@ -258,6 +258,39 @@ Le relief suit la carte de la province (`biomeAt` et `height` dans `src/terrain.
   2,3 m entre deux talus (`sunk` sur le tronçon) ;
 - les bourgs restent sur un replat, et par temps clair on voit jusqu'à 275 m.
 
+### Terroirs : la couronne agricole
+
+Entre un lieu habité et la nature sauvage, le sol est occupé (`src/farmland.js`). Chaque point d'un
+terroir appartient à une parcelle qui a sa forme, sa clôture, sa culture et son aspect de saison :
+
+- **Zones**, du bord bâti vers l'extérieur : jardins (potagers, vergers, enclos), champs, prés et
+  pâturages, puis une frange de friches où les arbres reviennent ;
+- **Étendue** : la table `CROWN` donne la profondeur de la couronne selon le lieu, de 50 à 200 m pour
+  une ferme isolée jusqu'à 2 à 5 km pour une capitale. La lisière est irrégulière ; la couronne est
+  plus petite en forêt (clairière), s'arrête au marais, en montagne et au bord des rivières, et
+  celles de villages voisins se rejoignent ;
+- **Parcelles** : lanières de 26 à 56 m sur 120 à 250 m en plaine, clos trapus dans les collines
+  (bocage). L'orientation change tous les 900 m ;
+- **Cultures** : blé, seigle, orge, avoine, épeautre, pois, fèves, lin, chanvre, choux, navets,
+  jachère, prairie de fauche, pâturage, vergers des quatre fruitiers, vigne sur les coteaux ;
+- **Clôtures** : haies vives (noisetiers, prunelliers, ronces, un chêne ou un frêne de loin en loin),
+  ou champs ouverts dans les grandes plaines ;
+- **Mobilier** : meules en été et en automne, épouvantails, abreuvoirs, ruches ;
+- **Saisons** : `landColor` donne la teinte de chaque culture (semis verts au printemps, blés dorés et
+  lin bleu en été, chaumes et labours en automne, terre nue l'hiver) ; les parcelles sont repeintes
+  quand la saison change ;
+- la forêt ne pousse pas dans les champs et les bêtes sauvages n'y rôdent pas ;
+- `landUse(gx, gz)` (dans `src/terrain.js`) ou `api.land()` en jeu donnent la parcelle : nom, culture,
+  nature, terroir. C'est le point d'appui pour l'économie, les métiers et les quêtes rurales.
+
+### Routes de montagne
+
+Dans le massif, le tracé est refait sur une grille de 30 m (`traceMountains` dans `src/province.js`)
+avec un coût qui dépend de la pente dans le sens de la marche : la route prend le versant en écharpe
+et tourne en épingle. Elle évite les parois, cherche les cols, et réutilise une chaussée de montagne
+déjà tracée. La chaussée est une banquette taillée dans le versant (`bench`). `node
+tools/tracer-routes.mjs` recalcule le tout.
+
 ### Routes et chemins
 
 L'importance d'une voie vient de sa fréquentation (`traffic` dans `src/province.js`) : les échanges
