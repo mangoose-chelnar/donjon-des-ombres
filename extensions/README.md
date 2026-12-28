@@ -182,7 +182,8 @@ genévriers dans les collines, saules et ronces au marais, peupliers et fruitier
 espèce a quatre modèles, un par saison ; le feuillage du moment suit `vegSeason` : floraison au
 printemps, roux dès avant Mittherbst, branches nues en Kaldezeit, conifères enneigés l'hiver.
 
-**De près en 3D, au loin en image.** Jusqu'à 58 m, un arbre est son modèle ; au-delà, deux plans
+**De près en 3D, au loin en image.** À moins de 30 m, un arbre est son modèle détaillé, aux
+feuillages adoucis ; jusqu'à 58 m, son modèle allégé ; au-delà, deux plans
 croisés portent son image, dessinée à partir du modèle lui-même (`impostor` dans `src/models.js`),
 par espèce et par saison. Les forêts profondes (là où le milieu « forêt » dépasse 0,72) reçoivent
 un second semis serré, un pied tous les 4 à 5 m, avec un sous-bois de noisetiers, de ronces et de
@@ -228,6 +229,19 @@ Les portes ont des vantaux : ils se ferment de 21 h à 6 h, et tant qu'une alert
 le lieu. Une extension donne l'alerte avec `api.alert('wurtbad', 180)` (trois heures de jeu) et la
 lève avec `api.alert('wurtbad', 0)`. Porte close, on frappe : le guet ouvre une grande porte contre
 2 couronnes la nuit, 6 en cas d'alerte ; les poternes restent fermées.
+
+### Relief
+
+Le relief suit la carte de la province (`biomeAt` et `height` dans `src/terrain.js`) :
+
+- **Plaines** : elles ondulent, en longues houles d'une dizaine de mètres et en ondulations plus courtes ;
+- **Collines** : les massifs nommés (Stirhügel, collines de Klam, collines de Lenthag, Collines Hantées)
+  et quelques autres, jusqu'à une soixantaine de mètres ;
+- **Montagnes** : les Montagnes du Bord du Monde occupent le coin sud-est, au-delà de Hardenburg et de
+  Steuben : contreforts, puis crêtes à plus de 350 m, roche nue et neige sur les hauts ;
+- **Chemins creux** : une voie sur trois (sentiers, chemins, routes, hors marais) est encaissée de 1 à
+  2,3 m entre deux talus (`sunk` sur le tronçon) ;
+- les bourgs restent sur un replat, et par temps clair on voit jusqu'à 275 m.
 
 ### Routes et chemins
 

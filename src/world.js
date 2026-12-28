@@ -57,6 +57,17 @@ export function buildZone(id, flags) {
 }
 
 const TIER_NAME = { sentier: 'le sentier', chemin: 'le chemin', route: 'la route', grande: 'la grande route', chaussee: 'la chaussée' };
+// Modèle détaillé d'un arbre, aux arêtes adoucies : les sommets confondus partagent leur normale, le feuillage
+// paraît arrondi au lieu de taillé à facettes
+const smoothCache = {};
+function smoothed(name) {
+  if (smoothCache[name] !== undefined) return smoothCache[name];
+  const g0 = modelGeometry(name); if (!g0) return (smoothCache[name] = null);
+  const g = g0.clone(), P = g.attributes.position, N = g.attributes.normal, acc = new Map(), key = (i) => Math.round(P.getX(i) * 50) + ',' + Math.round(P.getY(i) * 50) + ',' + Math.round(P.getZ(i) * 50);
+  for (let i = 0; i < P.count; i++) { const k = key(i), a = acc.get(k) || [0, 0, 0]; a[0] += N.getX(i); a[1] += N.getY(i); a[2] += N.getZ(i); acc.set(k, a); }
+  for (let i = 0; i < P.count; i++) { const a = acc.get(key(i)), l = Math.hypot(a[0], a[1], a[2]) || 1; N.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
+  return (smoothCache[name] = g);
+}
 // Rues d'un lieu, découpées en tronçons courts ; celles qui traverseraient un terrain réservé
 // (cfg.keepOut : un tumulus, un cimetière…) sont interrompues.
 function streetSegs(cfg) {
@@ -108,12 +119,12 @@ function buildOutdoor(id, cfg, flags) {
     road: new THREE.MeshLambertMaterial({ map: tex('path', 1), vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
     pave: new THREE.MeshLambertMaterial({ map: tex('cobble', 1), color: 0xd6cdbf, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
     planks: new THREE.MeshLambertMaterial({ map: tex('planks', 1), color: 0xf0dcb8, vertexColors: true, side: THREE.DoubleSide }),
-    veg: new THREE.MeshLambertMaterial({ vertexColors: true }), // arbres et buissons du pack, colorés par sommet
+    veg: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x20301a, emissiveIntensity: 1 }), // un peu de lumière propre : les dessous de feuillage ne virent pas au noir // arbres et buissons du pack, colorés par sommet
     bark: new THREE.MeshLambertMaterial({ map: tex('bark', 1, 2) }), leaf: new THREE.MeshLambertMaterial({ color: 0xffffff }),
     river: new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.86 }), stone: new THREE.MeshLambertMaterial({ map: tex('stone', 1) }),
     water: new THREE.MeshLambertMaterial({ color: 0x26342c, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   }, [...localRoads(place), ...streetSegs(cfg)], (h, x, z) => (hill ? lerp(h, hill.h, Math.exp(-((x - hill.x) ** 2 + (z - hill.z) ** 2) / hill.s)) : h),
-    { season: flags?.vegSeason || 'ete', geo: (sp, s) => modelGeometry(`v_${sp}_${s}`), image: (sp, s) => impostor(`v_${sp}_${s}`) }) : null; // routes de la province + rues du lieu
+    { season: flags?.vegSeason || 'ete', geo: (sp, s) => modelGeometry(`v_${sp}_${s}`), geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), image: (sp, s) => impostor(`v_${sp}_${s}`) }) : null; // routes de la province + rues du lieu
   const heightAt = stream ? (x, z) => stream.heightAt(x, z) : (x, z) => {
     const k = sstep(flat, flat + 46, Math.hypot(x, z));
     let h = (noise2(x * 0.028 + 5, z * 0.028 + 9) * 10 + noise2(x * 0.09, z * 0.09) * 2.2 - 3.5) * k * (0.6 + 0.4 * sstep(-40, 60, x));
@@ -676,7 +687,7 @@ function buildDungeon(id, cfg, flags) {
 
 // Modèles 3D dont les zones enregistrées ont besoin (décors, PNJ) : sert au préchargement.
 export function zoneModels() {
-  const out = [...FLORA_ALL.flatMap((sp) => ['printemps', 'ete', 'automne', 'hiver'].map((s) => `v_${sp}_${s}`)), 'chest', 'chest_gold', 't_crate_stack', 't_barrel', 't_sack_pile', 't_rope_coil', 'q_stall_cart_empty', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
+  const out = [...FLORA_ALL.flatMap((sp) => ['printemps', 'ete', 'automne', 'hiver'].flatMap((s) => [`v_${sp}_${s}`, `vh_${sp}_${s}`])), 'chest', 'chest_gold', 't_crate_stack', 't_barrel', 't_sack_pile', 't_rope_coil', 'q_stall_cart_empty', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {

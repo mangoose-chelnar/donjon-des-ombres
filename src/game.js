@@ -779,7 +779,7 @@ function updateSky(dt = 0.016) {
   scene.background.copy(c); scene.fog.color.copy(c);
   // météo : lumière, brume et précipitations du pays traversé
   const wl = weather.update(dt, weatherNow(), camera, G.zone.group, f, G.time), marsh = G.zone.cfg.biome === 'marsh';
-  scene.fog.far = (marsh ? 130 : 210) * weather.cur.fog; scene.fog.near = Math.min(marsh ? 12 : 45, scene.fog.far * 0.2);
+  scene.fog.far = (marsh ? 130 : 275) * weather.cur.fog; // par temps clair, on voit le relief jusqu'au bord du terrain bâti scene.fog.near = Math.min(marsh ? 12 : 45, scene.fog.far * 0.2);
   const cloud = 1 - 0.55 * weather.cur.grey * night; // les nuages voilent les lunes
   hemi.intensity = (0.1 + 1.18 * f + 1.5 * ml * cloud) * Math.min(1.6, wl); sun.intensity = 1.7 * f * Math.min(1, wl) * (1 - 0.6 * weather.cur.grey);
   hemi.color.set(0xdfe8ff).lerp(new THREE.Color(0xcfd6e6), night * 0.6).lerp(new THREE.Color(0x9fe08a), night * mo.green * 0.6);

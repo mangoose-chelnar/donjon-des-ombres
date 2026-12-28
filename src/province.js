@@ -55,7 +55,7 @@ export function nearestPlace(gx, gz) {
 export const NEIGHBOURS = [
   { id: 'reikland', name: 'Reikland', article: 'du', dir: [-1, -0.25] }, { id: 'talabecland', name: 'Talabecland', article: 'du', dir: [-0.2, -1] },
   { id: 'ostermark', name: 'Ostermark', article: "de l'", dir: [0.7, -1] }, { id: 'sylvanie', name: 'Sylvanie', article: 'de', dir: [1, 0.15] },
-  { id: 'moot', name: 'Moot', article: 'du', dir: [0.5, 1] }, { id: 'averland', name: 'Averland', article: "de l'", dir: [-0.3, 1] }, { id: 'wissenland', name: 'Wissenland', article: 'du', dir: [-1, 0.8] },
+  { id: 'moot', name: 'Moot', article: 'du', dir: [-0.15, 1] }, { id: 'averland', name: 'Averland', article: "de l'", dir: [-0.7, 1] }, { id: 'wissenland', name: 'Wissenland', article: 'du', dir: [-1, 0.8] },
 ];
 export function initProvince(rows) {
   const list = rows.map(([id, name, lon, lat, pop]) => ({ id, name, lon, lat, pop }));
@@ -392,7 +392,8 @@ export const TIERS = ['sentier', 'chemin', 'route', 'grande', 'chaussee'];
 const tierOf = (e) => e.tier || (e.cls === 'grande' ? 'grande' : e.cls === 'route' ? 'route' : 'chemin');
 const widthOf = (e) => ({ sentier: 1.5, chemin: 2.4, route: 3.4, grande: 4.6, chaussee: 5.4 })[tierOf(e)];
 // Revêtement d'un tronçon : pavé pour les chaussées, platelage sur pilotis pour les petits chemins du marais, terre sinon (avec ornières sur les routes)
-const surfOf = (e, gx, gz) => { const t = tierOf(e), marsh = biomeName(gx, gz) === 'marsh'; const st = stateOf(e); return { surf: t === 'chaussee' ? 'pave' : marsh && (t === 'sentier' || t === 'chemin') ? 'pilotis' : 'terre', ruts: t === 'route' || t === 'grande' || st === 'dégradée' || st === 'boueuse', rank: TIERS.indexOf(t), state: st }; };
+const surfOf = (e, gx, gz) => { const t = tierOf(e), marsh = biomeName(gx, gz) === 'marsh'; const st = stateOf(e), hv = rngOf('creux:' + e.a.id + e.b.id)(), sunk = !marsh && (t === 'chemin' || t === 'route' || t === 'sentier') && hv < 0.38 ? 1 + hv * 3.4 : 0; // chemin creux : une voie sur trois, hors marais, encaissée de 1 à 2,3 m
+  return { sunk, surf: t === 'chaussee' ? 'pave' : marsh && (t === 'sentier' || t === 'chemin') ? 'pilotis' : 'terre', ruts: t === 'route' || t === 'grande' || st === 'dégradée' || st === 'boueuse', rank: TIERS.indexOf(t), state: st }; };
 // Fréquentation de chaque route : les échanges entre bourgs (d'autant plus forts qu'ils sont peuplés et proches)
 // empruntent le plus court chemin, et chaque tronçon additionne ce qui lui passe dessus. Les plus passants deviennent
 // chaussées pavées et grandes routes, les moins passants de simples sentiers : le réseau se hiérarchise de lui-même.
