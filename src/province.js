@@ -645,7 +645,7 @@ function populate(zid, cfg, s) {
       }
       const b = { kind: use === 'temple' ? 'temple' : 'house', id: 'g' + k, x: l.x, z: l.z, door: l.door, use,
         w: town ? 9 : big ? 9 : 7 + Math.floor(R() * 2), d: town ? 7 : big ? 8 : 6 + Math.floor(R() * 2), h: use === 'temple' ? 6.5 : use === 'mill' ? 9 : town ? 5.4 + Math.floor(R() * 3) * 0.6 : 4 + R(),
-        floors: use === 'temple' ? 0 : town ? 2 : pop >= 500 || big ? 1 : R() < 0.4 ? 1 : 0, cellar: use === 'tavern' || (use === 'house' && R() < 0.12) };
+        floors: use === 'temple' ? 0 : town ? 2 : pop >= 500 || big ? 1 : R() < 0.4 ? 1 : 0, cellar: use === 'tavern' || (use === 'house' && R() < (town ? 0.45 : 0.12)) };
       if (use === 'mill') { b.mill = true; b.w = b.d = 7; }
       if (l.rot != null) { b.rot = l.rot; b.w = use === 'mill' ? Math.min(7, l.f) : l.f; b.d = use === 'mill' ? Math.min(7, l.dep) : l.dep; b.door = Math.abs(l.nx) > Math.abs(l.nz) ? (l.nx > 0 ? 'e' : 'w') : l.nz > 0 ? 's' : 'n'; } // tournée vers sa rue
       if (l.wealth) { // maison de ville : mitoyenne, à la mesure de sa parcelle et de son quartier
@@ -752,6 +752,44 @@ function populate(zid, cfg, s) {
       const solidsW = [...cfg.buildings.filter((b) => b.w).map((b) => ({ x: b.x, z: b.z, hw: b.w / 2 + 1.6, hd: b.d / 2 + 1.6, rot: b.rot || 0 })), ...(cfg.yards || []).map((y) => ({ ...y, hw: y.hw + 1.6, hd: y.hd + 1.6 }))];
       const inRect = (x, z, o) => { const c = Math.cos(o.rot), s = Math.sin(o.rot), dx = x - o.x, dz = z - o.z; return Math.abs(dx * c - dz * s) < o.hw && Math.abs(dx * s + dz * c) < o.hd; };
       for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i]; if (![0, 0.25, 0.5, 0.75, 1].some((t) => solidsW.some((o) => inRect(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, o)))) cfg.streets.push({ a, b, w: 2.8, main: false, wall: true }); }
+    }
+    if (op && town && cfg.streets) { // passages voûtés : là où une venelle file entre deux maisons, un étage l'enjambe
+      const homes = chosen.filter((l) => l.rot != null && !l.depB), inLot = (x, z) => homes.some((l) => { const c = Math.cos(l.rot), sn = Math.sin(l.rot), dx = x - l.x, dz = z - l.z; return Math.abs(dx * c - dz * sn) < l.hw + 0.6 && Math.abs(dx * sn + dz * c) < l.hd + 0.6; });
+      cfg.arches = [];
+      for (const st of cfg.streets) {
+        if (st.main || st.wall || cfg.arches.length >= Math.round(want / 18)) continue;
+        const mx = (st.a[0] + st.b[0]) / 2, mz = (st.a[1] + st.b[1]) / 2, len = Math.hypot(st.b[0] - st.a[0], st.b[1] - st.a[1]) || 1, dx = (st.b[0] - st.a[0]) / len, dz = (st.b[1] - st.a[1]) / len, off = st.w / 2 + 1.6;
+        if (inLot(mx - dz * off, mz + dx * off) && inLot(mx + dz * off, mz - dx * off) && !inLot(mx, mz) && !cfg.arches.some((a) => Math.hypot(a.x - mx, a.z - mz) < 28)) cfg.arches.push({ x: mx, z: mz, rot: Math.atan2(dx, dz), w: st.w });
+      }
+    }
+    if (want >= 250 && cfg.streets && !cfg.sewer) { // égouts des grandes villes : un réseau de galeries sous les rues, où l'on descend par des regards
+      const N = 27, mid = 13, g = Array.from({ length: N }, () => Array(N).fill('#')), carve = (c, r) => { if (c > 0 && r > 0 && c < N - 1 && r < N - 1 && g[r][c] === '#') g[r][c] = '.'; };
+      for (let i = 5; i <= 21; i++) { carve(i, mid); carve(mid, i); carve(i, 5); carve(i, 21); carve(5, i); carve(21, i); } // collecteurs en croix et galerie de ceinture
+      for (let k = 0; k < 16; k++) { // galeries secondaires
+        let c = 1 + 2 * Math.floor(R() * 13), r = 1 + 2 * Math.floor(R() * 13), dir = Math.floor(R() * 4);
+        for (let n = 0, len = 5 + Math.floor(R() * 9); n < len; n++) { if (R() < 0.3) dir = Math.floor(R() * 4); const [u, v] = [[1, 0], [-1, 0], [0, 1], [0, -1]][dir]; for (let q = 0; q < 2; q++) { c = Math.max(1, Math.min(N - 2, c + u)); r = Math.max(1, Math.min(N - 2, r + v)); carve(c, r); } }
+      }
+      const rooms = [[3, 3], [23, 3], [3, 23], [23, 23]].sort(() => R() - 0.5).slice(0, 3); // salles : déversoirs, repaires
+      for (const [c0, r0] of rooms) { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) carve(c0 + i, r0 + j); const sx = c0 < mid ? 1 : -1, sy = r0 < mid ? 1 : -1; for (let c = c0; c !== 5 + (sx < 0 ? 16 : 0); c += sx) carve(c, r0); for (let r = r0; r !== 5 + (sy < 0 ? 16 : 0); r += sy) carve(sx > 0 ? 5 : 21, r); }
+      // on ne garde que les galeries reliées au collecteur central
+      const seen = new Set([mid + ',' + mid]), todo = [[mid, mid]]; while (todo.length) { const [c, r] = todo.pop(); for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (c + u) + ',' + (r + v); if (g[r + v]?.[c + u] === '.' && !seen.has(k)) { seen.add(k); todo.push([c + u, r + v]); } } }
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (g[r][c] === '.' && !seen.has(c + ',' + r)) g[r][c] = '#';
+      const sid = zid + '~egouts', wallR = outer ? Math.min(...outer.pts.map((q) => Math.hypot(q[0], q[1]))) : extent, S = wallR * 0.8 / 9, links = {}; cfg.grates = []; cfg.linkAt = {};
+      [[mid + 1, mid + 1], [mid, 4], [mid, 22], [4, mid], [22, mid]].forEach(([c, r], k) => { // regards : un près de la place, quatre vers les portes
+        const ch = String(k + 1); g[r][c] = ch;
+        let tx = (c - mid) * S, tz = (r - mid) * S, best = 1e9; const t0 = [tx, tz];
+        for (const st of cfg.streets) { const x = (st.a[0] + st.b[0]) / 2, z = (st.a[1] + st.b[1]) / 2, d = Math.hypot(x - t0[0], z - t0[1]); if (d < best && Math.hypot(x, z) > core + 2) { best = d; tx = x; tz = z; } }
+        links[ch] = { to: zid, link: ch, label: 'Remonter à la surface' };
+        cfg.grates.push({ x: tx, z: tz, link: ch, to: sid }); cfg.linkAt[ch] = { x: tx + 1.6, z: tz + 1.6, yaw: 0 };
+      });
+      const cells = []; for (let r = 1; r < N - 1; r++) for (let c = 1; c < N - 1; c++) if (g[r][c] === '.' && ![[mid + 1, mid + 1], [mid, 4], [mid, 22], [4, mid], [22, mid]].some(([a, b]) => Math.abs(a - c) + Math.abs(b - r) < 4)) cells.push([c, r]);
+      const drop = (ch, n) => { for (let k = 0; k < n && cells.length; k++) { const [c, r] = cells.splice(Math.floor(R() * cells.length), 1)[0]; g[r][c] = ch; } };
+      const lair = rooms[0]; g[lair[1]][lair[0]] = 'O'; g[lair[1] - 1][lair[0] - 1] = 'C'; g[rooms[1][1]][rooms[1][0]] = 'C';
+      drop('r', 9 + Math.floor(want / 90)); drop('s', 4 + Math.floor(want / 150)); drop('f', 2 + Math.floor(want / 250));
+      cfg.sewer = sid;
+      DB.zones[sid] = { kind: 'dungeon', sewer: true, name: `Égouts de ${s.name}`, sub: 'Sous les rues de la ville', place: s.id, map: g.map((row) => row.join('')), ambient: 0.22,
+        letters: { r: 'rat', s: 'skaven', f: 'skaven_frondeur', O: 'rat_ogre' }, links, decor: ['rubble_half', 'rubble_large', 'skull', 'ribcage', 'barrel_large', 'crates_stacked'],
+        chests: [{ gold: 60 + Math.floor(R() * 60), items: ['potion_soin', 'potion_magie'] }, { gold: 30 + Math.floor(R() * 40), items: ['potion_soin'] }] };
     }
     if (!cfg.plaza && !authored.length) cfg.plaza = { x: 0, z: 0, r: plazaR };
     if (!authored.length && !cfg.buildings.some((b) => b.kind === 'well')) cfg.buildings.push(cfg.forme === 'groupee' ? { kind: 'well', x: 0, z: 14 } : { kind: 'well', x: 0, z: 0 });

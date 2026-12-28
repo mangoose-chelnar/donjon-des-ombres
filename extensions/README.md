@@ -184,6 +184,18 @@ le lieu. Une extension donne l'alerte avec `api.alert('wurtbad', 180)` (trois he
 lève avec `api.alert('wurtbad', 0)`. Porte close, on frappe : le guet ouvre une grande porte contre
 2 couronnes la nuit, 6 en cas d'alerte ; les poternes restent fermées.
 
+### Passages, coursives, cours, caves et égouts
+
+- **Passages voûtés** : en ville, là où une venelle file entre deux maisons, un étage de colombage
+  l'enjambe (`arches` sur la zone). On passe dessous.
+- **Coursives** : les auberges, et une partie des maisons de ville aisées, ont à l'étage une galerie
+  de bois sur l'arrière, avec son escalier et son auvent (`coursive: true` sur un bâtiment pour l'imposer).
+- **Cours intérieures** : en ville close, les cours sont pavées et fermées d'un muret de pierre.
+- **Caves** : près d'une maison de ville sur deux en a une, contre une sur huit au village.
+- **Égouts** : les villes de 250 bâtiments et plus ont un réseau de galeries sous leurs rues
+  (zone `<ville>~egouts`). On y descend par cinq regards, un près de la place et quatre vers les
+  portes ; chaque regard remonte à son endroit. Rats, skavens et, au fond, un rat-ogre et son butin.
+
 ### Croissance, rôle économique et plans de maisons
 
 Méthodes reprises de deux projets libres (voir Crédits dans `README.md`) :

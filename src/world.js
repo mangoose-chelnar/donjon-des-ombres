@@ -249,6 +249,7 @@ function buildOutdoor(id, cfg) {
   // Dépendances : potagers, vergers, cours, enclos, cimetières, champ de foire, terrain de la milice
   const YARD = { potager: 0x5d4a2c, verger: 0x648c3e, cour: 0x8b7a5c, enclos: 0x7a9a46, cimetiere: 0x5a7a3e, foire: 0x8f7d58, milice: 0x95845f }, yardMat = {};
   const Mrow = new THREE.MeshLambertMaterial({ color: 0x4e8a34 }), Mleaf = new THREE.MeshLambertMaterial({ color: 0x3f7a30 }), Mrail = new THREE.MeshLambertMaterial({ map: tex('planks', 1), color: 0x7a6248 });
+  const courtMat = new THREE.MeshLambertMaterial({ map: tex('cobble', 2), color: 0xb0a898, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -1.5 });
   for (const yd of cfg.yards || []) {
     const c = Math.cos(yd.rot), s = Math.sin(yd.rot), L = (lx, lz) => [yd.x + lx * c + lz * s, yd.z - lx * s + lz * c], y0 = heightAt(yd.x, yd.z);
     const at = (m, w2, h, d, lx, ly, lz, turn = 0) => { const [x, z] = L(lx, lz), o = box(m, w2, h, d, x, y0 + ly, z); o.rotation.y = yd.rot + turn; return o; };
@@ -258,7 +259,7 @@ function buildOutdoor(id, cfg) {
     if (yd.kind === 'potager') for (let k = 0, n = Math.max(2, Math.floor(yd.hd * 2 / 1.3)); k < n; k++) at(Mrow, yd.hw * 1.7, 0.28, 0.45, 0, 0.2, -yd.hd + (k + 0.5) * yd.hd * 2 / n); // rangs de légumes
     if (yd.kind === 'verger') for (let i = -1; i <= 1; i += 2) for (let j = -1; j <= 1; j += 2) { if (hash(yd.x + i, yd.z + j) < 0.2) continue; const [x, z] = L(i * yd.hw * 0.5, j * yd.hd * 0.5); box(M.timber, 0.28, 1.5, 0.28, x, y0 + 0.75, z); const cn = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.4, 7), Mleaf); cn.position.set(x, y0 + 2.5, z); group.add(cn); addCircle(x, z, 0.35); }
     // clôture : claie de bois, ou muret de pierre pour un cimetière ; une ouverture au milieu du côté de la maison
-    const stone = yd.kind === 'cimetiere', fm = stone ? M.stone : Mrail, fh = stone ? 0.9 : 1, ft = stone ? 0.45 : 0.12;
+    const townCourt = yd.kind === 'cour' && (cfg.ramparts || []).length > 0, stone = yd.kind === 'cimetiere' || townCourt, fm = stone ? M.stone : Mrail, fh = stone ? 0.9 : 1, ft = stone ? 0.45 : 0.12;
     const side = (lx0, lz0, lx1, lz1) => { const len = Math.hypot(lx1 - lx0, lz1 - lz0), mx = (lx0 + lx1) / 2, mz = (lz0 + lz1) / 2, turn = lx0 === lx1 ? Math.PI / 2 : 0; if (stone) at(fm, len + ft, fh, ft, mx, fh / 2, mz, turn); else { at(fm, len, 0.12, ft, mx, 0.9, mz, turn); at(fm, len, 0.12, ft, mx, 0.5, mz, turn); for (let d = 0; d <= len; d += 2.4) at(fm, 0.14, 1, 0.14, lx0 + (lx1 - lx0) * d / len, 0.5, lz0 + (lz1 - lz0) * d / len); } const [x, z] = L(mx, mz); addBox({ x, z, hw: len / 2, hd: 0.25, rot: yd.rot + turn }); };
     side(-yd.hw, -yd.hd, yd.hw, -yd.hd); side(-yd.hw, -yd.hd, -yd.hw, yd.hd); side(yd.hw, -yd.hd, yd.hw, yd.hd);
     side(-yd.hw, yd.hd, -1.3, yd.hd); side(1.3, yd.hd, yd.hw, yd.hd);
@@ -267,7 +268,27 @@ function buildOutdoor(id, cfg) {
     if (yd.kind === 'foire') { deco('trough', -yd.hw * 0.5, -yd.hd * 0.6, 1.2, 0.8); deco('trough', yd.hw * 0.4, -yd.hd * 0.55, 1.2, 0.8); deco('hay_bale', yd.hw * 0.6, yd.hd * 0.3, 1.2, 0.7); deco('hay_pile', -yd.hw * 0.6, yd.hd * 0.2, 1.3, 0.8); }
     if (yd.kind === 'milice') { for (const lx of [-0.55, 0.55]) deco('cible', lx * yd.hw, -yd.hd * 0.75, 1, 0.4); deco('q_dummy', 0, -yd.hd * 0.5, 1.1, 0.4); deco('q_dummy', -yd.hw * 0.35, yd.hd * 0.1, 1.1, 0.4); deco('q_weaponstand', yd.hw * 0.7, yd.hd * 0.4, 1.2, 0.8); deco('hay_bale', -yd.hw * 0.7, yd.hd * 0.4, 1.1, 0.7); }
     if (yd.kind === 'enclos' && hash(yd.x, yd.z) < 0.5) deco('trough', 0, -yd.hd * 0.6, 1, 0.7);
+    if (townCourt) { pl.material = courtMat; if (hash(yd.x, yd.z + 1) < 0.5) deco(hash(yd.z, 2) < 0.5 ? 't_barrel_open_water' : 't_woodpile', -yd.hw * 0.5, yd.hd * 0.3, 1.1, 0.6); }
     if (yd.kind === 'cour' && hash(yd.z, yd.x) < 0.6) deco(hash(yd.x, 3) < 0.5 ? 'tas_de_bois' : 'barrel', yd.hw * 0.5, -yd.hd * 0.5, 1.1, 0.6);
+  }
+  // Regards d'égout : une grille de fer dans la rue, par où l'on descend
+  for (const gr of cfg.grates || []) {
+    const y = heightAt(gr.x, gr.z), rim = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.16, 14), M.stone), bars = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.2, 14), new THREE.MeshLambertMaterial({ color: 0x1c1c20 }));
+    rim.position.set(gr.x, y + 0.2, gr.z); bars.position.set(gr.x, y + 0.22, gr.z); group.add(rim, bars);
+    for (let k = -2; k <= 2; k++) box(M.iron || M.timber, 0.07, 0.06, 1.5 - Math.abs(k) * 0.22, gr.x + k * 0.3, y + 0.34, gr.z);
+    interactables.push({ kind: 'link', to: gr.to, link: gr.link, x: gr.x, z: gr.z, r: 2.6, label: 'Descendre dans les égouts' });
+  }
+  // Passages voûtés : un étage de colombage enjambe la venelle, entre deux maisons
+  for (const ar of cfg.arches || []) {
+    const gA = new THREE.Group(), span = ar.w + 2.2, y = heightAt(ar.x, ar.z), add = (geo, m, x, yy, z, rx = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, yy, z); o.rotation.set(rx, 0, rz); gA.add(o); return o; };
+    add(new THREE.BoxGeometry(span, 0.3, 3.4), M.timber, 0, 3.05, 0);                                   // sablière et solives
+    for (const sz of [-1.5, 0, 1.5]) add(new THREE.BoxGeometry(span, 0.22, 0.22), M.timber, 0, 2.86, sz);
+    add(new THREE.BoxGeometry(span - 0.1, 2.3, 3.1), M.plaster, 0, 4.35, 0);                             // la chambre au-dessus du passage
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(new THREE.BoxGeometry(0.2, 2.3, 0.2), M.timber, sx * (span / 2 - 0.1), 4.35, sz * 1.56);
+    for (const sz of [-1, 1]) { add(new THREE.BoxGeometry(span, 0.2, 0.12), M.timber, 0, 5.4, sz * 1.58); add(new THREE.BoxGeometry(0.9, 1, 0.1), M.win, 0, 4.5, sz * 1.57); }
+    for (const sx of [-1, 1]) for (const sz of [-1.45, 1.45]) add(new THREE.BoxGeometry(0.18, 1.5, 0.18), M.timber, sx * (ar.w / 2 + 0.25), 2.45, sz, 0, sx * 0.7); // aisseliers
+    for (const sz of [-1, 1]) add(new THREE.BoxGeometry(span + 0.5, 0.16, 2.3), M.roof, 0, 6.05, sz * 0.9, sz * 0.62); // toit à deux pans, faîte en travers de la venelle
+    gA.position.set(ar.x, y, ar.z); gA.rotation.y = ar.rot + Math.PI / 2; group.add(gA);
   }
   const townGates = [], Mgate = new THREE.MeshLambertMaterial({ map: tex('planks', 2), color: 0x6a5238 }), Mbar = new THREE.MeshLambertMaterial({ color: 0x2c2c30 });
   // Remparts : palissade de bois ou mur de pierre crénelé, tours rondes, portes là où passent les grandes rues et les routes
@@ -597,7 +618,7 @@ function buildDungeon(id, cfg, flags) {
 
 // Modèles 3D dont les zones enregistrées ont besoin (décors, PNJ) : sert au préchargement.
 export function zoneModels() {
-  const out = ['chest', 'chest_gold', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
+  const out = ['chest', 'chest_gold', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {

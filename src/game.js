@@ -231,7 +231,7 @@ export function enterZone(id, at, quiet) {
   G.monsters = []; G.projectiles = []; G.fx = []; G.target = null;
   const z = (G.zone = buildZone(id, G.flags));
   scene.add(z.group);
-  const s = (at && at.link ? z.linkPos?.[at.link] : at) || z.start; // `at.link` : arriver sur l'escalier correspondant
+  const s = (at && at.link ? z.linkPos?.[at.link] || DB.zones[id]?.linkAt?.[at.link] : at) || z.start; // `at.link` : arriver sur l'escalier correspondant
   G.pos = { x: s.x, z: s.z }; G.yaw = s.yaw ?? G.yaw ?? 0; G.pitch = 0;
   for (const sp of z.spawns) if (!G.flags.dead[sp.id] && DB.monsters[sp.type]) spawn(sp);
   for (const it of z.interactables) if (it.kind === 'chest' && G.flags.chests[it.key]) it.label = 'Coffre vide';

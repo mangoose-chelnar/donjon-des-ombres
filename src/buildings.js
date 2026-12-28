@@ -224,6 +224,17 @@ export function buildBuilding(env, b) {
   box(g, T(), door.w + 0.3, 0.2, 0.2, door.x, door.h + 0.1, door.z + 0.06);
   box(g, wallMat('pierre'), door.w + 0.6, 0.16, 0.7, door.x, 0.08, door.z + 0.4); // seuil
   if (door.emblem) { box(g, GOLD(), 0.26, 1.9, 0.12, door.x, door.h + 2, door.z + 0.1); box(g, GOLD(), 1.1, 0.5, 0.14, door.x, door.h + 2.9, door.z + 0.1); } // marteau de Sigmar, ou armes du seigneur
+  // Coursive : galerie de bois à l'étage, sur l'arrière, avec son escalier (auberges, maisons de ville aisées)
+  const v0 = V[0];
+  if (v0 && v0.storeys >= 2 && !v0.open && b.kind === 'house' && (b.coursive ?? (use === 'tavern' || (b.row && b.wealth !== 'poor' && R() < 0.3)))) {
+    const gw = v0.w * 0.94, z0 = v0.z - v0.d / 2, y = v0.sh, zc = z0 - 0.6;
+    box(g, T(), gw, 0.12, 1.2, v0.x, y, zc);                                         // plancher
+    box(g, T(), gw, 0.09, 0.09, v0.x, y + 0.95, zc - 0.55);                          // main courante
+    for (let x = -gw / 2 + 0.06; x <= gw / 2; x += 0.55) box(g, T(), 0.06, 0.9, 0.06, v0.x + x, y + 0.5, zc - 0.55);
+    for (const fx of [-0.5, 0, 0.5]) { box(g, T(), 0.16, y + 2.3, 0.16, v0.x + fx * (gw - 0.2), (y + 2.3) / 2, zc - 0.52); }  // poteaux, jusqu'à l'auvent
+    box(g, T(), gw + 0.3, 0.1, 1.5, v0.x, y + 2.35, zc - 0.05, 0);                    // auvent
+    const n = Math.ceil(y / 0.28), sx = v0.x - gw / 2 - 0.45; for (let k = 0; k < n; k++) box(g, T(), 0.85, 0.1, 0.3, sx, (k + 1) * y / n - 0.05, zc - 0.45 - (n - 1 - k) * 0.3 + 0.9); // escalier extérieur
+  }
   sign(g, use, b.sign, door, R);
   if (lift) { // pilotis sous chaque angle, et quelques marches devant la porte
     for (const v of V) for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, T(), 0.26, lift + 0.1, 0.26, v.x + sx * (v.w / 2 - 0.25), -lift / 2, v.z + sz * (v.d / 2 - 0.25));
