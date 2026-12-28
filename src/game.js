@@ -121,7 +121,7 @@ export const api = {
 let roamT = 0;
 function roam(dt) {
   const z = G.zone;
-  for (const sp of z.stream.takeSpawns()) if (!G.flags.dead[sp.id] && DB.monsters[sp.type] && G.monsters.length < 18) { spawn(sp); G.monsters[G.monsters.length - 1].wild = true; }
+  for (const sp of z.stream.takeSpawns()) if (!G.flags.dead[sp.id] && DB.monsters[sp.type] && G.monsters.length < 30) { spawn(sp); G.monsters[G.monsters.length - 1].wild = true; }
   roamT += dt; if (roamT < 1) return; roamT = 0;
   for (const m of G.monsters) if (m.wild && m.state !== 'chase' && distTo(m) > 340) { scene.remove(m.sprite); m.gone = true; }
   G.monsters = G.monsters.filter((m) => !m.gone);
@@ -450,6 +450,7 @@ function kill(m) {
   if (gold) { G.gold += gold; msg += ` (${gold} co)`; }
   log(msg + '.', 'good');
   if (m.def.boss || Math.random() < 0.14) { const id = m.def.loot || DB.loot[rand(0, DB.loot.length - 1)]; if (DB.items[id]) { G.bag.push(id); log(`Butin : ${item(id).name}.`, 'good'); } }
+  if (m.def.meat) { G.food += m.def.meat; log(`Gibier : ${m.def.meat} ration${m.def.meat > 1 ? 's' : ''} de viande.`, 'good'); }
   giveXp(m.def.xp);
   hook('kill', m);
 }
@@ -529,6 +530,14 @@ function updateMonsters(dt, t, light) {
     }
     const d = distTo(m), reach = 2.6 + m.def.h * 0.4;
     let moving = false;
+    if (m.def.prey) { // gibier : il broute et flâne, puis détale quand on l'approche
+      const fl = m.def.flee || 12;
+      if (m.state !== 'flee' && d < fl) m.state = 'flee'; else if (m.state === 'flee' && d > fl * 2.6) { m.state = 'idle'; m.hx = m.x; m.hz = m.z; m.wt = 0; }
+      if (m.state === 'flee') { const ax = (m.x - G.pos.x) / (d || 1), az = (m.z - G.pos.z) / (d || 1); move(m, ax * m.def.speed * dt, az * m.def.speed * dt); m.yaw = Math.atan2(ax, az); m.actor.pose('run'); }
+      else { m.wt -= dt; if (m.wt <= 0) { m.wt = 4 + Math.random() * 7; m.wx = m.hx + (Math.random() - 0.5) * 14; m.wz = m.hz + (Math.random() - 0.5) * 14; }
+        const wd = Math.hypot(m.wx - m.x, m.wz - m.z); if (wd > 0.6) { move(m, (m.wx - m.x) / wd * m.def.speed * 0.16 * dt, (m.wz - m.z) / wd * m.def.speed * 0.16 * dt); m.yaw = Math.atan2(m.wx - m.x, m.wz - m.z); m.actor.pose('walk'); } else m.actor.pose('idle'); }
+      m.hurt -= dt; m.actor.face(m.yaw); m.sprite.position.set(m.x, z.heightAt(m.x, m.z), m.z); m.actor.update(dt, light, m.hurt > 0); continue;
+    }
     if (m.state === 'idle') {
       m.wt -= dt;
       if (m.wt <= 0) { m.wt = 2 + Math.random() * 4; m.wx = m.hx + (Math.random() - 0.5) * 8; m.wz = m.hz + (Math.random() - 0.5) * 8; }
@@ -536,7 +545,7 @@ function updateMonsters(dt, t, light) {
       if (wd > 0.5) { move(m, (m.wx - m.x) / wd * m.def.speed * 0.3 * dt, (m.wz - m.z) / wd * m.def.speed * 0.3 * dt); moving = true; }
       if (d < m.def.aggro && los(m.x, m.z, G.pos.x, G.pos.z)) {
         m.state = 'chase';
-        for (const o of G.monsters) if (o.state === 'idle' && Math.hypot(o.x - m.x, o.z - m.z) < 12) o.state = 'chase';
+        for (const o of G.monsters) if (o.state === 'idle' && !o.def.prey && Math.hypot(o.x - m.x, o.z - m.z) < 12) o.state = 'chase';
       }
     } else {
       if (d > 75) m.state = 'idle';

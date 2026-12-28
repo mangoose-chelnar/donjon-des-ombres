@@ -104,6 +104,10 @@ zones à venir (Hirtenfeld) ; il suffit d'enregistrer une zone portant cet ident
 - Créatures animées (homme-bête, homme-rat, goule, démons) : **Bestiaire des Landres** v0.1 (CC0), six modèles
 - Roches de montagne (parois, strates, éboulis, blocs, monolithes, aiguilles, cairns) : **Pack Montagne modulaire**
   v0.1 (CC0), 96 modèles en deux surfaces, nue et enneigée (`assets/models/r_*.glb`, `rn_*.glb`)
+- Faune sauvage (cerf, sanglier, loup, ours, lynx, renard, lièvre, bouquetin, chamois, marmotte… 24 espèces animées) :
+  **Faune sauvage — 24 mammifères** v0.1 (CC0) (`assets/models/an_*.glb`)
+- Roseaux, rochers mouillés, sources, écume, barrages de castors, bancs de graviers : **Pack hydrographique
+  modulaire** v0.1 (CC0), 50 pièces sur 120 (`assets/models/h_*.glb`)
 - Peaux-vertes (orques, gobelins, hobgobelins, trolls, snotlings) : **Atelier modulaire des Peaux-Vertes** v0.1 (CC0),
   quinze modèles animés préparés (`assets/models/pv_*.glb`)
   avec leurs animations, dans `assets/models/`.

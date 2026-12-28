@@ -6,7 +6,7 @@ let ready = false;
 function init() {
   ready = true;
   for (const t of DATA.torrents || []) for (let i = 0; i + 3 < t.length; i += 2) {
-    const s = { ax: t[i], az: t[i + 1], bx: t[i + 2], bz: t[i + 3], w: Math.min(5.5, 1.8 + i * 0.035) }; // le torrent s'élargit vers l'aval
+    const s = { ax: t[i], az: t[i + 1], bx: t[i + 2], bz: t[i + 3], w: Math.min(5.5, 1.8 + i * 0.035), first: i === 0 }; // le torrent s'élargit vers l'aval
     for (let j = Math.floor(Math.min(s.az, s.bz) / CELL); j <= Math.floor(Math.max(s.az, s.bz) / CELL); j++) for (let q = Math.floor(Math.min(s.ax, s.bx) / CELL); q <= Math.floor(Math.max(s.ax, s.bx) / CELL); q++) { const k = key(q, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); }
   }
   for (const [x, z, r] of DATA.lakes || []) { const k = key(Math.floor(x / CELL), Math.floor(z / CELL)); if (!lakeGrid.has(k)) lakeGrid.set(k, []); lakeGrid.get(k).push({ x, z, r }); }

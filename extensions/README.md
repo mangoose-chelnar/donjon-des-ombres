@@ -196,6 +196,19 @@ des Peaux-Vertes (quinze modèles animés, `assets/models/pv_*.glb`), treize mon
 `src/terrain.js`) : gobelins et snotlings des bois, orques des collines, hobgobelins de la plaine,
 trolls et orques de la montagne. `api.spawn(type, x, z)` en fait paraître un pour les essais.
 
+**Faune sauvage.** Vingt-quatre mammifères animés (`an_*.glb`, monstres dans `src/data.js`). Les
+fauves attaquent (loup en meute, ours, sanglier, lynx, rat géant) ; le gibier (`prey`) broute, flâne
+et détale quand on l'approche à moins de `flee` mètres. Le gibier abattu donne des rations (`meat`).
+Une parcelle de terrain sur quatre porte une bête ou une harde de l'espèce du milieu (`FAUNA` dans
+`src/terrain.js`) : cerfs, biches, chevreuils et sangliers en forêt, lièvres et lapins dans la
+plaine et les champs, bouquetins, chamois et marmottes en haute montagne, loutres et castors au
+bord de l'eau.
+
+**Pièces d'eau.** Du Pack hydrographique : une source à la naissance de chaque torrent, des rochers
+mouillés dans son lit, de l'écume là où il dévale, un barrage de castors de loin en loin ; des
+roseaux au bord des lacs et des rivières, des bancs de graviers sur les grandes rivières. Les lacs
+ont un niveau d'eau horizontal dans une cuvette à fond plat.
+
 ### Fêtes
 
 Sept fêtes tombent aux mêmes jours partout : les six jours intercalaires et la fête de Sigmar
