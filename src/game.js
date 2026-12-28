@@ -11,6 +11,8 @@ import { prop } from './models.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
 import { vegSeason } from './calendar.js';
+import { initPopulations, resetPopulations, populationsReady, savePopulations, advanceTo, populationsLate, playerKill, threatAt, herdFactor, provinceReport } from './populations.js';
+import { ecology } from './terrain.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
 // (une heure de jeu = 5 minutes). Une extension ou la console peut le changer : __game.G.flags.clock = 1 (journée de 24 min).
@@ -48,7 +50,7 @@ export function newGame() {
     return ch;
   });
   Object.assign(G, { bag: ['potion_soin', 'potion_soin', 'potion_magie'], gold: 60, food: 4, time: 8 * 60, sel: 0, quests: {}, buffs: { bless: 0, shield: 0 } });
-  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {} };
+  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {}, popFresh: true }; resetPopulations(); // nouvelle partie : la province repart de son état initial
   start(DB.startZone);
   log('Votre compagnie arrive à Leicheberg, aux confins orientaux du Stirland.', 'good');
   log('Entrez dans les bâtiments et parlez aux habitants : approchez-vous et appuyez sur E.');
@@ -57,10 +59,24 @@ export function serialize() {
   return { v: 1, party: G.party, bag: G.bag, gold: G.gold, food: G.food, time: G.time, sel: G.sel, quests: G.quests, flags: G.flags, buffs: G.buffs, zone: G.zone?.id, pos: G.pos, yaw: G.yaw };
 }
 let memSave = null;
+// Populations de la province : gardées à part (l'état pèse plus d'un mégaoctet), sans les tampons d'apprentissage
+const POP_KEY = SAVE_KEY + '-populations'; let popMem = null;
+function savePop() { if (!populationsReady()) return; const raw = savePopulations(); try { const s = JSON.parse(raw); for (const b of Object.values(s.brains || {})) if (Array.isArray(b.replay)) { b.replay = []; b.cursor = 0; } popMem = JSON.stringify(s); localStorage.setItem(POP_KEY, popMem); } catch (e) { /* stockage plein ou indisponible : la province repartira de son état initial */ } }
+function loadPop() { try { return localStorage.getItem(POP_KEY) || popMem; } catch (e) { return popMem; } }
+// La province vit : un jour de simulation par jour de jeu (rattrapé un jour à la fois après un voyage ou un repos)
+let popTick = 0;
+function updatePopulations(dt) {
+  popTick -= dt; if (popTick > 0 || !G.started || !G.zone?.place) return; popTick = 2.5;
+  if (!populationsReady()) { initPopulations(G.flags.popFresh ? null : loadPop()); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport().jour; }
+  const day = Math.floor(G.time / 1440), gx = G.zone.place.gx + G.pos.x, gz = G.zone.place.gz + G.pos.z;
+  const news = advanceTo(day, gx, gz); for (const n of news) log('Nouvelles : ' + n, 'info');
+  if (news.length || !populationsLate(day)) { if (updatePopulations.saved !== day) { updatePopulations.saved = day; savePop(); } }
+}
 export function save(silent) {
   if (!G.started) return;
   memSave = JSON.stringify(serialize());
   try { localStorage.setItem(SAVE_KEY, memSave); } catch (e) { /* stockage indisponible */ }
+  savePop();
   if (!silent) log('Partie sauvegardée.', 'good');
 }
 export function readSave() {
@@ -68,6 +84,7 @@ export function readSave() {
 }
 export function setMemSave(d) { if (d && d.party) memSave = JSON.stringify(d); }
 export function loadGame(d) {
+  resetPopulations();
   const ok = (id) => !id || DB.items[id];
   G.party = d.party.filter((c) => DB.classes[c.cls]);
   for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; }
@@ -111,6 +128,7 @@ export const api = {
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
+  populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
   mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
   here: () => currentSettlement(),
   boat: { lines: () => (currentSettlement() ? boatLines(currentSettlement()) : []), take: (id) => (boatTo(id) ? 'close' : undefined) }, produce: (s) => produceOf(s),
@@ -451,6 +469,9 @@ function kill(m) {
   log(msg + '.', 'good');
   if (m.def.boss || Math.random() < 0.14) { const id = m.def.loot || DB.loot[rand(0, DB.loot.length - 1)]; if (DB.items[id]) { G.bag.push(id); log(`Butin : ${item(id).name}.`, 'good'); } }
   if (m.def.meat) { G.food += m.def.meat; log(`Gibier : ${m.def.meat} ration${m.def.meat > 1 ? 's' : ''} de viande.`, 'good'); }
+  // la bête ou l'ennemi sort de sa population : pas de réapparition, la province s'en souvient
+  if (m.wild && G.zone.place && populationsReady()) { const r = playerKill(m.type, G.zone.place.gx + m.x, G.zone.place.gz + m.z);
+    if (r && r.reste === 0) log(r.espece ? `C'était le dernier ${m.def.name.toLowerCase()} de ce canton.` : `La bande est anéantie.`, 'info'); }
   giveXp(m.def.xp);
   hook('kill', m);
 }
@@ -825,6 +846,7 @@ function updateSky(dt = 0.016) {
   const wl = weather.update(dt, weatherNow(), camera, G.zone.group, f, G.time), marsh = G.zone.cfg.biome === 'marsh';
   scene.fog.far = (marsh ? 130 : 275) * weather.cur.fog; /* par temps clair, on voit le relief jusqu'au bord du terrain bâti */ scene.fog.near = Math.min(marsh ? 12 : 45, scene.fog.far * 0.2);
   updateSkyline(c);
+  updatePopulations(dt);
   const cloud = 1 - 0.55 * weather.cur.grey * night; // les nuages voilent les lunes
   hemi.intensity = (0.1 + 1.18 * f + 1.5 * ml * cloud) * Math.min(1.6, wl); sun.intensity = 1.7 * f * Math.min(1, wl) * (1 - 0.6 * weather.cur.grey);
   hemi.color.set(0xdfe8ff).lerp(new THREE.Color(0xcfd6e6), night * 0.6).lerp(new THREE.Color(0x9fe08a), night * mo.green * 0.6);

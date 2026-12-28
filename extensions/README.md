@@ -225,6 +225,32 @@ mouillés dans son lit, de l'écume là où il dévale, un barrage de castors de
 roseaux au bord des lacs et des rivières, des bancs de graviers sur les grandes rivières. Les lacs
 ont un niveau d'eau horizontal dans une cuvette à fond plat.
 
+### Populations persistantes (à l'essai)
+
+Les ennemis et le gibier ne réapparaissent pas : ils appartiennent à des populations que fait vivre un
+simulateur stratégique (`src/strategie/`, Gestionnaire neuronal de province, CC0), branché sur le vrai
+Stirland par `src/populations.js` :
+
+- **La province du simulateur** : 588 secteurs de 16 km, les 396 localités avec leur garnison, les
+  routes, 60 campements (12 par faction : orques, gobelins, morts-vivants, brigands, hommes-bêtes)
+  et environ 2 000 hardes des douze espèces suivies (gibier et fauves) ;
+- **Le temps** : un jour de simulation par jour de jeu, soit environ 65 ms toutes les deux heures
+  réelles ; après un voyage ou un repos, le retard est rattrapé un jour à la fois ;
+- **Rencontres** : la faction qui tient le secteur fournit la bande, d'autant plus souvent qu'elle est
+  nombreuse ; un secteur vidé ou bien gardé devient sûr (`ecology.threat` dans `src/terrain.js`) ;
+- **Chasse et combat** : chaque bête ou ennemi tué par le joueur est retiré de sa population
+  (`playerKill`) ; une harde décimée se montre moins, une harde éteinte plus du tout tant qu'elle
+  n'a pas recolonisé le secteur ;
+- **Nouvelles** : hordes formées, raids, affrontements, levées de l'Empire et campements détruits
+  des environs sont annoncés dans le journal ;
+- **Sauvegarde** : l'état est gardé à part de la partie (plus d'un mégaoctet) ; si le navigateur le
+  refuse, la province repart de son état initial au prochain chargement ;
+- `api.populations()` donne l'état : populations par faction, groupes, garnison, et pour le secteur du
+  joueur la menace et les hardes.
+
+L'équilibrage du moteur est expérimental : en 120 jours sans intervention, les populations hostiles
+doublent à peu près.
+
 ### Fêtes
 
 Sept fêtes tombent aux mêmes jours partout : les six jours intercalaires et la fête de Sigmar

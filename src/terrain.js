@@ -107,6 +107,10 @@ export const WATER_Y = -0.45, DECK_Y = 1.05;
 // suit le sol, y compris dans un creux plus bas que le niveau de la plaine.
 function deckAt(gx, gz) { const r = riverNear(gx, gz); return r && r.d < r.w + 9 ? DECK_Y * (1 - sstep(r.w + 2, r.w + 9, r.d)) : -1e9; }
 
+// Lien avec les populations persistantes (src/populations.js), branché par le jeu : threat(gx, gz) donne la faction
+// qui tient le secteur et sa force ; herd(gx, gz, espèce) ce qu'il reste d'une harde ; epoch() le jour de la simulation.
+export const ecology = { threat: null, herd: null, epoch: null };
+const BANDS = { orques: ['orque', 'orque_pillard', 'orque_eclaireur', 'orque', 'troll'], gobelins: ['gobelin', 'gobelin_archer', 'snotling', 'gobelin_pillard', 'hobgobelin', 'snotling_pillard'], brigands: ['brigand', 'brigand_tireur', 'pillard', 'brigand'], hommes_betes: ['ungor', 'ungor', 'ungor'], morts_vivants: ['squelette', 'squelette_archer', 'squelette', 'goule'] };
 const GREEN = { hills: ['orque', 'gobelin', 'gobelin_archer', 'orque_pillard', 'orque_eclaireur', 'troll'], forest: ['gobelin', 'snotling', 'gobelin_archer', 'snotling_pillard', 'gobelin_pillard', 'hobgobelin'], plain: ['hobgobelin', 'hobgobelin_eclaireur', 'hobgobelin_pillard'], mount: ['orque', 'troll', 'orque_pillard', 'troll_pillard'] };
 const WILD = { marsh: ['squelette', 'goule', 'squelette_archer', 'goule', 'faucheuse'], hills: ['pillard', 'brigand', 'ungor'], forest: ['brigand', 'brigand_tireur', 'ungor', 'brigand'], plain: ['brigand', 'brigand'] };
 
@@ -373,7 +377,13 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       if (fur.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(fur, 3)); c.fur = new THREE.LineSegments(g, FURROW); c.fur.visible = season !== 'ete'; c.objs.push(c.fur); } }
     // rencontres : loin de tout bourg, de temps en temps
     const mx = lx0 + CHUNK / 2, mz = lz0 + CHUNK / 2;
-    if (clear(mx, mz, 140) && dry(mx, mz, 30) && !landOf(mx, mz) && hash(cx * 1.3 + 7, cz * 2.1 + 3) < 0.13) { // jamais dans les champs
+    // Quand les populations de la province sont suivies, les rencontres en dépendent : la faction qui tient le secteur
+    // fournit la bande, d'autant plus souvent qu'elle est nombreuse ; un secteur nettoyé ou bien gardé devient sûr.
+    const th = ecology.threat ? ecology.threat(mx + ax, mz + az) : null, ep = ecology.epoch ? Math.floor(ecology.epoch() / 20) : 0;
+    if (th && clear(mx, mz, 140) && dry(mx, mz, 30) && !landOf(mx, mz)) { const p = (0.03 + 0.2 * th.level) * (1 - 0.6 * Math.min(1, th.security || 0)) * (biomeAt(mx + ax, mz + az).mount > 0.3 ? 0.6 : 1);
+      if (hash(cx * 1.3 + 7 + ep * 0.37, cz * 2.1 + 3) < p) { const list = th.faction && th.level > 0.1 && BANDS[th.faction] ? BANDS[th.faction] : WILD[biomeName(mx + ax, mz + az)], nb = 1 + Math.floor(hash(cx, cz + 8) * Math.min(list.length, 2 + Math.round(th.level * 4)));
+        for (let k = 0; k < nb; k++) fresh.push({ id: `w${cx}_${cz}_${k}_${ep}`, type: list[k % list.length], x: mx + (hash(cx + k, cz) - 0.5) * 16, z: mz + (hash(cx, cz + k) - 0.5) * 16, wild: true }); } }
+    else if (clear(mx, mz, 140) && dry(mx, mz, 30) && !landOf(mx, mz) && hash(cx * 1.3 + 7, cz * 2.1 + 3) < 0.13) { // jamais dans les champs
       // une rencontre sur trois, hors des marais, est une bande de peaux-vertes : gobelins et snotlings des bois,
       // orques des collines, trolls et orques de la montagne
       const bm = biomeAt(mx + ax, mz + az), bn = biomeName(mx + ax, mz + az), mtn = bm.mount > 0.3, gr = mtn ? GREEN.mount : hash(cx * 3.7, cz * 1.9 + 5) < 0.34 ? GREEN[bn] : null;
@@ -386,8 +396,9 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       let dist = 9999; for (const p of placesNear(mx + ax, mz + az, 5400)) dist = Math.min(dist, Math.hypot(p.gx - mx - ax, p.gz - mz - az) - flatOf(p));
       const fa = faunaFor({ forest: bm.forest, marsh: bm.marsh, hills: bm.hills, mount: bm.mount, land: ld ? (ld.f < 0.14 ? 'jardin' : ld.kind) : null, water: (rv && rv.d < rv.w + 40) || (tlakes.length > 0 && alt < 900), dist, alt,
         slope: Math.atan(Math.hypot(H(mx + 4, mz) - H(mx - 4, mz), H(mx, mz + 4) - H(mx, mz - 4)) / 8) * 57.3, season }, hash(cx * 2.9 + 1, cz * 1.3 + 4), hash(cx + 3, cz * 1.7));
-      if (fa) { const hx = mx + 18 + (hash(cx, cz * 5) - 0.5) * 30, hz = mz - 14 + (hash(cx * 5, cz) - 0.5) * 30;
-        for (let k = 0; k < Math.min(fa.n, 7); k++) fresh.push({ id: `f${cx}_${cz}_${k}`, type: fa.sp, x: hx + (hash(cx + k, cz + 2) - 0.5) * 12, z: hz + (hash(cx + 5, cz + k) - 0.5) * 12, wild: true });
+      if (fa && ecology.herd && hash(cx * 7.7 + 2, cz * 3.9) > ecology.herd(mx + ax, mz + az, fa.sp)) { /* la harde de ce canton a été décimée */ }
+      else if (fa) { const hx = mx + 18 + (hash(cx, cz * 5) - 0.5) * 30, hz = mz - 14 + (hash(cx * 5, cz) - 0.5) * 30;
+        for (let k = 0; k < Math.min(fa.n, 7); k++) fresh.push({ id: `f${cx}_${cz}_${k}` + (ecology.epoch ? '_' + Math.floor(ecology.epoch() / 40) : ''), type: fa.sp, x: hx + (hash(cx + k, cz + 2) - 0.5) * 12, z: hz + (hash(cx + 5, cz + k) - 0.5) * 12, wild: true });
         // le gîte : terrier du renard ou du blaireau, garenne des lapins et des marmottes, bauge du sanglier, tanière du loup, caverne de l'ours
         if (fa.den && offRoad(hx, hz, 6) && dry(hx, hz, 4)) { const earth = [], dark = [], mound = (x, z, r) => { const y = H(x, z), g = new THREE.ConeGeometry(r, r * 0.55, 8); g.translate(x, y + r * 0.2, z); earth.push(g); const h = new THREE.BoxGeometry(r * 0.5, r * 0.4, r * 0.3); h.translate(x + r * 0.55, y + r * 0.16, z); dark.push(h); };
           if (fa.den === 'terrier') mound(hx, hz, 1.0);

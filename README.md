@@ -108,6 +108,8 @@ zones à venir (Hirtenfeld) ; il suffit d'enregistrer une zone portant cet ident
   **Faune sauvage — 24 mammifères** v0.1 (CC0) (`assets/models/an_*.glb`)
 - Roseaux, rochers mouillés, sources, écume, barrages de castors, bancs de graviers : **Pack hydrographique
   modulaire** v0.1 (CC0), 50 pièces sur 120 (`assets/models/h_*.glb`)
+- Populations persistantes, hordes et réaction de l'Empire : **Gestionnaire neuronal de province** v1 (CC0), moteur
+  repris dans `src/strategie/` (une option ajoutée : le nombre de campements par faction)
 - Peaux-vertes (orques, gobelins, hobgobelins, trolls, snotlings) : **Atelier modulaire des Peaux-Vertes** v0.1 (CC0),
   quinze modèles animés préparés (`assets/models/pv_*.glb`)
   avec leurs animations, dans `assets/models/`.
