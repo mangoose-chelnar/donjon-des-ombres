@@ -17,155 +17,155 @@ export const RECIPES = {
   //   name peut être une liste (tirage) · chance : pièce facultative
   house: {
     ground: { plan: 'cloison', rooms: [
-      { name: 'Pièce de vie', w: 5, depth: 0.3, min: 4, prio: 0, entry: true, hub: true, wall: ['cabinet_small', 'chair_A_wood', 'barrel', 'trunk_large_A', 'chair_stool_wood', 'shelf_A_big'], center: ['table_medium'], top: ['plate', 'bowl', 'food_stew', 'jar_c_small', 'cuttingboard', 'food_ingredient_cheese'] },
-      { name: 'Cuisine', w: 3, depth: 0.85, min: 2, prio: 1, wall: ['shelves', 'pot_large', 'crate_potatoes', 'jar_A_large', 'chair_stool_wood', 'crate_onions'] },
-      { name: 'Chambre', w: 3, depth: 0.9, min: 2, prio: 2, single: true, door: true, wall: ['bed_single_A', 'trunk_large_A', 'cabinet_small'] },
-      { name: 'Cellier', w: 1.2, depth: 1, min: 1, prio: 3, door: true, wall: ['sack', 'barrel', 'keg', 'box_large'], density: 0.8 },
-      { name: 'Garde-manger', w: 0.9, depth: 1, min: 1, prio: 5, door: true, wall: ['crate_cheese', 'jar_B_medium', 'crate_ham', 'sack', 'crate_carrots'], density: 0.8 },
+      { hearth: true, name: 'Pièce de vie', w: 5, depth: 0.3, min: 4, prio: 0, entry: true, hub: true, wall: ['t_cupboard', 't_chair_slat', 't_coat_rack', 't_chest', 't_stool_three', 't_shelf', 't_woodpile', 't_broom'], center: ['t_table_long'], top: ['t_cutting_board', 't_food_ham', 't_food_bread', 't_food_cheese_whole', 't_food_carrots', 't_food_fish', 't_pitcher', 't_food_sausages', 't_food_rolls', 't_jar', 't_bottle_jug'] },
+      { name: 'Cuisine', w: 3, depth: 0.85, min: 2, prio: 1, wall: ['t_shelf', 't_cauldron', 't_crate_produce', 't_sack_open', 't_stool_three', 't_barrel_tub'] },
+      { name: 'Chambre', w: 3, depth: 0.9, min: 2, prio: 2, single: true, door: true, wall: ['t_bed', 't_chest', 't_cupboard'] },
+      { name: 'Cellier', w: 1.2, depth: 1, min: 1, prio: 3, door: true, wall: ['t_sack_pile', 't_barrel', 't_keg', 't_crate_large', 't_rope_coil'], density: 0.8 },
+      { name: 'Garde-manger', w: 0.9, depth: 1, min: 1, prio: 5, door: true, wall: ['t_crate_produce', 't_bucket', 't_crate_open', 't_sack', 't_crate_open'], density: 0.8 },
     ] },
     upper: { plan: 'cloison', rooms: [
-      { name: 'Palier', w: 1.6, depth: 0.5, min: 2, prio: 0, hub: true, wall: ['trunk_large_A', 'box_large'], density: 0.3 },
-      { name: 'Chambre', w: 3, depth: 0.2, min: 2, prio: 1, door: true, wall: ['bed_double_A', 'trunk_large_A', 'chair_A_wood', 'cabinet_medium'], rug: ['rug_rectangle_A', 'rug_oval_A', 'rug_rectangle_stripes_A'] },
-      { name: 'Chambre', w: 2.5, depth: 0.9, min: 2, prio: 2, door: true, wall: ['bed_single_B', 'chair_stool_wood', 'trunk_large_A'] },
-      { name: 'Débarras', w: 1, depth: 1, min: 1, prio: 3, door: true, wall: ['box_large', 'sack', 'crates_stacked'], density: 0.8 },
+      { name: 'Palier', w: 1.6, depth: 0.5, min: 2, prio: 0, hub: true, wall: ['t_chest', 't_crate_large'], density: 0.3 },
+      { name: 'Chambre', w: 3, depth: 0.2, min: 2, prio: 1, door: true, wall: ['t_bed', 't_chest', 't_chair_slat', 't_cupboard'], rug: ['t_rug'] },
+      { name: 'Chambre', w: 2.5, depth: 0.9, min: 2, prio: 2, door: true, wall: ['t_bed', 't_stool_three', 't_chest'] },
+      { name: 'Débarras', w: 1, depth: 1, min: 1, prio: 3, door: true, wall: ['t_crate_large', 't_sack', 't_crate_stack'], density: 0.8 },
     ] },
-    cellar: { plan: 'cloison', rooms: [{ name: 'Cave', w: 1, each: 9, max: 3, hub: true, wall: ['barrel_large', 'keg', 'crates_stacked', 'sack', 'box_large'] }] },
+    cellar: { plan: 'cloison', rooms: [{ name: 'Cave', w: 1, each: 9, max: 3, hub: true, wall: ['t_barrel_stack', 't_keg', 't_crate_stack', 't_sack', 't_crate_large'] }] },
   },
   // Maison de ville, mitoyenne : boutique ou atelier sur rue, cuisine au fond, logis à l'étage, chambres au-dessus
   townhouse: {
     ground: { plan: 'cloison', rooms: [
-      { name: ['Ouvroir', 'Atelier', 'Pièce sur rue'], w: 4, depth: 0, min: 3, prio: 0, entry: true, hub: true, wall: ['workbench', 'shelves', 'box_large', 'stool', 'barrel'] },
-      { name: 'Cuisine', w: 3, depth: 1, min: 2, prio: 1, wall: ['shelves', 'pot_large', 'crate_potatoes', 'jar_A_large', 'chair_stool_wood'], center: ['table_medium'], top: ['plate', 'bowl', 'food_stew', 'jar_c_small', 'cuttingboard', 'food_ingredient_cheese'] },
-      { name: 'Chambre', w: 2.8, depth: 0.8, min: 2, prio: 2, single: true, door: true, wall: ['bed_decorated', 'trunk_large_A'] },
-      { name: ['Garde-manger', 'Resserre'], w: 0.9, depth: 1, min: 1, prio: 4, door: true, wall: ['sack', 'barrel', 'shelves'], density: 0.8 },
+      { name: ['Ouvroir', 'Atelier', 'Pièce sur rue'], w: 4, depth: 0, min: 3, prio: 0, entry: true, hub: true, wall: ['workbench', 't_shelf', 't_crate_large', 't_stool_square', 't_barrel'] },
+      { hearth: true, name: 'Cuisine', w: 3, depth: 1, min: 2, prio: 1, wall: ['t_shelf', 't_cauldron', 't_crate_produce', 't_sack_open', 't_stool_three'], center: ['t_table_long'], top: ['t_cutting_board', 't_food_ham', 't_food_bread', 't_food_cheese_whole', 't_food_carrots', 't_food_fish', 't_pitcher', 't_food_sausages', 't_food_rolls', 't_jar', 't_bottle_jug'] },
+      { name: 'Chambre', w: 2.8, depth: 0.8, min: 2, prio: 2, single: true, door: true, wall: ['t_bed', 't_chest'] },
+      { name: ['Garde-manger', 'Resserre'], w: 0.9, depth: 1, min: 1, prio: 4, door: true, wall: ['t_sack', 't_barrel', 't_shelf'], density: 0.8 },
     ] },
     upper: [
       { plan: 'cloison', rooms: [
-        { name: 'Palier', w: 1.5, depth: 0.5, min: 1, prio: 0, hub: true, wall: ['box_large'], density: 0.3 },
-        { name: 'Pièce de vie', w: 4, depth: 0, min: 3, prio: 1, wall: ['cabinet_medium', 'chair_B_wood', 'trunk_large_A', 'armchair'], center: ['table_medium'], top: ['plate', 'bowl', 'food_stew', 'jar_c_small', 'cuttingboard', 'food_ingredient_cheese'], rug: ['rug_rectangle_A', 'rug_oval_A', 'rug_rectangle_stripes_A'] },
-        { name: 'Chambre', w: 3, depth: 1, min: 2, prio: 2, door: true, wall: ['bed_double_A', 'trunk_large_A', 'cabinet_small'] },
-        { name: ['Cabinet', 'Chambre'], w: 1.8, depth: 0.5, min: 2, prio: 4, door: true, wall: ['shelves', 'chair', 'bed_decorated'] },
+        { name: 'Palier', w: 1.5, depth: 0.5, min: 1, prio: 0, hub: true, wall: ['t_crate_large'], density: 0.3 },
+        { name: 'Pièce de vie', w: 4, depth: 0, min: 3, prio: 1, wall: ['t_cupboard', 't_chair_spindle', 't_chest', 't_bench_back'], center: ['t_table_long'], top: ['t_cutting_board', 't_food_ham', 't_food_bread', 't_food_cheese_whole', 't_food_carrots', 't_food_fish', 't_pitcher', 't_food_sausages', 't_food_rolls', 't_jar', 't_bottle_jug'], rug: ['t_rug'] },
+        { name: 'Chambre', w: 3, depth: 1, min: 2, prio: 2, door: true, wall: ['t_bed', 't_chest', 't_cupboard'] },
+        { name: ['Cabinet', 'Chambre'], w: 1.8, depth: 0.5, min: 2, prio: 4, door: true, wall: ['t_shelf', 't_chair_slat', 't_bed'] },
       ] },
       { plan: 'cloison', rooms: [
-        { name: 'Palier', w: 1.5, depth: 0.5, min: 1, prio: 0, hub: true, wall: ['box_large'], density: 0.3 },
-        { name: 'Chambre', w: 3, depth: 0, min: 2, prio: 1, door: true, wall: ['bed_single_A', 'trunk_large_A', 'chair_A_wood'] },
-        { name: 'Chambre', w: 3, depth: 1, min: 2, prio: 2, door: true, wall: ['bed_single_B', 'chair_stool_wood', 'trunk_large_A'] },
-        { name: ['Chambre des enfants', 'Galetas'], w: 1.6, depth: 0.5, min: 1, prio: 4, door: true, wall: ['bed_decorated', 'box_large', 'sack'] },
+        { name: 'Palier', w: 1.5, depth: 0.5, min: 1, prio: 0, hub: true, wall: ['t_crate_large'], density: 0.3 },
+        { name: 'Chambre', w: 3, depth: 0, min: 2, prio: 1, door: true, wall: ['t_bed', 't_chest', 't_chair_slat'] },
+        { name: 'Chambre', w: 3, depth: 1, min: 2, prio: 2, door: true, wall: ['t_bed', 't_stool_three', 't_chest'] },
+        { name: ['Chambre des enfants', 'Galetas'], w: 1.6, depth: 0.5, min: 1, prio: 4, door: true, wall: ['t_bed', 't_crate_large', 't_sack'] },
       ] },
     ],
-    cellar: { plan: 'cloison', rooms: [{ name: 'Cave', w: 1, each: 9, max: 3, hub: true, wall: ['barrel_large', 'keg', 'crates_stacked', 'sack', 'box_large'] }] },
+    cellar: { plan: 'cloison', rooms: [{ name: 'Cave', w: 1, each: 9, max: 3, hub: true, wall: ['t_barrel_stack', 't_keg', 't_crate_stack', 't_sack', 't_crate_large'] }] },
   },
   tavern: {
     ground: { plan: 'cloison', rooms: [
-      { name: 'Salle commune', w: 7, depth: 0, min: 6, prio: 0, entry: true, hub: true, wall: ['keg', 'chair_stool_wood', 'chair_A_wood', 'barrel', 'chair_stool_wood'], center: ['table_medium', 'table_round_A'], top: ['plate', 'bowl', 'food_stew', 'stew_pot', 'jar_c_small'], counter: 'table_long_decorated_A', density: 0.45 },
-      { name: 'Cuisine', w: 3, depth: 1, min: 2, prio: 1, wall: ['shelves', 'pot_large', 'crate_potatoes', 'jar_A_large', 'crate_onions', 'pot_A_stew'], center: ['table_medium'], top: ['cuttingboard', 'food_ingredient_ham', 'food_ingredient_cheese', 'pan_A'] },
-      { name: 'Réserve', w: 1.5, depth: 1, min: 1, prio: 3, door: true, wall: ['keg', 'crates_stacked', 'barrel_large', 'sack'], density: 0.8 },
-      { name: 'Garde-manger', w: 1, depth: 1, min: 1, prio: 2, door: true, wall: ['crate_cheese', 'crate_ham', 'jar_B_medium', 'sack', 'crate_carrots'], density: 0.8 },
+      { hearth: true, name: 'Salle commune', w: 7, depth: 0, min: 6, prio: 0, entry: true, hub: true, wall: ['t_keg', 't_bench_long', 't_stool_bar', 't_barrel', 't_bench_back', 't_coat_rack'], center: ['t_table_long', 't_table_round', 't_table_round'], top: ['t_tankard', 't_plate_meal', 't_bowl_stew', 't_tray_drinks', 't_mug_clay', 't_cards', 't_dice', 't_bottle_wine', 't_candle_dish', 't_bottle_square', 't_coin_stack', 't_goblet'], counter: 't_counter', density: 0.45 },
+      { name: 'Cuisine', w: 3, depth: 1, min: 2, prio: 1, wall: ['t_shelf', 't_cauldron', 't_crate_produce', 't_sack_open', 't_barrel_tub', 't_cauldron'], center: ['t_table_long'], top: ['t_cutting_board', 't_food_ham', 't_food_bread', 't_food_cheese_whole', 't_food_carrots', 't_food_fish', 't_pitcher', 't_food_sausages', 't_food_rolls', 't_jar', 't_bottle_jug'] },
+      { name: 'Réserve', w: 1.5, depth: 1, min: 1, prio: 3, door: true, wall: ['t_keg', 't_crate_stack', 't_barrel_stack', 't_sack'], density: 0.8 },
+      { name: 'Garde-manger', w: 1, depth: 1, min: 1, prio: 2, door: true, wall: ['t_crate_produce', 't_crate_open', 't_bucket', 't_sack', 't_crate_open'], density: 0.8 },
     ] },
     upper: { plan: 'cloison', rooms: [
-      { name: 'Couloir', w: 2, depth: 0.5, min: 2, prio: 0, hub: true, wall: ['candle_triple', 'stool'], density: 0.2 },
-      { name: 'Chambre', w: 2.5, each: 5, max: 8, alt: true, min: 2, prio: 1, door: true, wall: ['bed_single_A', 'trunk_large_A', 'chair_stool_wood', 'cabinet_small'] },
+      { name: 'Couloir', w: 2, depth: 0.5, min: 2, prio: 0, hub: true, wall: ['candle_triple', 't_stool_square'], density: 0.2 },
+      { name: 'Chambre', w: 2.5, each: 5, max: 8, alt: true, min: 2, prio: 1, door: true, wall: ['t_bed', 't_chest', 't_stool_three', 't_cupboard'] },
     ] },
-    cellar: { plan: 'cloison', rooms: [{ name: 'Cave à bière', w: 1, each: 10, max: 3, hub: true, wall: ['keg', 'barrel_large', 'keg', 'crates_stacked', 'barrel'], density: 0.8 }] },
+    cellar: { plan: 'cloison', rooms: [{ name: 'Cave à bière', w: 1, each: 10, max: 3, hub: true, wall: ['t_keg', 't_barrel_stack', 't_keg', 't_crate_stack', 't_barrel'], density: 0.8 }] },
   },
   shop: {
     ground: { plan: 'cloison', rooms: [
-      { name: 'Boutique', w: 4, depth: 0, min: 3, prio: 0, entry: true, hub: true, wall: ['shelves', 'shelf_small', 'box_large', 'shelves', 'barrel'], counter: 'table_medium', density: 0.7 },
-      { name: 'Atelier', w: 3, depth: 0.7, min: 2, prio: 1, wall: ['workbench', 'shelves', 'box_large', 'stool'] },
-      { name: 'Arrière-boutique', w: 1.5, depth: 1, min: 1, prio: 2, door: true, wall: ['crates_stacked', 'sack', 'trunk_large_A', 'box_large', 'barrel'], density: 0.8 },
+      { name: 'Boutique', w: 4, depth: 0, min: 3, prio: 0, entry: true, hub: true, wall: ['t_shelf', 't_shelf_empty', 't_crate_large', 't_shelf', 't_barrel'], counter: 't_table_long', density: 0.7 },
+      { name: 'Atelier', w: 3, depth: 0.7, min: 2, prio: 1, wall: ['workbench', 't_shelf', 't_crate_large', 't_stool_square'] },
+      { name: 'Arrière-boutique', w: 1.5, depth: 1, min: 1, prio: 2, door: true, wall: ['t_crate_stack', 't_sack', 't_chest', 't_crate_large', 't_barrel'], density: 0.8 },
     ] },
     upper: { plan: 'cloison', rooms: [
-      { name: 'Pièce de vie', w: 3, depth: 0, min: 3, prio: 0, hub: true, wall: ['shelf_small', 'chair', 'trunk_large_A'], center: ['table_medium'] },
-      { name: 'Cuisine', w: 2.5, depth: 1, min: 2, prio: 1, wall: ['shelves', 'barrel', 'sack'] },
-      { name: 'Chambre', w: 2.6, depth: 0.6, min: 2, prio: 2, door: true, wall: ['bed_decorated', 'trunk_large_A', 'chair'] },
+      { name: 'Pièce de vie', w: 3, depth: 0, min: 3, prio: 0, hub: true, wall: ['t_shelf_empty', 't_chair_slat', 't_chest'], center: ['t_table_long'] },
+      { name: 'Cuisine', w: 2.5, depth: 1, min: 2, prio: 1, wall: ['t_shelf', 't_barrel', 't_sack'] },
+      { name: 'Chambre', w: 2.6, depth: 0.6, min: 2, prio: 2, door: true, wall: ['t_bed', 't_chest', 't_chair_slat'] },
     ] },
-    cellar: { plan: 'cloison', rooms: [{ name: 'Remise', w: 1, each: 9, max: 2, hub: true, wall: ['crates_stacked', 'box_large', 'barrel', 'sack'], density: 0.8 }] },
+    cellar: { plan: 'cloison', rooms: [{ name: 'Remise', w: 1, each: 9, max: 2, hub: true, wall: ['t_crate_stack', 't_crate_large', 't_barrel', 't_sack'], density: 0.8 }] },
   },
   forge: {
     ground: {
-      front: { name: 'Atelier', wall: ['weaponrack', 'workbench', 'barrel', 'sword_shield', 'weaponrack', 'box_large'], center: ['anvil'], altar: 'forge_hearth', counter: 'workbench', density: 0.65 },
-      back: [{ name: 'Réserve de charbon', door: true, wall: ['sack', 'crates_stacked', 'barrel', 'sack'], density: 0.8 }], backDepth: 0.3,
+      front: { name: 'Atelier', wall: ['weaponrack', 'workbench', 't_barrel', 'sword_shield', 'weaponrack', 't_crate_large'], center: ['anvil'], altar: 'forge_hearth', counter: 'workbench', density: 0.65 },
+      back: [{ name: 'Réserve de charbon', door: true, wall: ['t_sack', 't_crate_stack', 't_barrel', 't_sack'], density: 0.8 }], backDepth: 0.3,
     },
     upper: {
-      front: { name: 'Logis', wall: ['shelf_small', 'chair', 'trunk_large_A'], center: ['table_medium'] },
-      back: [{ name: 'Chambre', door: true, wall: ['bed_decorated', 'trunk_large_A', 'stool'] }], backDepth: 0.45,
+      front: { name: 'Logis', wall: ['t_shelf_empty', 't_chair_slat', 't_chest'], center: ['t_table_long'] },
+      back: [{ name: 'Chambre', door: true, wall: ['t_bed', 't_chest', 't_stool_square'] }], backDepth: 0.45,
     },
-    cellar: { front: { name: 'Cave', wall: ['barrel_large', 'crates_stacked', 'sack', 'box_large'] } },
+    cellar: { front: { name: 'Cave', wall: ['t_barrel_stack', 't_crate_stack', 't_sack', 't_crate_large'] } },
   },
   stable: {
     ground: {
-      front: { name: 'Écurie', wall: ['stall', 'stall', 'trough', 'stall', 'hay_bale'], center: ['hay_pile'], density: 0.85 },
-      back: [{ name: 'Sellerie', door: true, wall: ['shelves', 'trunk_large_A', 'sack', 'barrel', 'stool'] }], backDepth: 0.3,
+      front: { name: 'Écurie', wall: ['stall', 'stall', 'trough', 'stall', 't_hay_bale'], center: ['hay_pile'], density: 0.85 },
+      back: [{ name: 'Sellerie', door: true, wall: ['t_shelf', 't_chest', 't_sack', 't_barrel', 't_stool_square'] }], backDepth: 0.3,
     },
-    upper: { front: { name: 'Fenil', wall: ['hay_bale', 'hay_bale', 'sack', 'hay_bale'], center: ['hay_pile'], density: 0.75 } },
+    upper: { front: { name: 'Fenil', wall: ['t_hay_bale', 't_hay_bale', 't_sack', 't_hay_bale'], center: ['hay_pile'], density: 0.75 } },
   },
   mill: {
     ground: {
-      front: { name: 'Salle des meules', wall: ['sack', 'sack', 'barrel', 'box_large', 'sack'], center: ['millstone'], counter: 'workbench', density: 0.7 },
-      back: [{ name: 'Réserve à grain', door: true, wall: ['sack', 'crates_stacked', 'sack', 'barrel'], density: 0.85 }], backDepth: 0.35,
+      front: { name: 'Salle des meules', wall: ['t_sack', 't_sack', 't_barrel', 't_crate_large', 't_sack'], center: ['millstone'], counter: 'workbench', density: 0.7 },
+      back: [{ name: 'Réserve à grain', door: true, wall: ['t_sack', 't_crate_stack', 't_sack', 't_barrel'], density: 0.85 }], backDepth: 0.35,
     },
-    upper: { front: { name: 'Étage des engrenages', wall: ['box_large', 'sack', 'trunk_large_A'], center: ['millstone'], density: 0.4 } },
+    upper: { front: { name: 'Étage des engrenages', wall: ['t_crate_large', 't_sack', 't_chest'], center: ['millstone'], density: 0.4 } },
   },
   dormitory: {
     ground: {
-      front: { name: 'Réfectoire', wall: ['shelf_small', 'stool', 'candle_triple', 'barrel'], center: ['table_medium'], density: 0.4 },
-      back: [{ name: 'Cuisine', w: 1, wall: ['shelves', 'barrel', 'sack'] }, { name: 'Scriptorium', w: 1, door: true, wall: ['shelves', 'table_medium', 'chair', 'candle_triple'] }], backDepth: 0.4,
+      front: { name: 'Réfectoire', wall: ['t_shelf_empty', 't_stool_square', 'candle_triple', 't_barrel'], center: ['t_table_long'], density: 0.4 },
+      back: [{ name: 'Cuisine', w: 1, wall: ['t_shelf', 't_barrel', 't_sack'] }, { name: 'Scriptorium', w: 1, door: true, wall: ['t_shelf', 't_table_long', 't_chair_slat', 'candle_triple'] }], backDepth: 0.4,
     },
     upper: {
       front: { name: 'Couloir des cellules', wall: ['candle_triple'], density: 0.2 },
-      back: [{ name: 'Cellule', door: true, wall: ['bed_decorated', 'stool'] }, { name: 'Cellule', door: true, wall: ['bed_decorated', 'stool'] }, { name: 'Cellule', door: true, wall: ['bed_decorated', 'trunk_large_A'] }], backDepth: 0.6,
+      back: [{ name: 'Cellule', door: true, wall: ['t_bed', 't_stool_square'] }, { name: 'Cellule', door: true, wall: ['t_bed', 't_stool_square'] }, { name: 'Cellule', door: true, wall: ['t_bed', 't_chest'] }], backDepth: 0.6,
     },
-    cellar: { front: { name: 'Cellier de l\'abbaye', wall: ['keg', 'barrel_large', 'keg', 'sack'], density: 0.8 } },
+    cellar: { front: { name: 'Cellier de l\'abbaye', wall: ['t_keg', 't_barrel_stack', 't_keg', 't_sack'], density: 0.8 } },
   },
   // plan: 'corridor' : un couloir central dessert des pièces des deux côtés (grands bâtiments).
   // upper peut être une liste : un plan par étage.
   manor: {
     ground: { plan: 'cloison', rooms: [
-      { name: 'Grande salle', w: 6, depth: 0.4, min: 6, prio: 0, entry: true, hub: true, wall: ['armchair', 'cabinet_medium', 'candle_triple', 'chair_B_wood'], center: ['table_medium_long'], top: ['plate', 'bowl', 'food_stew', 'jar_c_small', 'cuttingboard', 'food_ingredient_cheese'], rug: ['rug_rectangle_A', 'rug_oval_A', 'rug_rectangle_stripes_A'], density: 0.4 },
-      { name: 'Salle à manger', w: 3.5, depth: 0.6, min: 4, prio: 1, wall: ['shelf_small', 'chair', 'candle_triple'], center: ['table_medium'] },
-      { name: 'Cuisine', w: 3, depth: 0.9, min: 3, prio: 1, wall: ['shelves', 'barrel', 'sack', 'keg'], center: ['table_medium'] },
-      { name: ['Bibliothèque', 'Bureau'], w: 2.5, depth: 0.4, min: 3, prio: 2, door: true, wall: ['shelf_A_big', 'shelves', 'armchair', 'candle_triple', 'cabinet_medium'], center: ['table_small'], top: ['book_set', 'book_single'], rug: ['rug_rectangle_A', 'rug_oval_A', 'rug_rectangle_stripes_A'] },
-      { name: 'Office', w: 1, depth: 1, min: 1, prio: 3, door: true, wall: ['shelves', 'box_large', 'sack'], density: 0.8 },
-      { name: 'Communs', w: 2, depth: 1, min: 2, prio: 4, door: true, wall: ['bed_decorated', 'stool', 'trunk_large_A'] },
-      { name: 'Chapelle', w: 2.5, depth: 0.5, min: 3, prio: 5, chance: 0.5, door: true, wall: ['candle_triple', 'stool'], altar: 'shrine_candles', density: 0.3 },
+      { hearth: true, name: 'Grande salle', w: 6, depth: 0.4, min: 6, prio: 0, entry: true, hub: true, wall: ['t_bench_back', 't_cupboard', 'candle_triple', 't_chair_spindle'], center: ['t_table_long'], top: ['t_cutting_board', 't_food_ham', 't_food_bread', 't_food_cheese_whole', 't_food_carrots', 't_food_fish', 't_pitcher', 't_food_sausages', 't_food_rolls', 't_jar', 't_bottle_jug'], rug: ['t_rug'], density: 0.4 },
+      { name: 'Salle à manger', w: 3.5, depth: 0.6, min: 4, prio: 1, wall: ['t_shelf_empty', 't_chair_slat', 'candle_triple'], center: ['t_table_long'] },
+      { name: 'Cuisine', w: 3, depth: 0.9, min: 3, prio: 1, wall: ['t_shelf', 't_barrel', 't_sack', 't_keg'], center: ['t_table_long'] },
+      { name: ['Bibliothèque', 'Bureau'], w: 2.5, depth: 0.4, min: 3, prio: 2, door: true, wall: ['t_shelf', 't_shelf', 't_bench_back', 'candle_triple', 't_cupboard'], center: ['t_table_small'], top: ['t_book_open', 't_book_stack', 't_scroll', 't_candle_dish', 't_book', 't_pouch', 't_key', 't_candles_group'], rug: ['t_rug'] },
+      { name: 'Office', w: 1, depth: 1, min: 1, prio: 3, door: true, wall: ['t_shelf', 't_crate_large', 't_sack'], density: 0.8 },
+      { name: 'Communs', w: 2, depth: 1, min: 2, prio: 4, door: true, wall: ['t_bed', 't_stool_square', 't_chest'] },
+      { name: 'Chapelle', w: 2.5, depth: 0.5, min: 3, prio: 5, chance: 0.5, door: true, wall: ['candle_triple', 't_stool_square'], altar: 'shrine_candles', density: 0.3 },
     ] },
     upper: { plan: 'cloison', rooms: [
-      { name: 'Galerie', w: 2.2, depth: 0.5, min: 3, prio: 0, hub: true, wall: ['candle_triple', 'chair'], density: 0.25 },
-      { name: 'Chambre du maître', w: 3, depth: 0.2, min: 4, prio: 1, door: true, wall: ['bed_double_A', 'trunk_large_A', 'armchair', 'cabinet_medium'], rug: ['rug_rectangle_A', 'rug_oval_A', 'rug_rectangle_stripes_A'] },
-      { name: 'Chambre', w: 3, depth: 0.8, min: 3, prio: 2, door: true, wall: ['bed_decorated', 'trunk_large_A', 'stool'] },
-      { name: 'Bains', w: 1.2, depth: 1, min: 1, prio: 3, door: true, wall: ['barrel_large', 'stool'], density: 0.5 },
-      { name: 'Chambre', w: 2.8, depth: 0.4, min: 3, prio: 4, door: true, wall: ['bed_decorated', 'trunk_large_A', 'chair'] },
-      { name: ['Cabinet', 'Bibliothèque'], w: 2.4, depth: 0.5, min: 2, prio: 5, door: true, wall: ['shelves', 'chair', 'trunk_large_A'] },
-      { name: 'Chambre des enfants', w: 2, depth: 0.7, min: 2, prio: 6, door: true, wall: ['bed_decorated', 'bed_decorated', 'box_large'] },
+      { name: 'Galerie', w: 2.2, depth: 0.5, min: 3, prio: 0, hub: true, wall: ['candle_triple', 't_chair_slat'], density: 0.25 },
+      { name: 'Chambre du maître', w: 3, depth: 0.2, min: 4, prio: 1, door: true, wall: ['t_bed', 't_chest', 't_bench_back', 't_cupboard'], rug: ['t_rug'] },
+      { name: 'Chambre', w: 3, depth: 0.8, min: 3, prio: 2, door: true, wall: ['t_bed', 't_chest', 't_stool_square'] },
+      { name: 'Bains', w: 1.2, depth: 1, min: 1, prio: 3, door: true, wall: ['t_barrel_stack', 't_stool_square'], density: 0.5 },
+      { name: 'Chambre', w: 2.8, depth: 0.4, min: 3, prio: 4, door: true, wall: ['t_bed', 't_chest', 't_chair_slat'] },
+      { name: ['Cabinet', 'Bibliothèque'], w: 2.4, depth: 0.5, min: 2, prio: 5, door: true, wall: ['t_shelf', 't_chair_slat', 't_chest'] },
+      { name: 'Chambre des enfants', w: 2, depth: 0.7, min: 2, prio: 6, door: true, wall: ['t_bed', 't_bed', 't_crate_large'] },
     ] },
-    cellar: { plan: 'corridor', roomW: 3, rooms: [{ name: 'Cave à vin', wall: ['keg', 'barrel_large', 'keg'], density: 0.8 }, { name: 'Garde-manger', wall: ['sack', 'barrel', 'shelves'], density: 0.8 }, { name: 'Resserre', wall: ['crates_stacked', 'box_large'], density: 0.7 }] },
+    cellar: { plan: 'corridor', roomW: 3, rooms: [{ name: 'Cave à vin', wall: ['t_keg', 't_barrel_stack', 't_keg'], density: 0.8 }, { name: 'Garde-manger', wall: ['t_sack', 't_barrel', 't_shelf'], density: 0.8 }, { name: 'Resserre', wall: ['t_crate_stack', 't_crate_large'], density: 0.7 }] },
   },
   palace: {
     ground: { plan: 'corridor', hall: 'Vestibule d\'honneur', roomW: 4, rooms: [
-      { name: 'Salle d\'audience', wall: ['candle_triple', 'chair', 'candle_triple'], center: ['column'], density: 0.3 }, { name: 'Salle des gardes', wall: ['weaponrack', 'sword_shield', 'stool', 'weaponrack'], center: ['table_medium'] },
-      { name: 'Salle à manger', wall: ['shelf_small', 'chair', 'candle_triple'], center: ['table_medium'] }, { name: 'Cuisines', wall: ['shelves', 'barrel', 'keg', 'sack', 'shelves'], center: ['table_medium'] }, { name: 'Chancellerie', wall: ['shelves', 'shelves', 'chair', 'trunk_large_A'], center: ['table_medium'] },
-      { name: 'Antichambre', wall: ['chair', 'chair', 'candle_triple'] }, { name: 'Salle du trésor', door: true, wall: ['trunk_large_A', 'trunk_large_A', 'box_large'], density: 0.8 }, { name: 'Bibliothèque', wall: ['shelves', 'shelves', 'shelves', 'chair'], center: ['table_medium'], density: 0.8 }] },
+      { name: 'Salle d\'audience', wall: ['candle_triple', 't_chair_slat', 'candle_triple'], center: ['column'], density: 0.3 }, { name: 'Salle des gardes', wall: ['weaponrack', 'sword_shield', 't_stool_square', 'weaponrack'], center: ['t_table_long'] },
+      { name: 'Salle à manger', wall: ['t_shelf_empty', 't_chair_slat', 'candle_triple'], center: ['t_table_long'] }, { name: 'Cuisines', wall: ['t_shelf', 't_barrel', 't_keg', 't_sack', 't_shelf'], center: ['t_table_long'] }, { name: 'Chancellerie', wall: ['t_shelf', 't_shelf', 't_chair_slat', 't_chest'], center: ['t_table_long'] },
+      { name: 'Antichambre', wall: ['t_chair_slat', 't_chair_slat', 'candle_triple'] }, { name: 'Salle du trésor', door: true, wall: ['t_chest', 't_chest', 't_crate_large'], density: 0.8 }, { name: 'Bibliothèque', wall: ['t_shelf', 't_shelf', 't_shelf', 't_chair_slat'], center: ['t_table_long'], density: 0.8 }] },
     upper: [
-      { plan: 'corridor', roomW: 4, rooms: [{ name: 'Appartements du comte', wall: ['bed_decorated', 'trunk_large_A', 'chair', 'shelf_small', 'candle_triple'] }, { name: 'Cabinet', wall: ['shelves', 'chair', 'trunk_large_A'], center: ['table_medium'] }, { name: 'Appartements de la comtesse', wall: ['bed_decorated', 'trunk_large_A', 'chair', 'candle_triple'] }, { name: 'Salon de musique', wall: ['chair', 'chair', 'stool', 'candle_triple'] }, { name: 'Chambre d\'apparat', wall: ['bed_decorated', 'chair', 'trunk_large_A'] }, { name: 'Galerie', wall: ['candle_triple', 'sword_shield', 'candle_triple'], density: 0.4 }] },
-      { plan: 'corridor', roomW: 3, rooms: [{ name: 'Chambre de courtisan', wall: ['bed_decorated', 'trunk_large_A', 'stool'] }, { name: 'Chambre de domestique', wall: ['bed_decorated', 'stool'] }, { name: 'Lingerie', wall: ['trunk_large_A', 'shelves', 'box_large'] }, { name: 'Chambre de page', wall: ['bed_decorated', 'trunk_large_A'] }] },
+      { plan: 'corridor', roomW: 4, rooms: [{ name: 'Appartements du comte', wall: ['t_bed', 't_chest', 't_chair_slat', 't_shelf_empty', 'candle_triple'] }, { name: 'Cabinet', wall: ['t_shelf', 't_chair_slat', 't_chest'], center: ['t_table_long'] }, { name: 'Appartements de la comtesse', wall: ['t_bed', 't_chest', 't_chair_slat', 'candle_triple'] }, { name: 'Salon de musique', wall: ['t_chair_slat', 't_chair_slat', 't_stool_square', 'candle_triple'] }, { name: 'Chambre d\'apparat', wall: ['t_bed', 't_chair_slat', 't_chest'] }, { name: 'Galerie', wall: ['candle_triple', 'sword_shield', 'candle_triple'], density: 0.4 }] },
+      { plan: 'corridor', roomW: 3, rooms: [{ name: 'Chambre de courtisan', wall: ['t_bed', 't_chest', 't_stool_square'] }, { name: 'Chambre de domestique', wall: ['t_bed', 't_stool_square'] }, { name: 'Lingerie', wall: ['t_chest', 't_shelf', 't_crate_large'] }, { name: 'Chambre de page', wall: ['t_bed', 't_chest'] }] },
     ],
-    cellar: { plan: 'corridor', roomW: 4, rooms: [{ name: 'Cave à vin', wall: ['keg', 'barrel_large', 'keg', 'keg'], density: 0.85 }, { name: 'Garde-manger', wall: ['sack', 'barrel', 'shelves', 'sack'], density: 0.8 }, { name: 'Cachot', door: true, wall: ['skull', 'stool'], density: 0.3 }, { name: 'Resserre', wall: ['crates_stacked', 'box_large', 'barrel'], density: 0.7 }] },
+    cellar: { plan: 'corridor', roomW: 4, rooms: [{ name: 'Cave à vin', wall: ['t_keg', 't_barrel_stack', 't_keg', 't_keg'], density: 0.85 }, { name: 'Garde-manger', wall: ['t_sack', 't_barrel', 't_shelf', 't_sack'], density: 0.8 }, { name: 'Cachot', door: true, wall: ['skull', 't_stool_square'], density: 0.3 }, { name: 'Resserre', wall: ['t_crate_stack', 't_crate_large', 't_barrel'], density: 0.7 }] },
   },
   keep: {
-    ground: { front: { name: 'Salle des gardes', wall: ['weaponrack', 'sword_shield', 'stool', 'barrel'], center: ['table_medium'], counter: 'table_medium' }, back: [{ name: 'Armurerie', door: true, wall: ['weaponrack', 'weaponrack', 'sword_shield', 'box_large'], density: 0.85 }], backDepth: 0.35 },
+    ground: { front: { name: 'Salle des gardes', wall: ['weaponrack', 'sword_shield', 't_stool_square', 't_barrel'], center: ['t_table_long'], counter: 't_table_long' }, back: [{ name: 'Armurerie', door: true, wall: ['weaponrack', 'weaponrack', 'sword_shield', 't_crate_large'], density: 0.85 }], backDepth: 0.35 },
     upper: [
-      { front: { name: 'Grande salle', wall: ['candle_triple', 'chair', 'shelf_small'], center: ['table_medium'], altar: 'chair' }, back: [{ name: 'Chapelle', door: true, wall: ['candle_triple', 'stool'] }], backDepth: 0.3 },
-      { front: { name: 'Antichambre', wall: ['chair', 'trunk_large_A'], density: 0.4 }, back: [{ name: 'Chambre du seigneur', door: true, wall: ['bed_decorated', 'trunk_large_A', 'chair', 'shelf_small'] }, { name: 'Trésor', door: true, wall: ['trunk_large_A', 'box_large'] }], backDepth: 0.55 },
-      { front: { name: 'Chemin de ronde couvert', wall: ['weaponrack', 'stool', 'barrel'], density: 0.4 } },
+      { front: { name: 'Grande salle', wall: ['candle_triple', 't_chair_slat', 't_shelf_empty'], center: ['t_table_long'], altar: 't_chair_slat' }, back: [{ name: 'Chapelle', door: true, wall: ['candle_triple', 't_stool_square'] }], backDepth: 0.3 },
+      { front: { name: 'Antichambre', wall: ['t_chair_slat', 't_chest'], density: 0.4 }, back: [{ name: 'Chambre du seigneur', door: true, wall: ['t_bed', 't_chest', 't_chair_slat', 't_shelf_empty'] }, { name: 'Trésor', door: true, wall: ['t_chest', 't_crate_large'] }], backDepth: 0.55 },
+      { front: { name: 'Chemin de ronde couvert', wall: ['weaponrack', 't_stool_square', 't_barrel'], density: 0.4 } },
     ],
-    cellar: { front: { name: 'Cachots', wall: ['skull', 'ribcage', 'stool', 'barrel'], center: ['pillar'], density: 0.5 } },
+    cellar: { front: { name: 'Cachots', wall: ['skull', 'ribcage', 't_stool_square', 't_barrel'], center: ['pillar'], density: 0.5 } },
   },
   temple: {
     ground: {
-      front: { name: 'Nef', wall: ['candle_triple', 'stool', 'stool'], center: ['column'], altar: 'shrine_candles', density: 0.35 },
-      back: [{ name: 'Sacristie', door: true, wall: ['shelves', 'trunk_large_A', 'chair', 'candle_triple'] }], backDepth: 0.25,
+      front: { name: 'Nef', wall: ['candle_triple', 't_stool_square', 't_stool_square'], center: ['column'], altar: 'shrine_candles', density: 0.35 },
+      back: [{ name: 'Sacristie', door: true, wall: ['t_shelf', 't_chest', 't_chair_slat', 'candle_triple'] }], backDepth: 0.25,
     },
-    upper: { front: { name: 'Tribune', wall: ['stool', 'candle_triple'], density: 0.3 } },
+    upper: { front: { name: 'Tribune', wall: ['t_stool_square', 'candle_triple'], density: 0.3 } },
     cellar: { front: { name: 'Crypte', wall: ['coffin', 'coffin', 'skull', 'candle_triple', 'ribcage'], center: ['pillar'], density: 0.6 } },
   },
 };
@@ -236,11 +236,10 @@ function genLevel(spec, W, D, o, R) {
   return { g, walls, doors, furn, npcs, rooms: rooms.map((r) => ({ name: r.name, box: [r.c0, r.r0, r.c1 + 1, r.r1 + 1] })) };
 }
 
-// Réglages par modèle : s = échelle, off = recul vers le mur (en cases). Les lits sont posés sans recul.
-const LAY = { bed_single_a: { s: 0.62, off: 0.02 }, bed_single_b: { s: 0.62, off: 0.02 }, bed_double_a: { s: 0.62, off: 0.02 }, bed_decorated: { off: 0.1 }, armchair: { s: 0.7 }, cabinet_medium: { s: 0.8 }, cabinet_small: { s: 0.9 },
-  shelf_a_big: { s: 0.9 }, chair_a_wood: { s: 0.85 }, chair_b_wood: { s: 0.85 }, chair_stool_wood: { s: 0.9 }, crate_cheese: { s: 0.42 }, crate_ham: { s: 0.42 }, crate_carrots: { s: 0.42 }, crate_potatoes: { s: 0.42 }, crate_onions: { s: 0.42 },
-  pot_large: { s: 0.5 }, jar_a_large: { s: 1.1 }, jar_b_medium: { s: 1.1 }, jar_c_small: { s: 1 }, table_small: { s: 0.9 }, table_round_a: { s: 0.6 }, table_round_b: { s: 0.6 }, table_medium_long: { s: 0.62 }, table_low: { s: 0.7 } };
-const TOP = { table_medium: 1, table_round_a: 0.6, table_round_b: 0.6, table_medium_long: 0.62, table_small: 0.9, table_long_decorated_a: 1 }; // hauteur du plateau
+// Mobilier du Medieval Tavern Kit (préfixe t_) : largeur, profondeur, hauteur en mètres. On en tire l'échelle,
+// le recul vers le mur et la hauteur des plateaux. Les autres modèles gardent leurs réglages propres.
+const SIZE = {"t_barrel":[0.9,0.88,1],"t_barrel_open_water":[0.9,0.88,1],"t_barrel_stack":[1.62,0.8,1.49],"t_barrel_tub":[0.99,0.99,0.66],"t_bed":[2.06,1.04,0.82],"t_bench_back":[1.7,0.49,0.97],"t_bench_long":[1.7,0.36,0.45],"t_bucket":[0.44,0.37,0.56],"t_cauldron":[0.6,0.59,0.81],"t_chair_slat":[0.46,0.46,1],"t_chair_spindle":[0.5,0.5,0.95],"t_chest":[0.91,0.59,0.68],"t_coat_rack":[0.61,0.68,1.88],"t_counter":[2.1,0.81,1.05],"t_crate_large":[0.8,0.8,0.82],"t_crate_open":[0.88,0.7,0.73],"t_crate_produce":[0.71,0.45,0.3],"t_crate_stack":[1.47,0.76,1.18],"t_cupboard":[0.96,0.52,1.71],"t_fireplace":[1.96,0.96,2.5],"t_hay_bale":[0.97,0.52,0.46],"t_keg":[0.67,0.6,0.66],"t_notice_board":[1.16,0.32,1.91],"t_rug":[1.95,1.2,0.01],"t_sack":[0.43,0.4,0.67],"t_sack_open":[0.53,0.45,0.45],"t_sack_pile":[0.89,0.43,0.67],"t_shelf":[1.14,0.38,1.75],"t_shelf_empty":[1.14,0.38,1.75],"t_stool_bar":[0.4,0.4,0.78],"t_stool_square":[0.36,0.36,0.45],"t_stool_three":[0.48,0.48,0.49],"t_strongbox":[0.51,0.38,0.32],"t_stump_axe":[0.55,0.49,1.08],"t_table_long":[1.9,0.9,0.8],"t_table_round":[1.14,1.13,0.78],"t_table_small":[0.75,0.75,0.72],"t_woodpile":[0.81,0.71,0.3]};
+const KS = 1.15, layOf = (m) => { const n = m.toLowerCase(), z = SIZE[n]; if (z) { const s = n === 't_bed' ? 0.95 : n === 't_fireplace' || n === 't_counter' ? 1 : KS; return { s, off: Math.max(0, Math.min(0.4, 0.5 - z[1] * s / 4 - 0.02)), top: /^t_(table|counter)/.test(n) ? z[2] * s : 0 }; } return n.startsWith('t_') ? { s: 1.3, off: 0.24 } : { off: n.startsWith('bed') ? 0.1 : 0.24, top: { table_medium: 1, table_long_decorated_a: 1 }[n] || 0 }; };
 // Plan par programme de pièces. La méthode suit celle du générateur de logis `mde_dwelling` de silveray
 // (Town Medieval Generator, licence MIT, https://github.com/silveray/Town-Medieval-Generator) : l'emprise est
 // une grille de cases (rectangle, ou en L), le programme de l'étage est réparti par découpe récursive selon les
@@ -304,14 +303,14 @@ function planLevel(spec, W, D, o, R) {
     if (e != null && e !== a) edge(a, e, [c + 1, r, c + 1, r + 1], [[c, r], [c + 1, r]]);
     if (s != null && s !== a) edge(a, s, [c, r + 1, c + 1, r + 1], [[c, r], [c, r + 1]]);
   }
-  const seen = new Set([root]), queue = [root], open = new Set();
+  const seen = new Set([root]), queue = [root], open = new Set(), doorCells = new Set();
   while (queue.length) {
     const a = queue.shift();
     for (const [k, list] of pair) {
       const [x, y] = k.split(':').map(Number), b = x === a ? y : y === a ? x : null;
       if (b == null || seen.has(b)) continue;
       const d = list[Math.floor(list.length / 2)]; open.add(d);
-      d.cells.forEach(([c, r]) => block(c, r));
+      d.cells.forEach(([c, r]) => { block(c, r); doorCells.add(K(c, r)); });
       if (parts[a].spec.door || parts[b].spec.door) doors.push(d.seg);
       seen.add(b); if (parts[b].spec.hub) queue.unshift(b); else queue.push(b);
     }
@@ -329,7 +328,7 @@ function planLevel(spec, W, D, o, R) {
   if (o.keeper) {
     const kc = E.cells.filter(([c, r]) => free(c, r)).sort((a, b) => a[1] - b[1] || Math.abs(a[0] - mx) - Math.abs(b[0] - mx))[0] || [mx, D - 1];
     npcs.push({ ...o.keeper, x: kc[0] + 0.5, z: kc[1] + 0.45, yaw: 0 }); block(...kc);
-    if (E.spec.counter && at(kc[0], kc[1] + 1) === root && free(kc[0], kc[1] + 1)) { furn.push({ model: E.spec.counter, x: kc[0] + 0.5, z: kc[1] + 1.3, ry: 0, solid: 0.32 }); block(kc[0], kc[1] + 1); }
+    if (E.spec.counter && at(kc[0], kc[1] + 1) === root && free(kc[0], kc[1] + 1)) { furn.push({ model: E.spec.counter, x: kc[0] + 0.5, z: kc[1] + 1.3, ry: 0, solid: 0.32, s: layOf(E.spec.counter).s }); block(kc[0], kc[1] + 1); }
   }
   for (const p of parts) if (p.spec.altar) { const a = p.cells.filter(([c, r]) => free(c, r)).sort((x, y) => x[1] - y[1])[0]; if (a) { furn.push({ model: p.spec.altar, x: a[0] + 0.5, z: a[1] + 0.3, ry: 0, solid: 0.3 }); block(...a); } }
   if (o.chest) { const cc = [...all].sort((a, b) => a[1] - b[1] || Math.abs(a[0] - mx) - Math.abs(b[0] - mx)).find(([c, r]) => free(c, r)); if (cc) put('C', ...cc); }
@@ -340,14 +339,18 @@ function planLevel(spec, W, D, o, R) {
     for (const [c, r] of p.cells) {
       if (!free(c, r)) continue;
       const n = N4.find(([a, b]) => at(c + a, r + b) !== i);
-      if (n) { if (!list.length || R() > (p.spec.density ?? 0.55)) continue; const m = list[wi++ % list.length], L = LAY[m.toLowerCase()] || {}, off = L.off ?? 0.24; furn.push({ model: m, x: c + 0.5 + n[0] * off, z: r + 0.5 + n[1] * off, ry: Math.atan2(-n[0], -n[1]), solid: 0.2, s: L.s }); }
+      if (n) { if (!list.length || R() > (p.spec.density ?? 0.55)) continue; const m = list[wi++ % list.length], L = layOf(m); furn.push({ model: m, x: c + 0.5 + n[0] * L.off, z: r + 0.5 + n[1] * L.off, ry: Math.atan2(-n[0], -n[1]), solid: 0.2, s: L.s }); }
       else if (p.spec.center && (c + r) % 2 === 0) {
-        const m = p.spec.center[Math.floor(R() * p.spec.center.length)], L = LAY[m.toLowerCase()] || {}, h = TOP[m.toLowerCase()];
+        const m = p.spec.center[Math.floor(R() * p.spec.center.length)], L = layOf(m), h = L.top;
         furn.push({ model: m, x: c + 0.5, z: r + 0.5, ry: R() < 0.5 ? 0 : Math.PI / 2, solid: 0.3, s: L.s });
-        if (h && p.spec.top) for (let k = 0, nb = 1 + Math.floor(R() * 2); k < nb; k++) furn.push({ model: p.spec.top[Math.floor(R() * p.spec.top.length)], x: c + 0.5 + (k ? 0.14 : -0.1) + (R() - 0.5) * 0.06, z: r + 0.5 + (R() - 0.5) * 0.16, y: h, ry: R() * 6.28, s: 0.42 }); // vaisselle et vivres sur la table
+        if (h && p.spec.top) for (let k = 0, nb = 1 + Math.floor(R() * 2); k < nb; k++) furn.push({ model: p.spec.top[Math.floor(R() * p.spec.top.length)], x: c + 0.5 + (k ? 0.14 : -0.1) + (R() - 0.5) * 0.06, z: r + 0.5 + (R() - 0.5) * 0.16, y: h, ry: R() * 6.28, s: 1.3 }); // vaisselle et vivres sur la table
       }
     }
-    if (p.spec.rug && p.cells.length >= 4 && R() < 0.8) { const cx = p.cells.reduce((t, x) => t + x[0], 0) / p.cells.length, cz = p.cells.reduce((t, x) => t + x[1], 0) / p.cells.length, q = [...p.cells].sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz))[0]; furn.push({ model: p.spec.rug[Math.floor(R() * p.spec.rug.length)], x: q[0] + 0.5, z: q[1] + 0.5, y: 0.02, ry: R() < 0.5 ? 0 : Math.PI / 2, s: 0.9 }); }
+    if (p.spec.hearth) { // l'âtre, contre un mur extérieur de la pièce
+      const hc = p.cells.map(([c, r]) => [c, r, N4.find(([a, b]) => g[r + b]?.[c + a] === '#')]).filter(([c, r, n]) => n && g[r][c] === '.' && !doorCells.has(K(c, r)) && !furn.some((f) => Math.floor(f.x) === c && Math.floor(f.z) === r)).sort((a, b) => a[1] - b[1])[0];
+      if (hc) { const [c, r, n] = hc, L = layOf('t_fireplace'); furn.push({ model: 't_fireplace', x: c + 0.5 + n[0] * L.off, z: r + 0.5 + n[1] * L.off, ry: Math.atan2(-n[0], -n[1]), solid: 0.36, s: 1 }); }
+    }
+    if (p.spec.rug && p.cells.length >= 4 && R() < 0.8) { const cx = p.cells.reduce((t, x) => t + x[0], 0) / p.cells.length, cz = p.cells.reduce((t, x) => t + x[1], 0) / p.cells.length, q = [...p.cells].sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz))[0]; furn.push({ model: p.spec.rug[Math.floor(R() * p.spec.rug.length)], x: q[0] + 0.5, z: q[1] + 0.5, y: 0.02, ry: R() < 0.5 ? 0 : Math.PI / 2, s: 1.2 }); }
   });
   return { g, walls, doors, furn, npcs, rooms: parts.map((p) => { const cs = p.cells.map((x) => x[0]), rs = p.cells.map((x) => x[1]); return { name: p.spec.name, box: [Math.min(...cs), Math.min(...rs), Math.max(...cs) + 1, Math.max(...rs) + 1] }; }) };
 }
@@ -362,9 +365,9 @@ function furnish(rooms, furn, free, R) {
       const n = c === rm.c0 ? [-1, 0] : c === rm.c1 ? [1, 0] : r === rm.r0 ? [0, -1] : r === rm.r1 ? [0, 1] : null;
       if (n) {
         if (!list.length || R() > (rm.density ?? 0.55)) continue;
-        furn.push({ model: list[wi++ % list.length], x: c + 0.5 + n[0] * 0.24, z: r + 0.5 + n[1] * 0.24, ry: Math.atan2(-n[0], -n[1]), solid: 0.2 });
+        const m = list[wi++ % list.length], L = layOf(m); furn.push({ model: m, x: c + 0.5 + n[0] * L.off, z: r + 0.5 + n[1] * L.off, ry: Math.atan2(-n[0], -n[1]), solid: 0.2, s: L.s });
       } else if (rm.center && (c - rm.c0) % 2 === 1 && (r - rm.r0) % 2 === 1) {
-        furn.push({ model: rm.center[Math.floor(R() * rm.center.length)], x: c + 0.5, z: r + 0.5, ry: R() < 0.5 ? 0 : Math.PI / 2, solid: 0.3 });
+        const m = rm.center[Math.floor(R() * rm.center.length)]; furn.push({ model: m, x: c + 0.5, z: r + 0.5, ry: R() < 0.5 ? 0 : Math.PI / 2, solid: 0.3, s: layOf(m).s });
       }
     }
   }

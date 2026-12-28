@@ -97,8 +97,8 @@ zones à venir (Hirtenfeld) ; il suffit d'enregistrer une zone portant cet ident
 
 ## Crédits
 
-- Mobilier, vaisselle et vivres : **KayKit Furniture Bits** et **KayKit Restaurant Bits** (Kay Lousberg, CC0,
-  https://github.com/KayKit-Game-Assets), importés par `tools/import-kaykit.mjs`.
+- Mobilier, vaisselle, vivres, âtres : **Medieval Tavern Kit** (The Fool's Foundry, CC0,
+  https://the-fools-foundry.itch.io/medieval-tavern-kit), 82 modèles importés par `tools/import-tavern.mjs` (préfixe `t_`).
 - Méthodes de génération : la documentation de **Magna Urbis** (dunkean, AGPL-3.0, https://github.com/dunkean/magna-urbis)
   pour la croissance le long des rues, la pression d'occupation, le rythme des façades et les rôles de bourg — idées
   seulement, aucun code repris ; le module **mde_dwelling** de *Town Medieval Generator* (silveray, licence MIT,
