@@ -167,7 +167,7 @@ Erntezeit, Brauzeit, Kaldezeit, Ulriczeit, Vorhexen) et six jours intercalaires 
 semaine (Hexenstag, Mitterfruhl, Sonnstill, Geheimnistag, Mittherbst, Mondstille). La semaine a
 huit jours. La partie commence le 32 Erntezeit 2522, deux jours avant Mittherbst.
 
-Une journée de jeu dure 72 minutes réelles (une heure de jeu = 3 minutes). `G.flags.clock`
+Une journée de jeu dure deux heures réelles (une heure de jeu = 5 minutes). `G.flags.clock`
 change ce rythme : 1 pour une journée de 24 minutes, 0,1 pour quatre heures.
 
 Les saisons vont de fête en fête (printemps à Mitterfruhl, été à Sonnstill, automne à Mittherbst,
@@ -215,6 +215,25 @@ Les portes ont des vantaux : ils se ferment de 21 h à 6 h, et tant qu'une alert
 le lieu. Une extension donne l'alerte avec `api.alert('wurtbad', 180)` (trois heures de jeu) et la
 lève avec `api.alert('wurtbad', 0)`. Porte close, on frappe : le guet ouvre une grande porte contre
 2 couronnes la nuit, 6 en cas d'alerte ; les poternes restent fermées.
+
+### Routes et chemins
+
+L'importance d'une voie vient de sa fréquentation (`traffic` dans `src/province.js`) : les échanges
+entre bourgs, d'autant plus forts qu'ils sont peuplés et proches, empruntent le plus court chemin,
+et chaque tronçon additionne ce qui lui passe dessus. Le réseau se hiérarchise de lui-même :
+
+| Voie | Largeur | Revêtement |
+| --- | --- | --- |
+| Sentier (fermes, moulins, écarts) | 1,5 m | terre, herbe sur les bords |
+| Chemin | 2,4 m | terre ; platelage sur pilotis au marais |
+| Route | 3,4 m | terre, deux ornières |
+| Grande route (diligence) | 4,6 m | terre, deux ornières |
+| Chaussée (les plus passantes) | 5,4 m | pavé |
+
+En ville, les grandes rues sont pavées (toutes les rues dans la capitale) ; ailleurs, terre battue.
+À un carrefour, la voie la plus importante continue et la plus petite vient buter contre son bord.
+La texture suit la position dans le monde : pas de couture d'un tronçon à l'autre. Les collines
+montent à une cinquantaine de mètres ; il n'y a pas de montagnes au Stirland.
 
 ### Habitants
 

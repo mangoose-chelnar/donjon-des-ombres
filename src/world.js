@@ -60,16 +60,17 @@ export function buildZone(id, flags) {
 // (cfg.keepOut : un tumulus, un cimetière…) sont interrompues.
 function streetSegs(cfg) {
   const out = [], keep = [...(cfg.keepOut || []), ...(cfg.streetFree || [])];
-  const add = (a, b, w, cut) => {
+  const add = (a, b, w, cut, o = {}) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 12));
     for (let i = 0; i < n; i++) {
       const p = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], q = [a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n], mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
       if (cut && keep.some((k) => Math.hypot(mx - k[0], mz - k[1]) < k[2] - 6)) continue;
-      out.push({ ax: p[0], az: p[1], bx: q[0], bz: q[1], w, street: true });
+      out.push({ ax: p[0], az: p[1], bx: q[0], bz: q[1], w, street: true, surf: o.surf || 'terre', ruts: !!o.ruts, rank: o.rank || 1 });
     }
   };
   for (const q of cfg.paths || []) for (let i = 1; i < q.length; i++) add(q[i - 1], q[i], 3.4, q.generated); // les chemins écrits à la main restent entiers
-  for (const st of cfg.streets || []) { const n0 = out.length; add(st.a, st.b, st.w, true); if (st.bridge) for (let i = n0; i < out.length; i++) out[i].street = false; } // un raccord de route peut porter un pont
+  // Revêtement des rues : en ville, les grandes rues sont pavées (toutes dans la capitale) ; ailleurs, terre battue
+  for (const st of cfg.streets || []) { const n0 = out.length; add(st.a, st.b, st.w, true, { surf: st.surf || (cfg.pave && (st.main || cfg.pave > 1) && !st.wall ? 'pave' : 'terre'), ruts: st.ruts, rank: st.rank ?? (st.main ? 3 : 1) }); if (st.bridge) for (let i = n0; i < out.length; i++) out[i].street = false; } // un raccord de route peut porter un pont
   return out;
 }
 
@@ -103,7 +104,9 @@ function buildOutdoor(id, cfg) {
   const place = cfg.settlement ? settlement(cfg.settlement) : null;
   const stream = place ? createStreamer(place, group, {
     ground: new THREE.MeshLambertMaterial({ map: tex('grass', 1), vertexColors: true }),
-    road: new THREE.MeshLambertMaterial({ map: tex('path', 1), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
+    road: new THREE.MeshLambertMaterial({ map: tex('path', 1), vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
+    pave: new THREE.MeshLambertMaterial({ map: tex('cobble', 1), vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
+    planks: new THREE.MeshLambertMaterial({ map: tex('planks', 1), color: 0xf0dcb8, vertexColors: true, side: THREE.DoubleSide }),
     bark: new THREE.MeshLambertMaterial({ map: tex('bark', 1, 2) }), leaf: new THREE.MeshLambertMaterial({ color: 0xffffff }),
     river: new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.86 }), stone: new THREE.MeshLambertMaterial({ map: tex('stone', 1) }),
     water: new THREE.MeshLambertMaterial({ color: 0x26342c, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),

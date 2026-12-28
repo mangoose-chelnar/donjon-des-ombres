@@ -10,9 +10,9 @@ import { updatePeople, dayName, festival, nextFestival } from './people.js';
 import { prop } from './models.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes } from './province.js';
 
-// Écoulement du temps : minutes de jeu par seconde réelle. À 1/3, une journée dure 72 minutes réelles
-// (une heure de jeu = 3 minutes). Une extension ou la console peut le changer : __game.G.flags.clock = 1 (journée de 24 min).
-export const CLOCK = 1 / 3;
+// Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
+// (une heure de jeu = 5 minutes). Une extension ou la console peut le changer : __game.G.flags.clock = 1 (journée de 24 min).
+export const CLOCK = 0.2;
 const SAVE_KEY = 'donjon-des-ombres-save-v1';
 const EYE = 1.7;
 

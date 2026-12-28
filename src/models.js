@@ -127,7 +127,7 @@ function modelActor(art, h) {
   const mixer = new THREE.AnimationMixer(body), actions = {};
   const names = { ...CLIPS, ...(art.clips || {}) };
   for (const k in names) { const c = src.clips.find((x) => x.name === names[k]); if (c) actions[k] = mixer.clipAction(c); }
-  let base = null, once = null, dead = false, flash = 0;
+  let base = null, once = null, dead = false, flash = 0, fall = false;
   const loop = (k) => {
     if (dead || base === k || !actions[k]) return;
     const a = actions[k]; a.reset().setLoop(THREE.LoopRepeat).fadeIn(0.2).play();
@@ -145,9 +145,10 @@ function modelActor(art, h) {
     obj, isModel: true, aspect: 0.55, deathTime: 2.2,
     pose(k) { k === 'attack' || k === 'hit' ? shot(k) : loop(k); },
     face(yaw) { obj.rotation.y = yaw; },
-    die() { if (base && actions[base]) actions[base].fadeOut(0.1); shot('death', true); dead = true; },
+    die() { if (base && actions[base] && actions.death) actions[base].fadeOut(0.1); if (actions.death) shot('death', true); else { fall = true; mixer.timeScale = 0; } dead = true; }, // sans animation de mort : la créature bascule
     update(dt, light, hurt, dying) {
       mixer.update(dt);
+      if (fall) { body.rotation.x = Math.max(-1.45, body.rotation.x - dt * 3.5); body.position.y = Math.min(0.25, body.position.y + dt * 0.6); }
       const f = hurt ? 1 : 0;
       if (f !== flash) { flash = f; for (const m of mats) { if (f) { m.material.emissive.set(0xff2010); m.material.emissiveIntensity = 0.8; } else { m.material.emissive.copy(m.userData.em); m.material.emissiveIntensity = m.userData.ei; } } }
       if (dying !== undefined && dying < 0.6) obj.position.y -= dt * 1.5; // le corps s'enfonce avant de disparaître

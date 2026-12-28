@@ -122,6 +122,7 @@ function buildRoads(towns, all) {
     for (const e of r.edges) e.cls = 'grande';
     P.coach.push({ a, b, km: r.km });
   }
+  traffic();
 }
 // Plus courts chemins par la route depuis `from`, jusqu'à maxKm : id → { km, edges }
 export function routes(from, maxKm = 1e9, allow = () => true) {
@@ -177,14 +178,34 @@ function openRoad(e) {
   const ra = layoutOf(e.a).built + 5, rb = layoutOf(e.b).built + 5;
   return roadPoints(e).filter((q) => Math.hypot(q[0] - e.a.gx, q[1] - e.a.gz) > ra && Math.hypot(q[0] - e.b.gx, q[1] - e.b.gz) > rb);
 }
-const widthOf = (e) => (e.cls === 'grande' ? 5 : e.cls === 'route' ? 3.4 : 2.2);
+// Importance d'une voie, selon sa fréquentation (voir traffic) : sentier, chemin, route, grande route, chaussée
+export const TIERS = ['sentier', 'chemin', 'route', 'grande', 'chaussee'];
+const tierOf = (e) => e.tier || (e.cls === 'grande' ? 'grande' : e.cls === 'route' ? 'route' : 'chemin');
+const widthOf = (e) => ({ sentier: 1.5, chemin: 2.4, route: 3.4, grande: 4.6, chaussee: 5.4 })[tierOf(e)];
+// Revêtement d'un tronçon : pavé pour les chaussées, platelage sur pilotis pour les petits chemins du marais, terre sinon (avec ornières sur les routes)
+const surfOf = (e, gx, gz) => { const t = tierOf(e), marsh = biomeName(gx, gz) === 'marsh'; return { surf: t === 'chaussee' ? 'pave' : marsh && (t === 'sentier' || t === 'chemin') ? 'pilotis' : 'terre', ruts: t === 'route' || t === 'grande', rank: TIERS.indexOf(t) }; };
+// Fréquentation de chaque route : les échanges entre bourgs (d'autant plus forts qu'ils sont peuplés et proches)
+// empruntent le plus court chemin, et chaque tronçon additionne ce qui lui passe dessus. Les plus passants deviennent
+// chaussées pavées et grandes routes, les moins passants de simples sentiers : le réseau se hiérarchise de lui-même.
+function traffic() {
+  const P = DB.province; for (const e of P.edges) e.flow = 0;
+  const src = P.list.filter((s) => !s.type && gamePop(s) >= 250);
+  for (const a of src) { const r = routes(a, 1e9); for (const b of src) { if (b.id <= a.id) continue; const p = r.get(b.id); if (!p) continue; const wgt = gamePop(a) * gamePop(b) / (p.km * p.km + 25); for (const e of p.edges) e.flow += wgt; } }
+  const main = P.edges.filter((e) => !(e.a.type && e.a.type !== 'hamlet') && !(e.b.type && e.b.type !== 'hamlet')), sorted = main.map((e) => e.flow).sort((x, y) => x - y), qt = (f) => sorted[Math.floor(f * (sorted.length - 1))];
+  const q94 = qt(0.94), q80 = qt(0.8), q45 = qt(0.45), q15 = qt(0.15);
+  for (const e of P.edges) {
+    const site = (e.a.type && e.a.type !== 'hamlet') || (e.b.type && e.b.type !== 'hamlet'); // ferme, moulin, monastère, château : un sentier ou un chemin
+    e.tier = site ? ([e.a, e.b].some((s) => s.type === 'castle' || s.type === 'monastery') ? 'chemin' : 'sentier') : e.flow >= q94 && e.flow > 0 ? 'chaussee' : e.flow >= q80 && e.flow > 0 ? 'grande' : e.flow >= q45 && e.flow > 0 ? 'route' : e.flow >= q15 ? 'chemin' : 'sentier';
+    if (e.cls === 'grande' && TIERS.indexOf(e.tier) < 3) e.tier = 'grande'; // la diligence ne roule pas sur un sentier
+  }
+}
 // Tronçons de route autour d'une ancre, en coordonnées locales
 export function localRoads(anchor, radius = 9000) {
   const out = [];
   for (const e of DB.province.edges) {
     if (Math.min(Math.hypot(e.a.gx - anchor.gx, e.a.gz - anchor.gz), Math.hypot(e.b.gx - anchor.gx, e.b.gz - anchor.gz)) > radius) continue;
     const pts = openRoad(e), w = widthOf(e);
-    for (let i = 0; i < pts.length - 1; i++) out.push({ ax: pts[i][0] - anchor.gx, az: pts[i][1] - anchor.gz, bx: pts[i + 1][0] - anchor.gx, bz: pts[i + 1][1] - anchor.gz, w, e });
+    for (let i = 0; i < pts.length - 1; i++) out.push({ ax: pts[i][0] - anchor.gx, az: pts[i][1] - anchor.gz, bx: pts[i + 1][0] - anchor.gx, bz: pts[i + 1][1] - anchor.gz, w, e, ...surfOf(e, (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2) });
   }
   return out;
 }
@@ -324,7 +345,7 @@ function organicPlan(s, R, ok, o) {
   for (const { e } of DB.province.adj.get(s.id) || []) { // les routes de la province entrent en ville et deviennent ses grandes rues
     let pts = roadPoints(e); if (e.b === s) pts = [...pts].reverse();
     const loc = []; for (const q of pts) { loc.push([q[0] - s.gx, q[1] - s.gz]); if (Math.hypot(q[0] - s.gx, q[1] - s.gz) > Rmax) break; }
-    if (loc.length > 1) sts.push({ pts: loc, w: capital ? 10 : o.town ? Math.max(5, Math.min(8, widthOf(e) + 2)) : Math.max(3.5, Math.min(6, widthOf(e) + 1.4)), main: true, road: true }); /* rue principale 5 à 8 m, avenue de capitale 8 à 12 m */
+    if (loc.length > 1) sts.push({ pts: loc, w: capital ? 10 : o.town ? Math.max(5, Math.min(8, widthOf(e) + 2)) : Math.max(3.5, Math.min(6, widthOf(e) + 1.4)), main: true, road: true, ...(o.town ? {} : surfOf(e, s.gx, s.gz)) }); /* rue principale 5 à 8 m, avenue de capitale 8 à 12 m */
   }
   const angs = sts.map((a) => Math.atan2(a.pts[1][1], a.pts[1][0]));
   const fill = { lineaire: 0, fluviale: 0, circulaire: 0, groupee: 0, dispersee: 0, etoile: 3, radiale: 6, concentrique: 4, polycentrique: 6 }[F] ?? (o.town ? 5 : o.need > 12 ? 3 : 2);
@@ -452,7 +473,7 @@ function organicPlan(s, R, ok, o) {
       const cut = F === 'groupee' ? o.core + 2 : o.core - 4, rb = Math.hypot(b[0], b[1]); // autour de la chapelle centrale, les rues s'arrêtent au parvis
       if (ra < cut && rb < cut) continue;
       const clip = (u, v) => { const ru = Math.hypot(u[0], u[1]), rv = Math.hypot(v[0], v[1]), t = (cut - ru) / (rv - ru || 1); return [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t]; }; // tronçon rogné au bord du cœur
-      out.push({ a: ra < cut ? clip(a, b) : a, b: rb < cut ? clip(b, a) : b, w: st.w, main: !!st.main });
+      out.push({ a: ra < cut ? clip(a, b) : a, b: rb < cut ? clip(b, a) : b, w: st.w, main: !!st.main, surf: st.surf, ruts: st.ruts, rank: st.rank });
     }
     return out;
   } };
@@ -575,7 +596,7 @@ function populate(zid, cfg, s) {
     const hasTemple = !s.type && pop >= 120 && !authored.length;
     if (forme === 'groupee' && !hasTemple) forme = 'etoile';
     if (forme === 'fluviale' && !riverNear(s.gx, s.gz)) forme = 'lineaire';
-    cfg.forme = forme;
+    cfg.forme = forme; cfg.pave = town ? (want >= 500 ? 2 : 1) : 0; // grandes rues pavées en ville, toutes les rues dans la capitale
     if (forme === 'lineaire' && !authored.length) { plazaR = 5; core = 9; } // un village-rue n'a pas de grande place : les maisons se suivent sans trou au milieu
     if (forme === 'groupee') { // l'édifice autour duquel on se serre : la chapelle, au centre
       cfg.buildings.push({ kind: 'temple', id: 'centre', x: 0, z: 0, w: 10, d: 13, h: 6.5, door: 's', use: 'temple', sign: 'Chapelle de Sigmar', floors: 0, keeper: keeperOf(cfg, zid, 'c', 'temple', R) });
@@ -813,7 +834,7 @@ function populate(zid, cfg, s) {
   if (cfg.streets && cfg.streetReach != null) for (const { e } of DB.province.adj.get(s.id) || []) {
     let pts = roadPoints(e); if (e.b === s) pts = [...pts].reverse();
     const loc = pts.map((q) => [q[0] - s.gx, q[1] - s.gz]), k = loc.findIndex((q) => Math.hypot(q[0], q[1]) > extent + 5);
-    for (let i = 1; i <= (k < 0 ? loc.length - 1 : k); i++) if (Math.hypot(loc[i - 1][0], loc[i - 1][1]) > cfg.streetReach + 5) cfg.streets.push({ a: loc[i - 1], b: loc[i], w: widthOf(e) + 1.4, main: true, bridge: true });
+    for (let i = 1; i <= (k < 0 ? loc.length - 1 : k); i++) if (Math.hypot(loc[i - 1][0], loc[i - 1][1]) > cfg.streetReach + 5) cfg.streets.push({ a: loc[i - 1], b: loc[i], w: widthOf(e), main: true, bridge: true, ...surfOf(e, s.gx + loc[i][0], s.gz + loc[i][1]) });
   }
   cfg.built = extent; cfg.flat = Math.max(40, out + depth + 10);
   cfg.builtFor = { pop, buildings: cfg.buildings.filter((b) => ['house', 'temple', 'palace', 'keep'].includes(b.kind) && !b.dep).length, want: s.type ? null : Math.round(pop / perBuilding(pop)) };

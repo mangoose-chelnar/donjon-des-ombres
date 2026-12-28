@@ -41,15 +41,17 @@ export function biomeName(gx, gz) { const b = biomeAt(gx, gz); return b.marsh > 
 // Aplanissement autour des localités : 1 dans l'emprise du bourg, 0 au-delà
 function flatWeight(gx, gz, places) {
   let w = 0;
-  for (const p of places) { const F = layoutOf(p).flat, d = Math.hypot(gx - p.gx, gz - p.gz); if (d < F + 70) w = Math.max(w, 1 - sstep(F, F + 70, d)); }
+  for (const p of places) { const F = layoutOf(p).flat, d = Math.hypot(gx - p.gx, gz - p.gz); if (d < F + 150) w = Math.max(w, 1 - sstep(F, F + 150, d)); }
   return w;
 }
 function height(gx, gz, places) {
   const w = flatWeight(gx, gz, places);
   let h = 0;
   if (w < 1) {
-    const b = biomeAt(gx, gz), relief = (0.3 + 1.1 * b.hills) * (1 - 0.85 * b.marsh);
-    h = ((noise2(gx * 0.004 + 1.7, gz * 0.004 + 4.2) * 2 - 1) * 13 + (noise2(gx * 0.017 + 5, gz * 0.017 + 9) * 2 - 1) * 4 + (noise2(gx * 0.08, gz * 0.08) - 0.5) * 1.4) * relief * (1 - w);
+    const b = biomeAt(gx, gz), relief = (0.3 + 1.5 * b.hills) * (1 - 0.85 * b.marsh);
+    // collines : de longues croupes d'une cinquantaine de mètres, en plus des ondulations du pays
+    const ridge = 1 - Math.abs(noise2(gx * 0.0016 + 8.3, gz * 0.0016 + 2.1) * 2 - 1), crest = ridge * ridge * 46 * b.hills * b.hills * (1 - b.marsh);
+    h = crest * (1 - w) + ((noise2(gx * 0.004 + 1.7, gz * 0.004 + 4.2) * 2 - 1) * 13 + (noise2(gx * 0.017 + 5, gz * 0.017 + 9) * 2 - 1) * 4 + (noise2(gx * 0.08, gz * 0.08) - 0.5) * 1.4) * relief * (1 - w);
   }
   const r = riverNear(gx, gz);
   if (r) { // plaine alluviale plate, puis berges et lit
@@ -62,10 +64,11 @@ export const WATER_Y = -0.45, DECK_Y = 1.05;
 // Hauteur du tablier d'un pont en ce point (0 hors de l'eau) : la chaussée monte doucement sur les berges
 function deckAt(gx, gz) { const r = riverNear(gx, gz); return r ? DECK_Y * (1 - sstep(r.w + 2, r.w + 9, r.d)) : 0; }
 
-const WILD = { marsh: ['squelette', 'squelette', 'squelette_archer'], hills: ['pillard', 'brigand'], forest: ['brigand', 'brigand_tireur', 'brigand'], plain: ['brigand', 'brigand'] };
+const WILD = { marsh: ['squelette', 'goule', 'squelette_archer', 'goule', 'faucheuse'], hills: ['pillard', 'brigand', 'ungor'], forest: ['brigand', 'brigand_tireur', 'ungor', 'brigand'], plain: ['brigand', 'brigand'] };
 
 // anchor : { gx, gz } en mètres · roads : tronçons locaux { ax, az, bx, bz, w } · mats : matériaux partagés
 // shape(h, lx, lz) : retouche locale du relief par la zone (une colline dessinée à la main, par exemple)
+const PILOTIS = 0.4; // hauteur d'un platelage au-dessus du sol du marais
 const BRIDGE_HW = 2.3; // demi-largeur minimale d'un tablier de pont
 export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
   const ax = anchor.gx, az = anchor.gz, chunks = new Map(), fresh = [];
@@ -101,39 +104,44 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
     // routes qui traversent la parcelle
     const near = roads.filter((s) => Math.min(s.ax, s.bx) < lx0 + CHUNK + 6 && Math.max(s.ax, s.bx) > lx0 - 6 && Math.min(s.az, s.bz) < lz0 + CHUNK + 6 && Math.max(s.az, s.bz) > lz0 - 6);
     c.roads = near;
-    const rv = [], ruv = [], parapets = [];
+    // Chaussées. Chaque voie a son revêtement (s.surf) : terre battue, pavé, ou platelage de planches sur pilotis au
+    // marais ; les voies fréquentées portent des ornières (s.ruts). Une voie plus importante (s.rank) est posée un
+    // rien plus haut : à un carrefour, c'est elle qui continue, et le petit chemin vient buter contre son bord.
+    // La texture est plaquée selon la position dans le monde : elle se poursuit sans couture d'un tronçon à l'autre.
+    const SURF = { terre: { v: [], uv: [], c: [], k: 3.2 }, pave: { v: [], uv: [], c: [], k: 2.4 }, pilotis: { v: [], uv: [], c: [], k: 1.6 } }, parapets = [], posts = [];
+    const cols = (s) => (s.surf === 'pilotis' ? [0.86, 1, 0.94, 1, 0.86] : s.surf === 'pave' ? [0.84, 1, 1, 1, 0.84] : s.w < 2 ? [0.7, 0.86, 0.92, 0.86, 0.7] : s.ruts ? [0.8, 0.6, 1, 0.6, 0.8] : [0.8, 1, 1, 1, 0.8]);
+    const T = [-1, -0.45, 0, 0.45, 1];
     for (const s of near) {
-      const len = Math.hypot(s.bx - s.ax, s.bz - s.az), dx = (s.bx - s.ax) / len, dz = (s.bz - s.az) / len, hw = s.w / 2;
-      // Bouts arrondis : un disque à chaque extrémité du tronçon comble les coins dans les virages, raccorde en douceur
-      // deux voies de largeurs différentes et termine proprement une rue qui s'arrête.
-      for (const [ex, ez] of [[s.ax, s.az], [s.bx, s.bz]]) {
+      const len = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, dx = (s.bx - s.ax) / len, dz = (s.bz - s.az) / len, hw = s.w / 2, S = SURF[s.surf] || SURF.terre, C = cols(s), up = 0.14 + (s.rank || 0) * 0.012, lift = s.surf === 'pilotis' ? PILOTIS : 0;
+      const yAt = (x, z) => Math.max(H(x, z) + up, deckAt(x + ax, z + az)) + lift, put = (x, y, z, c) => { S.v.push(x, y, z); S.uv.push((x + ax) / S.k, (z + az) / S.k); S.c.push(c, c, c); };
+      if (!lift) for (const [ex, ez] of [[s.ax, s.az], [s.bx, s.bz]]) { // bouts arrondis : les angles se comblent dans les virages et aux raccords
         if (!(ex > lx0 - 3 && ex < lx0 + CHUNK + 3 && ez > lz0 - 3 && ez < lz0 + CHUNK + 3)) continue;
-        const cy = Math.max(H(ex, ez) + 0.13, deckAt(ex + ax, ez + az)), N = 10;
-        for (let k = 0; k < N; k++) { const a0 = k / N * 6.2832, a1 = (k + 1) / N * 6.2832, x0 = ex + Math.cos(a0) * hw, z0 = ez + Math.sin(a0) * hw, x1 = ex + Math.cos(a1) * hw, z1 = ez + Math.sin(a1) * hw;
-          rv.push(ex, cy, ez, x1, Math.max(H(x1, z1) + 0.13, cy - 0.4), z1, x0, Math.max(H(x0, z0) + 0.13, cy - 0.4), z0); ruv.push(0.5, 0.5, 0.5 + Math.cos(a1) * 0.5, 0.5 + Math.sin(a1) * 0.5, 0.5 + Math.cos(a0) * 0.5, 0.5 + Math.sin(a0) * 0.5); }
+        const cy = yAt(ex, ez) - 0.01, N = 12, r = hw * 1.1;
+        for (let k = 0; k < N; k++) { const a0 = k / N * 6.2832, a1 = (k + 1) / N * 6.2832, x0 = ex + Math.cos(a0) * r, z0 = ez + Math.sin(a0) * r, x1 = ex + Math.cos(a1) * r, z1 = ez + Math.sin(a1) * r; put(ex, cy, ez, C[2]); put(x1, Math.max(yAt(x1, z1) - 0.01, cy - 0.4), z1, C[0]); put(x0, Math.max(yAt(x0, z0) - 0.01, cy - 0.4), z0, C[0]); }
       }
       let prev = null;
       for (let d = 0; d <= len + 2.9; d += 3) {
         const t = Math.min(d, len), x = s.ax + dx * t, z = s.az + dz * t;
         const inside = x > lx0 - 3 && x < lx0 + CHUNK + 3 && z > lz0 - 3 && z < lz0 + CHUNK + 3;
         const r = inside ? riverNear(x + ax, z + az) : null, hb = r && r.d < r.w + 3 && !s.street ? Math.max(hw, BRIDGE_HW) : hw; // un pont n'est jamais plus étroit qu'une charrette
-        const cur = inside ? [[x - dz * hb, 0, z + dx * hb], [x + dz * hb, 0, z - dx * hb], t] : null;
+        const cur = inside ? T.map((u) => { const px = x - dz * hb * u, pz = z + dx * hb * u; return [px, yAt(px, pz), pz]; }) : null;
         if (cur) {
-          for (const p of cur.slice(0, 2)) p[1] = Math.max(H(p[0], p[2]) + 0.14, deckAt(p[0] + ax, p[2] + az));
-          if (r && r.d < r.w + 3 && !s.street) for (const p of cur.slice(0, 2)) { // parapets de pierre au-dessus de l'eau
+          if (lift) { const yc = cur[2][1]; for (const q of cur) q[1] = yc; for (const q of [cur[0], cur[4]]) { const g = new THREE.BoxGeometry(0.18, lift + 1.2, 0.18); g.translate(q[0], yc - (lift + 1.2) / 2, q[2]); posts.push(g); } } // platelage horizontal, sur ses pieux
+          if (r && r.d < r.w + 3 && !s.street) for (const p of [cur[0], cur[4]]) { // parapets de pierre au-dessus de l'eau
             const g = new THREE.BoxGeometry(0.4, 0.85, 3.05); g.rotateY(Math.atan2(dx, dz)); g.translate(p[0], p[1] + 0.42, p[2]); parapets.push(g);
           }
           if (r && r.d < 1.6 && !s.street) { const g = new THREE.BoxGeometry(hb * 2 + 0.6, 2.4, 1.4); g.rotateY(Math.atan2(dx, dz)); g.translate(x, DECK_Y - 1.3, z); parapets.push(g); } // pile centrale
         }
-        if (cur && prev) { rv.push(...prev[0], ...cur[0], ...prev[1], ...prev[1], ...cur[0], ...cur[1]); ruv.push(0, prev[2] / 4, 0, cur[2] / 4, 1, prev[2] / 4, 1, prev[2] / 4, 0, cur[2] / 4, 1, cur[2] / 4); }
+        if (cur && prev) for (let k = 0; k < 4; k++) { const a = prev[k], b2 = cur[k], c2 = prev[k + 1], d2 = cur[k + 1]; put(a[0], a[1], a[2], C[k]); put(b2[0], b2[1], b2[2], C[k]); put(c2[0], c2[1], c2[2], C[k + 1]); put(c2[0], c2[1], c2[2], C[k + 1]); put(b2[0], b2[1], b2[2], C[k]); put(d2[0], d2[1], d2[2], C[k + 1]); }
         prev = cur;
       }
     }
-    if (rv.length) {
+    for (const [name, S] of Object.entries(SURF)) if (S.v.length) {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(rv, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(ruv, 2)); g.computeVertexNormals();
-      c.objs.push(new THREE.Mesh(g, mats.road));
+      g.setAttribute('position', new THREE.Float32BufferAttribute(S.v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(S.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(S.c, 3)); g.computeVertexNormals();
+      c.objs.push(new THREE.Mesh(g, name === 'pave' ? mats.pave || mats.road : name === 'pilotis' ? mats.planks || mats.road : mats.road));
     }
+    if (posts.length) c.objs.push(new THREE.Mesh(mergeGeometries(posts), mats.bark));
     if (parapets.length) c.objs.push(new THREE.Mesh(mergeGeometries(parapets), mats.stone));
     // eau des rivières : un ruban par tronçon, posé dans le lit
     const wv = [];
@@ -193,6 +201,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
     // Sur un pont, on marche sur le tablier ; ailleurs, sur le sol
     heightAt(lx, lz) {
       const c = chunkAt(lx, lz), h = c ? c.H(lx, lz) : shape(height(lx + ax, lz + az, placesNear(lx + ax, lz + az, 900)), lx, lz);
+      if (c && c.roads.some((s) => s.surf === 'pilotis' && segDist(lx, lz, s) < s.w / 2 + 0.2)) return Math.max(h, deckAt(lx + ax, lz + az)) + PILOTIS; // on marche sur les planches
       if (c && h < DECK_Y && c.roads.some((s) => segDist(lx, lz, s) < Math.max(s.w / 2, BRIDGE_HW) + 0.5)) return Math.max(h, deckAt(lx + ax, lz + az));
       return h;
     },
