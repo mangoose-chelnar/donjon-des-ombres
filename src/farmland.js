@@ -34,7 +34,7 @@ const SUPER = 900; // quartier de terroir : les parcelles y ont toutes la même 
 // slope : pente du sol (dénivelé par mètre). On ne laboure pas un versant : au-delà de 6° la parcelle est un pâturage,
 // au-delà de 14° elle est laissée à la friche.
 export function landAt(gx, gz, places, b, flatOf, orient, slope = 0) {
-  if (!places.length || b.marsh > 0.35 || (b.mount || 0) > 0.1) return null;
+  if (!places.length || b.marsh > 0.35 || (b.mount || 0) > 0.22) return null;
   let f = 9, place = null;
   for (const p of places) { const cr = crownOf(p); if (!cr) continue; const v = (Math.hypot(gx - p.gx, gz - p.gz) - flatOf(p)) / cr; if (v < f) { f = v; place = p; } }
   if (f > 1.6 || f <= 0.015) return null;
@@ -62,7 +62,10 @@ export function landAt(gx, gz, places, b, flatOf, orient, slope = 0) {
       else if (q < 0.95 || !bocage) { kind = crop = 'fauche'; }
       else { kind = crop = 'vigne'; } }
   } else { kind = crop = h < 0.62 ? 'pature' : h < 0.86 ? 'fauche' : 'jachere'; }
-  if (slope > 0.105 && kind !== 'pature' && !(kind === 'vigne' || kind === 'verger') ) { kind = crop = 'pature'; } // trop pentu pour la charrue
+  // sur un versant : en terrasses pour la vigne et pour une part des cultures proches du village ; sinon pâturage
+  // (les terrasses sont l'affaire du piémont des montagnes ; ailleurs, seule la vigne en a)
+  const terr = slope > 0.085 && slope <= 0.25 && (kind === 'vigne' || ((b.mount || 0) > 0.015 && f < 0.6 && h2 < 0.7 && kind !== 'pature' && kind !== 'verger' && kind !== 'jachere'));
+  if (slope > 0.105 && !terr && kind !== 'pature' && !(kind === 'vigne' || kind === 'verger') ) { kind = crop = 'pature'; } // trop pentu pour la charrue
   else if (slope > 0.18 && kind === 'verger') { kind = crop = 'pature'; }
   // la limite la plus proche : elle a sa propre nature, la même vue des deux parcelles qu'elle sépare
   const du = Math.min(fu, 1 - fu) * Wp, dv = Math.min(fv, 1 - fv) * Lp, long = du < dv, off = long ? (fu < 0.5 ? -fu : 1 - fu) * Wp : (fv < 0.5 ? -fv : 1 - fv) * Lp;
@@ -71,7 +74,7 @@ export function landAt(gx, gz, places, b, flatOf, orient, slope = 0) {
   const edge = bocage ? pick([['haie', 0.45], ['muret', 0.3], ['cloture', 0.13]]) : f < 0.14 ? pick([['haie', 0.35], ['cloture', 0.33], ['muret', 0.15]])
     : f > 0.68 ? pick([['cloture', 0.4], ['haie', 0.28], ['muret', 0.1]]) : pick([['haie', 0.15], ['fosse', 0.12], ['chemin', long ? 0.1 : 0], ['cloture', 0.06], ['muret', 0.04]]); // grande plaine : champs ouverts, fossés, chemins de desserte
   const ex = long ? gx + off * ct : gx - off * st, ez = long ? gz + off * st : gz + off * ct, ea = long ? th + Math.PI / 2 : th;
-  return { kind, crop, f, place, d, edge, eh: e, ex, ez, ea, h, h2, id: si + ':' + sj + ':' + iu + ':' + iv, cx, cz, w: Wp, l: Lp, th };
+  return { kind, crop, terr, f, place, d, edge, eh: e, ex, ez, ea, h, h2, id: si + ':' + sj + ':' + iu + ':' + iv, cx, cz, w: Wp, l: Lp, th };
 }
 export const landName = (l) => (l ? NAMES[l.crop] || l.crop : null);
 

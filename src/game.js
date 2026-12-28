@@ -110,6 +110,7 @@ export const api = {
   alert: (placeId, minutes = 240) => { (G.flags.alerts = G.flags.alerts || {})[placeId] = minutes ? G.time + minutes : 0; },
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
+  spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
   here: () => currentSettlement(),
   boat: { lines: () => (currentSettlement() ? boatLines(currentSettlement()) : []), take: (id) => (boatTo(id) ? 'close' : undefined) }, produce: (s) => produceOf(s),

@@ -102,6 +102,7 @@ export const WATER_Y = -0.45, DECK_Y = 1.05;
 // suit le sol, y compris dans un creux plus bas que le niveau de la plaine.
 function deckAt(gx, gz) { const r = riverNear(gx, gz); return r && r.d < r.w + 9 ? DECK_Y * (1 - sstep(r.w + 2, r.w + 9, r.d)) : -1e9; }
 
+const GREEN = { hills: ['orque', 'gobelin', 'gobelin_archer', 'orque_pillard', 'orque_eclaireur', 'troll'], forest: ['gobelin', 'snotling', 'gobelin_archer', 'snotling_pillard', 'gobelin_pillard', 'hobgobelin'], plain: ['hobgobelin', 'hobgobelin_eclaireur', 'hobgobelin_pillard'], mount: ['troll', 'orque', 'orque_pillard', 'troll_pillard'] };
 const WILD = { marsh: ['squelette', 'goule', 'squelette_archer', 'goule', 'faucheuse'], hills: ['pillard', 'brigand', 'ungor'], forest: ['brigand', 'brigand_tireur', 'ungor', 'brigand'], plain: ['brigand', 'brigand'] };
 
 // anchor : { gx, gz } en mètres · roads : tronçons locaux { ax, az, bx, bz, w } · mats : matériaux partagés
@@ -145,7 +146,16 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   function build(cx, cz) {
     const gx0 = cx * CHUNK, gz0 = cz * CHUNK, lx0 = gx0 - ax, lz0 = gz0 - az;
     const places = placesNear(gx0 + CHUNK / 2, gz0 + CHUNK / 2, 900);
-    const H = (lx, lz) => benchAt(lx, lz, shape(height(lx + ax, lz + az, places), lx, lz)) - cutAt(lx, lz);
+    const H0 = (lx, lz) => benchAt(lx, lz, shape(height(lx + ax, lz + az, places), lx, lz)) - cutAt(lx, lz);
+    // Terrasses : là où une parcelle cultivée tient sur un versant (vigne, champs proches du village), la pente est
+    // refaite en gradins de 2,4 m : un replat presque horizontal, puis un mur de soutènement. terr donne, à chaque
+    // sommet de la parcelle, la part de terrasse (0 ailleurs) ; elle est interpolée entre les sommets.
+    let terr = null; const TB = 2.4, DV = CHUNK / RES;
+    const riser = (h) => { const q = h / TB, f = q - Math.floor(q); return f > 0.8; };
+    const H = (lx, lz) => { const h = H0(lx, lz); if (!terr) return h;
+      const u = Math.max(0, Math.min(RES - 1e-6, (lx - lx0) / DV)), v = Math.max(0, Math.min(RES - 1e-6, (lz - lz0) / DV)), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, n1 = RES + 1;
+      const w = terr[j * n1 + i] * (1 - fu) * (1 - fv) + terr[j * n1 + i + 1] * fu * (1 - fv) + terr[(j + 1) * n1 + i] * (1 - fu) * fv + terr[(j + 1) * n1 + i + 1] * fu * fv; if (w <= 0) return h;
+      const q = h / TB, f = q - Math.floor(q), g = f < 0.8 ? f * 0.12 / 0.8 : 0.12 + (f - 0.8) * 0.88 / 0.2; return h + ((Math.floor(q) + g) * TB - h) * w; };
     const c = { cx, cz, places, trees: [], objs: [], H, blocks: [] };
     // sol
     let rocky = false;
@@ -174,12 +184,13 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     }
     // Terroir : les lieux dont la couronne agricole peut atteindre la parcelle, puis la parcelle de chaque sommet
     const farms = placesNear(gx0 + CHUNK / 2, gz0 + CHUNK / 2, CROWN_MAX + 700).filter((p) => crownOf(p) && Math.hypot(p.gx - gx0 - CHUNK / 2, p.gz - gz0 - CHUNK / 2) < flatOf(p) + crownOf(p) * 1.7 + CHUNK);
-    const landOf = (lx, lz, b) => { if (!farms.length) return null; const r = riverNear(lx + ax, lz + az); return r && r.d < r.w + 10 ? null : landAt(lx + ax, lz + az, farms, b || biomeAt(lx + ax, lz + az), flatOf, orient, Math.hypot(H(lx + 4, lz) - H(lx - 4, lz), H(lx, lz + 4) - H(lx, lz - 4)) / 8); };
+    const landOf = (lx, lz, b) => { if (!farms.length) return null; const r = riverNear(lx + ax, lz + az); return r && r.d < r.w + 10 ? null : landAt(lx + ax, lz + az, farms, b || biomeAt(lx + ax, lz + az), flatOf, orient, Math.hypot(H0(lx + 4, lz) - H0(lx - 4, lz), H0(lx, lz + 4) - H0(lx, lz - 4)) / 8); };
     c.landOf = landOf;
-    if (farms.length) { c.base = col.slice(); c.lands = new Array(n * n); let any = false; for (let k = 0; k < n * n; k++) { const l = landOf(pos[k * 3], pos[k * 3 + 2]); c.lands[k] = l; if (l) any = true; } if (!any) c.lands = null; }
+    if (farms.length) { c.base = col.slice(); c.lands = new Array(n * n); let any = false; for (let k = 0; k < n * n; k++) { const l = landOf(pos[k * 3], pos[k * 3 + 2]); c.lands[k] = l; if (l) any = true; } if (!any) c.lands = null;
+      else if (c.lands.some((l) => l && l.terr)) { const tw = new Float32Array(n * n); for (let k = 0; k < n * n; k++) tw[k] = c.lands[k]?.terr ? 1 : 0; terr = tw; for (let k = 0; k < n * n; k++) pos[k * 3 + 1] = H(pos[k * 3], pos[k * 3 + 2]); } } // le sol est repris en gradins
     c.paint = () => { if (!c.lands) return; col.set(c.base);
       for (let k = 0; k < n * n; k++) { const l = c.lands[k]; if (!l) continue; const m = landColor(l, season), v = (0.86 + 0.2 * noise2((pos[k * 3] + ax) * 0.09, (pos[k * 3 + 2] + az) * 0.09)) * (l.d < 2.2 && (l.edge === 'haie' || l.edge === 'fosse') ? 0.8 : 1) * (0.94 + 0.12 * l.h);
-        const w = l.kind === 'friche' ? 0.6 : 1; for (let q = 0; q < 3; q++) col[k * 3 + q] = lerp(col[k * 3 + q], m[q] * v * [0.98, 1, 0.85][q], w); }
+        const w = l.kind === 'friche' ? 0.6 : 1, wall = l.terr && riser(H0(pos[k * 3], pos[k * 3 + 2])); for (let q = 0; q < 3; q++) col[k * 3 + q] = wall ? [2.3, 2.1, 2.9][q] * v : lerp(col[k * 3 + q], m[q] * v * [0.98, 1, 0.85][q], w); } // mur de soutènement : pierre grise
       if (c.colAttr) c.colAttr.needsUpdate = true; };
     c.paint();
     const geo = new THREE.BufferGeometry();
@@ -273,10 +284,11 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     if (pools.length) c.objs.push(new THREE.Mesh(mergeGeometries(pools), mats.water));
     // Terroir : haies vives le long des parcelles closes, fruitiers des vergers, ceps des vignes, et le petit mobilier
     // des champs (meules en été et en automne, épouvantails, abreuvoirs, ruches)
-    if (c.lands && veg) { const parcels = new Map(), BUSH = ['noisetier', 'prunellier', 'ronce', 'noisetier'], hay = [], props = [], walls = [], ditch = [], track = [], barns = [], roofs = [], fur = [];
+    if (c.lands && veg) { const parcels = new Map(), BUSH = ['noisetier', 'prunellier', 'ronce', 'noisetier'], hay = [], props = [], walls = [], ditch = [], track = [], barns = [], roofs = [], fur = [], tcell = new Uint8Array(32 * 32);
       const piece = (list, w, h, d, x, y, z, a) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateY(-a); g.translate(x, y, z); list.push(g); };
       for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { const x = lx0 + i * 3 + 1.5, z = lz0 + j * 3 + 1.5, l = landOf(x, z); if (!l || l.kind === 'friche') continue; parcels.set(l.id, l);
         const gi = Math.round((x + ax) / 3), gj = Math.round((z + az) / 3), r = hash(gi * 1.7 + 3, gj * 2.3 + 1);
+        if (l.terr) tcell[j * 32 + i] = 1;
         if (l.edge === 'haie' && l.d < 1.7) { if (r < 0.72 && offRoad(x, z, 1.2)) { const big = r < 0.05; c.trees.push({ x: x + (r - 0.4) * 1.5, z: z + (hash(gi, gj) - 0.5) * 1.5, y: H(x, z), s: big ? 1.6 : 1 + r * 0.5, k: hash(gi + 9, gj), sp: big ? (r < 0.025 ? 'chene' : 'frene') : BUSH[Math.floor(hash(gi * 5, gj * 3) * 4)], soft: !big }); } continue; }
         if (l.d < 1.6 && l.edge !== 'none' && l.edge !== 'haie') { const px = l.ex - ax, pz = l.ez - az, o = hash(Math.round(l.ex / 3.3) * 1.1 + 5, Math.round(l.ez / 3.3) * 0.7);
           if (o > 0.06 && offRoad(px, pz, 1.6) && dry(px, pz, 4)) { const y = H(px, pz); // (une lacune de loin en loin : l'entrée du champ)
@@ -290,6 +302,12 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
           for (const s of [-0.75, 0.75]) { const ox = x + uz * s, oz = z - ux * s; fur.push(ox - ux * 1.7, H(ox - ux * 1.7, oz - uz * 1.7) + 0.07, oz - uz * 1.7, ox + ux * 1.7, H(ox + ux * 1.7, oz + uz * 1.7) + 0.07, oz + uz * 1.7); } }
         if (l.kind === 'verger' && gi % 3 === 0 && gj % 3 === 0) c.trees.push({ x, z, y: H(x, z), s: 1.1 + r * 0.5, k: hash(gi + 9, gj), sp: l.crop });
         else if (l.kind === 'vigne' && gj % 2 === 0) c.trees.push({ x, z, y: H(x, z) - 0.5, s: 1, k: r, sp: 'prunellier', soft: true }); }
+      // Murs de soutènement des terrasses : un mur continu le long de chaque gradin. La ligne du mur est la courbe de
+      // niveau du milieu du ressaut, suivie de case en case (3 m) : les tronçons se raccordent bout à bout.
+      if (terr && tcell.some((v) => v)) { const hv = new Float32Array(33 * 33); for (let j = 0; j <= 32; j++) for (let i = 0; i <= 32; i++) hv[j * 33 + i] = H0(lx0 + i * 3, lz0 + j * 3) / TB - 0.9;
+        for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { if (!tcell[j * 32 + i]) continue; const q = [hv[j * 33 + i], hv[j * 33 + i + 1], hv[(j + 1) * 33 + i + 1], hv[(j + 1) * 33 + i]], P = [[0, 0], [1, 0], [1, 1], [0, 1]];
+          for (let k = Math.ceil(Math.min(...q)); k < Math.max(...q); k++) { const pts = []; for (let e = 0; e < 4; e++) { const a = q[e] - k, b = q[(e + 1) % 4] - k; if ((a < 0) !== (b < 0)) { const s = a / (a - b); pts.push([lx0 + (i + P[e][0] + (P[(e + 1) % 4][0] - P[e][0]) * s) * 3, lz0 + (j + P[e][1] + (P[(e + 1) % 4][1] - P[e][1]) * s) * 3]); } }
+            for (let e = 0; e + 1 < pts.length; e += 2) { const [a, b] = [pts[e], pts[e + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.05) continue; piece(walls, len + 0.35, TB * 0.92, 0.7, (a[0] + b[0]) / 2, (k + 0.56) * TB, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0])); } } } }
       for (const l of parcels.values()) { const x = l.cx - ax, z = l.cz - az; if (x < lx0 || x >= lx0 + CHUNK || z < lz0 || z >= lz0 + CHUNK || !offRoad(x, z, 4) || !dry(x, z, 8) || !landOf(x, z)) continue; const y = H(x, z), at = (g, dx, dy, dz) => { g.translate(x + dx, y + dy, z + dz); return g; };
         // meules : une rangée dans le sens de la lanière, sur un sol à peu près plat, le pied enfoncé dans le chaume
         if ((l.kind === 'cereale' || l.kind === 'fauche') && l.h2 > 0.35) { const ux = Math.cos(l.th + Math.PI / 2), uz = Math.sin(l.th + Math.PI / 2), nb = 2 + Math.floor(l.h * 3);
@@ -311,7 +329,10 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     // rencontres : loin de tout bourg, de temps en temps
     const mx = lx0 + CHUNK / 2, mz = lz0 + CHUNK / 2;
     if (clear(mx, mz, 140) && dry(mx, mz, 30) && !landOf(mx, mz) && hash(cx * 1.3 + 7, cz * 2.1 + 3) < 0.13) { // jamais dans les champs
-      const list = WILD[biomeName(mx + ax, mz + az)], nb = 1 + Math.floor(hash(cx, cz + 8) * list.length);
+      // une rencontre sur trois, hors des marais, est une bande de peaux-vertes : gobelins et snotlings des bois,
+      // orques des collines, trolls et orques de la montagne
+      const bm = biomeAt(mx + ax, mz + az), bn = biomeName(mx + ax, mz + az), gr = bm.mount > 0.3 ? GREEN.mount : hash(cx * 3.7, cz * 1.9 + 5) < 0.34 ? GREEN[bn] : null;
+      const list = gr || WILD[bn], nb = 1 + Math.floor(hash(cx, cz + 8) * list.length);
       for (let k = 0; k < nb; k++) fresh.push({ id: `w${cx}_${cz}_${k}`, type: list[k % list.length], x: mx + (hash(cx + k, cz) - 0.5) * 16, z: mz + (hash(cx, cz + k) - 0.5) * 16, wild: true });
     }
     for (const o of c.objs) group.add(o);

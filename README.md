@@ -102,6 +102,8 @@ zones à venir (Hirtenfeld) ; il suffit d'enregistrer une zone portant cet ident
 - Forge, armes, mobilier noble et religieux, étals : **Fantasy Props MegaKit** (Quaternius, CC0,
   https://quaternius.com/packs/fantasypropsmegakit), 56 modèles importés par `tools/import-quaternius.mjs` (préfixe `q_`).
 - Créatures animées (homme-bête, homme-rat, goule, démons) : **Bestiaire des Landres** v0.1 (CC0), six modèles
+- Peaux-vertes (orques, gobelins, hobgobelins, trolls, snotlings) : **Atelier modulaire des Peaux-Vertes** v0.1 (CC0),
+  quinze modèles animés préparés (`assets/models/pv_*.glb`)
   avec leurs animations, dans `assets/models/`.
 - Tracé du réseau routier (grille commune, réemploi des tronçons, carrefours) : idée reprise du générateur de routes
   d'**Azgaar's Fantasy Map Generator** (licence MIT) ; réécrit pour ce moteur.

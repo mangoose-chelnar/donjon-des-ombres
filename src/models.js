@@ -16,7 +16,7 @@ const loader = new GLTFLoader();
 let pack;
 async function getPack() {
   if (pack === undefined && globalThis.__DDO_ASSETS?.pack) pack = Promise.resolve(globalThis.__DDO_ASSETS.pack);
-  if (pack === undefined) { const get = (f) => fetch('assets/models/' + f).then((r) => (r.ok ? r.json() : null)).catch(() => null); pack = Promise.all([get('pack.json'), get('pack-veg.json'), get('pack-veg2.json')]).then((ps) => (ps.some(Boolean) ? Object.assign({}, ...ps.filter(Boolean)) : null)); } // deux fichiers : modèles et végétation
+  if (pack === undefined) { const get = (f) => fetch('assets/models/' + f).then((r) => (r.ok ? r.json() : null)).catch(() => null); pack = Promise.all([get('pack.json'), get('pack-veg.json'), get('pack-veg2.json'), get('pack-pv.json')]).then((ps) => (ps.some(Boolean) ? Object.assign({}, ...ps.filter(Boolean)) : null)); } // deux fichiers : modèles et végétation
   return pack;
 }
 

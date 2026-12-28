@@ -190,6 +190,12 @@ un second semis serré, un pied tous les 4 à 5 m, avec un sous-bois de noisetie
 prunelliers qui ne barre pas le passage. On y voit vingt mille arbres pour le tiers des triangles
 qu'en coûtaient deux mille auparavant.
 
+**Peaux-vertes.** Snotlings, gobelins, hobgobelins, orques et trolls viennent de l'Atelier modulaire
+des Peaux-Vertes (quinze modèles animés, `assets/models/pv_*.glb`), treize monstres dans
+`src/data.js`. Hors des marais, une rencontre sur trois est une bande de peaux-vertes (`GREEN` dans
+`src/terrain.js`) : gobelins et snotlings des bois, orques des collines, hobgobelins de la plaine,
+trolls et orques de la montagne. `api.spawn(type, x, z)` en fait paraître un pour les essais.
+
 ### Fêtes
 
 Sept fêtes tombent aux mêmes jours partout : les six jours intercalaires et la fête de Sigmar
@@ -271,8 +277,10 @@ terroir appartient à une parcelle qui a sa forme, sa clôture, sa culture et so
   celles de villages voisins se rejoignent ;
 - **Parcelles** : lanières de 26 à 56 m sur 120 à 250 m en plaine, clos trapus dans les collines
   (bocage). L'orientation change tous les 900 m ;
-- **Pente** : on ne laboure pas un versant. Au-delà de 6° la parcelle est un pâturage, au-delà de
-  14° elle reste en friche ; vergers et vignes tiennent jusqu'à 10° et 14° ;
+- **Pente et terrasses** : on ne laboure pas un versant ; au-delà de 6° la parcelle devient
+  pâturage, au-delà de 14° friche. Les terrasses sont l'affaire du piémont des montagnes : là,
+  entre 5° et 14°, les cultures proches du village sont en gradins de 2,4 m, un replat puis un mur
+  de soutènement continu en pierre. Ailleurs, seules les vignes des coteaux en ont ;
 - **Cultures** : blé, seigle, orge, avoine, épeautre, pois, fèves, lin, chanvre, choux, navets,
   jachère, prairie de fauche, pâturage, vergers des quatre fruitiers, vigne sur les coteaux ;
 - **Orientation** : les lanières d'un quartier sont tournées vers le village le plus proche (en
