@@ -212,7 +212,7 @@ export function updateTravellers(z, ctx) {
     const s = cand[Math.floor(Math.random() * cand.length)];
     if (s) {
       const segs = z.roadSegs.filter((q) => q.e === s.e), i = segs.indexOf(s), dir = Math.random() < 0.5 ? 1 : -1, from = dir > 0 ? s.e.a : s.e.b, to = dir > 0 ? s.e.b : s.e.a;
-      const kinds = WAYFARERS.filter((k) => k.min <= s.rank), k = kinds[Math.floor(Math.random() * kinds.length)], tint = ['#a08a60', '#8a9a80', '#b09080', '#7c6a58'][T.n % 4];
+      const kinds = WAYFARERS.filter((k) => k.min <= s.rank && (!ctx.simulatedTrade || k.title !== 'Marchand')), k = kinds[Math.floor(Math.random() * kinds.length)], tint = ['#a08a60', '#8a9a80', '#b09080', '#7c6a58'][T.n % 4];
       const n = { id: `${z.id}:route${T.n++}`, name: NAMES[Math.floor(Math.random() * NAMES.length)], title: k.title, role: 'traveller', doing: k.does(from.name, to.name, ctx.produce(from)), state: s.state, x: dir > 0 ? s.ax : s.bx, z: dir > 0 ? s.az : s.bz, segs, i, dir, side: (Math.random() - 0.5) * s.w * 0.5 };
       n.actor = createActor(k.art(tint), 1.85, 'npc:' + n.id); n.sprite = n.actor.obj; n.actor.pose('walk'); z.group.add(n.actor.obj);
       n.it = { kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 3.6, label: `Parler à ${n.name} (${k.title.toLowerCase()} de passage)` };
