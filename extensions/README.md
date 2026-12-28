@@ -243,13 +243,28 @@ Stirland par `src/populations.js` :
   n'a pas recolonisé le secteur ;
 - **Nouvelles** : hordes formées, raids, affrontements, levées de l'Empire et campements détruits
   des environs sont annoncés dans le journal ;
-- **Sauvegarde** : l'état est gardé à part de la partie (plus d'un mégaoctet) ; si le navigateur le
-  refuse, la province repart de son état initial au prochain chargement ;
-- `api.populations()` donne l'état : populations par faction, groupes, garnison, et pour le secteur du
-  joueur la menace et les hardes.
+- **Campements en dur** : chaque campement a un emplacement fixe dans son secteur, à plus de 1,3 km
+  de toute localité, sur un replat de son milieu. Le terrain le construit à l'approche du joueur :
+  palissade, tentes de peaux et totem pour les orques et les gobelins, abris de branches et caisses
+  pour les brigands, pierre dressée et cercle de pierres pour les hommes-bêtes, tombes et tertre
+  pour les morts-vivants. Ses défenseurs sortent de son effectif ; chacun tué en est retiré
+  (`playerKillSpot`). Une fois les défenseurs présents abattus, on peut l'incendier : il est détruit
+  pour de bon et ne laisse que des pieux calcinés ;
+- **Hordes et détachements** : une horde en campagne et un détachement impérial ont un bivouac dans
+  leur secteur, qui change tous les trois jours ; la horde s'y tient en nombre ;
+- **Échelle locale** : la chasse pèse d'abord sur la case de 2 km où elle a lieu (trois prises dans
+  le même bois : moitié moins de rencontres de l'espèce) ; la trace s'efface de 3 % par jour ;
+- **Sauvegarde** : l'état est gardé à part de la partie (plus d'un mégaoctet), dans le navigateur
+  et, avec `node serveur.js`, sur disque dans `sauvegardes/populations.json` (écriture atomique). Au
+  chargement, la copie du navigateur est prise, sinon celle du disque. Restauration vérifiée dans
+  les deux cas ;
+- `api.populations()` donne l'état : populations par faction, groupes, garnison, et pour le secteur
+  du joueur la menace et les hardes.
 
-L'équilibrage du moteur est expérimental : en 120 jours sans intervention, les populations hostiles
-doublent à peu près.
+Mesuré sur trois ans de jeu sans intervention : les orques et les hommes-bêtes triplent en un an
+et demi puis plafonnent, les gobelins quintuplent et montent encore, les morts-vivants retombent à
+540 puis ne bougent plus, les brigands tombent de moitié, l'Empire passe de 3 700 à 5 700 hommes,
+la faune reste entre 23 000 et 30 000 têtes. Rien n'explose, mais l'équilibre reste à régler.
 
 ### Fêtes
 

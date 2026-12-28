@@ -8,7 +8,7 @@
 // indiquée dans package.json (« donjon »), ou fait « git pull » si le dossier est un dépôt git.
 // Pendant que le jeu est ouvert, la page se recharge d'elle-même quand un fichier change.
 import { createServer } from 'node:http';
-import { readFile, writeFile, mkdir, readdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir, stat, rename } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, sep, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,6 +98,15 @@ createServer(async (req, res) => {
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/__maj') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end(String(await stamp())); return; }
+    // Sauvegardes sur disque (dossier sauvegardes/) : le navigateur y dépose l'état de la province, trop lourd pour son
+    // propre stockage, et le relit au chargement. GET lit, PUT écrit ; le nom est limité à des lettres, chiffres et tirets.
+    const sv = /^\/__sauvegarde\/([a-z0-9-]{1,40})$/.exec(path);
+    if (sv) { const dest = join(root, 'sauvegardes', sv[1] + '.json');
+      if (req.method === 'PUT' || req.method === 'POST') { const parts = []; let size = 0; for await (const c of req) { size += c.length; if (size > 16 * 1024 * 1024) { res.writeHead(413).end(); return; } parts.push(c); }
+        const body = Buffer.concat(parts); JSON.parse(body.toString('utf8')); // refuse ce qui n'est pas du JSON
+        await mkdir(join(root, 'sauvegardes'), { recursive: true }); await writeFile(dest + '.tmp', body); await rename(dest + '.tmp', dest); // écriture atomique : jamais de fichier à moitié écrit
+        res.writeHead(204, { 'Cache-Control': 'no-store' }).end(); return; }
+      const data = await readFile(dest); res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(data); return; }
     const file = normalize(join(root, path === '/' ? 'index.html' : path));
     if (!file.startsWith(root + sep)) { res.writeHead(403).end(); return; } // rien hors du dossier du jeu
     const data = await readFile(file); // lire avant de répondre : un fichier absent doit donner 404, pas une réponse à moitié écrite

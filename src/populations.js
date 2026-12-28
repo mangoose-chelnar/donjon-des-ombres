@@ -10,6 +10,7 @@
 import { DB } from './registry.js';
 import { biomeAt, height } from './terrain.js';
 import { riverNear } from './rivers.js';
+import { placesNear } from './province.js';
 import { faunaFor, SPECIES } from './fauna.js';
 import { createWorld, advanceDay, applyEvent, snapshot, saveState, loadState } from './strategie/monde.js';
 import WEIGHTS from './strategie/poids.js';
@@ -64,15 +65,54 @@ export function threatAt(gx, gz) {
 }
 // Part restante d'une espèce dans le secteur (1 : intacte ; 0 : disparue, tant qu'elle n'a pas recolonisé)
 export function herdFactor(gx, gz, sp) {
-  const q = sectorAt(gx, gz); if (!q) return 1; const b = base.get(q.id + ':' + sp); if (!b) return 1; // espèce non suivie ici : on laisse l'écologie décider
-  let pop = 0; for (const p of S.spots) if (p.kind === 'faune' && p.sector === q.id && p.species === sp) pop += p.pop; return Math.min(1.3, pop / b);
+  const q = sectorAt(gx, gz); if (!q) return 1; const b = base.get(q.id + ':' + sp); if (!b) return 1 / (1 + 0.3 * localPressure(gx, gz, sp)); // espèce non suivie ici : l'écologie décide, moins la chasse locale
+  let pop = 0; for (const p of S.spots) if (p.kind === 'faune' && p.sector === q.id && p.species === sp) pop += p.pop; return Math.min(1.3, pop / b) / (1 + 0.3 * localPressure(gx, gz, sp)); // (trois prises dans le même bois : moitié moins de rencontres)
 }
 const FACTION_OF = { orque: 'orques', orque_pillard: 'orques', orque_eclaireur: 'orques', troll: 'orques', troll_pillard: 'orques', gobelin: 'gobelins', gobelin_pillard: 'gobelins', gobelin_archer: 'gobelins', snotling: 'gobelins', snotling_pillard: 'gobelins', hobgobelin: 'gobelins', hobgobelin_pillard: 'gobelins', hobgobelin_eclaireur: 'gobelins',
   brigand: 'brigands', brigand_tireur: 'brigands', pillard: 'brigands', ungor: 'hommes_betes', squelette: 'morts_vivants', squelette_archer: 'morts_vivants', goule: 'morts_vivants' };
 export const factionOf = (type) => FACTION_OF[type] || null;
+
+// ---------------------------------------------------------------------------
+// Matérialisation : chaque campement a un emplacement fixe dans son secteur, chaque horde et chaque détachement un
+// bivouac qui change tous les trois jours. Le terrain les construit quand le joueur s'en approche (sitesIn).
+// ---------------------------------------------------------------------------
+const HABITAT = { orques: (b) => b.hills > 0.4 || b.forest > 0.5 || b.mount > 0.2, gobelins: (b) => b.forest > 0.5 || b.marsh > 0.4 || b.mount > 0.2, morts_vivants: (b) => b.marsh > 0.4 || b.forest > 0.7 || b.hills > 0.5, brigands: (b) => b.forest > 0.35, hommes_betes: (b) => b.forest > 0.6 };
+function findSite(sec, seed, faction, nearRoad) {
+  const W = origin.w * CELL / S.cols, Hh = origin.h * CELL / S.rows, sx = origin.x0 + sec.x - W / 2, sz = origin.z0 + sec.z - Hh / 2; let fallback = null;
+  for (let k = 0; k < 60; k++) { const gx = sx + (0.08 + 0.84 * hash(seed * 1.31 + k, sec.id * 0.77)) * W, gz = sz + (0.08 + 0.84 * hash(sec.id * 1.93, seed * 0.57 + k)) * Hh, b = biomeAt(gx, gz);
+    if (b.mount > 0.55) continue; const rv = riverNear(gx, gz); if (rv && rv.d < rv.w + 60) continue; if (placesNear(gx, gz, 1300).length) continue;
+    const h = height(gx, gz, []); if (Math.abs(height(gx + 12, gz, []) - h) + Math.abs(height(gx, gz + 12, []) - h) > 2.6) continue; // un replat
+    if (!fallback) fallback = [gx, gz]; if (!faction || !HABITAT[faction] || HABITAT[faction](b)) return [gx, gz]; }
+  return fallback;
+}
+let siteIndex = null, siteDay = -1;
+function sites() {
+  if (siteIndex && siteDay === S.day) return siteIndex; siteDay = S.day; siteIndex = new Map(); S.sites = S.sites || {};
+  for (const p of S.spots) { if (p.kind === 'faune') continue; const camp = p.kind === 'camp'; if (!camp && !live(p)) continue;
+    const key = camp ? p.id : p.id + ':' + Math.floor(S.day / 3); let at = S.sites[key];
+    if (at === undefined) { at = findSite(S.sectors[p.sector], camp ? p.id.length * 31 + (+p.id.replace(/\D/g, '') || 0) : (+p.id.replace(/\D/g, '') || 0) * 7 + Math.floor(S.day / 3), p.faction === 'empire' ? null : p.faction) || null; S.sites[key] = at; if (!camp) for (const k of Object.keys(S.sites)) if (k.startsWith(p.id + ':') && k !== key) delete S.sites[k]; }
+    if (!at) continue; const ck = Math.floor(at[0] / 96) + ',' + Math.floor(at[1] / 96);
+    if (!siteIndex.has(ck)) siteIndex.set(ck, []); siteIndex.get(ck).push({ id: p.id, kind: p.kind, faction: p.faction, pop: p.pop, status: p.status, gx: at[0], gz: at[1], cap: p.capacity }); }
+  return siteIndex;
+}
+// Campements, bivouacs de hordes et de détachements dont le centre tombe dans la parcelle [gx0, gx0 + 96[ × [gz0, gz0 + 96[
+export function sitesIn(gx0, gz0) { return S ? sites().get(Math.floor(gx0 / 96) + ',' + Math.floor(gz0 / 96)) || [] : []; }
+export function sitesNear(gx, gz, r) { if (!S) return []; const out = []; for (const l of sites().values()) for (const s of l) if (Math.hypot(s.gx - gx, s.gz - gz) < r) out.push(s); return out; }
+// Un défenseur tué au campement (ou un guerrier de la horde) est retiré de CE groupe
+export function playerKillSpot(id) { const p = S && S.spots.find((q) => q.id === id); if (!p || !live(p)) return null; try { applyEvent(S, { type: 'pertes', id, count: 1 }); if (Math.random() < 0.3) applyEvent(S, { type: 'alerte', sector: p.sector, amount: 10, faction: p.faction }); } catch (e) { return null; } siteDay = -1; return { id, reste: p.pop, faction: p.faction }; }
+// Le joueur incendie un campement vidé de ses défenseurs : il est détruit pour de bon
+export function destroyCamp(id) { const p = S && S.spots.find((q) => q.id === id); if (!p || p.kind !== 'camp' || p.status === 'detruit') return false; try { applyEvent(S, { type: 'detruire_camp', id }); } catch (e) { return false; } siteDay = -1; return true; }
+
+// ---------------------------------------------------------------------------
+// Échelle locale : la chasse pèse d'abord sur le bois où elle a lieu. Chaque case de 2 km garde le compte des prises
+// par espèce ; il s'efface de 3 % par jour (le gibier revient des cases voisines tant que la harde du secteur vit).
+// ---------------------------------------------------------------------------
+const lkey = (gx, gz, sp) => Math.floor(gx / 2000) + ',' + Math.floor(gz / 2000) + ':' + sp;
+function localPressure(gx, gz, sp) { const e = S.local?.[lkey(gx, gz, sp)]; return e ? e.k * Math.pow(0.97, S.day - e.day) : 0; }
+function addPressure(gx, gz, sp) { S.local = S.local || {}; const k = lkey(gx, gz, sp); S.local[k] = { k: localPressure(gx, gz, sp) + 1, day: S.day }; }
 // Le joueur a tué une bête ou un ennemi : il est retiré de sa population (la plus proche de ce genre dans le secteur)
 export function playerKill(type, gx, gz) {
-  const q = sectorAt(gx, gz); if (!q) return null; const f = FACTION_OF[type], near = (p) => p.sector === q.id || q.neighbors.includes(p.sector);
+  const q = sectorAt(gx, gz); if (!q) return null; const f = FACTION_OF[type]; if (!f) addPressure(gx, gz, type); const near = (p) => p.sector === q.id || q.neighbors.includes(p.sector);
   const p = f ? S.spots.filter((p) => live(p) && p.faction === f && p.kind !== 'faune' && near(p)).sort((a, b) => (a.sector === q.id ? 0 : 1) - (b.sector === q.id ? 0 : 1) || (a.kind === 'horde' ? 0 : 1) - (b.kind === 'horde' ? 0 : 1))[0]
     : S.spots.find((p) => live(p) && p.kind === 'faune' && p.species === type && p.sector === q.id);
   if (!p) return null;

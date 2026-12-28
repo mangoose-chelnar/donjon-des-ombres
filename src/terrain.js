@@ -109,7 +109,7 @@ function deckAt(gx, gz) { const r = riverNear(gx, gz); return r && r.d < r.w + 9
 
 // Lien avec les populations persistantes (src/populations.js), branché par le jeu : threat(gx, gz) donne la faction
 // qui tient le secteur et sa force ; herd(gx, gz, espèce) ce qu'il reste d'une harde ; epoch() le jour de la simulation.
-export const ecology = { threat: null, herd: null, epoch: null };
+export const ecology = { threat: null, herd: null, epoch: null, sites: null }; // sites(gx0, gz0) : campements et bivouacs de la parcelle
 const BANDS = { orques: ['orque', 'orque_pillard', 'orque_eclaireur', 'orque', 'troll'], gobelins: ['gobelin', 'gobelin_archer', 'snotling', 'gobelin_pillard', 'hobgobelin', 'snotling_pillard'], brigands: ['brigand', 'brigand_tireur', 'pillard', 'brigand'], hommes_betes: ['ungor', 'ungor', 'ungor'], morts_vivants: ['squelette', 'squelette_archer', 'squelette', 'goule'] };
 const GREEN = { hills: ['orque', 'gobelin', 'gobelin_archer', 'orque_pillard', 'orque_eclaireur', 'troll'], forest: ['gobelin', 'snotling', 'gobelin_archer', 'snotling_pillard', 'gobelin_pillard', 'hobgobelin'], plain: ['hobgobelin', 'hobgobelin_eclaireur', 'hobgobelin_pillard'], mount: ['orque', 'troll', 'orque_pillard', 'troll_pillard'] };
 const WILD = { marsh: ['squelette', 'goule', 'squelette_archer', 'goule', 'faucheuse'], hills: ['pillard', 'brigand', 'ungor'], forest: ['brigand', 'brigand_tireur', 'ungor', 'brigand'], plain: ['brigand', 'brigand'] };
@@ -130,7 +130,7 @@ const DEEP_TREES = ['hetre', 'chene', 'sapin', 'epicea', 'hetre', 'chene', 'fren
 export const FLORA_ALL = [...new Set(Object.values(FLORA).flat().concat(['cerisier', 'prunier']))];
 // veg : { geo(espece, saison) → géométrie ou null, season } ; sans lui (ou sans modèles), on retombe sur des cônes
 export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg = null) {
-  const ax = anchor.gx, az = anchor.gz, chunks = new Map(), fresh = [];
+  const ax = anchor.gx, az = anchor.gz, chunks = new Map(), fresh = [], freshSites = [];
   const CAP = 5000;
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.34, 3, 6), mats.bark, CAP);
   const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 6.4, 7), mats.leaf, CAP);
@@ -274,7 +274,8 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       if (tv.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tv, 3)); g.computeVertexNormals(); c.objs.push(new THREE.Mesh(g, mats.torrent || mats.river)); } }
     const dry = (x, z, m) => { const r = riverNear(x + ax, z + az); return (!r || r.d > r.w + m) && !(wet && tcut(x, z) > 0.15) && !tlakes.some((l) => Math.hypot(x - l.x, z - l.z) < l.r + 3); };
     const offRoad = (x, z, m) => !near.some((s) => segDist(x, z, s) < s.w / 2 + m);
-    const clear = (x, z, m) => !places.some((p) => Math.hypot(x + ax - p.gx, z + az - p.gz) < layoutOf(p).flat + m);
+    const csites = ecology.sites ? ecology.sites(gx0, gz0).map((s) => ({ ...s, x: s.gx - ax, z: s.gz - az })) : [];
+    const clear = (x, z, m) => !places.some((p) => Math.hypot(x + ax - p.gx, z + az - p.gz) < layoutOf(p).flat + m) && !csites.some((s) => Math.hypot(x - s.x, z - s.z) < 17 + Math.min(m, 6));
     // arbres
     for (let j = 0; j < CHUNK / 8; j++) for (let i = 0; i < CHUNK / 8; i++) {
       const gi = cx * 12 + i, gj = cz * 12 + j, x = lx0 + (i + hash(gi, gj * 1.7)) * 8, z = lz0 + (j + hash(gi * 2.3, gj)) * 8, b = biomeAt(x + ax, z + az);
@@ -391,6 +392,27 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       const list = gr || WILD[bn], nb = calm ? 0 : mtn ? 1 + Math.floor(hash(cx, cz + 8) * 2) : 1 + Math.floor(hash(cx, cz + 8) * list.length);
       for (let k = 0; k < nb; k++) fresh.push({ id: `w${cx}_${cz}_${k}`, type: list[k % list.length], x: mx + (hash(cx + k, cz) - 0.5) * 16, z: mz + (hash(cx, cz + k) - 0.5) * 16, wild: true });
     }
+    // Campements, bivouacs de hordes et de détachements (populations persistantes) : ils existent en dur ici.
+    //   orques, gobelins : palissade, tentes de peaux, feu, totem ; brigands : abris de branches et caisses, sans enceinte ;
+    //   hommes-bêtes : pierre dressée et cercle de pierres ; morts-vivants : tombes et tertre ; Empire : tentes claires et
+    //   bannière. Un campement détruit ne laisse que des pieux calcinés. Les défenseurs sortent de l'effectif du groupe.
+    for (const s of csites) { const wood = [], hide = [], stone = [], dark = [], pale = [], R = 12, y0 = H(s.x, s.z), put = (list, g, x, y, z, ry = 0) => { if (ry) g.rotateY(ry); g.translate(x, y, z); list.push(g); }, hs = (k) => hash(s.gx * 0.013 + k * 1.7, s.gz * 0.017 + k);
+      const ruin = s.status === 'detruit' || (s.kind === 'camp' && s.pop <= 0), camp = s.kind === 'camp', f = s.faction;
+      put(dark, new THREE.CylinderGeometry(1.1, 1.3, 0.1, 8), s.x, y0 + 0.06, s.z); // le foyer
+      if (ruin) { for (let k = 0; k < 9; k++) { const a = k * 0.7, x = s.x + Math.cos(a) * R * (0.5 + hs(k) * 0.5), z = s.z + Math.sin(a) * R * (0.5 + hs(k + 3) * 0.5); put(dark, new THREE.BoxGeometry(0.25, 0.5 + hs(k) * 1.2, 0.25), x, H(x, z) + 0.3, z); } }
+      else {
+        if (f === 'orques' || f === 'gobelins') { const n = camp ? 34 : 0; for (let k = 0; k < n; k++) { if (k % 17 < 2) continue; const a = k / n * 6.2832, x = s.x + Math.cos(a) * R, z = s.z + Math.sin(a) * R; put(wood, new THREE.BoxGeometry(0.3, f === 'orques' ? 2.9 : 2.1, 0.3), x, H(x, z) + (f === 'orques' ? 1.3 : 0.95), z, a); }
+          const tents = camp ? (f === 'orques' ? 5 : 7) : 3; for (let k = 0; k < tents; k++) { const a = k / tents * 6.2832 + 0.4, d = R * (camp ? 0.55 : 0.5), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, r = f === 'orques' ? 2.5 : 1.7; put(hide, new THREE.ConeGeometry(r, r * 1.2, 7), x, H(x, z) + r * 0.6, z, hs(k) * 3); }
+          if (camp) { put(wood, new THREE.BoxGeometry(0.4, 4.2, 0.4), s.x + 2.5, y0 + 2.1, s.z + 1.5); put(pale, new THREE.BoxGeometry(0.7, 0.6, 0.6), s.x + 2.5, y0 + 4.3, s.z + 1.5); } } // totem au crâne
+        else if (f === 'brigands') { for (let k = 0; k < (camp ? 5 : 2); k++) { const a = k * 1.3 + 0.5, x = s.x + Math.cos(a) * 7, z = s.z + Math.sin(a) * 7, g = new THREE.BoxGeometry(3.4, 0.14, 2.6); g.rotateX(0.75); put(wood, g, x, H(x, z) + 0.85, z, a + 1.57); put(wood, new THREE.BoxGeometry(0.9, 0.7, 0.9), x + 1.8, H(x + 1.8, z) + 0.35, z + 1); } }
+        else if (f === 'hommes_betes') { put(stone, new THREE.BoxGeometry(1.5, 5.2, 1.2), s.x + 3, y0 + 2.5, s.z, 0.3); for (let k = 0; k < 9; k++) { const a = k / 9 * 6.2832, x = s.x + 3 + Math.cos(a) * 6, z = s.z + Math.sin(a) * 6; put(stone, new THREE.BoxGeometry(0.8, 1.3 + hs(k), 0.6), x, H(x, z) + 0.6, z, a); } }
+        else if (f === 'morts_vivants') { for (let k = 0; k < 16; k++) { const x = s.x - 8 + (k % 4) * 3.4 + hs(k), z = s.z + 3 + Math.floor(k / 4) * 2.8; put(stone, new THREE.BoxGeometry(0.7, 1.1, 0.22), x, H(x, z) + 0.5, z, (hs(k + 5) - 0.5) * 0.5); } put(stone, new THREE.ConeGeometry(3.2, 2.2, 8), s.x - 3, y0 + 1.0, s.z - 5); put(dark, new THREE.BoxGeometry(1.1, 1.3, 0.5), s.x - 3, y0 + 0.6, s.z - 1.9); } // tombes et tertre ouvert
+        else { for (let k = 0; k < 5; k++) { const x = s.x - 8 + k * 4, z = s.z + 5; put(pale, new THREE.ConeGeometry(1.8, 2.3, 4), x, H(x, z) + 1.15, z, 0.785); } put(wood, new THREE.BoxGeometry(0.16, 5.5, 0.16), s.x, y0 + 2.75, s.z - 3); put(pale, new THREE.BoxGeometry(1.6, 1.0, 0.06), s.x + 0.9, y0 + 4.9, s.z - 3); } // camp impérial : tentes et bannière
+        if (f !== 'empire' && BANDS[f]) { const list = BANDS[f], ep = ecology.epoch ? Math.floor(ecology.epoch() / 10) : 0, n = Math.max(2, Math.min(camp ? 9 : 12, Math.round(s.pop / (camp ? 8 : 3)))); // les défenseurs présents : une part de l'effectif
+          for (let k = 0; k < Math.min(n, s.pop); k++) { const a = hs(k + 20) * 6.28, d = 2 + hs(k + 40) * (R - 4); fresh.push({ id: `c${s.id}_${k}_${ep}`, type: list[k % list.length], x: s.x + Math.cos(a) * d, z: s.z + Math.sin(a) * d, wild: true, spot: s.id }); } } }
+      if (wood.length) c.objs.push(new THREE.Mesh(mergeGeometries(wood), BARN)); if (hide.length) c.objs.push(new THREE.Mesh(mergeGeometries(hide), HIDE)); if (stone.length) c.objs.push(new THREE.Mesh(mergeGeometries(stone), mats.stone));
+      if (dark.length) c.objs.push(new THREE.Mesh(mergeGeometries(dark), DITCH)); if (pale.length) c.objs.push(new THREE.Mesh(mergeGeometries(pale), CANVAS));
+      freshSites.push({ ...s, ruin }); }
     // Faune : l'espèce, le nombre et le gîte viennent de l'écologie du lieu (src/fauna.js)
     if (clear(mx, mz, 25)) { const bm = biomeAt(mx + ax, mz + az), rv = riverNear(mx + ax, mz + az), ld = landOf(mx, mz, bm), alt = H(mx, mz);
       let dist = 9999; for (const p of placesNear(mx + ax, mz + az, 5400)) dist = Math.min(dist, Math.hypot(p.gx - mx - ax, p.gz - mz - az) - flatOf(p));
@@ -411,7 +433,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v3 = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   // Arbres du pack : un lot d'instances par espèce, dont la géométrie change avec la saison
-  const flora = new Map(), STRAW = new THREE.MeshLambertMaterial({ color: 0xcfae55 }), DITCH = new THREE.MeshLambertMaterial({ color: 0x27332c }), TRACK = new THREE.MeshLambertMaterial({ color: 0x74664f }), BARN = new THREE.MeshLambertMaterial({ color: 0x6e5338 }), THATCH = new THREE.MeshLambertMaterial({ color: 0x8f7c48 }), FURROW = new THREE.LineBasicMaterial({ color: 0x3a2a1c, transparent: true, opacity: 0.55 }); let season = veg?.season || 'ete';
+  const flora = new Map(), STRAW = new THREE.MeshLambertMaterial({ color: 0xcfae55 }), HIDE = new THREE.MeshLambertMaterial({ color: 0x6d5a44 }), CANVAS = new THREE.MeshLambertMaterial({ color: 0xd8d2c0 }), DITCH = new THREE.MeshLambertMaterial({ color: 0x27332c }), TRACK = new THREE.MeshLambertMaterial({ color: 0x74664f }), BARN = new THREE.MeshLambertMaterial({ color: 0x6e5338 }), THATCH = new THREE.MeshLambertMaterial({ color: 0x8f7c48 }), FURROW = new THREE.LineBasicMaterial({ color: 0x3a2a1c, transparent: true, opacity: 0.55 }); let season = veg?.season || 'ete';
   const CLOSE = 24, hiLots = new Map(); // tout près : le modèle détaillé
   const hiLot = (sp) => { let f = hiLots.get(sp); if (f === undefined) { const g = veg?.geoHi?.(sp, season); f = g ? new THREE.InstancedMesh(g, mats.veg, 260) : null; if (f) { f.frustumCulled = false; f.count = 0; group.add(f); } hiLots.set(sp, f); } return f; };
   const NEAR = 105, farLots = new Map(), crossGeo = (() => { // deux plans croisés, normales vers le haut pour un éclairage uniforme
@@ -496,5 +518,6 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       if (changed || !plantAt || (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 49) { plantAt = [px, pz]; plant(); } // on replante tous les 12 m : ce qui s'approche redevient un vrai modèle
     },
     takeSpawns() { return fresh.splice(0); },
+    takeSites() { return freshSites.splice(0); }, // campements et bivouacs des parcelles nouvellement construites
   };
 }

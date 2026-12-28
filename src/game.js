@@ -11,7 +11,7 @@ import { prop } from './models.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
 import { vegSeason } from './calendar.js';
-import { initPopulations, resetPopulations, populationsReady, savePopulations, advanceTo, populationsLate, playerKill, threatAt, herdFactor, provinceReport } from './populations.js';
+import { initPopulations, resetPopulations, populationsReady, savePopulations, advanceTo, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
@@ -60,14 +60,20 @@ export function serialize() {
 }
 let memSave = null;
 // Populations de la province : gardées à part (l'état pèse plus d'un mégaoctet), sans les tampons d'apprentissage
-const POP_KEY = SAVE_KEY + '-populations'; let popMem = null;
-function savePop() { if (!populationsReady()) return; const raw = savePopulations(); try { const s = JSON.parse(raw); for (const b of Object.values(s.brains || {})) if (Array.isArray(b.replay)) { b.replay = []; b.cursor = 0; } popMem = JSON.stringify(s); localStorage.setItem(POP_KEY, popMem); } catch (e) { /* stockage plein ou indisponible : la province repartira de son état initial */ } }
+const POP_KEY = SAVE_KEY + '-populations'; let popMem = null, popServer = null, popWait = null; // popServer : le serveur local accepte-t-il les sauvegardes ? (null : pas encore essayé)
+function savePop() { if (!populationsReady()) return; const raw = savePopulations(); try { const s = JSON.parse(raw); for (const b of Object.values(s.brains || {})) if (Array.isArray(b.replay)) { b.replay = []; b.cursor = 0; } popMem = JSON.stringify(s); } catch (e) { return; }
+  try { localStorage.setItem(POP_KEY, popMem); } catch (e) { /* stockage plein ou indisponible */ }
+  if (popServer !== false) fetch('/__sauvegarde/populations', { method: 'PUT', body: popMem }).then((r) => { popServer = r.ok; }, () => { popServer = false; }); } // copie sur disque quand le jeu tourne avec « node serveur.js »
 function loadPop() { try { return localStorage.getItem(POP_KEY) || popMem; } catch (e) { return popMem; } }
 // La province vit : un jour de simulation par jour de jeu (rattrapé un jour à la fois après un voyage ou un repos)
 let popTick = 0;
 function updatePopulations(dt) {
   popTick -= dt; if (popTick > 0 || !G.started || !G.zone?.place) return; popTick = 2.5;
-  if (!populationsReady()) { initPopulations(G.flags.popFresh ? null : loadPop()); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport().jour; }
+  if (!populationsReady()) {
+    // partie reprise sans copie dans le navigateur : on demande celle du disque avant de construire la province
+    if (!G.flags.popFresh && !loadPop() && popWait === null && popServer !== false) { popWait = fetch('/__sauvegarde/populations').then((r) => (r.ok ? r.text() : null), () => null).then((t) => { if (t) popMem = t; popWait = false; }); return; }
+    if (popWait) return; // réponse du serveur attendue
+    initPopulations(G.flags.popFresh ? null : loadPop()); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport().jour; ecology.sites = sitesIn; }
   const day = Math.floor(G.time / 1440), gx = G.zone.place.gx + G.pos.x, gz = G.zone.place.gz + G.pos.z;
   const news = advanceTo(day, gx, gz); for (const n of news) log('Nouvelles : ' + n, 'info');
   if (news.length || !populationsLate(day)) { if (updatePopulations.saved !== day) { updatePopulations.saved = day; savePop(); } }
@@ -139,7 +145,10 @@ export const api = {
 let roamT = 0;
 function roam(dt) {
   const z = G.zone;
-  for (const sp of z.stream.takeSpawns()) if (!G.flags.dead[sp.id] && DB.monsters[sp.type] && G.monsters.length < 30) { spawn(sp); G.monsters[G.monsters.length - 1].wild = true; }
+  for (const sp of z.stream.takeSpawns()) if (!G.flags.dead[sp.id] && DB.monsters[sp.type] && G.monsters.length < 34) { spawn(sp); G.monsters[G.monsters.length - 1].wild = true; G.monsters[G.monsters.length - 1].spot = sp.spot; }
+  // campements et bivouacs des parcelles qui viennent d'être construites : on peut les reconnaître, et incendier un campement vidé
+  for (const s of z.stream.takeSites?.() || []) { const old = z.interactables.findIndex((it) => it.site === s.id); if (old >= 0) z.interactables.splice(old, 1);
+    z.interactables.push({ kind: 'camp', site: s.id, faction: s.faction, group: s.kind, ruin: s.ruin, x: s.gx - z.place.gx + 1.2, z: s.gz - z.place.gz + 1.2, r: 4.5, label: s.ruin ? 'Fouiller les restes du campement' : s.kind === 'camp' ? (s.faction === 'empire' ? 'Camp impérial' : 'Incendier le campement') : s.faction === 'empire' ? "Bivouac d'un détachement impérial" : 'Bivouac de la horde' }); }
   roamT += dt; if (roamT < 1) return; roamT = 0;
   for (const m of G.monsters) if (m.wild && m.state !== 'chase' && distTo(m) > 340) { scene.remove(m.sprite); m.gone = true; }
   G.monsters = G.monsters.filter((m) => !m.gone);
@@ -470,7 +479,7 @@ function kill(m) {
   if (m.def.boss || Math.random() < 0.14) { const id = m.def.loot || DB.loot[rand(0, DB.loot.length - 1)]; if (DB.items[id]) { G.bag.push(id); log(`Butin : ${item(id).name}.`, 'good'); } }
   if (m.def.meat) { G.food += m.def.meat; log(`Gibier : ${m.def.meat} ration${m.def.meat > 1 ? 's' : ''} de viande.`, 'good'); }
   // la bête ou l'ennemi sort de sa population : pas de réapparition, la province s'en souvient
-  if (m.wild && G.zone.place && populationsReady()) { const r = playerKill(m.type, G.zone.place.gx + m.x, G.zone.place.gz + m.z);
+  if (m.wild && G.zone.place && populationsReady()) { const r = m.spot ? playerKillSpot(m.spot) : playerKill(m.type, G.zone.place.gx + m.x, G.zone.place.gz + m.z);
     if (r && r.reste === 0) log(r.espece ? `C'était le dernier ${m.def.name.toLowerCase()} de ce canton.` : `La bande est anéantie.`, 'info'); }
   giveXp(m.def.xp);
   hook('kill', m);
@@ -610,6 +619,15 @@ export function interact() {
   const z = G.zone, rm = () => { z.interactables.splice(z.interactables.indexOf(it), 1); };
   switch (it.kind) {
     case 'npc': G.ui.dialogue(z.npcs.find((n) => n.id === it.npc)); break;
+    case 'camp': { const NAME = { orques: 'orques', gobelins: 'gobelins', brigands: 'brigands', hommes_betes: 'hommes-bêtes', morts_vivants: 'morts-vivants', empire: "l'Empire" }[it.faction] || it.faction;
+      const s = sitesNear(z.place.gx + it.x, z.place.gz + it.z, 30).find((q) => q.id === it.site);
+      if (it.ruin || !s) { log('Des pieux calcinés, des cendres froides : il ne reste rien de ce campement.'); break; }
+      if (it.faction === 'empire') { log(`Un détachement de ${s.pop} hommes de l'Empire bivouaque ici.`); break; }
+      if (G.monsters.some((m) => !m.dying && m.spot === it.site && Math.hypot(m.x - it.x, m.z - it.z) < 60)) { log(`Il reste des défenseurs : le campement de ${NAME} tient encore (${s.pop} en tout).`, 'bad'); break; }
+      if (it.group !== 'camp') { log(`Le bivouac est vide pour l'heure ; la horde compte encore ${s.pop} ${NAME}.`); break; }
+      if (destroyCamp(it.site)) { const gold = 20 + Math.round(s.pop * 1.5); G.gold += gold; giveXp(60 + s.pop * 2); it.ruin = true; it.label = 'Fouiller les restes du campement'; savePop();
+        log(`Vous mettez le feu aux tentes : le campement de ${NAME} est détruit, les ${s.pop} survivants se dispersent. Butin : ${gold} co.`, 'good'); }
+      break; }
     case 'enter': enterZone(it.to, it.at); break;
     case 'exit': enterZone(z.cfg.exitTo, z.cfg.exitPos); break;
     case 'link': enterZone(it.to, { link: it.link }); break;
