@@ -14,6 +14,7 @@ import { createMassif } from './massif.js';
 import { torrentsIn } from './torrents.js';
 import { ROCKS, ROCK_MODELS } from './rocks.js';
 import { HYDRO, HYDRO_MODELS } from './hydro.js';
+import { faunaFor } from './fauna.js';
 export { ROCK_MODELS, HYDRO_MODELS };
 import { landAt, landColor, landName, crownOf, CROWN_MAX } from './farmland.js';
 
@@ -106,12 +107,7 @@ export const WATER_Y = -0.45, DECK_Y = 1.05;
 // suit le sol, y compris dans un creux plus bas que le niveau de la plaine.
 function deckAt(gx, gz) { const r = riverNear(gx, gz); return r && r.d < r.w + 9 ? DECK_Y * (1 - sstep(r.w + 2, r.w + 9, r.d)) : -1e9; }
 
-// Faune par milieu (les espèces répétées sont plus fréquentes) ; GROUP : taille des hardes
-const FAUNA = { high: ['bouquetin', 'chamois', 'marmotte', 'marmotte', 'chamois'], mount: ['chamois', 'cerf', 'ours', 'lynx', 'marmotte', 'chevreuil'], marsh: ['loutre', 'castor', 'herisson'], water: ['loutre', 'castor'],
-  forest: ['cerf', 'biche', 'chevreuil', 'sanglier', 'renard', 'ecureuil', 'blaireau', 'martre', 'marcassin', 'loup', 'daim', 'ecureuil', 'chevreuil'], hills: ['chevreuil', 'lievre', 'renard', 'lynx', 'loup', 'biche', 'lievre'],
-  plain: ['lievre', 'lapin', 'renard', 'belette', 'daim', 'lapin', 'souris', 'herisson'], field: ['lapin', 'lievre', 'souris', 'herisson', 'belette', 'lapin'] };
-const GROUP = { biche: 3, chevreuil: 2, daim: 3, sanglier: 2, marcassin: 3, loup: 3, lapin: 3, bouquetin: 3, chamois: 3, marmotte: 2, souris: 2, loutre: 2, castor: 2 };
-const GREEN = { hills: ['orque', 'gobelin', 'gobelin_archer', 'orque_pillard', 'orque_eclaireur', 'troll'], forest: ['gobelin', 'snotling', 'gobelin_archer', 'snotling_pillard', 'gobelin_pillard', 'hobgobelin'], plain: ['hobgobelin', 'hobgobelin_eclaireur', 'hobgobelin_pillard'], mount: ['troll', 'orque', 'orque_pillard', 'troll_pillard'] };
+const GREEN = { hills: ['orque', 'gobelin', 'gobelin_archer', 'orque_pillard', 'orque_eclaireur', 'troll'], forest: ['gobelin', 'snotling', 'gobelin_archer', 'snotling_pillard', 'gobelin_pillard', 'hobgobelin'], plain: ['hobgobelin', 'hobgobelin_eclaireur', 'hobgobelin_pillard'], mount: ['orque', 'troll', 'orque_pillard', 'troll_pillard'] };
 const WILD = { marsh: ['squelette', 'goule', 'squelette_archer', 'goule', 'faucheuse'], hills: ['pillard', 'brigand', 'ungor'], forest: ['brigand', 'brigand_tireur', 'ungor', 'brigand'], plain: ['brigand', 'brigand'] };
 
 // anchor : { gx, gz } en mètres · roads : tronçons locaux { ax, az, bx, bz, w } · mats : matériaux partagés
@@ -380,15 +376,25 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     if (clear(mx, mz, 140) && dry(mx, mz, 30) && !landOf(mx, mz) && hash(cx * 1.3 + 7, cz * 2.1 + 3) < 0.13) { // jamais dans les champs
       // une rencontre sur trois, hors des marais, est une bande de peaux-vertes : gobelins et snotlings des bois,
       // orques des collines, trolls et orques de la montagne
-      const bm = biomeAt(mx + ax, mz + az), bn = biomeName(mx + ax, mz + az), gr = bm.mount > 0.3 ? GREEN.mount : hash(cx * 3.7, cz * 1.9 + 5) < 0.34 ? GREEN[bn] : null;
-      const list = gr || WILD[bn], nb = 1 + Math.floor(hash(cx, cz + 8) * list.length);
+      const bm = biomeAt(mx + ax, mz + az), bn = biomeName(mx + ax, mz + az), mtn = bm.mount > 0.3, gr = mtn ? GREEN.mount : hash(cx * 3.7, cz * 1.9 + 5) < 0.34 ? GREEN[bn] : null;
+      const calm = mtn && hash(cx * 0.9 + 2, cz * 4.3) > 0.4; // la montagne est moins hantée : la plupart des rencontres y sont des bêtes
+      const list = gr || WILD[bn], nb = calm ? 0 : mtn ? 1 + Math.floor(hash(cx, cz + 8) * 2) : 1 + Math.floor(hash(cx, cz + 8) * list.length);
       for (let k = 0; k < nb; k++) fresh.push({ id: `w${cx}_${cz}_${k}`, type: list[k % list.length], x: mx + (hash(cx + k, cz) - 0.5) * 16, z: mz + (hash(cx, cz + k) - 0.5) * 16, wild: true });
     }
-    // Faune : dans une parcelle sur quatre, une bête ou une harde de l'espèce du milieu (gibier qui fuit, ou fauve)
-    if (clear(mx, mz, 70) && hash(cx * 2.9 + 1, cz * 1.3 + 4) < 0.26) { const bm = biomeAt(mx + ax, mz + az), rv = riverNear(mx + ax, mz + az), ld = landOf(mx, mz, bm);
-      const list = bm.mount > 0.3 ? (H(mx, mz) > 1500 ? FAUNA.high : FAUNA.mount) : (rv && rv.d < rv.w + 40) || tlakes.length ? FAUNA.water : ld ? FAUNA.field : FAUNA[biomeName(mx + ax, mz + az)];
-      const sp = list[Math.floor(hash(cx * 0.7 + 9, cz * 3.1) * list.length)], nb = 1 + Math.floor(hash(cx + 3, cz * 1.7) * (GROUP[sp] || 1));
-      for (let k = 0; k < nb; k++) fresh.push({ id: `f${cx}_${cz}_${k}`, type: sp, x: mx + 20 + (hash(cx + k, cz + 2) - 0.5) * 12, z: mz - 15 + (hash(cx + 5, cz + k) - 0.5) * 12, wild: true }); }
+    // Faune : l'espèce, le nombre et le gîte viennent de l'écologie du lieu (src/fauna.js)
+    if (clear(mx, mz, 25)) { const bm = biomeAt(mx + ax, mz + az), rv = riverNear(mx + ax, mz + az), ld = landOf(mx, mz, bm), alt = H(mx, mz);
+      let dist = 9999; for (const p of placesNear(mx + ax, mz + az, 5400)) dist = Math.min(dist, Math.hypot(p.gx - mx - ax, p.gz - mz - az) - flatOf(p));
+      const fa = faunaFor({ forest: bm.forest, marsh: bm.marsh, hills: bm.hills, mount: bm.mount, land: ld ? (ld.f < 0.14 ? 'jardin' : ld.kind) : null, water: (rv && rv.d < rv.w + 40) || (tlakes.length > 0 && alt < 900), dist, alt,
+        slope: Math.atan(Math.hypot(H(mx + 4, mz) - H(mx - 4, mz), H(mx, mz + 4) - H(mx, mz - 4)) / 8) * 57.3, season }, hash(cx * 2.9 + 1, cz * 1.3 + 4), hash(cx + 3, cz * 1.7));
+      if (fa) { const hx = mx + 18 + (hash(cx, cz * 5) - 0.5) * 30, hz = mz - 14 + (hash(cx * 5, cz) - 0.5) * 30;
+        for (let k = 0; k < Math.min(fa.n, 7); k++) fresh.push({ id: `f${cx}_${cz}_${k}`, type: fa.sp, x: hx + (hash(cx + k, cz + 2) - 0.5) * 12, z: hz + (hash(cx + 5, cz + k) - 0.5) * 12, wild: true });
+        // le gîte : terrier du renard ou du blaireau, garenne des lapins et des marmottes, bauge du sanglier, tanière du loup, caverne de l'ours
+        if (fa.den && offRoad(hx, hz, 6) && dry(hx, hz, 4)) { const earth = [], dark = [], mound = (x, z, r) => { const y = H(x, z), g = new THREE.ConeGeometry(r, r * 0.55, 8); g.translate(x, y + r * 0.2, z); earth.push(g); const h = new THREE.BoxGeometry(r * 0.5, r * 0.4, r * 0.3); h.translate(x + r * 0.55, y + r * 0.16, z); dark.push(h); };
+          if (fa.den === 'terrier') mound(hx, hz, 1.0);
+          else if (fa.den === 'garenne') for (let k = 0; k < 5; k++) mound(hx + (hash(cx + k, cz * 3) - 0.5) * 9, hz + (hash(cx * 3, cz + k) - 0.5) * 9, 0.45 + hash(k, cx) * 0.25);
+          else if (fa.den === 'bauge') { const g = new THREE.CylinderGeometry(2.1, 2.3, 0.08, 10); g.translate(hx, H(hx, hz) + 0.05, hz); dark.push(g); }
+          else { const ids = ROCKS.grotte, [id, hw] = ids[Math.floor(hash(cx, cz) * ids.length)], sc = fa.den === 'caverne' ? 1.3 : 0.75, gx = H(hx + 3, hz) - H(hx - 3, hz), gz = H(hx, hz + 3) - H(hx, hz - 3); c.trees.push({ x: hx, z: hz, y: H(hx, hz) - 0.3, sp: 'r_' + id, sc, k: Math.atan2(-gx, -gz) / 6.2832, soft: true }); c.blocks.push({ x: hx, z: hz, r: hw * sc * 0.6 }); }
+          if (earth.length) c.objs.push(new THREE.Mesh(mergeGeometries(earth), TRACK)); if (dark.length) c.objs.push(new THREE.Mesh(mergeGeometries(dark), DITCH)); } } }
     for (const o of c.objs) group.add(o);
     return c;
   }

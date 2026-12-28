@@ -197,12 +197,28 @@ des Peaux-Vertes (quinze modèles animés, `assets/models/pv_*.glb`), treize mon
 trolls et orques de la montagne. `api.spawn(type, x, z)` en fait paraître un pour les essais.
 
 **Faune sauvage.** Vingt-quatre mammifères animés (`an_*.glb`, monstres dans `src/data.js`). Les
-fauves attaquent (loup en meute, ours, sanglier, lynx, rat géant) ; le gibier (`prey`) broute, flâne
-et détale quand on l'approche à moins de `flee` mètres. Le gibier abattu donne des rations (`meat`).
-Une parcelle de terrain sur quatre porte une bête ou une harde de l'espèce du milieu (`FAUNA` dans
-`src/terrain.js`) : cerfs, biches, chevreuils et sangliers en forêt, lièvres et lapins dans la
-plaine et les champs, bouquetins, chamois et marmottes en haute montagne, loutres et castors au
-bord de l'eau.
+fauves attaquent (loup en meute, ours, sanglier, lynx) ; le gibier (`prey`) broute, flâne et détale
+quand on l'approche à moins de `flee` mètres. Le gibier abattu donne des rations (`meat`).
+
+Leur répartition suit une écologie (`src/fauna.js`, table `SPECIES`) :
+
+- **Densité et groupes** : individus par km² d'habitat favorable et taille des hardes, par espèce ;
+  `FAUNA_SCALE` (2,5) resserre les rencontres pour un monde à échelle réduite ;
+- **Milieu** : forêt profonde, forêt, lisière, plaine, champs, jardins, collines, montagne, alpage,
+  rocher, marais, bord de l'eau, avec une affinité par espèce ;
+- **Distance aux habitations** : souris et hérissons aux portes du village, lapins, lièvres et
+  belettes au-delà de 100 m, renards, blaireaux et chevreuils de 300 m, cerfs, daims et sangliers
+  de 800 m, loups et lynx de 2 km, ours de 5 km. La règle est souple : en forêt profonde ou en
+  montagne, ces distances sont réduites de moitié ;
+- **Altitude** : petits animaux de plaine en bas, cerfs et loups jusqu'à 1 100–1 400 m, chamois,
+  bouquetins et marmottes au-dessus de 800–1 100 m ;
+- **Saisons** : marmottes et hérissons hibernent, l'ours dort presque tout l'hiver, les marcassins
+  naissent au printemps, les cervidés descendent l'hiver, les meutes de loups grossissent ;
+- **Gîtes** : terrier du renard et du blaireau, garenne des lapins et des marmottes, bauge du
+  sanglier, tanière du loup et caverne de l'ours (entrées de grotte du Pack Montagne) ;
+- **Population virtuelle** : elle se déduit de la position, sans rien garder en mémoire. Une bête
+  n'existe en 3D que dans le terrain construit autour du joueur (environ 300 m) ; seules les bêtes
+  tuées sont retenues.
 
 **Pièces d'eau.** Du Pack hydrographique : une source à la naissance de chaque torrent, des rochers
 mouillés dans son lit, de l'écume là où il dévale, un barrage de castors de loin en loin ; des
