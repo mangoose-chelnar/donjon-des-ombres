@@ -231,7 +231,9 @@ const roles = {
   villager: { talk: (api, npc) => {
     const here = api.here(), pop = here ? api.province.gamePop(here) : 0;
     const lines = [`« ${here?.name || 'Ici'} ? ${pop} âmes, et tout le monde se connaît. »`, '« On dit que les morts marchent, du côté de la Sylvanie. Moi, je ferme ma porte à la nuit tombée. »', '« Le comte ne pense à nous que pour lever l\'impôt. »', '« Si vous cherchez du travail, voyez l\'aubergiste : c\'est là que passent les nouvelles. »'];
-    return { text: lines[npc.name.length % lines.length] };
+    // l'habitant dit ce qu'il est en train de faire
+    const doing = npc.doing ? ` (${npc.title}, ${npc.doing}.)` : '';
+    return { text: lines[npc.name.length % lines.length] + doing };
   } },
 };
 

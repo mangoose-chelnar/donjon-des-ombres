@@ -9,6 +9,7 @@ import { generateInteriors } from './interiors.js';
 import { biomeName } from './terrain.js';
 import { riverNear, toMeters, toLonLat, FORD } from './rivers.js';
 import { SCALE } from './scale.js';
+import { jobsFor } from './people.js';
 export { SCALE };
 
 const LOT = 11; // pas d'une parcelle bâtie, en mètres
@@ -636,6 +637,7 @@ function populate(zid, cfg, s) {
     const uses = (s.type ? [] : [...services(pop), ...extra]).filter((u) => { if (have.has(u)) { have.delete(u); return false; } return true; }); // les services écrits à la main comptent
     const innNames = [...INNS].sort(() => R() - 0.5);
     const millAt = !s.type && !town && pop >= 80 && chosen.length > 6 ? chosen.length - 1 : -1; // le moulin à l'écart, en bout de village
+    const jobList = jobsFor(town, eco.role, eco.res); // les métiers du lieu
     chosen.forEach((l0, k) => {
       let l = l0;
       const craft = uses[k] === 'craft', use = k === millAt ? 'mill' : craft ? 'shop' : uses[k] || 'house', big = use !== 'house';
@@ -660,9 +662,11 @@ function populate(zid, cfg, s) {
       cfg.buildings.push(b);
     });
     // Passants : un échantillon de la population, pas chaque habitant
-    for (let k = 0; k < Math.min(10, Math.max(1, Math.round(pop / 80))); k++) {
+    for (let k = 0; k < Math.min(140, Math.max(2, Math.round(pop / 30))); k++) { // environ un habitant sur trente est dans les rues
       const l = chosen[Math.floor(R() * Math.max(1, chosen.length))] || { x: 0, z: 6, door: 'e' }, sx = (l.door === 'e' ? 1 : -1) * (l.w ? (l.w / 2 + 1.6) / 7.2 : 1);
-      cfg.npcs.push({ id: `${zid}:v${k}`, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: pick(R, ['Fermier', 'Bergère', 'Bûcheron', 'Lavandière', 'Charretier', 'Tisserande', 'Journalier']), role: 'villager', x: l.nx != null ? l.x + l.nx * (l.dep / 2 + 1.6) : l.x + sx * 7.2, z: l.nx != null ? l.z + l.nz * (l.dep / 2 + 1.6) : l.z + (R() - 0.5) * 4, art: { kind: 'model', model: 'rogue_hooded', tint: pick(R, ['#a08a60', '#8a9a80', '#b09080', '#9080a0']) }, face: face(R) });
+      cfg.npcs.push({ id: `${zid}:v${k}`, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: pick(R, jobList), role: 'villager', home: true, x: l.nx != null ? l.x + l.nx * (l.dep / 2 + 1.6) : l.x + sx * 7.2, z: l.nx != null ? l.z + l.nz * (l.dep / 2 + 1.6) : l.z + (R() - 0.5) * 4, art: null, face: face(R) });
+      { const v = cfg.npcs[cfg.npcs.length - 1], t = pick(R, ['#a08a60', '#8a9a80', '#b09080', '#9080a0', '#7c6a58', '#a89878', '#6f8070']), q = R(); // l'habit selon le métier
+        v.art = ['Garde', 'Milicien'].includes(v.title) ? { kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'], tint: '#b8c0b0' } : q < 0.5 ? { kind: 'model', model: 'rogue_hooded', tint: t } : q < 0.8 ? { kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: t } : { kind: 'model', model: 'barbarian', tint: t }; }
     }
     extent = Math.max(core + 10, ...chosen.map((l) => (l.rot != null ? l.dist + Math.hypot(l.hw, l.hd) + 4 : Math.max(Math.abs(l.x) + (l.w || LOT) / 2, Math.abs(l.z) + (l.d || LOT) / 2) + 5)));
     // Défenses : palissade, mur de pierre, double enceinte (vieille ville et faubourgs), triple (avec la citadelle du palais)

@@ -6,6 +6,7 @@ import { glow } from './art.js';
 import { createActor } from './models.js';
 import { rand, clamp, xpForLevel } from './data.js';
 import { weatherAt, createWeather, seasonOf, moons, createSky } from './weather.js';
+import { updatePeople, dayName } from './people.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes } from './province.js';
 
 const SAVE_KEY = 'donjon-des-ombres-save-v1';
@@ -32,7 +33,7 @@ export function spellsOf(ch) { return (DB.classSpells[ch.cls] || []).filter((id)
 export const alive = (ch) => ch.hp > 0;
 export const canUse = (ch, it) => !it.who || it.who.includes(ch.cls);
 const hourOf = () => (G.time / 60) % 24;
-export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.time % 60); const w = weatherNow(), mo = h >= 20 || h < 6 ? moons(G.time) : null; return `Jour ${Math.floor(G.time / 1440) + 1}, ${h}h${String(m).padStart(2, '0')} · ${w ? w.season : seasonOf(G.time)}${w ? ', ' + w.label : ''}${mo && w ? ' · ' + mo.mann.label + (mo.morr.label ? ', ' + mo.morr.label : '') : ''}`; };
+export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.time % 60); const w = weatherNow(), mo = h >= 20 || h < 6 ? moons(G.time) : null; return `${dayName(G.time)}, jour ${Math.floor(G.time / 1440) + 1}, ${h}h${String(m).padStart(2, '0')} · ${w ? w.season : seasonOf(G.time)}${w ? ', ' + w.label : ''}${mo && w ? ' · ' + mo.mann.label + (mo.morr.label ? ', ' + mo.morr.label : '') : ''}`; };
 
 export function newGame() {
   G.party = DB.heroes.map((h) => {
@@ -690,7 +691,10 @@ export function frame(now) {
     updatePlayer(dt);
     const light = G.zone.indoor ? 1 : updateSky(dt);
     updateGates();
+    const wn = weatherNow();
+    updatePeople(G.zone, { time: G.time, season: wn?.season, weather: wn?.type, alert: alertAt(G.zone.place?.id), pos: G.pos, dt, light }); // les habitants vaquent à leurs occupations
     for (const n of G.zone.npcs) {
+      if (n.home) continue; // (géré ci-dessus)
       if (Math.hypot(n.x - G.pos.x, n.z - G.pos.z) < 9) n.actor.face(Math.atan2(G.pos.x - n.x, G.pos.z - n.z));
       n.actor.update(dt, light, false);
     }

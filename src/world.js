@@ -443,9 +443,11 @@ function buildOutdoor(id, cfg) {
   for (const n of cfg.npcs || []) {
     const actor = createActor(n.art || n.face, n.h || 1.85, 'npc:' + n.id);
     actor.obj.position.set(n.x, heightAt(n.x, n.z), n.z); actor.face(Math.atan2(-n.x, -n.z)); group.add(actor.obj);
-    addCircle(n.x, n.z, 0.5);
-    npcs.push({ ...n, actor, sprite: actor.obj });
-    interactables.push({ kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 3.6, label: `Parler à ${n.name}` });
+    const walker = n.home && n.role === 'villager'; // un habitant qui va et vient : pas d'obstacle fixe, et son repère le suit
+    if (!walker) addCircle(n.x, n.z, 0.5);
+    const it = { kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 3.6, label: `Parler à ${n.name}` };
+    npcs.push({ ...n, home: walker ? { x: n.x, z: n.z } : null, actor, sprite: actor.obj, it });
+    interactables.push(it);
   }
 
   const spawns = (cfg.spawns || []).map((s, i) => ({ id: `${id}:${i}`, type: s[0], x: s[1], z: s[2] }));

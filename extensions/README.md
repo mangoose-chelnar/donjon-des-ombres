@@ -184,6 +184,26 @@ le lieu. Une extension donne l'alerte avec `api.alert('wurtbad', 180)` (trois he
 lève avec `api.alert('wurtbad', 0)`. Porte close, on frappe : le guet ouvre une grande porte contre
 2 couronnes la nuit, 6 en cas d'alerte ; les poternes restent fermées.
 
+### Habitants
+
+Environ un habitant sur trente est visible dans les rues (2 au hameau, jusqu'à 140 dans la capitale).
+Chacun a un métier tiré de ceux du lieu (`jobsFor` dans `src/people.js` : paysans au village,
+artisans et marchands en ville, bûcherons, carriers ou bateliers selon la ressource et le rôle du
+bourg, gardes en ville), une maison, un lieu de travail et une journée :
+
+- lever, travail, dîner à midi chez soi ou à l'auberge, travail, soirée (auberge, place, pas de
+  sa porte), coucher ; chacun avec son léger décalage ;
+- **saison** : la journée de travail suit le soleil (5 h 30 à 19 h 30 l'été, 8 h à 16 h l'hiver),
+  et le travail des champs change (labours, fauche, récolte, fossés) ;
+- **semaine de huit jours** : marché sur la place le Marktag, office au temple puis repos le Festag ;
+- **temps** : sous la pluie, l'orage ou la neige, ceux qui travaillent dehors restent à l'abri ;
+- **événements** : la nuit chacun dort et le guet tient les portes ; sous alerte (`api.alert`),
+  tout le monde se barricade et les gardes prennent les armes.
+
+Les trajets suivent le réseau des rues. Quand on parle à un habitant, il dit ce qu'il est en
+train de faire. Un personnage d'extension devient un habitant mobile avec `role: 'villager'`
+et `home: true` ; son `title` doit être un métier de `JOBS`.
+
 ### Passages, coursives, cours, caves et égouts
 
 - **Passages voûtés** : en ville, là où une venelle file entre deux maisons, un étage de colombage
