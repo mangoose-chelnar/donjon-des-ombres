@@ -1,0 +1,64 @@
+// Adaptateur pour le Stirland. L'état économique voyage avec la sauvegarde des populations.
+import { DB } from './registry.js';
+import { gamePop, stateOf, STATES } from './province.js';
+import { biomeAt } from './terrain.js';
+import { YEAR, START_DOY } from './calendar.js';
+import { createEconomy, tick, applyRaid, repair, record, validate, rationOffer, sellRation, GOODS } from './economie.js';
+import { sectorAt, populationsState } from './populations.js';
+
+export function construireEconomie(options={}) {
+  const P=DB.province,places=P.list.filter(p=>!p.gate),pop=places.map(gamePop);
+  const x0=Math.min(...places.map(p=>p.gx)),z0=Math.min(...places.map(p=>p.gz));
+  const settlements=places.map((p,i)=>{
+    const b=biomeAt(p.gx,p.gz),n=pop[i],rank=n>=1000?4:n>=250?3:n>=60?2:1;
+    return {id:p.id,name:p.name,pop:n,type:p.type,rank,x:0,y:0,suitability:{
+      ag:Math.max(.025,(1-b.forest)*(1-b.mount)*(1-b.marsh)*.85)*(p.type==='farm'?2:1),
+      fo:b.forest,ro:Math.max(b.hills*.4,b.mount)
+    }};
+  });
+  const ids=new Set(places.map(p=>p.id));
+  const net={noeuds:places.map(p=>({id:p.id,agglomeration:p.id,position:[p.gx,0,p.gz]})),troncons:P.edges.filter(e=>ids.has(e.a.id)&&ids.has(e.b.id)).map(e=>({
+    id:[e.a.id,e.b.id].sort().join('|'),de:e.a.id,vers:e.b.id,grade:e.cls==='grande'?4:e.cls==='route'?3:1,
+    longueur_m:Math.max(1,e.km*1000/(STATES[stateOf(e)]||1)),points:[[e.a.gx,0,e.a.gz],[e.b.gx,0,e.b.gz]]
+  }))};
+  return createEconomy({nom:'Stirland',width:1,height:1,cell_m:1,terrain:[],settlements},net,{
+    yearDays:YEAR,seasonOffset:(START_DOY+YEAR-66)%YEAR,historyLimit:180,maxConvoys:100,capacity:220,speed:24000,...options
+  });
+}
+function refreshRisk(econ) {
+  const nodes=Object.fromEntries(econ.nodes.map(n=>[n.id,n]));
+  for(const e of econ.edges){
+    const a=nodes[e.a],b=nodes[e.b],qs=[sectorAt(a.x,a.z),sectorAt((a.x+b.x)/2,(a.z+b.z)/2),sectorAt(b.x,b.z)].filter(Boolean);
+    e.risk=qs.reduce((r,q)=>Math.max(r,Math.min(.85,(q.alert||0)/180+(1-(q.security??1))*.42)),0);
+  }
+}
+export function economieState(){return populationsState()?.economie??null}
+// L'appareil militaire est la source de vérité pour le temps ; pas de deuxième horloge.
+export function actualiserEconomie(){
+  const p=populationsState();if(!p)return null;
+  let e=p.economie;
+  if(!e){e=p.economie=construireEconomie();e.day=p.day;e.history=[];e.lastRaidDay=p.day;record(e);return e}
+  if(e.day>=p.day)return e;
+  // Les raids du simulateur originel concernent un secteur : choisir un marché représentatif,
+  // sans prétendre connaître la localité réellement attaquée.
+  for(const evt of p.events)if(evt.type==='raid_reussi'&&evt.jour>(e.lastRaidDay??e.day)&&evt.jour<=p.day){
+    const t=e.settlements.filter(t=>sectorAt(t.x,t.z)?.id===evt.secteur).sort((a,b)=>b.pop-a.pop||a.id.localeCompare(b.id))[0];
+    if(t)applyRaid(e,t.id,.12);
+  }
+  e.lastRaidDay=p.day;refreshRisk(e);
+  // Rattrapage limité à un jour par appel ; comme pour les populations.
+  tick(e,1);
+  // Reconstruction graduelle, soumise à la présence de bois et d'outils.
+  if(e.day%7===0)for(const t of e.settlements)if(t.damage>0)repair(e,t.id,.015);
+  return e
+}
+export function economieReport(id){
+  const e=economieState();if(!e)return null;
+  const local=e.settlements.find(t=>t.id===id),snap=e.history.at(-1);
+  return {jour:e.day,couverture:snap.couverture,penuries:snap.localitesEnPenurie,convois:e.convoys.length,
+    local:local?{id:local.id,nom:local.nom,pop:local.pop,prix:{...local.prix},stocks:{...local.stock},couverture:local.foodCoverage,degats:local.damage}:null};
+}
+export function offreRation(id,base){const e=economieState();return e?rationOffer(e,id,base):null}
+export function acheterRation(id,prix){const e=economieState();return e?sellRation(e,id,prix):false}
+export function verifierEconomie(){const e=economieState();return e?validate(e):[]}
+export { GOODS };
