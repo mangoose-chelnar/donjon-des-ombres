@@ -168,7 +168,9 @@ function charPanel() {
 }
 function journalPanel() {
   const qs = Object.keys(G.quests).filter((id) => DB.quests[id]).map((id) => { const q = G.quests[id], d = DB.quests[id]; return `<li class="${q.s === 'done' ? 'done' : ''}"><b>${esc(d.name)}</b>${q.s === 'done' ? ' <small>terminée</small>' : ''}<p>${esc(d.text(q, api))}</p></li>`; }).join('');
-  return `${head('Journal de quêtes')}<ul class="quests">${qs || '<li><em>Aucune quête pour le moment. Parlez aux habitants de Leicheberg.</em></li>'}</ul>`;
+  const e = api.economie?.(), t = e?.local, labels = {grain:'Céréales',farine:'Farine',pain:'Pain',viande:'Viande',bois:'Bois',minerai:'Minerai',outils:'Outils'};
+  const marche = t ? `<section><h3>Marché de ${esc(t.nom)}</h3><p>${Math.round(t.couverture * 100)} % des besoins alimentaires couverts · ${e.convois} convois en province · ${Math.round(t.degats*100)} % dégâts économiques</p><dl class="keys">${Object.entries(t.prix).map(([k,v]) => `<dt>${esc(labels[k] || k)}</dt><dd>${v.toFixed(1)} co/lot · ${Math.floor(t.stocks[k])} lots</dd>`).join('')}</dl></section>` : '';
+  return `${head('Journal de quêtes')}<ul class="quests">${qs || '<li><em>Aucune quête pour le moment. Parlez aux habitants de Leicheberg.</em></li>'}</ul>${marche}`;
 }
 function mapPanel() {
   const here = Game.currentSettlement(), sel = Prov.settlement(mapSel);
