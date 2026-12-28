@@ -14,7 +14,7 @@ export const JOBS = {
   'Lavandière': 'eau', "Porteuse d'eau": 'eau',
   Tisserande: 'atelier', Apprenti: 'atelier', Servante: 'atelier', Cordonnier: 'atelier', Tailleur: 'atelier', Potier: 'atelier', Scribe: 'atelier',
   Marchande: 'marche', Fripier: 'marche', 'Boulangère': 'marche',
-  Garde: 'garde', Milicien: 'garde', Mendiant: 'mendiant',
+  Garde: 'garde', Milicien: 'garde', Mendiant: 'mendiant', Palefrenier: 'ecurie', Postillon: 'ecurie',
 };
 // Métiers d'un lieu, selon sa taille, son rôle et sa ressource (les plus fréquents sont répétés)
 export function jobsFor(town, role, res) {
@@ -96,6 +96,7 @@ export function activity(n, ctx) {
     if (kind === 'bois') return { at: 'away', inside: true, label: 'parti pour la journée' };
     if (kind === 'eau') return { at: 'well', label: n.title === 'Lavandière' ? 'bat le linge' : "porte l'eau" };
     if (kind === 'marche') return { at: 'plaza', label: 'tient son étal' };
+    if (kind === 'ecurie') return { at: 'stable', label: n.title === 'Postillon' ? 'attelle la diligence' : 'panse les chevaux du relais' };
     if (kind === 'mendiant') return { at: u(12) < 0.5 ? 'temple' : 'plaza', label: "demande l'aumône" };
     return { at: 'home', inside: u(13 + Math.floor(h / 2)) < 0.7, label: "travaille à l'atelier" };
   }
@@ -143,6 +144,7 @@ function spotOf(n, at, z) {
   const plaza = () => { const p = cfg.plaza || { x: 0, z: 0, r: 8 }, a = hsh(n.id, 22) * 6.283, r = 2.5 + hsh(n.id, 23) * Math.max(1, p.r - 3.5); return { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }; };
   if (at === 'home') return { x: n.home.x + j(24, 0.8), z: n.home.z + j(25, 0.8) };
   if (at === 'tavern') { const b = nearestB(P.taverns); return b ? front(b) : plaza(); }
+  if (at === 'stable') { const b = nearestB(P.stables); return b ? front(b, 2.8) : plaza(); }
   if (at === 'temple') { const b = nearestB(P.temples); return b ? front(b, 3.5) : plaza(); }
   if (at === 'well') { const w = P.well; return w ? { x: w.x + Math.cos(hsh(n.id, 26) * 6.283) * 2.4, z: w.z + Math.sin(hsh(n.id, 26) * 6.283) * 2.4 } : plaza(); }
   if (at === 'gate') { const gs = (z.gates || []).filter((q) => q.main); if (!gs.length) return plaza(); const q = gs[Math.floor(hsh(n.id, 27) * gs.length)], l = Math.hypot(q.x, q.z) || 1, s = hsh(n.id, 28) < 0.5 ? -1 : 1; return { x: q.x - q.x / l * 3.5 - q.z / l * s * 1.6, z: q.z - q.z / l * 3.5 + q.x / l * s * 1.6 }; }
@@ -156,7 +158,7 @@ export function updatePeople(z, ctx) {
   if (z.indoor || !z.npcs?.length) return;
   if (!z.people) { // préparation du lieu
     const cfg = z.cfg, B = cfg.buildings || [];
-    z.people = { graph: graphOf(cfg), cursor: 0, last: ctx.time, taverns: B.filter((b) => b.use === 'tavern'), temples: B.filter((b) => b.kind === 'temple'), well: B.find((b) => b.kind === 'well') || null,
+    z.people = { graph: graphOf(cfg), cursor: 0, last: ctx.time, taverns: B.filter((b) => b.use === 'tavern'), stables: B.filter((b) => b.use === 'stable' && !b.dep), temples: B.filter((b) => b.kind === 'temple'), well: B.find((b) => b.kind === 'well') || null,
       fields: [...(cfg.yards || []).filter((y) => ['potager', 'enclos', 'verger'].includes(y.kind)), ...(cfg.fields || []).map((f) => ({ x: f.x, z: f.z, hw: f.w / 2, hd: f.d / 2 }))],
       list: z.npcs.filter((n) => n.home && n.role === 'villager') };
     for (const n of z.people.list) n.fresh = true;

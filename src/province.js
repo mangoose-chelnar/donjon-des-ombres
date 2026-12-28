@@ -120,7 +120,12 @@ function buildRoads(towns, all) {
   for (const [a, b] of lines.values()) {
     const r = routes(a, 1e9, (e) => e.cls !== 'chemin').get(b.id); if (!r) continue;
     for (const e of r.edges) e.cls = 'grande';
-    P.coach.push({ a, b, km: r.km });
+    // Étapes de la ligne : les lieux traversés, et un relais tous les 18 km environ, dans le village le plus proche
+    const places = [a]; for (const e of r.edges) places.push(e.a === places[places.length - 1] ? e.b : e.a);
+    const cum = [0]; r.edges.forEach((e, i) => cum.push(cum[i] + e.km));
+    const stops = []; for (let mark = 18; mark < r.km - 8; mark += 18) { let bi = -1, bd = 1e9; for (let i = 1; i < places.length - 1; i++) { const d = Math.abs(cum[i] - mark); if (d < bd && d < 8 && !stops.includes(i)) { bd = d; bi = i; } } if (bi > 0) { stops.push(bi); places[bi].relay = true; } }
+    const h = rngOf('ligne:' + a.id + b.id)(), first = 5 + Math.floor(h * 3);
+    P.coach.push({ id: a.id + '>' + b.id, a, b, km: r.km, edges: r.edges, places, stops: stops.sort((x, y) => x - y), departs: [first, first + 4, first + 8] }); // chaque ligne a ses heures
   }
   traffic();
 }
@@ -147,12 +152,30 @@ export function journey(a, b) {
   return { km, hours, days, minutes: Math.round((hours + Math.floor(hours / 10) * 14) * 60), rations: days };
 }
 // Diligences au départ d'une ville : 8 km/h, repas et relais compris dans le prix
-export const COACH = { departs: [6, 10, 14], kmh: 10, perKm: 0.45, relayKm: 20, relayMin: 15 }; // départs, allure, prix, relais
+export const COACH = { kmh: 10, perKm: 0.45, relayKm: 18, relayMin: 15, speed: 15 }; // allure et prix en jeu, relais ; speed : mètres par seconde réelle pendant le trajet (trois fois la marche)
+// Diligences qu'on peut prendre en ce lieu : aux deux bouts d'une ligne et à ses relais. Pour chaque destination
+// (terminus ou relais), la distance réelle, le prix, la durée, les heures de passage ici, et le trajet à suivre.
 export function coachLines(s) {
-  return DB.province.coach.filter((l) => l.a === s || l.b === s).map((l) => {
-    const to = l.a === s ? l.b : l.a, r = routes(s, 1e9, (e) => e.cls !== 'chemin').get(to.id), km = r ? r.edges.reduce((t, e) => t + roadKm(e), 0) : l.km;
-    return { to, km, price: Math.max(4, Math.round(km * COACH.perKm)), minutes: Math.round(km / COACH.kmh * 60 + Math.floor(km / COACH.relayKm) * COACH.relayMin), relays: Math.floor(km / COACH.relayKm), departs: COACH.departs };
-  });
+  const out = [];
+  for (const l of DB.province.coach) {
+    const i0 = l.places.indexOf(s); if (i0 < 0 || (i0 !== 0 && i0 !== l.places.length - 1 && !l.stops.includes(i0))) continue;
+    const km = (i, j) => { let t = 0; for (let k = Math.min(i, j); k < Math.max(i, j); k++) t += roadKm(l.edges[k]); return t; };
+    const mins = (d) => Math.round(d / COACH.kmh * 60 + Math.floor(d / COACH.relayKm) * COACH.relayMin);
+    for (const j of [0, ...l.stops, l.places.length - 1]) {
+      if (j === i0) continue;
+      const d = km(i0, j), fwd = j > i0, fromEnd = fwd ? km(0, i0) : km(i0, l.places.length - 1), off = mins(fromEnd) / 60; // la voiture part du bout de ligne aux heures dites
+      const between = l.stops.filter((k) => (fwd ? k > i0 && k < j : k < i0 && k > j)).map((k) => l.places[k]);
+      out.push({ line: l, to: l.places[j], km: d, price: Math.max(3, Math.round(d * COACH.perKm)), minutes: mins(d), relays: between.length, relayPlaces: fwd ? between : between.reverse(), departs: l.departs.map((h) => +(h + off).toFixed(2)).filter((h) => h < 21),
+        edges: fwd ? l.edges.slice(i0, j) : l.edges.slice(j, i0).reverse(), from: s });
+    }
+  }
+  return out.filter((o, i) => out.findIndex((p) => p.to === o.to) === i);
+}
+// Tracé d'un trajet en diligence, en mètres absolus : la suite des routes, dans le sens de la marche
+export function coachPath(line) {
+  const pts = []; let at = line.from;
+  for (const e of line.edges) { let p = roadPoints(e); if (e.a !== at) p = [...p].reverse(); for (const q of p) if (!pts.length || Math.hypot(q[0] - pts[pts.length - 1][0], q[1] - pts[pts.length - 1][1]) > 1) pts.push(q); at = e.a === at ? e.b : e.a; }
+  return pts;
 }
 export function nearest(s, n = 8) { return DB.province.list.filter((o) => o !== s && !o.type).map((o) => ({ s: o, km: distKm(s, o) })).sort((a, b) => a.km - b.km).slice(0, n); }
 
@@ -713,10 +736,12 @@ function populate(zid, cfg, s) {
     const have = new Set(authored.map((b) => b.use || (b.kind === 'temple' ? 'temple' : 'house')));
     if (cfg.forme === 'groupee') have.add('temple');
     const extra = s.type || authored.length ? [] : eco.role === 'carrefour' ? (pop >= 60 ? ['tavern', 'stable'] : ['tavern']) : eco.role === 'artisan' ? [...Array(1 + Math.round(want / 25)).fill('craft'), ...(eco.res === 'minerai' ? ['forge'] : [])] : eco.role === 'agricole' && want >= 15 ? ['craft'] : [];
+    if (s.relay && !s.type) { const sv = services(pop); if (!sv.includes('tavern')) extra.push('tavern'); if (!sv.includes('stable')) extra.push('stable'); } // relais de diligence : de quoi dormir, et une écurie pour changer les chevaux
     const uses = (s.type ? [] : [...services(pop), ...extra]).filter((u) => { if (have.has(u)) { have.delete(u); return false; } return true; }); // les services écrits à la main comptent
     const innNames = [...INNS].sort(() => R() - 0.5);
     const millAt = !s.type && !town && pop >= 80 && chosen.length > 6 ? chosen.length - 1 : -1; // le moulin à l'écart, en bout de village
-    const jobList = jobsFor(town, eco.role, eco.res); // les métiers du lieu
+    const jobList = jobsFor(town, eco.role, eco.res); let relayNamed = false; // les métiers du lieu
+    if (s.relay || town) jobList.push('Palefrenier', 'Postillon'); if (s.relay) jobList.push('Palefrenier', 'Postillon', 'Palefrenier', 'Servante');
     chosen.forEach((l0, k) => {
       let l = l0;
       const craft = uses[k] === 'craft', use = k === millAt ? 'mill' : craft ? 'shop' : uses[k] || 'house', big = use !== 'house';
@@ -735,7 +760,7 @@ function populate(zid, cfg, s) {
         b.floors = use === 'temple' ? 0 : l.wealth === 'poor' ? 2 + (R() < 0.5 ? 1 : 0) : l.wealth === 'mid' ? 1 + (R() < 0.5 ? 1 : 0) : 2;
       } else { b.wealth = R() < 0.3 ? 'poor' : 'mid'; if (use === 'house' && ['ouest', 'est'].includes(cfg.arch) && R() < 0.5) b.floors = Math.max(b.floors, 1); } // maisons hautes à l'ouest et à l'est
       if (big) {
-        b.sign = use === 'tavern' ? innNames[k % innNames.length] : use === 'temple' ? 'Chapelle de Sigmar' : use === 'shop' ? `${craft ? pick(R, CRAFTS[eco.res]) : 'Échoppe'} ${pick(R, LAST)}` : use === 'forge' ? `Forge ${pick(R, LAST)}` : use === 'mill' ? `Moulin ${pick(R, LAST)}` : town ? 'Relais de diligence' : 'Écurie';
+        b.sign = use === 'tavern' ? (s.relay && !relayNamed ? (relayNamed = true, `Relais de poste « ${innNames[k % innNames.length]} »`) : innNames[k % innNames.length]) : use === 'temple' ? 'Chapelle de Sigmar' : use === 'shop' ? `${craft ? pick(R, CRAFTS[eco.res]) : 'Échoppe'} ${pick(R, LAST)}` : use === 'forge' ? `Forge ${pick(R, LAST)}` : use === 'mill' ? `Moulin ${pick(R, LAST)}` : town ? 'Relais de diligence' : 'Écurie';
         b.keeper = keeperOf(cfg, zid, k, use, R);
       }
       cfg.buildings.push(b);

@@ -8,7 +8,7 @@ import { rand, clamp, xpForLevel } from './data.js';
 import { weatherAt, createWeather, seasonOf, moons, createSky } from './weather.js';
 import { updatePeople, dayName, festival, nextFestival } from './people.js';
 import { prop } from './models.js';
-import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes } from './province.js';
+import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH } from './province.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
 // (une heure de jeu = 5 minutes). Une extension ou la console peut le changer : __game.G.flags.clock = 1 (journée de 24 min).
@@ -149,17 +149,50 @@ export function travelTo(id) {
   return true;
 }
 // Diligence : d'une ville à une autre par la grande route, contre des couronnes
+// Voyage en diligence. On attend l'heure de passage, puis on fait réellement la route, à trois fois le pas (COACH.speed) :
+// le pays défile, on s'arrête aux relais pour changer les chevaux (on peut y descendre), et l'horloge avance de la
+// durée du trajet. G.ride : { line, pts (mètres absolus), cum, d (distance parcourue), stops, pause, rate }.
 export function coachTo(id) {
   const from = currentSettlement(), line = from && coachLines(from).find((l) => l.to.id === id);
-  if (!line) return false;
+  if (!line || !line.departs.length) return false;
   if (!api.pay(line.price)) return false;
-  // La diligence part à heures fixes : on attend le prochain départ, puis on roule (relais compris)
-  const hour = hourOf(), dep = line.departs.find((d) => d > hour + 0.05), wait = Math.round(((dep ?? line.departs[0] + 24) - hour) * 60);
-  G.time += wait + line.minutes; G.paused = false; G.ui.closePanel?.();
-  enterZone(zoneOf(line.to));
-  log(`Départ à ${dep ?? line.departs[0]} h${dep == null ? ' le lendemain' : ''}, après ${wait >= 60 ? Math.floor(wait / 60) + ' h ' : ''}${wait % 60} min d'attente. La diligence vous dépose à ${line.to.name} après ${Math.round(line.km)} km${line.relays ? ` et ${line.relays} relais` : ''}.`, 'good');
+  const hour = hourOf(), dep = line.departs.find((d) => d > hour + 0.02), wait = Math.round(((dep ?? line.departs[0] + 24) - hour) * 60);
+  G.time += wait; G.paused = false; G.ui.closePanel?.();
+  const pts = coachPath(line), cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+  const len = cum[cum.length - 1], near = (p) => { let b = 0, bd = 1e12; pts.forEach((q, k) => { const d = (q[0] - p.gx) ** 2 + (q[1] - p.gz) ** 2; if (d < bd) { bd = d; b = k; } }); return cum[b]; };
+  if (G.zone.id !== zoneOf(from)) enterZone(zoneOf(from), null, true);
+  G.ride = { line, pts, cum, len, d: 0, k: 0, pause: 0, stops: line.relayPlaces.map((p) => ({ place: p, d: near(p) })).sort((a, b) => a.d - b.d), rate: line.minutes / Math.max(1, len / COACH.speed) };
+  const hm = (h) => `${Math.floor(h % 24)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+  log(`${wait > 5 ? `Après ${wait >= 60 ? Math.floor(wait / 60) + ' h ' : ''}${wait % 60} min d'attente, la` : 'La'} diligence de ${hm(dep ?? line.departs[0])} s'ébranle vers ${line.to.name} : ${Math.round(line.km)} km${line.relays ? `, ${line.relays} relais` : ''}.`, 'good');
   return true;
 }
+let coachObj = null;
+function coachModel() { // la voiture vue depuis le siège : croupes des chevaux, timon, rebord de la caisse
+  const grp = new THREE.Group(), m = (c) => new THREE.MeshLambertMaterial({ color: c }), bx = (w, h, d, x, y, z, mt) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); o.position.set(x, y, z); grp.add(o); return o; };
+  const wood = m(0x4a3524), dark = m(0x2a2018);
+  bx(1.9, 0.5, 0.9, 0, 0.75, 0.2, wood); bx(2.0, 0.12, 1.2, 0, 1.02, 0.1, dark); bx(0.12, 0.12, 3.6, 0, 0.7, -2.2, wood); // siège, garde-boue, timon
+  for (const sx of [-0.55, 0.55]) { const hc = sx < 0 ? 0x5a3c26 : 0x2e2622; bx(0.6, 0.75, 1.9, sx, 1.05, -3.0, m(hc)); bx(0.34, 0.8, 0.5, sx, 1.6, -3.95, m(hc)); bx(0.3, 0.34, 0.6, sx, 1.95, -4.25, m(hc)); for (const lz of [-2.3, -3.7]) for (const lx of [-0.18, 0.18]) bx(0.14, 0.75, 0.14, sx + lx, 0.35, lz, m(hc)); }
+  return grp;
+}
+function updateRide(dt) {
+  const R = G.ride, z = G.zone;
+  if (!coachObj) { coachObj = coachModel(); scene.add(coachObj); }
+  coachObj.visible = true;
+  if (R.pause > 0) { R.pause -= dt; if (R.pause <= 0) log('Les chevaux frais sont attelés : la diligence repart.', 'dim'); }
+  else {
+    R.d = Math.min(R.len, R.d + COACH.speed * dt); G.time += dt * R.rate;
+    const st = R.stops[0]; if (st && R.d >= st.d) { R.stops.shift(); R.pause = 6; R.at = st.place; log(`Relais de ${st.place.name} : on change les chevaux. Appuyez sur E pour descendre ici.`, 'good'); }
+  }
+  while (R.k < R.cum.length - 2 && R.cum[R.k + 1] < R.d) R.k++;
+  const a = R.pts[R.k], b = R.pts[R.k + 1], t = (R.d - R.cum[R.k]) / Math.max(0.01, R.cum[R.k + 1] - R.cum[R.k]), gx = a[0] + (b[0] - a[0]) * t, gz = a[1] + (b[1] - a[1]) * t;
+  if (z.place) { G.pos.x = gx - z.place.gx; G.pos.z = gz - z.place.gz; }
+  const dir = Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])); let dy = dir - (R.yaw ?? dir); dy = Math.atan2(Math.sin(dy), Math.cos(dy)); R.yaw = (R.yaw ?? dir) + dy * Math.min(1, dt * 2.5);
+  const turn = R.yaw - (R.prevYaw ?? R.yaw); R.prevYaw = R.yaw; G.yaw += turn; // le regard suit les virages, mais on tourne la tête librement
+  const y = z.heightAt(G.pos.x, G.pos.z); G.y = y + 1.15;
+  coachObj.position.set(G.pos.x, y + 0.35, G.pos.z); coachObj.rotation.y = R.yaw;
+  if (R.d >= R.len) { const to = R.line.to; endRide(); enterZone(zoneOf(to)); log(`La diligence vous dépose à ${to.name} après ${Math.round(R.line.km)} km de route.`, 'good'); }
+}
+function endRide() { G.ride = null; if (coachObj) coachObj.visible = false; }
 const hook = (ev, ...a) => { for (const h of DB.hooks) try { h[ev]?.(api, ...a); } catch (e) { console.error(e); } };
 function restore(k) { for (const c of G.party) { c.hp = Math.max(c.hp, Math.ceil(maxHp(c) * k)); c.mp = Math.max(c.mp, Math.ceil(maxMp(c) * k)); } }
 
@@ -517,6 +550,7 @@ function nearestInteractable() {
 }
 export function interact() {
   if (G.paused) return;
+  if (G.ride) { if (G.ride.pause > 0 && G.ride.at) { const p = G.ride.at; endRide(); enterZone(zoneOf(p)); log(`Vous descendez au relais de ${p.name}.`); } return; } // au relais, on peut descendre
   const it = G.prompt; if (!it) return;
   const z = G.zone, rm = () => { z.interactables.splice(z.interactables.indexOf(it), 1); };
   switch (it.kind) {
@@ -642,13 +676,15 @@ function updatePlayer(dt) {
   let s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + stick.x;
   const l = Math.hypot(f, s);
   if (l > 1) { f /= l; s /= l; }
+  if (G.ride) { f = 0; s = 0; } // en diligence, on regarde le paysage
   const sp = (G.zone.indoor ? 6.5 : 8) * dt, sn = Math.sin(G.yaw), cs = Math.cos(G.yaw);
   const dx = (-sn * f + cs * s) * sp, dz = (-cs * f - sn * s) * sp;
   if (!blocked(G.pos.x + dx, G.pos.z, 0.6)) G.pos.x += dx;
   if (!blocked(G.pos.x, G.pos.z + dz, 0.6)) G.pos.z += dz;
   if (l > 0.1) G.bob += dt * 9;
-  const fl = floorAt(G.pos.x, G.pos.z, G.y ?? 1e9 * 0 + G.zone.heightAt(G.pos.x, G.pos.z)); // on monte d'un pas, on redescend en tombant
-  G.y = G.y == null || fl >= G.y ? (G.y == null ? fl : Math.min(fl, G.y + 9 * dt)) : Math.max(fl, G.y - 11 * dt);
+  if (G.ride) updateRide(dt);
+  const fl = G.ride ? G.y : floorAt(G.pos.x, G.pos.z, G.y ?? 1e9 * 0 + G.zone.heightAt(G.pos.x, G.pos.z)); // on monte d'un pas, on redescend en tombant
+  if (!G.ride) G.y = G.y == null || fl >= G.y ? (G.y == null ? fl : Math.min(fl, G.y + 9 * dt)) : Math.max(fl, G.y - 11 * dt);
   camera.position.set(G.pos.x, G.y + EYE + Math.sin(G.bob) * 0.05, G.pos.z);
   camera.rotation.set(G.pitch, G.yaw, 0);
   torch.position.copy(camera.position);
@@ -753,7 +789,7 @@ export function frame(now) {
       if (Math.hypot(n.x - G.pos.x, n.z - G.pos.z) < 9) n.actor.face(Math.atan2(G.pos.x - n.x, G.pos.z - n.z));
       n.actor.update(dt, light, false);
     }
-    updateMonsters(dt, t, light);
+    if (!G.ride) updateMonsters(dt, t, light);
     updateProjectiles(dt);
     G.zone.update(dt, t, G.pos);
     if (G.zone.stream) roam(dt);

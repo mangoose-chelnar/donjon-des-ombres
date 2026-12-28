@@ -219,7 +219,7 @@ const roles = {
     const lines = api.coach.lines();
     const fmt = (m) => (m < 600 ? `${Math.round(m / 60)} h` : `${Math.ceil(m / 1440)} jour${m >= 2880 ? 's' : ''}`);
     return { text: lines.length ? '« La diligence part quand elle est pleine. Grande route, relais et couvert compris. »' : '« Pas de diligence ici : elle ne s\'arrête que dans les villes. J\'ai de quoi garnir vos besaces pour la route. »', options: [
-      ...lines.map((l) => ({ label: `Diligence pour ${l.to.name} : ${Math.round(l.km)} km, ${fmt(l.minutes)} (${l.price} co) — départs à ${l.departs.join(' h, ')} h`, go: () => api.coach.take(l.to.id) })),
+      ...lines.map((l) => ({ label: `Diligence pour ${l.to.name} : ${Math.round(l.km)} km, ${fmt(l.minutes)} (${l.price} co) — ${l.departs.length ? 'passages à ' + l.departs.map((h) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`).join(', ') : 'plus de voiture aujourd\'hui'}${l.relays ? ', ' + l.relays + ' relais' : ''}`, go: () => api.coach.take(l.to.id) })),
       { label: 'Acheter une ration de route (4 co)', go: () => api.buyFood(4) },
     ] };
   } },
