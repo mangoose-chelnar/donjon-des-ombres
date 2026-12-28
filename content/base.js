@@ -141,7 +141,7 @@ const npcs = {
       text: "« Bienvenue au Pendu Souriant, étrangers. La bière est tiède, mais les lits n'ont pas de puces. Enfin, presque pas. »",
       options: [
         { label: 'Louer une chambre pour la nuit (10 co)', go: () => api.inn(10) },
-        { label: 'Acheter une ration (5 co)', go: () => api.buyFood(5) },
+        { label: api.foodOffer?.(5) ?? 'Acheter une ration (5 co)', go: () => api.buyFood(5) },
         { label: 'Quelles sont les rumeurs ?', go: () => ({ text: "« Des lueurs vertes sur les Collines Hantées, la nuit. Des brigands sur les routes, aussi, depuis que la milice n'ose plus sortir. Le père Odric dit qu'on a profané le vieux tumulus, au nord-est. Le comte von Stolpe réclame une croisade contre la Sylvanie à la cour de Wurtbad, mais personne ne l'écoute. Moi, je dis qu'à deux pas de là-bas, mieux vaut ne pas creuser. »" }) },
       ],
     }),
@@ -193,7 +193,7 @@ const npcs = {
     talk: (api) => ({
       text: "« Plus un cheval à louer : la milice a tout réquisitionné pour ses patrouilles. Il me reste du foin, de l'avoine, et de quoi remplir vos besaces. »",
       options: [
-        { label: 'Acheter une ration de route (4 co)', go: () => api.buyFood(4) },
+        { label: api.foodOffer?.(4) ?? 'Acheter une ration (4 co)', go: () => api.buyFood(4) },
         { label: 'Quand les chevaux reviendront-ils ?', go: () => ({ text: "« Quand les routes de Hirtenfeld et de Swartzhafen seront sûres. Autant dire pas cette saison. »" }) },
       ],
     }),
@@ -209,7 +209,7 @@ const roles = {
     const here = api.here(), near = here ? api.province.nearest(here, 3) : [];
     return { text: `« Bienvenue. Une chambre, un repas chaud, et des nouvelles si vous payez à boire. »`, options: [
       { label: 'Louer une chambre pour la nuit (8 co)', go: () => api.inn(8) },
-      { label: 'Acheter une ration (4 co)', go: () => api.buyFood(4) },
+      { label: api.foodOffer?.(4) ?? 'Acheter une ration (4 co)', go: () => api.buyFood(4) },
       { label: 'Où mènent les routes ?', go: () => ({ text: near.length ? '« ' + near.map((n) => `${n.s.name} est à ${Math.round(n.km)} km`).join(', ') + '. Regardez votre carte avant de partir, et emportez des vivres. »' : '« Nulle part où j\'irais. »' }) },
     ] };
   } },
@@ -220,12 +220,12 @@ const roles = {
     const fmt = (m) => (m < 600 ? `${Math.round(m / 60)} h` : `${Math.ceil(m / 1440)} jour${m >= 2880 ? 's' : ''}`);
     return { text: lines.length ? '« La diligence part quand elle est pleine. Grande route, relais et couvert compris. »' : '« Pas de diligence ici : elle ne s\'arrête que dans les villes. J\'ai de quoi garnir vos besaces pour la route. »', options: [
       ...lines.map((l) => ({ label: `Diligence pour ${l.to.name} : ${Math.round(l.km)} km, ${fmt(l.minutes)} (${l.price} co) — ${l.departs.length ? 'passages à ' + l.departs.map((h) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`).join(', ') : 'plus de voiture aujourd\'hui'}${l.relays ? ', ' + l.relays + ' relais' : ''}`, go: () => api.coach.take(l.to.id) })),
-      { label: 'Acheter une ration de route (4 co)', go: () => api.buyFood(4) },
+      { label: api.foodOffer?.(4) ?? 'Acheter une ration (4 co)', go: () => api.buyFood(4) },
     ] };
   } },
   steward: { talk: (api, npc) => ({ text: '« Monseigneur ne reçoit pas. Mais sa maison est ouverte aux gens de bien : la table et le gîte, contre une obole pour les gardes. »', options: [{ label: 'Demander le gîte pour la nuit (12 co)', go: () => api.inn(12) }, { label: 'Quelles nouvelles de la province ?', go: () => ({ text: '« Les routes de l\'est se vident. On parle de morts qui marchent jusque sous les murs de Leicheberg, et le comte von Stolpe réclame des hommes que Wurtbad ne lui envoie pas. »' }) }] }) },
-  miller: { talk: (api) => ({ text: '« Tant que le vent souffle, la meule tourne. Farine, pain, galettes de route : servez-vous. »', options: [{ label: 'Acheter une ration (3 co)', go: () => api.buyFood(3) }] }) },
-  farmer: { talk: (api) => ({ text: '« On est loin de tout, ici. Si vous payez, il y a de la soupe et une place dans le foin. »', options: [{ label: 'Dormir dans la grange (4 co)', go: () => api.inn(4) }, { label: 'Acheter une ration (3 co)', go: () => api.buyFood(3) }] }) },
+  miller: { talk: (api) => ({ text: '« Tant que le vent souffle, la meule tourne. Farine, pain, galettes de route : servez-vous. »', options: [{ label: api.foodOffer?.(3) ?? 'Acheter une ration (3 co)', go: () => api.buyFood(3) }] }) },
+  farmer: { talk: (api) => ({ text: '« On est loin de tout, ici. Si vous payez, il y a de la soupe et une place dans le foin. »', options: [{ label: 'Dormir dans la grange (4 co)', go: () => api.inn(4) }, { label: api.foodOffer?.(3) ?? 'Acheter une ration (3 co)', go: () => api.buyFood(3) }] }) },
   abbot: { talk: (api) => ({ text: '« La règle nous commande d\'accueillir le voyageur. Reposez-vous, soignez-vous, et laissez ce que vous pouvez pour les pauvres. »', options: [{ label: 'Demander l\'hospitalité pour la nuit (5 co)', go: () => api.inn(5) }, { label: 'Demander des soins (10 co)', go: () => api.heal(10) }] }) },
   priest: { talk: (api) => ({ text: '« Que Sigmar vous garde. Les routes du Stirland ne sont plus sûres pour personne. »', options: [{ label: 'Demander des soins pour la compagnie (15 co)', go: () => api.heal(15) }] }) },
   // Voyageur croisé sur la route : il dit d'où il vient, où il va, ce qu'il porte et l'état du chemin
