@@ -176,6 +176,12 @@ jaunit l'été, roussit l'automne ; les feuillages roussissent à partir de Nach
 la neige s'installe en Ulriczeit, tient jusqu'en Nachexen et fond en Jahrdrung, plus tôt et plus
 tard dans les collines.
 
+**Végétation.** Les arbres et les buissons viennent du pack Végétation des Landres : vingt espèces
+réparties par milieu (`FLORA` dans `src/terrain.js` : chênes, hêtres et conifères en forêt, pins et
+genévriers dans les collines, saules et ronces au marais, peupliers et fruitiers en plaine). Chaque
+espèce a quatre modèles, un par saison ; le feuillage du moment suit `vegSeason` : floraison au
+printemps, roux dès avant Mittherbst, branches nues en Kaldezeit, conifères enneigés l'hiver.
+
 ### Fêtes
 
 Sept fêtes tombent aux mêmes jours partout : les six jours intercalaires et la fête de Sigmar

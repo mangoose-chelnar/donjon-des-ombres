@@ -36,3 +36,8 @@ export function landscape(time, biome) {
   const leaf = d >= 240 && d < 366 ? ramp(d, 240, 300) : 0, bare = d >= 310 ? ramp(d, 310, 360) : d < 100 ? 1 - ramp(d, 66, 100) : 0;
   return { snow, grass, leaf, bare, doy: d, w };
 }
+
+// Saison de la végétation : le modèle d'arbre à montrer. Elle suit le feuillage plutôt que le calendrier : les
+// feuilles roussissent avant Mittherbst, tombent en Kaldezeit et ne reviennent qu'après Mitterfruhl.
+export const VEG_SEASONS = ['printemps', 'ete', 'automne', 'hiver'];
+export function vegSeason(time) { const L = landscape(time), d = L.doy; return L.bare > 0.5 ? 'hiver' : L.leaf > 0.3 ? 'automne' : d >= 66 && d < 150 ? 'printemps' : 'ete'; }

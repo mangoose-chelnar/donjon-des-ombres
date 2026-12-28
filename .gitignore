@@ -4,3 +4,4 @@ jouer.html
 # Marque de version posée par serveur.js après une mise à jour
 .version
 node_modules
+assets/models/pack-veg.json

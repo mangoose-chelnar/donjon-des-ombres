@@ -70,7 +70,16 @@ const WILD = { marsh: ['squelette', 'goule', 'squelette_archer', 'goule', 'fauch
 // shape(h, lx, lz) : retouche locale du relief par la zone (une colline dessinée à la main, par exemple)
 const PILOTIS = 0.4; // hauteur d'un platelage au-dessus du sol du marais
 const BRIDGE_HW = 2.3; // demi-largeur minimale d'un tablier de pont
-export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
+// Espèces par milieu (pack Végétation des Landres, CC0) : les plus fréquentes sont répétées. Les buissons en font partie.
+export const FLORA = {
+  forest: ['chene', 'hetre', 'chene', 'epicea', 'sapin', 'bouleau', 'frene', 'erable', 'pin', 'meleze', 'hetre', 'noisetier', 'noisetier', 'if'],
+  hills: ['pin', 'genevrier', 'bouleau', 'epicea', 'prunellier', 'meleze', 'genevrier', 'hetre'],
+  marsh: ['saule', 'bouleau', 'saule', 'ronce', 'ronce'],
+  plain: ['chene', 'peuplier', 'frene', 'prunellier', 'pommier', 'poirier', 'peuplier', 'ronce'],
+};
+export const FLORA_ALL = [...new Set(Object.values(FLORA).flat().concat(['cerisier', 'prunier']))];
+// veg : { geo(espece, saison) → géométrie ou null, season } ; sans lui (ou sans modèles), on retombe sur des cônes
+export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg = null) {
   const ax = anchor.gx, az = anchor.gz, chunks = new Map(), fresh = [];
   const CAP = 5000;
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.34, 3, 6), mats.bark, CAP);
@@ -161,7 +170,8 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
       const gi = cx * 12 + i, gj = cz * 12 + j, x = lx0 + (i + hash(gi, gj * 1.7)) * 8, z = lz0 + (j + hash(gi * 2.3, gj)) * 8, b = biomeAt(x + ax, z + az);
       const dens = lerp(lerp(0.05, 0.5, b.forest), 0.035, b.marsh) + 0.06 * b.hills;
       if (hash(gi * 0.7 + 3, gj * 1.3 + 9) > dens || !offRoad(x, z, 3.5) || !clear(x, z, 4) || !dry(x, z, 6)) continue;
-      c.trees.push({ x, z, y: H(x, z), s: 1 + hash(gi, gj + 5.5) * 1.1, k: hash(gi + 9, gj), dead: b.marsh > 0.5 });
+      const list = FLORA[b.marsh > 0.5 ? 'marsh' : b.forest > 0.5 ? 'forest' : b.hills > 0.5 ? 'hills' : 'plain'];
+      c.trees.push({ x, z, y: H(x, z), s: 1 + hash(gi, gj + 5.5) * 1.1, k: hash(gi + 9, gj), dead: b.marsh > 0.5, sp: list[Math.floor(hash(gi * 3.1 + 1, gj * 1.9 + 4) * list.length)] });
     }
     // mares des marais
     const pools = [];
@@ -181,10 +191,24 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
     return c;
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v3 = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+  // Arbres du pack : un lot d'instances par espèce, dont la géométrie change avec la saison
+  const flora = new Map(); let season = veg?.season || 'ete';
+  const lot = (sp) => { let f = flora.get(sp); if (f === undefined) { const g = veg?.geo(sp, season); f = g ? new THREE.InstancedMesh(g, mats.veg, 1400) : null; if (f) { f.frustumCulled = false; f.count = 0; group.add(f); } flora.set(sp, f); } return f; };
   function plant() {
+    if (veg) { // modèles : on range chaque arbre dans le lot de son espèce
+      const cnt = new Map(); let fallback = 0;
+      for (const f of flora.values()) if (f) f.count = 0;
+      for (const c of chunks.values()) for (const t of c.trees) {
+        const f = lot(t.sp); if (!f) { fallback++; continue; } const n = cnt.get(t.sp) || 0; if (n >= 1400) continue;
+        const s = 0.8 + (t.s - 1) * 0.36; q.setFromAxisAngle(up, t.k * 6.28); sc.set(s, s * (0.92 + t.k * 0.16), s);
+        f.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); cnt.set(t.sp, n + 1);
+      }
+      for (const [sp, f] of flora) if (f) { f.count = cnt.get(sp) || 0; f.instanceMatrix.needsUpdate = true; }
+      trunks.count = leaves.count = 0; if (!fallback) return;
+    }
     let n = 0;
     for (const c of chunks.values()) for (const t of c.trees) {
-      if (n >= CAP) break;
+      if (n >= CAP) break; if (veg && flora.get(t.sp)) continue;
       q.setFromAxisAngle(up, t.k * 6); sc.set(t.s, t.s * (t.dead ? 0.8 : 1), t.s);
       trunks.setMatrixAt(n, m4.compose(v3.set(t.x, t.y + 1.4 * t.s, t.z), q, sc));
       if (t.dead) sc.set(0.001, 0.001, 0.001); // arbre mort : un tronc nu
@@ -199,6 +223,8 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h) {
 
   return {
     chunkAt,
+    // Changement de saison : chaque espèce prend le feuillage du moment (les positions ne bougent pas)
+    setSeason(s) { if (!veg || s === season) return; season = s; for (const [sp, f] of flora) { const g = f && veg.geo(sp, s); if (g) f.geometry = g; } },
     // Sur un pont, on marche sur le tablier ; ailleurs, sur le sol
     heightAt(lx, lz) {
       const c = chunkAt(lx, lz), h = c ? c.H(lx, lz) : shape(height(lx + ax, lz + az, placesNear(lx + ax, lz + az, 900)), lx, lz);

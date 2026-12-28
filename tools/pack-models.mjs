@@ -5,5 +5,7 @@ import { join } from 'node:path';
 const [dir, out] = process.argv.slice(2);
 const pack = {};
 for (const f of readdirSync(dir)) if (f.endsWith('.glb')) pack[f.slice(0, -4)] = readFileSync(join(dir, f)).toString('base64');
-writeFileSync(out, JSON.stringify(pack));
-console.log(Object.keys(pack).length + ' modèles');
+// La végétation (préfixe v_) va dans un second fichier, pour rester sous la taille admise par fichier
+const veg = {}; for (const k of Object.keys(pack)) if (k.startsWith('v_')) { veg[k] = pack[k]; delete pack[k]; }
+writeFileSync(out, JSON.stringify(pack)); writeFileSync(out.replace(/\.json$/, '-veg.json'), JSON.stringify(veg));
+console.log(Object.keys(pack).length + ' modèles, ' + Object.keys(veg).length + ' végétaux');

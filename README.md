@@ -105,6 +105,8 @@ zones à venir (Hirtenfeld) ; il suffit d'enregistrer une zone portant cet ident
   avec leurs animations, dans `assets/models/`.
 - Tracé du réseau routier (grille commune, réemploi des tronçons, carrefours) : idée reprise du générateur de routes
   d'**Azgaar's Fantasy Map Generator** (licence MIT) ; réécrit pour ce moteur.
+- Arbres et buissons des quatre saisons : **Végétation des Landres** v0.1 (CC0), vingt espèces ; une silhouette
+  par espèce et par saison dans `assets/models/` (préfixe `v_`).
 - Méthodes de génération : la documentation de **Magna Urbis** (dunkean, AGPL-3.0, https://github.com/dunkean/magna-urbis)
   pour la croissance le long des rues, la pression d'occupation, le rythme des façades et les rôles de bourg — idées
   seulement, aucun code repris ; le module **mde_dwelling** de *Town Medieval Generator* (silveray, licence MIT,

@@ -10,6 +10,7 @@ import { updatePeople, updateTravellers, dayName, festival, nextFestival } from 
 import { prop } from './models.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y } from './terrain.js';
+import { vegSeason } from './calendar.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
 // (une heure de jeu = 5 minutes). Une extension ou la console peut le changer : __game.G.flags.clock = 1 (journée de 24 min).
@@ -290,6 +291,7 @@ export function enterZone(id, at, quiet) {
   for (const p of G.projectiles) scene.remove(p.sprite);
   for (const f of G.fx) scene.remove(f.sprite);
   G.monsters = []; G.projectiles = []; G.fx = []; G.target = null;
+  G.flags.vegSeason = vegSeason(G.time); // les arbres sont bâtis avec le feuillage du moment
   const z = (G.zone = buildZone(id, G.flags));
   scene.add(z.group);
   const s = (at && at.link ? z.linkPos?.[at.link] || DB.zones[id]?.linkAt?.[at.link] : at) || z.start; // `at.link` : arriver sur l'escalier correspondant
@@ -801,6 +803,7 @@ export function frame(now) {
     const light = G.zone.indoor ? 1 : updateSky(dt);
     updateGates();
     const wn = weatherNow();
+    if (G.zone.stream?.setSeason) { const vs = vegSeason(G.time); if (vs !== G.flags.vegSeason) { G.flags.vegSeason = vs; G.zone.stream.setSeason(vs); } } // le feuillage change avec la saison
     updateFestival();
     if (G.zone.festGroup) for (const o of G.zone.festGroup.children) if (o.userData.flame) { o.scale.y = 1 + Math.sin(t * 9 + o.userData.flame * 3) * 0.12; o.rotation.y = t * 2; } // les flammes dansent
     updateTravellers(G.zone, { time: G.time, weather: wn?.type, alert: alertAt(G.zone.place?.id), pos: G.pos, dt, light, produce: produceOf });

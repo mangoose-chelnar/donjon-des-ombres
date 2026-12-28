@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
 import { monsterFrames } from './art.js';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 
 const cache = {};
 const low = (n) => String(n).toLowerCase(); // les fichiers sont en minuscules, les noms dans les données sont libres
@@ -15,7 +16,7 @@ const loader = new GLTFLoader();
 let pack;
 async function getPack() {
   if (pack === undefined && globalThis.__DDO_ASSETS?.pack) pack = Promise.resolve(globalThis.__DDO_ASSETS.pack);
-  if (pack === undefined) pack = fetch('assets/models/pack.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (pack === undefined) { const get = (f) => fetch('assets/models/' + f).then((r) => (r.ok ? r.json() : null)).catch(() => null); pack = Promise.all([get('pack.json'), get('pack-veg.json')]).then(([a, b]) => (a || b ? { ...(a || {}), ...(b || {}) } : null)); } // deux fichiers : modèles et végétation
   return pack;
 }
 
@@ -43,6 +44,15 @@ function decode(b64) {
   return out.buffer;
 }
 const shared = {};
+// Géométrie d'un modèle statique, toutes pièces fondues en une seule (pour l'instancier par milliers : arbres, buissons)
+const geoCache = {};
+export function modelGeometry(name) {
+  const n = low(name); if (geoCache[n] !== undefined) return geoCache[n];
+  const c = cache[n]; if (!c) return (geoCache[n] = null);
+  const parts = []; c.scene.updateMatrixWorld(true);
+  c.scene.traverse((o) => { if (!o.isMesh) return; const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); parts.push(g.index ? g.toNonIndexed() : g); });
+  return (geoCache[n] = parts.length ? mergeGeometries(parts) : null);
+}
 export const hasModel = (n) => !!cache[low(n)];
 
 // Meubles construits par programme, pour ce qui manque aux packs libres. Même usage qu'un modèle
