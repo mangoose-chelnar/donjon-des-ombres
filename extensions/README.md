@@ -317,6 +317,15 @@ sur dix graines identiques et cinq ans, poids figés ; six critères par faction
 des décisions, adaptation au milieu, réaction, ressources, équilibre ; le candidat est accepté s'il
 ne fait pas pire sur aucun ; `--adopter` remplace alors les poids et garde les précédents).
 
+### Combat tactique (prototype)
+
+Touche T, en extérieur : vue isométrique sur le terrain réel (100 m de côté, cases de 50 cm), pause
+active (Espace), clic au sol pour déplacer la compagnie, clic sur un ennemi pour l'attaquer, molette
+pour le zoom, crochets pour tourner, G pour la grille. Les monstres prennent des places autour de
+la compagnie au lieu de s'empiler. Voir `docs/combat-tactique.md` (`src/terrain-tactique.js`,
+`src/vue-tactique.js`, tests : `node tools/tactique.mjs`). La brume du monde est écartée pendant le
+rendu de cette vue. `api.tactique()` donne l'état.
+
 ### Fêtes
 
 Sept fêtes tombent aux mêmes jours partout : les six jours intercalaires et la fête de Sigmar

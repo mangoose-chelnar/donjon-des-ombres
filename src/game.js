@@ -183,7 +183,7 @@ export const api = {
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
-  tactique: () => ({active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
+  tactique: () => ({ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
   convois: () => bilanConvoisVisibles(G.zone), // convois économiques chargés à proximité
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
@@ -1014,6 +1014,10 @@ export function frame(now) {
     autosave += dt; if (autosave > 45) { autosave = 0; save(true); }
   }
   if(tactical.active)tactical.update(G.zone,G.pos,G.y??G.zone.heightAt(G.pos.x,G.pos.z));
+  // Vue tactique : la caméra est à une centaine de mètres au-dessus du sol ; la brume du monde, réglée pour une vue à
+  // hauteur d'homme, blanchirait tout. On l'écarte le temps du rendu, puis on la remet.
+  const fn = scene.fog.near, ff = scene.fog.far; if (tactical.active) { scene.fog.near = 400; scene.fog.far = 2000; }
   try { renderer.render(scene, tactical.active?tactical.camera:camera); } catch (e) { window.bootError?.(e.message); }
+  scene.fog.near = fn; scene.fog.far = ff;
   hudT += dt; if (hudT > 0.08) { hudT = 0; G.ui.refresh?.(); }
 }
