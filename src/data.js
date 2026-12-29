@@ -11,27 +11,31 @@ export const CLASSES = {
   brisefer: { name: 'Brise-fer nain', hpL: 11, mpL: 0, grow: ['CC', 'E', 'FM'] },
   pretresse: { name: 'Prêtresse de Sigmar', hpL: 6, mpL: 4, grow: ['FM', 'CC', 'Int'] },
   sorcier: { name: 'Sorcier flamboyant', hpL: 4, mpL: 6, grow: ['Int', 'FM', 'Ag'] },
+  // Classes du moteur pour les personnages créés par profession (voir src/carrieres) : le métier s'affiche à leur place
+  forestier: { name: 'Forestier', hpL: 8, mpL: 0, grow: ['CT', 'Ag', 'E'] },
+  filou: { name: 'Filou', hpL: 7, mpL: 0, grow: ['Ag', 'CC', 'Int'] },
+  lettre: { name: 'Lettré', hpL: 5, mpL: 0, grow: ['Int', 'FM', 'Ag'] },
 };
 
 // type : weapon | ranged | armor | trinket | potion | quest
 export const ITEMS = {
   dague: { name: 'Dague', type: 'weapon', dmg: [1, 5], speed: 0.9, price: 12 },
-  epee: { name: 'Épée de fantassin', type: 'weapon', dmg: [3, 9], speed: 1.2, price: 45, who: ['soldat'] },
-  epee_reik: { name: 'Lame de Wurtbad', type: 'weapon', dmg: [5, 13], speed: 1.2, price: 160, who: ['soldat'] },
+  epee: { name: 'Épée de fantassin', type: 'weapon', dmg: [3, 9], speed: 1.2, price: 45, who: ['soldat', 'forestier', 'filou'] },
+  epee_reik: { name: 'Lame de Wurtbad', type: 'weapon', dmg: [5, 13], speed: 1.2, price: 160, who: ['soldat', 'filou'] },
   hallebarde: { name: 'Hallebarde', type: 'weapon', dmg: [5, 15], speed: 1.7, price: 110, who: ['soldat'] },
   hache: { name: 'Hache naine', type: 'weapon', dmg: [4, 10], speed: 1.3, price: 50, who: ['brisefer'] },
   hache_runique: { name: 'Hache runique', type: 'weapon', dmg: [7, 15], speed: 1.3, price: 240, who: ['brisefer'] },
-  marteau: { name: 'Marteau de guerre', type: 'weapon', dmg: [3, 8], speed: 1.4, price: 40, who: ['pretresse', 'soldat', 'brisefer'] },
+  marteau: { name: 'Marteau de guerre', type: 'weapon', dmg: [3, 8], speed: 1.4, price: 40, who: ['pretresse', 'soldat', 'brisefer', 'forestier'] },
   marteau_beni: { name: 'Marteau béni', type: 'weapon', dmg: [5, 11], speed: 1.4, price: 180, who: ['pretresse'], holy: true },
-  baton: { name: 'Bâton de sorcier', type: 'weapon', dmg: [1, 6], speed: 1.2, price: 15, who: ['sorcier', 'pretresse'] },
+  baton: { name: 'Bâton de sorcier', type: 'weapon', dmg: [1, 6], speed: 1.2, price: 15, who: ['sorcier', 'pretresse', 'lettre', 'forestier'] },
 
-  arbalete: { name: 'Arbalète', type: 'ranged', dmg: [4, 10], speed: 2.0, price: 70, who: ['soldat', 'brisefer'] },
-  arc: { name: 'Arc court', type: 'ranged', dmg: [2, 7], speed: 1.3, price: 35, who: ['soldat', 'pretresse'] },
-  pistolet: { name: 'Pistolet de Nuln', type: 'ranged', dmg: [7, 16], speed: 2.6, price: 190, who: ['soldat', 'brisefer'] },
+  arbalete: { name: 'Arbalète', type: 'ranged', dmg: [4, 10], speed: 2.0, price: 70, who: ['soldat', 'brisefer', 'forestier', 'filou'] },
+  arc: { name: 'Arc court', type: 'ranged', dmg: [2, 7], speed: 1.3, price: 35, who: ['soldat', 'pretresse', 'forestier', 'filou'] },
+  pistolet: { name: 'Pistolet de Nuln', type: 'ranged', dmg: [7, 16], speed: 2.6, price: 190, who: ['soldat', 'brisefer', 'filou'] },
 
-  robe: { name: 'Robe du Collège', type: 'armor', def: 1, price: 20, who: ['sorcier'] },
-  cuir: { name: 'Armure de cuir', type: 'armor', def: 2, price: 30, who: ['soldat', 'brisefer', 'pretresse'] },
-  mailles: { name: 'Cotte de mailles', type: 'armor', def: 4, price: 110, who: ['soldat', 'brisefer', 'pretresse'] },
+  robe: { name: 'Robe du Collège', type: 'armor', def: 1, price: 20, who: ['sorcier', 'lettre'] },
+  cuir: { name: 'Armure de cuir', type: 'armor', def: 2, price: 30, who: ['soldat', 'brisefer', 'pretresse', 'forestier', 'filou', 'lettre'] },
+  mailles: { name: 'Cotte de mailles', type: 'armor', def: 4, price: 110, who: ['soldat', 'brisefer', 'pretresse', 'forestier'] },
   plaques: { name: 'Armure de plaques', type: 'armor', def: 6, price: 300, who: ['soldat', 'brisefer'] },
 
   amulette: { name: 'Amulette de Sigmar', type: 'trinket', def: 1, bonus: { FM: 10 }, price: 120 },

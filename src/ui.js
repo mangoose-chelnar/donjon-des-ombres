@@ -2,6 +2,8 @@
 import { DB } from './registry.js';
 import { topicsFor, topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, taskAction, tasks as dialogueTasks } from './dialogues.js';
 import { makeDialogueContext } from './dialogue-province.js';
+import { RACES } from './carrieres/jeu.js';
+import { VOCATIONS, BRANCHES, CARRIERES } from './carrieres/catalogue.js';
 import { carrierePanel, action as carriereAction, ACTIONS as CAR_ACTIONS } from './carrieres/interface.js';
 import { carte, lieuConnu, positionConnue, noterIndication, indications, commercesConnus, dessinerAlentours, ECHELLES, COULEUR } from './carte.js';
 import { compass, drawProvince } from './carte-style.js';
@@ -35,8 +37,10 @@ initUI.title = () => showTitle();
 // --------------------------------------------------------------------------- Actions
 const ACTIONS = {
   new: () => showCreation(),
-  pickHero: (v) => { creation.hero = +v; creation.name = DB.heroes[+v].name; showCreation(); },
-  begin: () => { const inp = document.getElementById('heroname'); $('title').hidden = true; Game.newGame(creation.hero, inp?.value || creation.name); buildParty(); },
+  pickRace: (v) => { creation.race = v; showCreation(); },
+  pickVoc: (v) => { creation.voc = v; creation.career = CARRIERES.find((c) => c.tier === 'I' && c.vocationId === v).id; showCreation(); },
+  pickCareer: (v) => { creation.career = v; showCreation(); },
+  begin: () => { const inp = document.getElementById('heroname'); $('title').hidden = true; Game.newGame({ race: creation.race, career: creation.career }, inp?.value || creation.name); buildParty(); },
   backTitle: () => showTitle(),
   continue: () => { const s = Game.readSave(); if (s) { $('title').hidden = true; Game.loadGame(s); buildParty(); } },
   tactical: () => Game.toggleTactical(),
@@ -197,7 +201,7 @@ function charPanel() {
   const spells = cercle >= 0 ? `<h3>Sorts <small>· ${CERCLE[cercle]}</small></h3>${studyPanel}<ul class="spells">${all.map((id) => { const s = DB.spells[id], ok = known.includes(id); return `<li class="${ok ? '' : 'locked'}"><b>${esc(s.name)}</b> <small>${Game.spellTradition(id)?esc(Game.spellTradition(id))+' · ':''}${CERCLE[s.cercle]} · ${s.cost} PM${s.channel ? ` · incantation ${String(s.channel).replace('.', ',')} s` : ''}${ok ? '' : ' · cercle pas encore ouvert'}</small><p>${esc(s.desc)}</p>${ok ? `<button data-a="castnow" data-v="${id}">Lancer</button> <button data-a="quick" data-v="${id}" class="${ch.quick === id ? 'on' : ''}">${ch.quick === id ? 'Sort rapide ✓' : 'Sort rapide'}</button>` : ''}</li>`; }).join('')}</ul><p class="hint">Les autres sorts s'apprennent dans des grimoires, rares.</p>` : '';
   const bag = G.bag.length ? G.bag.map((id, i) => { const it = DB.items[id]; const can = it.type === 'potion' || (it.type === 'grimoire' ? Game.allowedSpells(ch).includes(it.spell) && !Game.knownSpells(ch).includes(it.spell) : it.type !== 'quest' && Game.canUse(ch, it)); return `<li><button data-a="item" data-v="${i}" ${can ? '' : 'disabled'}>${esc(it.name)} <small>${itemDesc(it)}</small></button></li>`; }).join('') : '<li><em>Le sac est vide.</em></li>';
   return `${head('Compagnie')}<nav>${tabs}</nav><div class="cols"><section>
-    <div class="who"><div id="bigface"></div><div><b>${esc(ch.name)}</b><br>${esc(ch.race)}, ${esc(cls.name)}<br>Niveau ${ch.level} · ${ch.xp}/${xpForLevel(ch.level)} XP <button data-a="open" data-v="carriere">Carrière</button><br>PV ${ch.hp}/${Game.maxHp(ch)}${Game.maxMp(ch) ? ` · PM ${ch.mp}/${Game.maxMp(ch)}` : ''} · Armure ${Game.armorOf(ch)}</div></div>
+    <div class="who"><div id="bigface"></div><div><b>${esc(ch.name)}</b><br>${esc(ch.race)}, ${esc(ch.prog ? CARRIERES.find((q) => q.id === ch.prog.currentCareerId)?.name || cls.name : cls.name)}<br>Niveau ${ch.level} · ${ch.xp}/${xpForLevel(ch.level)} XP <button data-a="open" data-v="carriere">Carrière</button><br>PV ${ch.hp}/${Game.maxHp(ch)}${Game.maxMp(ch) ? ` · PM ${ch.mp}/${Game.maxMp(ch)}` : ''} · Armure ${Game.armorOf(ch)}</div></div>
     <table class="stats"><tbody>${stats}</tbody></table><h3>Équipement</h3><ul class="eq">${eq}</ul>${spells}</section>
     <section><h3>Sac commun <small>${G.gold} co · ${G.food} rations</small></h3><p class="hint">Cliquez un objet pour que ${esc(ch.name)} l'utilise ou s'en équipe.</p><ul class="bag">${bag}</ul></section></div>`;
 }
@@ -304,14 +308,24 @@ function drawMap(cv){
  cv.onpointerup=e=>{if(!drag)return;drag=null;if(moved)return;const p=point(e),hit=state.hits.map(h=>({h,d:Math.hypot(h.x-p.x,h.y-p.y)})).sort((a,b)=>a.d-b.d)[0];if(hit&&hit.d<17){mapSel=hit.h.s.id;render();}};
 }
 
-// Création du personnage : on commence seul. On choisit qui l'on est parmi quatre vocations, et son nom.
-const creation = { hero: 0, name: null };
-const VOCATION = { soldat: "Ancien de la milice. Solide, bien armé, il tient la ligne : le plus sûr pour voyager seul.", brisefer: "Nain des forteresses. Lent, mais presque impossible à abattre, et sa hache ne pardonne pas.", pretresse: "Servante de Sigmar. Elle se soigne elle-même et les morts-vivants la craignent ; fragile au corps à corps.", sorcier: "Sorcier flamboyant. Sa magie frappe de loin, mais seul, le moindre brigand est un danger." };
+// Création du personnage : on commence seul. On choisit sa race, puis une profession initiale parmi celles des quatre
+// vocations, et son nom. Rien ne s'achète à ce stade ; la fiche du métier montre son plan, ses branches et ses débouchés.
+const creation = { race: 'humain', voc: 'G', career: 'G-MER', name: '' };
+const VOC_COULEUR = { G: '#8a2a22', F: '#3a6e3a', R: '#a07a1c', L: '#3f5a78' }, AFFN = { P: 'principale', F: 'favorable', N: 'normale', S: 'secondaire', D: 'défavorable' };
 function showCreation() {
-  if (creation.name == null) creation.name = DB.heroes[creation.hero].name;
-  const cards = DB.heroes.map((h, i) => `<button data-a="pickHero" data-v="${i}" class="vocation ${i === creation.hero ? 'on' : ''}" style="display:block;width:100%;text-align:left;margin:4px 0"><b>${esc(DB.classes[h.cls].name)}</b> <small>· ${esc(h.race)}</small><br><small>${esc(VOCATION[h.cls] || '')}</small></button>`).join('');
-  $('title').innerHTML = `<div class="tbox"><p class="over">Nouvelle partie</p><h1>Qui êtes-vous ?</h1><p class="lead">Vous arrivez seul à Leicheberg, avec votre bourse et vos armes. Des compagnons, il faudra en trouver : au poste de la milice, à la forge, à la chapelle, à l'auberge. Chacun a son prix.</p>
-  ${cards}<p style="margin:10px 0"><label>Votre nom : <input id="heroname" maxlength="18" value="${esc(creation.name)}" style="font:inherit;padding:4px 6px"></label></p>
+  const SEL = 'background:#3f7a30;color:#fff;'; // le choix en cours, visible sans dépendre de la feuille de style
+  const r = RACES[creation.race], inp = document.getElementById('heroname'); if (inp) creation.name = inp.value;
+  const races = Object.entries(RACES).map(([id, q]) => `<button data-a="pickRace" data-v="${id}" class="${id === creation.race ? 'on' : ''}" style="${id === creation.race ? SEL : ''}">${esc(q.nom)}</button>`).join(' ');
+  const prof = Object.entries(r.profil).map(([k, v]) => `${k} ${v}`).join(' · ');
+  const vocs = VOCATIONS.map((v) => `<button data-a="pickVoc" data-v="${v.id}" class="${v.id === creation.voc ? 'on' : ''}" style="border-bottom:3px solid ${VOC_COULEUR[v.id]};${v.id === creation.voc ? SEL : ''}">${esc(v.name)}</button>`).join(' ');
+  const metiers = CARRIERES.filter((c) => c.tier === 'I' && c.vocationId === creation.voc).map((c) => `<button data-a="pickCareer" data-v="${c.id}" class="${c.id === creation.career ? 'on' : ''}" style="${c.id === creation.career ? SEL : ''}">${esc(c.name)}</button>`).join(' ');
+  const c = CARRIERES.find((q) => q.id === creation.career), voc = VOCATIONS.find((v) => v.id === c.vocationId);
+  const branches = voc.branchIds.map((b) => `${esc(BRANCHES.find((q) => q.id === b).name)} <small>(${AFFN[c.affinities[b]]}, jusqu'au rang ${c.caps[b]})</small>`).join(' · ');
+  const fiche = `<p style="margin:6px 0"><b style="color:${VOC_COULEUR[c.vocationId]}">${esc(c.name)}</b> <small>· ${esc(voc.name)}</small><br><small>Gains permis : ${Object.entries(c.plan).map(([k, v]) => k + ' +' + v).join(', ')}<br>Branches : ${branches}<br>Savoir-faire : ${c.knowHow.map((k) => esc(k.toLowerCase().replace(/_/g, ' '))).join(', ')}<br>Débouchés : ${c.exits.map((e) => esc(CARRIERES.find((q) => q.id === e).name)).join(', ')}</small></p>`;
+  $('title').innerHTML = `<div class="tbox" style="max-width:820px"><p class="over">Nouvelle partie</p><h1>Qui êtes-vous ?</h1><p class="lead">Vous arrivez seul à Leicheberg, avec votre bourse et vos armes. Des compagnons, il faudra en trouver : à la milice, à la forge, à la chapelle, à l'auberge.</p>
+  <p style="margin:6px 0"><b>Race</b> ${races}<br><small>${esc(r.dit)}<br>${prof}</small></p>
+  <p style="margin:6px 0"><b>Vocation</b> ${vocs}</p><p style="margin:6px 0"><b>Profession</b> ${metiers}</p>${fiche}
+  <p style="margin:10px 0"><label>Votre nom : <input id="heroname" maxlength="18" value="${esc(creation.name)}" placeholder="Voyageur" style="font:inherit;padding:4px 6px"></label></p>
   <div class="menu"><button data-a="begin">Commencer</button><button data-a="backTitle">Retour</button></div></div>`;
   $('title').hidden = false;
 }

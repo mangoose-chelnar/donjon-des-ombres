@@ -35,3 +35,25 @@ export const relie = (talentId) => !!EFFETS[talentId];
 export function effet(ch, ancrage) { const p = ch?.prog; if (!p) return 0; let v = 0; for (const id of p.learnedTalentIds) for (const e of EFFETS[id] || []) if (e.ancrage === ancrage) v += e.v; return ancrage === 'reduction' ? Math.min(50, v) : Math.max(-30, Math.min(30, v)); }
 // Le meilleur de la compagnie, pour ce qui se négocie à plusieurs (prix marchands)
 export const effetCompagnie = (party, ancrage) => party.reduce((b, c) => { const v = effet(c, ancrage); return Math.abs(v) > Math.abs(b) ? v : b; }, 0);
+
+// --- Races ----------------------------------------------------------------------------------------------------------
+// Profil de départ des quatre races (valeurs de notre adaptation, à équilibrer). La race compte pour la suite : un nain
+// part plus solide et plus têtu, un elfe plus vif et plus fin d'esprit (ce qui rapproche des seuils de la haute magie),
+// un halfelin plus adroit et plus avenant mais plus frêle.
+export const RACES = {
+  humain: { nom: 'Humain', nomF: 'Humaine', dit: 'Sans point faible ni point fort : tous les métiers lui vont.', profil: { M: 4, CC: 30, CT: 30, F: 3, E: 3, B: 8, I: 30, A: 1, DEX: 30, CD: 30, INT: 30, CL: 30, FM: 30, SOC: 30 }, h: 1.85 },
+  nain: { nom: 'Nain', nomF: 'Naine', dit: 'Solide, têtu, bon combattant ; lent, peu agile et peu liant.', profil: { M: 3, CC: 40, CT: 25, F: 3, E: 4, B: 9, I: 20, A: 1, DEX: 25, CD: 40, INT: 30, CL: 40, FM: 40, SOC: 20 }, h: 1.45 },
+  elfe: { nom: 'Elfe', nomF: 'Elfe', dit: 'Vif, précis, l\'esprit délié : le mieux armé pour la haute magie ; un peu moins résistant.', profil: { M: 5, CC: 35, CT: 40, F: 3, E: 3, B: 7, I: 50, A: 1, DEX: 40, CD: 35, INT: 40, CL: 35, FM: 40, SOC: 35 }, h: 1.95 },
+  halfelin: { nom: 'Halfelin', nomF: 'Halfeline', dit: 'Adroit, bon tireur, avenant ; frêle et peu fait pour la mêlée.', profil: { M: 4, CC: 20, CT: 40, F: 2, E: 2, B: 6, I: 45, A: 1, DEX: 45, CD: 20, INT: 30, CL: 30, FM: 35, SOC: 45 }, h: 1.2 },
+};
+// Classe du moteur, équipement et allure d'un personnage créé par profession
+const DEPART = { G: { cls: 'soldat', equip: { weapon: 'epee', ranged: null, armor: 'cuir', trinket: null } }, F: { cls: 'forestier', equip: { weapon: 'dague', ranged: 'arc', armor: 'cuir', trinket: null } },
+  R: { cls: 'filou', equip: { weapon: 'dague', ranged: null, armor: 'cuir', trinket: null } }, L: { cls: 'lettre', equip: { weapon: 'baton', ranged: null, armor: 'robe', trinket: null } } };
+const CLS_METIER = { 'L-OCC': 'sorcier', 'L-NOV': 'pretresse' };
+// Un personnage neuf : race, profession initiale, nom. Ses caractéristiques de jeu viennent de son profil de race.
+export function creerPersonnage(raceId, careerId, name) { const r = RACES[raceId] || RACES.humain, c = M.CARRIERE[careerId]; if (!c || c.tier !== 'I') return null; const d = DEPART[c.vocationId], p = r.profil;
+  const cls = CLS_METIER[careerId] || (c.vocationId === 'G' && raceId === 'nain' ? 'brisefer' : d.cls), equip = { ...d.equip }; if (cls === 'brisefer') equip.weapon = 'hache'; if (cls === 'pretresse') { equip.weapon = 'marteau'; equip.armor = 'cuir'; }
+  const teint = { humain: '#e0b090', nain: '#d8a080', elfe: '#f0d8c0', halfelin: '#e8b898' }[raceId] || '#e0b090', corps = { G: '#7a3a30', F: '#3f7a30', R: '#8a6a2a', L: '#3f5a78' }[c.vocationId];
+  const ch = { name: String(name || '').trim().slice(0, 18) || 'Voyageur', cls, race: r.nom, raceId, stats: { CC: p.CC, CT: p.CT, F: p.F * 10, E: p.E * 10, Ag: p.I, Int: p.INT, FM: p.FM }, equip,
+    face: { skin: teint, hair: raceId === 'elfe' ? '#e8dca0' : raceId === 'nain' ? '#8a4a18' : '#5a3a20', ...(raceId === 'nain' ? { beard: '#8a4a18' } : {}), ...(c.vocationId === 'G' ? { hat: 'helm' } : c.vocationId === 'L' ? {} : { hat: 'hood', hatColor: corps }), ...(raceId === 'elfe' ? { long: true } : {}), body: corps }, level: 1, xp: 0, rec: 0 };
+  if (!['sorcier', 'pretresse'].includes(cls)) ch.spells = []; ch.prog = M.creer(ch.name, careerId, p).progression; return ch; }

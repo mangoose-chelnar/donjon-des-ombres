@@ -398,6 +398,14 @@ reconversions, 35 épreuves d'admission).
 Ce que rapporte le jeu : chaque point d'expérience donne 1 XP et 1 PS de carrière ; une quête
 accomplie donne 100 XP, 100 PS et un jalon, une seule fois.
 
+**Races et création.** Une nouvelle partie demande une race, une profession initiale (19 au choix,
+par vocation) et un nom. Quatre races (`RACES` dans `src/carrieres/jeu.js`), aux profils de départ de
+notre adaptation : l'humain sans point faible ; le nain solide et têtu mais lent ; l'elfe vif et fin
+d'esprit (INT et FM 40 au départ, ce qui rapproche des seuils de la haute magie) ; le halfelin adroit
+et avenant mais frêle. Les caractéristiques du jeu viennent de ce profil. Le moteur du jeu reçoit une
+classe selon le métier : soldat, brise-fer (guerrier nain), forestier, filou, lettré, sorcier
+(apprenti occultiste), prêtresse (novice religieux). Les quatre héros d'origine restent à recruter.
+
 **Ce qui n'est pas encore relié.** Six talents sur 240 agissent dans le jeu (Maniement, Coup
 puissant, Visée, Garde, Garde renforcée, Marchandage) ; les autres s'apprennent et se gardent, et
 la fenêtre les marque « effet à relier ». Les savoir-faire, les sorts de secours, les mentors en

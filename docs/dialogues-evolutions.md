@@ -179,3 +179,8 @@ indépendants de la province et ne produit aucun événement que les PNJ
 pourraient connaître. Toute future intégration au monde devra publier
 les nouvelles de batailles avec leurs sources, dates et délais habituels.
 Documentation : `docs/batailles.md` ; tests : `npm run test:batailles`.
+
+## Races et création par profession
+
+Quatre races et dix-neuf professions initiales à la création. Aucun impact dialogue : les habitants
+ne réagissent pas encore à la race ni au métier du personnage ; à relier avec la réputation.

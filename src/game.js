@@ -13,6 +13,7 @@ import { updatePeople, updateTravellers, dayName, festival, nextFestival } from 
 import { prop } from './models.js';
 import { COMMERCES } from './province.js';
 import { reposLong as reposLongCarriere } from './carrieres/moteur.js';
+import { creerPersonnage } from './carrieres/jeu.js';
 import { progressionDe, bonusStat, bonusPv, gagner, jalon, effet, effetCompagnie } from './carrieres/jeu.js';
 import { explorer, voirEnseignes } from './carte.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
@@ -46,11 +47,11 @@ let tacSlots=new Map(),tacSlotTimer=0,tacAttackTimer=0;
 // l'approche. Les monstres choisissent leur cible et leurs positions via le planificateur local. G.pos suit le meneur
 // (le premier héros choisi) : la caméra, le terrain chargé et le retour à la vue subjective en dépendent.
 // ---------------------------------------------------------------------------
-const HERO_ART = { soldat: [{ kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'] }, 1.85], brisefer: [{ kind: 'model', model: 'barbarian', tint: '#c8a070' }, 1.45], pretresse: [{ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: '#f0e8d0' }, 1.75], sorcier: [{ kind: 'model', model: 'mage', tint: '#e07050' }, 1.8] };
+const HERO_ART = { forestier: [{ kind: 'model', model: 'rogue_hooded', tint: '#8fb878' }, 1.8], filou: [{ kind: 'model', model: 'rogue_hooded', tint: '#c8a868' }, 1.8], lettre: [{ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: '#9ab0d0' }, 1.8], soldat: [{ kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'] }, 1.85], brisefer: [{ kind: 'model', model: 'barbarian', tint: '#c8a070' }, 1.45], pretresse: [{ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: '#f0e8d0' }, 1.75], sorcier: [{ kind: 'model', model: 'mage', tint: '#e07050' }, 1.8] };
 const FORMATION = [[0, 0], [1.5, -1.1], [-1.5, -1.1], [0, -2.2]];
 let TH = null;
 function heroesStart() { const z = G.zone, fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw), units = [];
-  G.party.forEach((c, i) => { if (!alive(c)) return; const [art, h] = HERO_ART[c.cls] || HERO_ART.soldat, actor = createActor(art, h, 'heros:' + i), o = FORMATION[units.length % 4];
+  G.party.forEach((c, i) => { if (!alive(c)) return; const [art, h0] = HERO_ART[c.cls] || HERO_ART.soldat, h = h0 * (c.raceId === 'nain' && c.cls !== 'brisefer' ? 0.78 : c.raceId === 'halfelin' ? 0.66 : c.raceId === 'elfe' ? 1.05 : 1), actor = createActor(art, h, 'heros:' + i), o = FORMATION[units.length % 4];
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.68, 20), new THREE.MeshBasicMaterial({ color: 0xe9d699, side: THREE.DoubleSide, depthTest: false, transparent: true })); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 9;
     const u = { i, x: G.pos.x + o[0] * fz + o[1] * fx, z: G.pos.z - o[0] * fx + o[1] * fz, path: [], target: null, order: false, actor, ring, yaw: G.yaw + Math.PI, replan: 0, moving: false }; for (let k = 0; k < 10 && blocked(u.x, u.z, 0.5); k++) { u.x += (G.pos.x - u.x) * 0.3; u.z += (G.pos.z - u.z) * 0.3; } /* jamais dans un mur : on le ramène vers la compagnie */ const y0 = z.heightAt(u.x, u.z); actor.obj.position.set(u.x, y0, u.z); actor.face(u.yaw); ring.position.set(u.x, y0 + 0.14, u.z); z.group.add(actor.obj); z.group.add(ring); units.push(u); }); // (placés tout de suite : la vue s'ouvre en pause)
   TH = { units, sel: new Set(units.map((u) => u.i)), zone: z }; if (tactical.marker) tactical.marker.visible = false; }
@@ -161,11 +162,13 @@ export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.ti
 function recruitOf(h, name) { const ch = { ...JSON.parse(JSON.stringify(h)), level: 1, xp: 0, rec: 0 }; if (name) ch.name = name; progressionDe(ch); ch.hp = maxHp(ch); ch.mp = maxMp(ch); ch.quick = spellsOf(ch)[0] || null; return ch; }
 // Nouvelle partie. On commence seul : `hero` est l'indice du personnage choisi parmi DB.heroes, `name` son nom. Les autres
 // héros attendent dans la province, et se recrutent (voir recruit). Sans argument : l'ancienne compagnie de quatre (essais).
+// `hero` peut aussi être { race, career } : un personnage créé par race et profession initiale (voir src/carrieres/jeu.js).
 export function newGame(hero, name) {
-  const solo = Number.isInteger(hero) && DB.heroes[hero];
-  G.party = solo ? [recruitOf(DB.heroes[hero], String(name || '').trim().slice(0, 18))] : DB.heroes.map((h) => recruitOf(h));
+  const cree = hero && typeof hero === 'object' ? creerPersonnage(hero.race, hero.career, name) : null; if (cree) { cree.hp = maxHp(cree); cree.mp = maxMp(cree); cree.quick = spellsOf(cree)[0] || null; }
+  const solo = cree || (Number.isInteger(hero) && DB.heroes[hero]);
+  G.party = cree ? [cree] : solo ? [recruitOf(DB.heroes[hero], String(name || '').trim().slice(0, 18))] : DB.heroes.map((h) => recruitOf(h));
   Object.assign(G, { bag: solo ? ['potion_soin', 'potion_soin', 'potion_soin', 'potion_magie'] : ['potion_soin', 'potion_soin', 'potion_magie'], gold: 60, food: 4, time: 8 * 60, sel: 0, quests: {}, buffs: { bless: 0, shield: 0 } });
-  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {}, popFresh: true }; G.flags.compagnie = Object.fromEntries(G.party.map((c) => [c.cls, 1])); if (solo) G.flags.seul = true; resetPopulations(); popWait = null; popDisk = null; dayPlan = null; updatePopulations.eco0 = false; // nouvelle partie : la province repart de son état initial
+  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {}, popFresh: true }; G.flags.compagnie = cree ? {} : Object.fromEntries(G.party.map((c) => [c.cls, 1])); /* un personnage créé laisse les quatre héros à recruter */ if (solo) G.flags.seul = true; resetPopulations(); popWait = null; popDisk = null; dayPlan = null; updatePopulations.eco0 = false; // nouvelle partie : la province repart de son état initial
   start(DB.startZone);
   log(solo ? `${G.party[0].name} arrive seul à Leicheberg, aux confins orientaux du Stirland. Des compagnons attendent qu'on les engage : à la milice, à la forge, à la chapelle, à l'auberge.` : 'Votre compagnie arrive à Leicheberg, aux confins orientaux du Stirland.', 'good');
   log('Entrez dans les bâtiments et parlez aux habitants : approchez-vous et appuyez sur E.');
