@@ -203,3 +203,12 @@ relier au sujet « Réfugiés et blessés » quand la médecine (branche L-MED) 
 Impact dialogue : les gardes en faction aux grandes portes disent les heures de fermeture et le
 péage de nuit (texte fixe, interaction « Parler au garde ») ; le contrôle aux portes parle par le
 journal. Ils ne passent pas par les sujets des habitants. Végétation : aucun impact dialogue.
+
+## Habitants : âge, sexe, condition, emplois du temps
+
+Chaque habitant a un profil (âge, sexe, condition) qui règle sa journée et son allure. Impact
+dialogue : le titre affiché s'accorde et dit l'âge (« Aïeule », « Apprentie boulangère ») ; pour que
+les profils professionnels des dialogues continuent de reconnaître le métier, `profileOf`
+(`src/dialogues.js`) lit aussi le métier d'origine (`npc.metier`, `npc.job`). L'activité annoncée
+(« joue à la marelle », « fait la sieste ») vient du nouvel emploi du temps. Les sujets ne tiennent
+pas encore compte de l'âge : un enfant répond comme un adulte de son métier d'origine. À corriger.

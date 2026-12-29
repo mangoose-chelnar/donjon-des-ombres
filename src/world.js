@@ -1,10 +1,11 @@
 // Monde : registre des zones (extensible) et construction 3D des zones extérieures et des donjons.
 import * as THREE from '../vendor/three.module.min.js';
 import { glow } from './art.js';
-import { createActor, prop, modelsOf, modelGeometry, impostor } from './models.js';
+import { createActor, hasModel, prop, modelsOf, modelGeometry, impostor } from './models.js';
 import { DB } from './registry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { SOLDAT_MODELS } from './soldats.js';
+import { PNJ_MODELS } from './people.js';
 import { ROLES, settlement, localRoads, roadExits, roadKm, crossroadsNear } from './province.js';
 import { createStreamer, FLORA_ALL, ROCK_MODELS, HYDRO_MODELS } from './terrain.js';
 import { buildBuilding } from './buildings.js';
@@ -569,7 +570,7 @@ function buildOutdoor(id, cfg, flags) {
   // PNJ
   for (const n of cfg.npcs || []) {
     if (n.recrue && flags.compagnie?.[n.recrue]) continue; // ce compagnon a déjà rejoint la compagnie (ou c'est le personnage du joueur)
-    const actor = createActor(n.art || n.face, n.h || 1.85, 'npc:' + n.id);
+    const actor = createActor(n.artSecours && n.art?.kind === 'model' && !hasModel(n.art.model) ? n.artSecours : n.art || n.face, n.artSecours && n.art?.kind === 'model' && !hasModel(n.art.model) ? 1.85 : n.h || 1.85, 'npc:' + n.id); // (modèle du pack absent : l'ancienne allure)
     actor.obj.position.set(n.x, heightAt(n.x, n.z), n.z); actor.face(Math.atan2(-n.x, -n.z)); group.add(actor.obj);
     const walker = n.home && n.role === 'villager'; // un habitant qui va et vient : pas d'obstacle fixe, et son repère le suit
     if (!walker) addCircle(n.x, n.z, 0.5);
@@ -784,7 +785,7 @@ function buildDungeon(id, cfg, flags) {
 
 // Modèles 3D dont les zones enregistrées ont besoin (décors, PNJ) : sert au préchargement.
 export function zoneModels() {
-  const out = [...ROCK_MODELS, ...HYDRO_MODELS, ...SOLDAT_MODELS, ...FLORA_ALL.flatMap((sp) => ['printemps', 'ete', 'automne', 'hiver'].flatMap((s) => [`v_${sp}_${s}`, `vh_${sp}_${s}`])), 'chest', 'chest_gold', 't_crate_stack', 't_barrel', 't_sack_pile', 't_rope_coil', 'q_stall_cart_empty', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
+  const out = [...ROCK_MODELS, ...HYDRO_MODELS, ...SOLDAT_MODELS, ...PNJ_MODELS, ...FLORA_ALL.flatMap((sp) => ['printemps', 'ete', 'automne', 'hiver'].flatMap((s) => [`v_${sp}_${s}`, `vh_${sp}_${s}`])), 'chest', 'chest_gold', 't_crate_stack', 't_barrel', 't_sack_pile', 't_rope_coil', 'q_stall_cart_empty', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {

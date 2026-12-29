@@ -35,7 +35,7 @@ const PROFILES={
  habitant:{commerce:.46,routes:.41,securite:.39,rumeurs:.53,religion:.5,magie:.18,nature:.43}
 };
 export function profession(npc){
- const s=norm(npc.title+' '+npc.role+' '+npc.id);
+ const s=norm(npc.title+' '+(npc.metier||'')+' '+(npc.job||'')+' '+npc.role+' '+npc.id); // le métier d'origine compte aussi : le titre peut être accordé au féminin, ou dire l'âge
  for(const p of profileMatchers())if(p.match.some(w=>s.split(' ').includes(norm(w))||norm(npc.title)===norm(w)||norm(npc.role)===norm(w)))return p.id;
  for(const [id,re] of Object.entries({
   aubergiste:/auberg|innkeeper|otto/,marchand:/marchand|merchant|colporteur|fripier|greta/,

@@ -517,6 +517,31 @@ Trois cartes : la mini-carte (toujours visible, avec les enseignes connues en co
 **province**. Les deux dernières sont sous la brume hors de ce qui est connu ; un lieu connu par
 ouï-dire est en italique, cerclé de pointillés.
 
+### Habitants : âge, sexe, condition
+
+Chaque habitant a un profil tiré de son identité (`profilHabitant` dans `src/people.js`), stable
+d'une visite à l'autre : âge (enfant, adolescent, adulte, ancien), sexe (d'après le prénom),
+condition (pauvre, commun, bourgeois, noble, selon sa maison et son métier). Son titre s'accorde
+(« Lavandière », « Porteur d'eau », « Apprentie boulangère », « Aïeule », « Sieur »), et son allure
+vient du pack PNJ : 136 modèles `pn_<âge>_<sexe>_<condition>_<tenue>` (CC0), sans squelette ; le
+jeu articule leurs jambes et leurs bras pour la marche (`pantin` dans `src/models.js`).
+
+Sa journée (`activity`) dépend d'abord de qui il est :
+
+- **enfant** : lever à 7 h, coucher à 19 h 30, jamais à l'auberge. Le matin, les enfants de
+  bourgeois et de nobles apprennent leurs lettres auprès du prêtre ; ceux des pauvres portent l'eau
+  ou gardent les oies ; l'après-midi, tous jouent, sur la place ou devant leur porte ;
+- **adolescent** : en apprentissage, journée un peu plus courte, courses pour le maître, le soir sur
+  la place avec les autres ; la jeunesse de bonne maison a ses leçons et sa promenade ;
+- **adulte au travail** : son métier, comme avant, avec les usages de sa condition (les pauvres
+  commencent plus tôt et finissent plus tard, les bourgeois l'inverse) et de son sexe (corvée d'eau
+  avant l'ouvrage, marché du Marktag, peu d'auberge le soir pour les femmes) ;
+- **bourgeois rentier** : ses comptes, la place, le marché, l'office bien en vue ;
+- **noble** : lever tard, promenade, visites, chasse, office au banc seigneurial ; aucun travail ;
+- **ancien** : lever avant l'aube, prière au temple chaque matin, banc de la place, sieste, coucher tôt.
+
+Alertes, fêtes, jours de crainte, pluie et saisons continuent de s'appliquer à chacun.
+
 ### Allure des habitants
 
 Sous les yeux de la compagnie, chacun marche à son pas. Hors du champ de vue (derrière elle, ou à

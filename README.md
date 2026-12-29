@@ -124,3 +124,5 @@ zones à venir (Hirtenfeld) ; il suffit d'enregistrer une zone portant cet ident
   seulement, aucun code repris ; le module **mde_dwelling** de *Town Medieval Generator* (silveray, licence MIT,
   https://github.com/silveray/Town-Medieval-Generator) pour les plans de maisons par programme de pièces — méthode
   réécrite pour ce moteur.
+
+- Habitants : pack PNJ prototype (136 modèles low-poly générés, CC0), fourni par l'auteur du projet.

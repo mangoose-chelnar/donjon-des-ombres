@@ -17,6 +17,33 @@ export const JOBS = {
   Marchande: 'marche', Fripier: 'marche', 'Boulangère': 'marche',
   Garde: 'garde', Milicien: 'garde', Mendiant: 'mendiant', Palefrenier: 'ecurie', Postillon: 'ecurie',
 };
+// ---------------------------------------------------------------------------
+// Qui est chacun : l'âge, le sexe, la condition. Tirés de son identité (stables d'une visite à l'autre), ils règlent sa
+// journée et son allure (modèles du pack PNJ : pn_<âge>_<sexe>_<condition>_<métier>).
+// ---------------------------------------------------------------------------
+const PRENOMS_F = ['Anna', 'Berta', 'Clara', 'Elsa', 'Frieda', 'Gisela', 'Hilda', 'Ilse', 'Katrin', 'Marta', 'Ottilie', 'Sigrid', 'Ulrike'];
+// Le même métier, dit pour un homme et pour une femme ; base : la forme sous laquelle JOBS le connaît
+const GENRE = { Fermier: ['Fermier', 'Fermière'], 'Bergère': ['Berger', 'Bergère'], Journalier: ['Journalier', 'Journalière'], Vigneron: ['Vigneron', 'Vigneronne'], 'Maraîchère': ['Maraîcher', 'Maraîchère'],
+  'Bûcheron': ['Bûcheron', 'Bûcheronne'], Charretier: ['Charretier', 'Charretière'], Charbonnier: ['Charbonnier', 'Charbonnière'], Carrier: ['Carrier', 'Carrière'], Mineur: ['Mineur', 'Mineuse'], Batelier: ['Batelier', 'Batelière'], 'Pêcheur': ['Pêcheur', 'Pêcheuse'], Colporteur: ['Colporteur', 'Colporteuse'],
+  'Lavandière': ['Blanchisseur', 'Lavandière'], "Porteuse d'eau": ["Porteur d'eau", "Porteuse d'eau"], Tisserande: ['Tisserand', 'Tisserande'], Apprenti: ['Apprenti', 'Apprentie'], Servante: ['Valet', 'Servante'], Cordonnier: ['Cordonnier', 'Cordonnière'], Tailleur: ['Tailleur', 'Couturière'], Potier: ['Potier', 'Potière'], Scribe: ['Scribe', 'Scribe'],
+  Marchande: ['Marchand', 'Marchande'], Fripier: ['Fripier', 'Fripière'], 'Boulangère': ['Boulanger', 'Boulangère'], Garde: ['Garde', 'Garde'], Milicien: ['Milicien', 'Milicienne'], Mendiant: ['Mendiant', 'Mendiante'], Palefrenier: ['Palefrenier', 'Palefrenière'], Postillon: ['Postillon', 'Postillon'] };
+// Métier → tenue du pack
+const TENUE = { Fermier: 'paysan', 'Bergère': 'paysan', Journalier: 'paysan', Vigneron: 'paysan', 'Maraîchère': 'paysan', 'Bûcheron': 'bucheron', Charbonnier: 'bucheron', Carrier: 'mineur', Mineur: 'mineur', Marchande: 'marchand', Fripier: 'marchand', Colporteur: 'marchand', 'Boulangère': 'boulanger', Garde: 'garde', Milicien: 'lancier', Scribe: 'cartographe' };
+const ARMES = ['Garde', 'Milicien', 'Postillon'], NOTABLES = ['Marchande', 'Scribe', 'Tailleur', 'Fripier', 'Boulangère'], HUMBLES = ['Mendiant', 'Journalier', "Porteuse d'eau", 'Servante'];
+// Les 136 modèles du pack : toutes les tenues pour les adultes, la tenue civile pour les autres âges
+export const PNJ_MODELS = ['enfant', 'adolescent', 'adulte', 'ancien'].flatMap((ag) => ['homme', 'femme'].flatMap((s) => ['pauvre', 'commun', 'bourgeois', 'noble'].flatMap((c) => (ag === 'adulte' ? ['civil', 'paysan', 'bucheron', 'mineur', 'marchand', 'boulanger', 'boucher', 'forgeron', 'herboriste', 'cartographe', 'pretre', 'garde', 'lancier', 'officier'] : ['civil']).map((m) => `pn_${ag}_${s}_${c}_${m}`))));
+export const TAILLE = { enfant: 1.15, adolescent: 1.55, adulte: 1.76, ancien: 1.66 };
+// id : identité stable ; name : « Prénom Nom » ; job : métier tiré pour la maison ; wealth : 'poor' | 'mid' | 'rich' ; town : en ville
+export function profilHabitant(id, name, job, wealth, town) { const u = (k) => hsh(id, 700 + k), sexe = PRENOMS_F.includes(String(name).split(' ')[0]) ? 'femme' : 'homme', f = sexe === 'femme' ? 1 : 0;
+  const a = u(1), age = ARMES.includes(job) ? 'adulte' : a < 0.13 ? 'enfant' : a < 0.22 ? 'adolescent' : a < 0.86 ? 'adulte' : 'ancien';
+  let classe = HUMBLES.includes(job) || wealth === 'poor' ? 'pauvre' : wealth === 'rich' ? (town && u(2) < 0.35 ? 'noble' : 'bourgeois') : town && NOTABLES.includes(job) ? 'bourgeois' : wealth ? 'commun' : u(2) < 0.28 ? 'pauvre' : 'commun';
+  if (ARMES.includes(job) && classe === 'noble') classe = 'bourgeois'; const oisif = classe === 'noble' || (classe === 'bourgeois' && !NOTABLES.includes(job) && !ARMES.includes(job));
+  const metier = age !== 'adulte' ? job : oisif ? null : job; // un noble ou un rentier n'a pas de métier manuel
+  const title = age === 'enfant' ? (f ? 'Fillette' : 'Garçon') : age === 'adolescent' ? (classe === 'noble' ? (f ? 'Demoiselle' : 'Damoiseau') : oisif ? (f ? 'Jeune fille de bonne maison' : 'Fils de bonne maison') : (job === 'Apprenti' ? (f ? 'Apprentie' : 'Apprenti') : `${f ? 'Apprentie' : 'Apprenti'} ${(GENRE[job]?.[f] || job).toLowerCase()}`))
+    : age === 'ancien' ? (classe === 'noble' ? (f ? 'Douairière' : 'Vieux seigneur') : f ? 'Aïeule' : 'Aïeul') : classe === 'noble' ? (f ? 'Dame' : 'Sieur') : oisif ? (f ? 'Bourgeoise' : 'Bourgeois') : GENRE[job]?.[f] || job;
+  const tenue = age === 'adulte' && metier ? TENUE[metier] || 'civil' : 'civil';
+  return { age, sexe, classe, job: metier, title, h: TAILLE[age] * (f && age !== 'enfant' ? 0.96 : 1), art: { kind: 'model', model: `pn_${age}_${sexe}_${classe}_${tenue}` } }; }
+
 // Métiers d'un lieu, selon sa taille, son rôle et sa ressource (les plus fréquents sont répétés)
 export function jobsFor(town, role, res) {
   const land = ['Fermier', 'Fermier', 'Journalier', 'Bergère', res === 'grain' ? 'Maraîchère' : 'Vigneron'], wood = res === 'bois' ? ['Bûcheron', 'Bûcheron', 'Charbonnier'] : res === 'pierre' ? ['Carrier', 'Carrier'] : res === 'minerai' ? ['Mineur', 'Mineur'] : res === 'tourbe' ? ['Pêcheur'] : ['Bûcheron'];
@@ -59,11 +86,86 @@ const hsh = (s, k = 0) => { let h = 2166136261 ^ k; for (let i = 0; i < s.length
 const HOURS = { 'été': [5.5, 19.5], automne: [6.5, 18], hiver: [8, 16], printemps: [6, 18.5] }; // la journée de travail suit le soleil
 
 // Ce que fait un habitant à cette heure. ctx : { time, weather (type), alert }. Renvoie { at, inside, label }.
-export function activity(n, ctx) {
-  const day = Math.floor(ctx.time / 1440), date = dateOf(ctx.time), hour = (ctx.time / 60) % 24, h = hour + (hsh(n.id, 1) - 0.5) * 1.2, kind = JOBS[n.title] || 'atelier', guard = kind === 'garde';
-  const u = (k) => hsh(n.id, day * 31 + k), wd = date.wd, season = ctx.season || seasonOf(ctx.time), [w0, w1] = HOURS[season], out = ['champs', 'bois', 'eau', 'marche', 'mendiant'].includes(kind);
+// Ce que fait un habitant à cette heure. ctx : { time, weather (type), alert, fest, season }. Renvoie { at, inside, label }.
+// La journée dépend d'abord de qui il est : un enfant joue, apprend ou aide ; un adolescent est en apprentissage ; un
+// ancien va au temple, s'assied sur la place et fait la sieste ; un noble se lève tard, se promène, reçoit ; un bourgeois
+// tient ses heures et son rang ; les humbles commencent tôt et finissent tard. Les adultes au travail suivent leur métier,
+// avec les usages de leur sexe et de leur condition (corvée d'eau, marché, auberge du soir).
+export function activity(n, ctx) { const age = n.age || 'adulte', classe = n.classe || 'commun', F0 = n.sexe === 'femme', lui = F0 ? 'elle' : 'lui', e2 = F0 ? 'e' : '';
+  const day = Math.floor(ctx.time / 1440), hour = (ctx.time / 60) % 24, h = hour + (hsh(n.id, 1) - 0.5) * 0.8, u = (k) => hsh(n.id, day * 31 + 300 + k), wd = dateOf(ctx.time).wd, bad = ['pluie', 'orage', 'neige'].includes(ctx.weather), F = ctx.fest, season = ctx.season || seasonOf(ctx.time);
+  const chez = (label, inside = true) => ({ at: 'home', inside, label });
+  if (ctx.alert && age !== 'adulte') return chez(age === 'enfant' ? 'se cache sous le lit' : `s'est enfermé${e2} chez ${lui}`);
+  if (age === 'enfant') { // lever 7 h, coucher tôt ; jamais à l'auberge ; à l'abri quand il pleut
+    if (h < 7 || h >= 19.5) return chez('dort');
+    if (F && F.kind === 'crainte' && h >= 15) return chez('reste près de sa mère');
+    if (F && F.kind === 'joie' && h >= 11) return { at: 'plaza', label: 'court entre les tables de la fête' };
+    if (h < 7.8) return chez('avale sa bouillie', false);
+    if (wd === 7 && h >= 7.5 && h < 10) return { at: 'temple', label: "s'ennuie à l'office" };
+    if (h >= 12 && h < 13) return chez('dîne en famille');
+    if (bad) return chez(classe === 'pauvre' ? 'trie des pois près du feu' : 'joue près du feu');
+    if (wd !== 7 && h < 12) { if (classe === 'bourgeois' || classe === 'noble') return h >= 8.5 ? { at: 'temple', label: 'apprend ses lettres auprès du prêtre' } : chez('se fait coiffer');
+      if (classe === 'pauvre') return u(1) < 0.5 ? { at: 'well', label: "porte l'eau pour la maison" } : { at: 'field', label: season === 'automne' ? 'glane derrière les moissonneurs' : 'garde les oies' };
+      return u(1) < 0.4 ? { at: 'well', label: "va chercher l'eau" } : chez('aide à la maison', false); }
+    if (h >= 18) return chez('rentre souper', false);
+    return classe === 'noble' ? chez('joue au jardin', false) : u(2 + Math.floor(h / 2)) < 0.6 ? { at: 'plaza', label: F0 ? 'joue à la marelle' : 'joue aux osselets' } : chez('joue devant la porte', false); }
+  if (age === 'ancien') { // lever avant l'aube, temple chaque matin, banc sur la place, sieste, coucher tôt
+    if (h < 5.5 || h >= 19.8) return chez('dort');
+    if (F && F.kind === 'crainte' && h >= 14) return h < 16.5 ? { at: 'temple', label: `prie pour les siens (${F.name})` } : chez('égrène ses prières');
+    if (F && F.kind === 'joie' && h >= 11 && h < 19) return { at: 'plaza', label: 'regarde danser les jeunes' };
+    if (h < 7) return chez('rallume le feu', false);
+    if (h < 8.2 || (wd === 7 && h < 10)) return { at: 'temple', label: wd === 7 ? "à l'office du Festag" : 'à la prière du matin' };
+    if (h >= 12 && h < 13) return chez('dîne');
+    if (h >= 13 && h < 15) return chez('fait la sieste');
+    if (bad) return chez('reste au coin du feu');
+    if (h >= 18.5) return chez('soupe et se couche');
+    if (classe === 'noble') return h < 12 ? chez('dicte son courrier') : { at: 'plaza', label: `se promène au bras de sa ${F0 ? 'nièce' : 'canne'}` };
+    if (classe === 'pauvre' && u(3) < 0.4) return { at: 'temple', label: "demande l'aumône sur le parvis" };
+    if (!F0 && h >= 15.5 && u(4) < 0.35) return { at: 'tavern', inside: u(5) < 0.5, label: "raconte ses campagnes à l'auberge" };
+    return u(6 + Math.floor(h / 3)) < 0.6 ? { at: 'plaza', label: F0 ? 'tricote sur le banc de la place' : 'cause sur le banc de la place' } : chez(F0 ? 'file devant sa porte' : 'taille un bâton devant sa porte', false); }
+  if (age === 'adolescent') { // en apprentissage : journée un peu plus courte, courses pour le maître ; le soir, la place
+    if (h < 6.2 || h >= 21) return chez('dort');
+    if (classe === 'noble' || !n.job) { // jeunesse de bonne maison : leçons, promenade
+      if (F && F.kind === 'joie' && h >= 11) return { at: 'plaza', label: 'danse à la fête' };
+      if (h < 8.5) return chez("fait sa toilette"); if (wd === 7 && h < 10) return { at: 'temple', label: "à l'office, au premier rang" };
+      if (h < 12) return chez(F0 ? 'apprend la musique et le maintien' : "apprend les armes et le latin"); if (h < 13) return chez('dîne');
+      if (bad || h >= 18.5) return chez('lit près de la fenêtre'); return { at: 'plaza', label: F0 ? 'se promène avec sa gouvernante' : 'se promène, la main sur sa dague neuve' }; }
+    const a = activiteMetier(n, ctx, { debut: 0.5, fin: -1, taverne: 0.04, marche: 0.15 });
+    if (a.at === 'tavern') return { at: 'plaza', label: 'traîne sur la place avec les autres apprentis' };
+    if (!ctx.alert && !bad && h >= 9 && h < 11 && u(7) < 0.3) return { at: 'plaza', label: 'fait une course pour son maître' };
+    return a; }
+  // adultes
+  if (classe === 'noble' && !n.job) { // lever tard, promenade, visites ; pas de travail manuel
+    if (ctx.alert) return chez('fait barrer ses portes');
+    if (h < 8.5 || h >= 22.5) return chez('dort');
+    if (F && F.kind === 'crainte' && h >= 16) return chez('fait dire des prières dans sa maison');
+    if (F && F.kind === 'joie' && h >= 11 && h < 22) return h < 15 ? { at: 'plaza', label: 'préside le banquet' } : { at: 'plaza', label: 'regarde la fête depuis les premiers bancs' };
+    if (h < 10) return chez('se fait habiller'); if (wd === 7 && h < 11.5) return { at: 'temple', label: "à l'office, au banc seigneurial" };
+    if (h >= 12.5 && h < 14) return chez('dîne à sa table');
+    if (bad) return chez(F0 ? 'brode au salon' : 'joue aux échecs');
+    if (h < 12.5) return u(8) < 0.5 ? { at: 'plaza', label: 'se promène, salué de tous' } : chez('reçoit ses gens', false);
+    if (h < 18) return !F0 && u(9) < 0.3 ? { at: 'away', inside: true, label: 'parti à la chasse' } : u(10) < 0.5 ? { at: 'plaza', label: F0 ? 'fait ses visites' : 'inspecte ses affaires en ville' } : chez(F0 ? 'reçoit ses visites' : 'reçoit son intendant');
+    return chez('soupe aux chandelles'); }
+  if (!n.job) { // bourgeois rentier : ses heures, son rang
+    if (ctx.alert) return chez(`s'est barricadé${e2} chez ${lui}`);
+    if (h < 7.5 || h >= 22) return chez('dort');
+    if (F && F.kind === 'joie' && h >= 11 && h < 21) return { at: 'plaza', label: 'banquette à la table des notables' };
+    if (wd === 7 && h >= 7.5 && h < 10) return { at: 'temple', label: "à l'office, bien en vue" };
+    if (h < 9) return chez('fait ses comptes'); if (h >= 12 && h < 13.5) return chez('dîne');
+    if (bad) return chez('tient ses livres');
+    if (wd === 2 && h < 12) return { at: 'plaza', label: F0 ? 'fait son marché, suivie de sa servante' : 'marchande au marché' };
+    if (h < 18) return u(11 + Math.floor(h / 3)) < 0.5 ? { at: 'plaza', label: 'cause affaires sur la place' } : chez(F0 ? 'dirige sa maison' : 'reçoit un débiteur', false);
+    return u(12) < 0.25 && !F0 ? { at: 'tavern', inside: true, label: "soupe à l'auberge avec des confrères" } : chez('soupe en famille'); }
+  // adulte au travail : son métier, avec les usages de son sexe et de sa condition
+  const P = { debut: classe === 'pauvre' ? -0.5 : classe === 'bourgeois' ? 0.8 : 0, fin: classe === 'pauvre' ? 0.7 : classe === 'bourgeois' ? -0.5 : 0, taverne: F0 ? 0.08 : classe === 'bourgeois' ? 0.15 : classe === 'pauvre' ? 0.38 : 0.3, marche: F0 ? 0.6 : undefined };
+  if (F0 && classe !== 'bourgeois' && !ctx.alert && !F && !['garde', 'eau'].includes(JOBS[n.job] || '') && h >= HOURS[season][0] - 0.6 && h < HOURS[season][0] + 0.5 && u(13) < 0.6) return { at: 'well', label: "tire l'eau du jour" }; // la corvée d'eau, avant l'ouvrage
+  if (classe === 'pauvre' && !ctx.alert && !F && !bad && h >= 18.6 && h < 20 && season !== 'hiver' && u(14) < 0.3) return { at: 'field', label: 'ramasse du bois mort' };
+  return activiteMetier(n, ctx, P); }
+
+function activiteMetier(n, ctx, P) {
+  const day = Math.floor(ctx.time / 1440), date = dateOf(ctx.time), hour = (ctx.time / 60) % 24, h = hour + (hsh(n.id, 1) - 0.5) * 1.2, kind = JOBS[n.job || n.title] || 'atelier', guard = kind === 'garde', F0 = n.sexe === 'femme', lui = F0 ? 'elle' : 'lui';
+  const u = (k) => hsh(n.id, day * 31 + k), wd = date.wd, season = ctx.season || seasonOf(ctx.time), [w0b, w1b] = HOURS[season], w0 = w0b + (P.debut || 0), w1 = w1b + (P.fin || 0), out = ['champs', 'bois', 'eau', 'marche', 'mendiant'].includes(kind);
   const bad = ['pluie', 'orage', 'neige'].includes(ctx.weather);
-  if (ctx.alert) return guard ? { at: 'gate', label: 'tient la porte, en armes' } : { at: 'home', inside: true, label: "s'est barricadé chez lui" };
+  if (ctx.alert) return guard ? { at: 'gate', label: 'tient la porte, en armes' } : { at: 'home', inside: true, label: `s'est barricadé${F0 ? 'e' : ''} chez ${lui}` };
   const F = ctx.fest;
   if (F && F.kind === 'crainte') { // jour de crainte : travail écourté, tout le monde terré dès la fin d'après-midi
     if (h >= 16.5 || h < w0) return guard ? { at: 'gate', label: 'veille, la main sur son arme' } : { at: 'home', inside: true, label: `prie derrière ses volets clos (${F.name})` };
@@ -86,26 +188,26 @@ export function activity(n, ctx) {
   if (guard) return wd === 2 && h < 13 ? { at: 'plaza', label: 'surveille le marché' } : u(3 + Math.floor(h / 3)) < 0.6 ? { at: 'gate', label: 'garde la porte' } : { at: 'plaza', label: 'fait sa ronde' };
   if (wd === 7) { // Festag : office le matin, repos ensuite
     if (h >= 7.5 && h < 10) return { at: 'temple', label: "à l'office du Festag" };
-    if (h < 18) return bad || u(4) < 0.3 ? { at: 'home', inside: true, label: 'se repose chez lui' } : u(4) < 0.65 ? { at: 'plaza', label: 'flâne sur la place' } : { at: 'tavern', inside: u(5) < 0.6, label: "boit à l'auberge" };
+    if (h < 18) return bad || u(4) < 0.3 ? { at: 'home', inside: true, label: `se repose chez ${lui}` } : u(4) < 0.65 ? { at: 'plaza', label: 'flâne sur la place' } : { at: 'tavern', inside: u(5) < 0.6, label: "boit à l'auberge" };
   }
-  if (h >= 12 && h < 13) return u(6) < 0.25 ? { at: 'tavern', inside: true, label: "dîne à l'auberge" } : { at: 'home', inside: true, label: 'dîne chez lui' };
+  if (h >= 12 && h < 13) return u(6) < 0.25 ? { at: 'tavern', inside: true, label: "dîne à l'auberge" } : { at: 'home', inside: true, label: `dîne chez ${lui}` };
   if (h < w1) { // heures de travail
-    if (wd === 2 && h < 13 && kind !== 'marche' && u(7) < (kind === 'champs' ? 0.45 : 0.3)) return { at: 'plaza', label: kind === 'champs' ? 'vend ses produits au marché' : 'fait son marché' };
+    if (wd === 2 && h < 13 && kind !== 'marche' && u(7) < (P.marche ?? (kind === 'champs' ? 0.45 : 0.3))) return { at: 'plaza', label: kind === 'champs' ? 'vend ses produits au marché' : 'fait son marché' };
     if (bad && out && u(8) < 0.65) return u(9) < 0.3 ? { at: 'tavern', inside: true, label: "attend à l'auberge que le temps se lève" } : { at: 'home', inside: true, label: "reste à l'abri" };
     if (season === 'hiver' && kind === 'champs' && u(10) < 0.5) return { at: 'home', inside: u(11) < 0.6, label: 'répare ses outils' };
     if (kind === 'champs') return { at: 'field', label: season === 'automne' ? 'rentre la récolte' : season === 'printemps' ? 'laboure et sème' : season === 'été' ? 'fauche et sarcle' : 'cure les fossés' };
-    if (kind === 'bois') return { at: 'away', inside: true, label: 'parti pour la journée' };
-    if (kind === 'eau') return { at: 'well', label: n.title === 'Lavandière' ? 'bat le linge' : "porte l'eau" };
+    if (kind === 'bois') return { at: 'away', inside: true, label: F0 ? 'partie pour la journée' : 'parti pour la journée' };
+    if (kind === 'eau') return { at: 'well', label: n.job === 'Lavandière' || n.title === 'Lavandière' ? 'bat le linge' : "porte l'eau" };
     if (kind === 'marche') return { at: 'plaza', label: 'tient son étal' };
-    if (kind === 'ecurie') return { at: 'stable', label: n.title === 'Postillon' ? 'attelle la diligence' : 'panse les chevaux du relais' };
+    if (kind === 'ecurie') return { at: 'stable', label: (n.job || n.title) === 'Postillon' ? 'attelle la diligence' : 'panse les chevaux du relais' };
     if (kind === 'mendiant') return { at: u(12) < 0.5 ? 'temple' : 'plaza', label: "demande l'aumône" };
     return { at: 'home', inside: u(13 + Math.floor(h / 2)) < 0.7, label: "travaille à l'atelier" };
   }
   // le soir
-  if (h >= 20.8) return { at: 'home', label: 'rentre chez lui' };
+  if (h >= 20.8) return { at: 'home', label: `rentre chez ${lui}` };
   const e = u(14);
   if (bad) return e < 0.4 ? { at: 'tavern', inside: true, label: "boit à l'auberge" } : { at: 'home', inside: true, label: 'veille au coin du feu' };
-  return e < 0.3 ? { at: 'tavern', inside: e < 0.2, label: "boit à l'auberge" } : e < 0.55 ? { at: 'plaza', label: 'cause sur la place' } : e < 0.75 ? { at: 'home', label: 'prend le frais devant sa porte' } : { at: 'home', inside: true, label: 'soupe chez lui' };
+  return e < (P.taverne ?? 0.3) ? { at: 'tavern', inside: e < 0.2, label: "boit à l'auberge" } : e < 0.55 ? { at: 'plaza', label: 'cause sur la place' } : e < 0.75 ? { at: 'home', label: 'prend le frais devant sa porte' } : { at: 'home', inside: true, label: `soupe chez ${lui}` };
 }
 
 // Réseau des rues d'un lieu, pour les trajets : nœuds aux extrémités des tronçons, liés entre eux quand ils se touchent

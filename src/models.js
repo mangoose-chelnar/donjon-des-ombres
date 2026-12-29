@@ -158,6 +158,12 @@ function modelActor(art, h) {
     const bone = body.getObjectByName(slot), p = prop(name);
     if (bone && p) { p.traverse(dress); bone.add(p); }
   }
+  // Modèle sans squelette ni animation, mais aux membres séparés (pack PNJ) : un pantin. On articule jambes et bras
+  // autour de la hanche et de l'épaule, et on les balance en marchant.
+  let pantin = null;
+  if (!src.clips?.length && body.getObjectByName('jambe_g')) { body.updateMatrixWorld(true); const bb = new THREE.Box3(), mk = (noms) => { const parts = noms.map((n) => body.getObjectByName(n)).filter(Boolean); if (!parts.length) return null; bb.setFromObject(parts[0]);
+      const par = parts[0].parent, piv = new THREE.Group(); piv.position.copy(par.worldToLocal(new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.max.y, (bb.min.z + bb.max.z) / 2))); par.add(piv); for (const q of parts) piv.attach(q); return piv; };
+    pantin = { jg: mk(['jambe_g', 'botte_g']), jd: mk(['jambe_d', 'botte_d']), bg: mk(['bras_g', 'main_g']), bd: mk(['bras_d', 'main_d', 'outil']), t: Math.random() * 6, mode: 'idle', coup: 0 }; }
   const mixer = new THREE.AnimationMixer(body), actions = {};
   const names = { ...CLIPS, ...(art.clips || {}) };
   for (const k in names) { const c = src.clips.find((x) => x.name === names[k]); if (c) actions[k] = mixer.clipAction(c); }
@@ -177,11 +183,13 @@ function modelActor(art, h) {
   loop('idle');
   return {
     obj, isModel: true, aspect: 0.55, deathTime: 2.2,
-    pose(k) { k === 'attack' || k === 'hit' ? shot(k) : loop(k); },
+    pose(k) { if (pantin) { if (k === 'attack') pantin.coup = 0.35; else if (k !== 'hit') pantin.mode = k; return; } k === 'attack' || k === 'hit' ? shot(k) : loop(k); },
     face(yaw) { obj.rotation.y = yaw; },
     die() { if (base && actions[base] && actions.death) actions[base].fadeOut(0.1); if (actions.death) shot('death', true); else { fall = true; mixer.timeScale = 0; } dead = true; }, // sans animation de mort : la créature bascule
     update(dt, light, hurt, dying) {
       mixer.update(dt);
+      if (pantin && !dead) { const marche = pantin.mode === 'walk' || pantin.mode === 'run', v = pantin.mode === 'run' ? 11 : 7.5, amp = marche ? (pantin.mode === 'run' ? 0.75 : 0.5) : 0; pantin.t += dt * (marche ? v : 1.4); const a = Math.sin(pantin.t) * amp, k = Math.min(1, dt * 10);
+        const vers = (o, r) => { if (o) o.rotation.x += (r - o.rotation.x) * k; }; vers(pantin.jg, a); vers(pantin.jd, -a); vers(pantin.bg, -a * 0.8); pantin.coup = Math.max(0, pantin.coup - dt); vers(pantin.bd, pantin.coup > 0 ? -1.9 * Math.sin(pantin.coup / 0.35 * Math.PI) : a * 0.8); body.position.y = marche ? Math.abs(Math.sin(pantin.t)) * 0.02 : 0; }
       if (fall) { body.rotation.x = Math.max(-1.45, body.rotation.x - dt * 3.5); body.position.y = Math.min(0.25, body.position.y + dt * 0.6); }
       const f = hurt ? 1 : 0;
       if (f !== flash) { flash = f; for (const m of mats) { if (f) { m.material.emissive.set(0xff2010); m.material.emissiveIntensity = 0.8; } else { m.material.emissive.copy(m.userData.em); m.material.emissiveIntensity = m.userData.ei; } } }
