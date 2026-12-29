@@ -14,6 +14,7 @@
     "verifier:dialogues": "node tools/verifier-dialogues.mjs",
     "test:dialogues-sociaux": "node tools/test-dialogues-sociaux.mjs",
     "test:cartographie": "node tools/test-cartographie.mjs",
+    "test:combat-ia": "node tools/test-combat-ia.mjs",
     "test:recrues": "node tools/test-recrues.mjs"
   },
   "donjon": {

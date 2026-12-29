@@ -51,6 +51,7 @@ export function slotsEngagement(units,centre,blocked=()=>false){
 // Autoriser une sortie d'un chevauchement initial, jamais une aggravation.
 export function mouvementSepare(m,dx,dz,units,centre,blocked){
  const len=Math.hypot(dx,dz),r=rayonUnite(m);if(!len)return false;let angles=[0,.45,-.45,.9,-.9,1.57,-1.57];
- const penetration=(x,z)=>{let p=Math.max(0,r+.52-Math.hypot(x-centre.x,z-centre.z));for(const o of units){if(o===m||o.dying||o.gone)continue;p+=Math.max(0,r+rayonUnite(o)+.08-Math.hypot(x-o.x,z-o.z))}return p};
+ const penetration=(x,z)=>{let p=(Array.isArray(centre)?centre:[centre]).reduce((sum,c)=>sum+Math.max(0,r+.52-Math.hypot(x-c.x,z-c.z)),0);for(const o of units){if(o===m||o.dying||o.gone)continue;p+=Math.max(0,r+rayonUnite(o)+.08-Math.hypot(x-o.x,z-o.z))}return p};
  const old=penetration(m.x,m.z);for(const a of angles){let x=m.x+dx*Math.cos(a)-dz*Math.sin(a),z=m.z+dx*Math.sin(a)+dz*Math.cos(a);if(!blocked(x,z,r)&&penetration(x,z)<=Math.max(.00001,old-.00001)){m.x=x;m.z=z;return true}}return false
 }
+

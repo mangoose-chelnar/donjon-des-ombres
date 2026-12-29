@@ -13,12 +13,12 @@ export function checkEvolution(files,addedText=''){
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const packs=dialoguePacks();
- for(const id of ['economie','transports','consequences','exploration','institutions','societe','cartographie'])assert.ok(packs.some(p=>p.id===id));
+ for(const id of ['economie','transports','consequences','exploration','institutions','societe','cartographie','combat'])assert.ok(packs.some(p=>p.id===id));
  for(const p of packs){
   assert.ok(p.topics.length&&p.providers.length,'Pack sans sujet ou source : '+p.id);
   for(const id of p.topics)assert.equal(TOPICS[id].pack,p.id);
  }
- assert.ok(Object.keys(TOPICS).length>=28);
+ assert.ok(Object.keys(TOPICS).length>=29);
  const i=process.argv.indexOf('--base');
  if(i!==-1){
   const base=process.argv[i+1];assert.ok(base&&/^[0-9a-f]{7,64}$/.test(base),'--base attend un SHA Git');

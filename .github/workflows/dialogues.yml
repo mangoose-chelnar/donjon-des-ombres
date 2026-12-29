@@ -18,6 +18,7 @@ jobs:
       - run: npm run test:dialogues-extensibles
       - run: npm run test:dialogues-sociaux
       - run: npm run test:cartographie
+      - run: npm run test:combat-ia
       - run: npm run test:magie
       - run: npm run test:dialogues-province
       - run: npm run verifier:dialogues -- --base "${{ github.event.pull_request.base.sha }}"

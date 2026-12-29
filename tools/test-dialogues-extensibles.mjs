@@ -4,13 +4,17 @@ import { TOPICS, topicOf, skillFor, profession, topicsFor, stateOf, begin, answe
 import { registerDialoguePack, dialoguePacks, collectDialogueFacts, dialogueErrors } from '../src/dialogue-registre.js';
 import { makeDialogueContext } from '../src/dialogue-province.js';
 const installed=dialoguePacks();
-assert.equal(installed.length,7);
-assert.equal(Object.keys(TOPICS).length,28);
+assert.equal(installed.length,8);
+assert.equal(Object.keys(TOPICS).length,29);
 assert.equal(topicOf('prix des outils'),'artisanat');assert.equal(topicOf('passage en bateau'),'navigation');
 assert.equal(topicOf('souvenir'),'relation');assert.equal(topicOf('prix du pain'),'commerce');
 assert.equal(profession({title:'Apothicaire'}),'herboriste');
 assert.ok(skillFor({title:'Cartographe'},'relief')>.9);
 assert.ok(skillFor({title:'Batelier'},'navigation')>skillFor({title:'Fermier'},'navigation'));
+assert.equal(topicOf('comment combattent les ennemis'),'tactiques');
+assert.ok(skillFor({title:'Garde'},'tactiques')>skillFor({title:'Fermier'},'tactiques'));
+assert.equal(collectDialogueFacts({day:3,placeId:'x',threat:{faction:'gobelins',level:.8}},'tactiques').length,1);
+assert.equal(collectDialogueFacts({day:3,placeId:'x',threat:{faction:'gobelins',level:.1}},'tactiques').length,0);
 const stranger={id:'a',title:'Garde',name:'A'},expert={id:'b',title:'Maître verrier',role:'verrier',name:'B'};
 let calls=0;
 registerExtension({id:'verrerie_test',dialogue:{
@@ -35,7 +39,7 @@ registerDialoguePack({id:'bad_data',providers:[{id:'bad',topics:['verrerie'],rea
 assert.equal(collectDialogueFacts(b,'verrerie').length,1);
 const integration=makeDialogueContext({time:12*1440+600,zone:{id:'test'}},{here:()=>null},expert,'verrerie');
 assert.ok(integration.facts.some(f=>f.topic==='verrerie'));
-console.log(JSON.stringify({packs:installed.map(p=>p.id),sujetsAvantExtension:28,extensionSansModifierMoteur:true,profilSupplementaire:true,lectureParesseuse:true,validationAtomique:true,panneIsolee:true,futurRejete:true},null,2));
+console.log(JSON.stringify({packs:installed.map(p=>p.id),sujetsAvantExtension:29,extensionSansModifierMoteur:true,profilSupplementaire:true,lectureParesseuse:true,validationAtomique:true,panneIsolee:true,futurRejete:true},null,2));
 
 const {checkEvolution}=await import('./verifier-dialogues.mjs');
 assert.throws(()=>checkEvolution(['src/terrain.js']),/compléter/);
