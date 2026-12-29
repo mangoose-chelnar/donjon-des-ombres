@@ -19,6 +19,8 @@ import { economieEtapes, economieReport, economieState, offreRation, acheterRati
 import { initPopulations, resetPopulations, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
 import { VueTactique } from './vue-tactique.js';
+import { etatLocalite, constat } from './consequences.js';
+import { applyRaid } from './economie.js';
 import { donjonDuLieu, zonesDuDonjon, idDonjon } from './donjons.js';
 import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
 import { slotsEngagement, mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
@@ -303,6 +305,8 @@ export const api = {
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
+  etat: (id) => etatLocalite(id || G.zone?.place?.id), // conséquences visibles : état d'une localité
+  raid: (id, gravite = 0.4) => { const e = economieState(); if (!e) return null; applyRaid(e, id, gravite); return etatLocalite(id); }, // (essais) frappe une localité
   journee: () => (dayPlan ? [dayPlan.i, dayPlan.steps.length] : null), // calcul de la journée en cours : étape, nombre d'étapes
   lieuxRemarquables: () => ({total:LIEUX.length,connus:lieuxConnus(G.flags).length,etudies:lieuxConnus(G.flags).filter(s=>G.flags.lieuxRemarquables[s.id].etudie).length}),
   tactique: () => ({ordre:TH?.last??null,heros:TH?TH.units.map(u=>({nom:G.party[u.i].name,x:+u.x.toFixed(1),z:+u.z.toFixed(1),choisi:TH.sel.has(u.i),cible:u.target?.def?.name||null,pv:G.party[u.i].hp})):null,ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
@@ -541,6 +545,7 @@ export function enterZone(id, at, quiet) {
     if (z.place) (G.flags.visited = G.flags.visited || {})[z.place.id] = 1;
   }
   G.ui.banner?.(z.cfg.name, z.cfg.sub);
+  if (z.conseq) { const c = constat(z.conseq.etat, z.conseq); if (c) log(c, 'info'); } // ce que la simulation a laissé de visible ici
   hook('zoneEnter', id);
   if (!quiet) sfx('door');
   save(true);
@@ -885,6 +890,7 @@ export function interact() {
     case 'descente': { const s = lieuRemarquable(it.id), d = s && donjonDuLieu(s); if (!d) break; // l'entrée d'un donjon généré : on en ressortira ici même
       (G.flags.donjons = G.flags.donjons || {})[s.id] = { exitTo: z.id, exitPos: { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI } }; ouvrirDonjon(s.id);
       log(`Vous descendez : ${d.nom}.`, 'info'); enterZone(idDonjon(s.id, 1)); save(true); break; }
+    case 'parole': log(it.text, 'info'); break;
     case 'remarquable': {const s=lieuRemarquable(it.id);if(!s)break;const def=infoLieu(s),first=examinerLieu(G.flags,s.id,Math.floor(G.time/1440));log(s.name+' : '+def.texte,'info');if(first){giveXp(def.cat==='étrange'?35:15);log('Lieu étudié et inscrit sur la carte.','good');save(true)}it.label='Relire la borne';break;}
     case 'convoi': { const q = convoiVisible(z, it.convoi); if (q) log(`Le marchand transporte ${Math.round(q.qty)} lots de ${GOODS[q.good].nom.toLowerCase()} de ${q.origine} à ${q.destination}. ${q.escort ? q.escort + ' garde(s) de caravane.' : 'Sans escorte.'}${q.blocked ? ' La route est fermée.' : q.arrived ? ' Le convoi est arrivé, en attente de déchargement.' : q.moving ? ' Le convoi est en route.' : ' Le convoi se repose.'}`, 'info'); break; }
     case 'npc': G.ui.dialogue(z.npcs.find((n) => n.id === it.npc)); break;
@@ -1206,6 +1212,7 @@ export function frame(now) {
       if (Math.hypot(n.x - G.pos.x, n.z - G.pos.z) < 9) n.actor.face(Math.atan2(G.pos.x - n.x, G.pos.z - n.z));
       n.actor.update(dt, light, false);
     }
+    for (const a of G.zone.conseqActors || []) a.update(dt, light, false); // réfugiés et blessés
     if (!G.ride) updateMonsters(dt, t, light);
     updateProjectiles(dt);
     G.zone.update(dt, t, G.pos);

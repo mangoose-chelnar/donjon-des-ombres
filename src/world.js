@@ -8,6 +8,8 @@ import { SOLDAT_MODELS } from './soldats.js';
 import { ROLES, settlement, localRoads, roadExits, roadKm, crossroadsNear } from './province.js';
 import { createStreamer, FLORA_ALL, ROCK_MODELS, HYDRO_MODELS } from './terrain.js';
 import { buildBuilding } from './buildings.js';
+import { etatLocalite, sortDuBatiment, tirage } from './consequences.js';
+import { soldat } from './soldats.js';
 
 // ---------------------------------------------------------------------------
 const loader = new THREE.TextureLoader();
@@ -181,6 +183,8 @@ function buildOutdoor(id, cfg, flags) {
     pl.rotation.x = -Math.PI / 2; pl.position.set(pz.x, 0.16, pz.z); group.add(pl);
   }
 
+  // Conséquences visibles de la simulation (raids, pénuries, voisins sinistrés) : voir consequences.js
+  const etat = cfg.settlement ? etatLocalite(cfg.settlement) : null, conseq = { brulees: 0, chantiers: 0 }, conseqActors = [], Mchar = new THREE.MeshLambertMaterial({ color: 0x24201c });
   // Bâtiments
   const M = {
     plaster: new THREE.MeshLambertMaterial({ map: tex('plaster', 2), color: 0xe8dcc0 }),
@@ -224,7 +228,19 @@ function buildOutdoor(id, cfg, flags) {
       if (b.interiorId) { const e = doorAt(b, 1.3); interactables.push({ kind: 'enter', to: b.interiorId, x: e.x, z: e.z, r: 2.8, label: `Entrer : ${b.sign || 'le moulin'}` }); }
       aabbs.push({ x0: b.x - b.w / 2 - 0.2, x1: b.x + b.w / 2 + 0.2, z0: b.z - b.d / 2 - 0.2, z1: b.z + b.d / 2 + 0.2 });
     } else if (['house', 'temple', 'palace', 'keep'].includes(b.kind)) {
+      const n0 = group.children.length, sort = sortDuBatiment(etat, b);
       const built = buildBuilding({ group, tex, y: y0, arch: cfg.arch }, b); // forme, murs, toit, fenêtres, enseigne : voir buildings.js
+      if (sort === 'brule') { // incendiée lors d'un raid : la carcasse noircie, le toit effondré, des poutres en travers ; on n'y entre plus
+        for (const o of group.children.slice(n0)) { o.traverse((q) => { if (q.isMesh) q.material = Mchar; }); o.scale.y = 0.62; o.position.y = y0 + (o.position.y - y0) * 0.62; }
+        for (let k = 0; k < 4; k++) { const u = tirage(etat.id, `p${k}:${Math.round(b.x)},${Math.round(b.z)}`), m = box(Mchar, 0.22, 0.22, Math.max(b.w, b.d) * (0.5 + u * 0.4), b.x + (u - 0.5) * b.w * 0.6, y0 + 1.2 + k * 0.5, b.z + (k % 2 - 0.5) * b.d * 0.4); m.rotation.set(0.5 - u, u * 3, 0.3); }
+        box(Mchar, 1.6, 0.5, 1.2, built.out.x, y0 + 0.2, built.out.z + 0.2).rotation.y = 0.4; conseq.brulees++;
+        interactables.push({ kind: 'parole', x: built.out.x, z: built.out.z, r: 2.6, label: 'Regarder les décombres', text: `Il ne reste de ${b.sign || 'cette maison'} que des murs noircis et des poutres calcinées.` });
+        for (const o of built.boxes) addBox(o); continue; }
+      if (sort === 'chantier') { // en réparation : un échafaudage sur la façade, des madriers au pied
+        const fx = Math.sign(built.out.x - b.x) * (Math.abs(built.out.x - b.x) > Math.abs(built.out.z - b.z) ? 1 : 0), fz = fx ? 0 : Math.sign(built.out.z - b.z) || 1, L = (fx ? b.d : b.w) * 0.9, off = (fx ? b.w : b.d) / 2 + 0.7, cx = b.x + fx * off, cz = b.z + fz * off, hh = Math.min(6.5, (b.h || 6) * 0.8);
+        for (const s of [-0.5, 0, 0.5]) box(M.timber, 0.14, hh, 0.14, cx + (fx ? 0 : s * L), y0 + hh / 2, cz + (fx ? s * L : 0));
+        for (const yy of [hh * 0.45, hh * 0.9]) box(M.timber, fx ? 0.9 : L + 0.3, 0.08, fx ? L + 0.3 : 0.9, cx, y0 + yy, cz);
+        box(M.timber, fx ? 0.5 : 2.4, 0.3, fx ? 2.4 : 0.5, cx + fx * 1.2 + (fx ? 0 : L * 0.3), y0 + 0.15, cz + fz * 1.2 + (fx ? L * 0.3 : 0)); conseq.chantiers++; }
       if (b.interiorId) interactables.push({ kind: 'enter', to: b.interiorId, x: built.out.x, z: built.out.z, r: 2.8, label: `Entrer : ${b.sign || (b.kind === 'temple' ? 'la chapelle' : 'la maison')}` });
       // L'escalier de la coursive mène droit à l'étage
       for (const q of built.surfaces || []) surfaces.push({ ...q, c: Math.cos(q.rot), s: Math.sin(q.rot) });
@@ -548,7 +564,28 @@ function buildOutdoor(id, cfg, flags) {
   for (const [m, list] of batches) { const g = mergeGeometries(list); if (g) group.add(new THREE.Mesh(g, m)); }
 
   dressOrchard(flags?.vegSeason || 'ete');
-  return { group, indoor: false, setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
+  // Barricades, étals, réfugiés et blessés, selon l'état de la localité
+  if (etat) { const Mcloth = new THREE.MeshLambertMaterial({ color: 0x8a5a3a }), Msack = new THREE.MeshLambertMaterial({ color: 0xb8a070 }), pz = cfg.plaza, R = (k) => tirage(etat.id, k);
+    const speak = (x, z, label, text) => interactables.push({ kind: 'parole', x, z, r: 3, label, text });
+    if (etat.barricades) for (const r of roadsOut) { const l = Math.hypot(r.fx - r.x, r.fz - r.z) || 1, ux = (r.fx - r.x) / l, uz = (r.fz - r.z) / l; // chevaux de frise de part et d'autre de chaque entrée : le passage reste libre
+      for (const s of [-1, 1]) { const bx = r.x - uz * s * (r.w / 2 + 1.6) + ux * 2, bz = r.z + ux * s * (r.w / 2 + 1.6) + uz * 2, y = heightAt(bx, bz), g = new THREE.Group();
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.16), M.timber); bar.position.y = 0.7; g.add(bar);
+        for (let k = -2; k <= 2; k++) for (const a of [-0.7, 0.7]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.1), M.timber); st.position.set(k * 0.55, 0.7, 0); st.rotation.x = a; g.add(st); }
+        g.position.set(bx, y, bz); g.rotation.y = Math.atan2(-uz, ux) + Math.PI / 2; group.add(g); addCircle(bx, bz, 1.1); } }
+    if (pz) { const pop = place ? place.pop || 0 : 0, nS = pz.r < 8 ? 0 : pop >= 1500 ? 5 : pop >= 400 ? 3 : pop >= 120 ? 2 : 0; /* pas d'étal sur une placette : il la boucherait */ // étals du marché : garnis, ou vides quand les vivres manquent
+      for (let k = 0; k < nS; k++) { const a = k / nS * 6.2832 + 0.6, d = pz.r * 0.62, x = pz.x + Math.cos(a) * d, z = pz.z + Math.sin(a) * d, y = heightAt(x, z), g = new THREE.Group(), vide = etat.penurie > 0 && R('etal' + k) < etat.penurie + 0.25;
+        const add = (mat, w2, h2, d2, px, py, pz2) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, d2), mat); m.position.set(px, py, pz2); g.add(m); return m; };
+        add(M.timber, 2.4, 0.1, 1.1, 0, 0.9, 0); for (const sx of [-1.1, 1.1]) for (const sz of [-0.45, 0.45]) add(M.timber, 0.1, sz < 0 ? 2.3 : 2.0, 0.1, sx, sz < 0 ? 1.15 : 1.0, sz);
+        if (!vide) { add(Mcloth, 2.7, 0.06, 1.5, 0, 2.2, 0).rotation.x = 0.2; for (let j = 0; j < (etat.prospere ? 4 : 2); j++) add(j % 2 ? Msack : M.timber, 0.5, 0.35, 0.5, -0.8 + j * 0.55, 1.12, 0); if (etat.prospere) add(Msack, 0.6, 0.5, 0.6, 1.5, 0.25, 0.3); }
+        else add(M.timber, 0.5, 0.35, 0.5, 0.4, 0.2, 0.9).rotation.z = 0.5; // une caisse renversée
+        g.position.set(x, y, z); g.rotation.y = -a + Math.PI / 2; group.add(g); addCircle(x, z, 1.2);
+        if (vide) speak(x - Math.cos(a) * 1.6, z - Math.sin(a) * 1.6, "Regarder l'étal", `L'étal est vide. On dit que le pain manque depuis ${etat.jours} jour${etat.jours > 1 ? 's' : ''}.`); }
+      // réfugiés des localités voisines, assis autour d'un feu avec leurs ballots ; soldats blessés
+      const who = (k, n, art, h2, label, text) => { const a = 2.2 + k * 0.8 + (n ? 3 : 0), d = pz.r * 0.8, x = pz.x + Math.cos(a) * d, z = pz.z + Math.sin(a) * d; if (solidAt(x, z)) return; const actor = createActor(art, h2, 'conseq:' + n + k); actor.obj.position.set(x, heightAt(x, z), z); actor.face(Math.atan2(pz.x - x, pz.z - z)); actor.pose('idle'); group.add(actor.obj); conseqActors.push(actor); addCircle(x, z, 0.5);
+        box(Msack, 0.5, 0.4, 0.5, x + 0.7, heightAt(x, z) + 0.2, z + 0.3); speak(x, z, label, text); };
+      for (let k = 0; k < etat.refugies; k++) who(k, 0, { kind: 'model', model: k % 2 ? 'rogue_hooded' : 'mage', hide: ['Mage_Hat'], tint: ['#8a7a66', '#77705e', '#9a8468'][k % 3] }, 1.7 + (k % 3) * 0.06, 'Parler au réfugié', [`« Nous venons de ${etat.origine}. Ils ont tout brûlé ; nous n'avons sauvé que ce que nous portions. »`, `« À ${etat.origine}, il ne reste que des murs noirs. On rebâtira, si on nous laisse le temps. »`, `« Vous allez vers ${etat.origine} ? N'y allez pas seul. »`][k % 3]);
+      for (let k = 0; k < etat.blesses; k++) who(k, 1, soldat(k % 2 ? 'milicien' : 'hallebardier'), 1.85, 'Parler au soldat blessé', [`« Ils sont venus à la tombée du jour. On a tenu la porte tant qu'on a pu. »`, `« La moitié de la milice est au lit ou en terre. Si vous savez vous battre, le bailli vous écoutera. »`][k % 2]); } }
+  return { group, indoor: false, conseq: etat ? { etat, ...conseq } : null, conseqActors, setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); } };
 }
 

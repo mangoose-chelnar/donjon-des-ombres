@@ -359,6 +359,24 @@ Ajouter un sort : une entrée dans `spells` (`cercle`, `cost`, `kind` : bolt, he
 storm, wrath) et son nom dans `classSpells+` ; son grimoire est créé pour les sorts du jeu de base
 (pour une extension, déclarer l'objet `grimoire_<sort>` de type `grimoire`).
 
+### Conséquences visibles de la simulation
+
+`src/consequences.js` lit ce que l'économie et les populations savent d'une localité et en tire ce
+que le monde montre quand on y entre (`etatLocalite`) :
+
+| Dans la simulation | Dans le monde |
+| --- | --- |
+| dégâts d'un raid | maisons incendiées (carcasse noircie, toit effondré, on n'y entre plus), les trois quarts des dégâts |
+| réparation en cours | échafaudages sur d'autres maisons |
+| dégâts de plus de 12 % | chevaux de frise à chaque entrée, passage laissé libre |
+| dégâts de plus de 20 % | soldats blessés sur la place |
+| pénurie de vivres | étals vides sur la place (garnis sinon, bien garnis si la localité est prospère) |
+| voisin sinistré à moins de 12 km | réfugiés sur la place, qui disent d'où ils viennent |
+
+Le tirage est stable : la même maison reste brûlée tant que les dégâts ne sont pas réparés (les
+réparations consomment bois et outils, chaque semaine). À l'arrivée, le journal résume l'état du
+lieu. `api.etat(id)` le donne ; `api.raid(id, gravité)` frappe une localité pour essai.
+
 ### Donjons générés
 
 `src/donjons.js` produit des donjons à partir d'un type, d'une graine et d'une profondeur, sous la
