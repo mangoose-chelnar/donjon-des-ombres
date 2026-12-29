@@ -26,7 +26,58 @@ const SAVE_KEY = 'donjon-des-ombres-save-v1';
 const EYE = 1.7;
 const tactical = new VueTactique();
 let tacSlots=new Map(),tacSlotTimer=0,tacAttackTimer=0;
-export function toggleTactical(){if(!G.started||!G.zone||G.ride||G.paused)return false;if(!tactical.active&&G.zone.indoor){log('Vue tactique : prototype réservé aux zones extérieures.', 'dim');return false}releasePointer();look.dx=look.dy=0;const on=tactical.toggle(G.zone,G.pos);tacSlots=new Map();tacSlotTimer=0;tacAttackTimer=0;for(const m of G.monsters){m.tacPath=[];m.tacGoal=null;m.tacReplan=0}return on}
+// ---------------------------------------------------------------------------
+// Quatre héros en vue tactique. Chaque compagnon vivant a son pion (son modèle animé), sa position, son chemin, sa
+// cible et son propre rythme d'attaque. On les choisit avec 1 à 4 (Tab : tous) ou d'un clic ; un clic au sol envoie les
+// héros choisis, en formation ; un clic sur un ennemi le leur désigne. Un héros sans ordre se défend contre qui
+// l'approche. Les monstres visent le héros le plus proche et se répartissent autour de chacun. G.pos suit le meneur
+// (le premier héros choisi) : la caméra, le terrain chargé et le retour à la vue subjective en dépendent.
+// ---------------------------------------------------------------------------
+const HERO_ART = { soldat: [{ kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'] }, 1.85], brisefer: [{ kind: 'model', model: 'barbarian', tint: '#c8a070' }, 1.45], pretresse: [{ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: '#f0e8d0' }, 1.75], sorcier: [{ kind: 'model', model: 'mage', tint: '#e07050' }, 1.8] };
+const FORMATION = [[0, 0], [1.5, -1.1], [-1.5, -1.1], [0, -2.2]];
+let TH = null;
+function heroesStart() { const z = G.zone, fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw), units = [];
+  G.party.forEach((c, i) => { if (!alive(c)) return; const [art, h] = HERO_ART[c.cls] || HERO_ART.soldat, actor = createActor(art, h, 'heros:' + i), o = FORMATION[units.length % 4];
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.68, 20), new THREE.MeshBasicMaterial({ color: 0xe9d699, side: THREE.DoubleSide, depthTest: false, transparent: true })); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 9;
+    const u = { i, x: G.pos.x + o[0] * fz + o[1] * fx, z: G.pos.z - o[0] * fx + o[1] * fz, path: [], target: null, order: false, actor, ring, yaw: G.yaw + Math.PI, replan: 0, moving: false }; const y0 = z.heightAt(u.x, u.z); actor.obj.position.set(u.x, y0, u.z); actor.face(u.yaw); ring.position.set(u.x, y0 + 0.14, u.z); z.group.add(actor.obj); z.group.add(ring); units.push(u); }); // (placés tout de suite : la vue s'ouvre en pause)
+  TH = { units, sel: new Set(units.map((u) => u.i)), zone: z }; if (tactical.marker) tactical.marker.visible = false; }
+function heroesStop() { if (!TH) return; const lead = heroLead(); if (lead) { G.pos.x = lead.x; G.pos.z = lead.z; } for (const u of TH.units) { TH.zone.group.remove(u.actor.obj); TH.zone.group.remove(u.ring); u.ring.geometry.dispose(); u.ring.material.dispose(); } TH = null; }
+const heroLive = (u) => alive(G.party[u.i]);
+function heroLead() { return TH.units.find((u) => TH.sel.has(u.i) && heroLive(u)) || TH.units.find(heroLive) || TH.units[0]; }
+// Le héros que vise un monstre : le plus proche encore debout
+function heroFor(m) { let best = null, bd = 1e9; for (const u of TH.units) { if (!heroLive(u)) continue; const d = Math.hypot(u.x - m.x, u.z - m.z); if (d < bd) { bd = d; best = u; } } return best || heroLead(); }
+function heroStrike(u, t) { const ch = G.party[u.i], d = Math.hypot(t.x - u.x, t.z - u.z), melee = d <= 3.0 + t.def.h * 0.4, w = item(ch.equip.weapon) || { name: 'poings', dmg: [1, 3], speed: 1 }, rw = item(ch.equip.ranged);
+  u.yaw = Math.atan2(t.x - u.x, t.z - u.z); u.actor.pose('attack');
+  if (melee) { sfx('swing'); const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def, 15, 96);
+    if (rand(1, 100) <= chance) { let dmg = rand(w.dmg[0], w.dmg[1]) + Math.floor(stat(ch, 'F') / 10) - t.def.armor; if (w.holy && t.def.undead) dmg *= 2; hurtMonster(t, Math.max(1, dmg), ch); } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
+    ch.rec = w.speed * (1.2 - stat(ch, 'Ag') / 200); }
+  else if (rw) { sfx('shot'); fire({ from: 'party', x: u.x, z: u.z, y: G.zone.heightAt(u.x, u.z) + 1.3, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def, 15, 96)) hurtMonster(m, Math.max(1, rand(rw.dmg[0], rw.dmg[1]) - m.def.armor), ch); else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } }); ch.rec = rw.speed * (1.2 - stat(ch, 'Ag') / 200); } }
+function updateHeroes(dt, light) { const z = G.zone, grid = tactical.grid;
+  for (const u of TH.units) { const ch = G.party[u.i];
+    if (!alive(ch)) { if (!u.down) { u.down = true; u.actor.die(); u.ring.visible = false; TH.sel.delete(u.i); } u.actor.update(dt, light, false, 0); continue; }
+    let t = u.target && !u.target.dying && !u.target.gone ? u.target : (u.target = null);
+    if (!t && !u.path.length) { let bd = 4.2; for (const m of G.monsters) { if (m.dying || m.gone || m.def.prey || m.state !== 'chase') continue; const d = Math.hypot(m.x - u.x, m.z - u.z); if (d < bd) { bd = d; t = m; } } if (t) u.target = t; } // sans ordre : il se défend
+    u.moving = false; let goal = null;
+    if (t) { const d = Math.hypot(t.x - u.x, t.z - u.z), reach = 3.0 + t.def.h * 0.4, far = ch.equip.ranged && d <= 32 && los(u.x, u.z, t.x, t.z);
+      if (d <= reach || far) { u.path = []; u.yaw = Math.atan2(t.x - u.x, t.z - u.z); if (ch.rec <= 0) heroStrike(u, t); }
+      else { u.replan -= dt; if (u.replan <= 0 && grid?.ready) { u.replan = 0.6; u.path = chemin(grid, u, t, { radius: 0.4, maxNodes: 4000 }) || []; } } }
+    if (u.path.length) { const p = u.path[0], dx = p.x - u.x, dz = p.z - u.z, d = Math.hypot(dx, dz); if (d < 0.2) u.path.shift(); else { const st = Math.min(d, 5 * dt), nx = u.x + dx / d * st, nz = u.z + dz / d * st;
+        const hit = G.monsters.some((m) => !m.dying && !m.gone && !m.def.prey && Math.hypot(nx - m.x, nz - m.z) < rayonUnite(m) + 0.42);
+        if (!hit && !blocked(nx, nz, 0.4)) { u.x = nx; u.z = nz; u.yaw = Math.atan2(dx, dz); u.moving = true; } else if (!t) { u.wait = (u.wait || 0) + dt; if (u.wait > 1.2) { u.path = []; u.wait = 0; } } } }
+    if (!u.moving) for (const o of TH.units) { if (o === u || !heroLive(o)) continue; const dx = u.x - o.x, dz = u.z - o.z, d = Math.hypot(dx, dz); if (d < 0.75) { const k = (0.75 - d) * 2 * dt / (d || 1), nx = u.x + (d ? dx : 0.01) * k, nz = u.z + dz * k; if (!blocked(nx, nz, 0.4)) { u.x = nx; u.z = nz; } } } // deux héros à l'arrêt ne restent pas l'un dans l'autre
+    const y = z.heightAt(u.x, u.z); u.actor.pose(u.moving ? 'run' : 'idle'); u.actor.face(u.yaw); u.actor.obj.position.set(u.x, y, u.z); u.actor.update(dt, light, false);
+    u.ring.position.set(u.x, y + 0.14, u.z); u.ring.material.color.setHex(TH.sel.has(u.i) ? 0xf3d267 : 0x6f8fa8); u.ring.material.opacity = TH.sel.has(u.i) ? 1 : 0.6; }
+  const lead = heroLead(); if (lead) { G.pos.x = lead.x; G.pos.z = lead.z; G.sel = lead.i; tactical.path = lead.path; } }
+// Ordres : clic au sol (déplacement en formation des héros choisis), clic sur un ennemi (cible), clic sur un héros (choix)
+function heroesOrder(nx, ny, button) { const cv = renderer.domElement, pick = (x, y, zz) => { const v = new THREE.Vector3(x, y, zz).project(tactical.camera); return Math.hypot((v.x - nx) * cv.clientWidth / 2, (v.y - ny) * cv.clientHeight / 2); };
+  if (button === 0) { const h = TH.units.filter(heroLive).map((u) => [pick(u.x, G.zone.heightAt(u.x, u.z) + 0.9, u.z), u]).sort((a, b) => a[0] - b[0])[0]; const m = tactical.pick(nx, ny, G.monsters);
+    if (m) { for (const u of TH.units) if (TH.sel.has(u.i) && heroLive(u)) { u.target = m; u.path = []; u.replan = 0; } tactical.target = m.id; setTarget(m); return; }
+    if (h && h[0] < 22) { TH.sel = new Set([h[1].i]); return; } }
+  const p = tactical.rayGround(nx, ny); TH.last = { sol: p ? [+p.x.toFixed(1), +p.z.toFixed(1)] : null, chemins: 0 }; if (!p) return; const sel = TH.units.filter((u) => TH.sel.has(u.i) && heroLive(u)); if (!sel.length) return; tactical.grid.refresh?.(p.x, p.z, 3);
+  const lead = sel[0], dx = p.x - lead.x, dz = p.z - lead.z, l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l; let ok = false;
+  sel.forEach((u, k) => { const o = FORMATION[k % 4], to = { x: p.x + o[0] * fz + o[1] * fx, z: p.z - o[0] * fx + o[1] * fz }, path = chemin(tactical.grid, u, to, { radius: 0.4 }) || (k ? chemin(tactical.grid, u, p, { radius: 0.4 }) : null); if (path) { u.path = path; u.target = null; u.wait = 0; ok = true; TH.last.chemins++; } });
+  if (!ok) log('Passage inaccessible ou grille en construction.', 'dim'); else tactical.drawPath(); }
+export function toggleTactical(){if(!G.started||!G.zone||G.ride||G.paused)return false;if(!tactical.active&&G.zone.indoor){log('Vue tactique : prototype réservé aux zones extérieures.', 'dim');return false}releasePointer();look.dx=look.dy=0;const on=tactical.toggle(G.zone,G.pos);tacSlots=new Map();tacSlotTimer=0;tacAttackTimer=0;for(const m of G.monsters){m.tacPath=[];m.tacGoal=null;m.tacReplan=0}if(on)heroesStart();else heroesStop();return on}
 
 export const G = {
   started: false, paused: true, zone: null,
@@ -183,7 +234,7 @@ export const api = {
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
-  tactique: () => ({ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
+  tactique: () => ({ordre:TH?.last??null,heros:TH?TH.units.map(u=>({nom:G.party[u.i].name,x:+u.x.toFixed(1),z:+u.z.toFixed(1),choisi:TH.sel.has(u.i),cible:u.target?.def?.name||null,pv:G.party[u.i].hp})):null,ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
   convois: () => bilanConvoisVisibles(G.zone), // convois économiques chargés à proximité
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
@@ -368,7 +419,7 @@ export function initRenderer(canvas) {
 
 export function enterZone(id, at, quiet) {
   if (!resolveZone(id)) return log("Cette route n'est pas encore ouverte.", 'bad');
-  if(tactical.active)tactical.close();
+  if(tactical.active){heroesStop();tactical.close()}
   if (G.zone) { retirerConvois(G.zone); scene.remove(G.zone.group); }
   for (const m of G.monsters) scene.remove(m.sprite);
   for (const p of G.projectiles) scene.remove(p.sprite);
@@ -539,9 +590,9 @@ function kill(m) {
   hook('kill', m);
 }
 
-function monsterStrike(m) {
+function monsterStrike(m, who) {
   const liv = G.party.filter(alive); if (!liv.length) return;
-  const ch = liv[rand(0, liv.length - 1)];
+  const ch = who && alive(who) ? who : liv[rand(0, liv.length - 1)]; // en vue tactique : le héros visé
   if (rand(1, 100) > clamp(m.def.acc - stat(ch, 'Ag') / 3, 20, 92)) return log(`${m.def.name} manque ${ch.name}.`, 'dim');
   const dmg = Math.max(1, rand(m.def.dmg[0], m.def.dmg[1]) - armorOf(ch));
   ch.hp = Math.max(0, ch.hp - dmg); sfx('hurt');
@@ -565,7 +616,7 @@ function fire(o) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex(o.color), blending: THREE.AdditiveBlending, depthWrite: false }));
   s.scale.set(o.size, o.size, 1);
   let x, y, z, tx, ty, tz;
-  if (o.from === 'party') { x = G.pos.x; z = G.pos.z; y = camera.position.y - 0.3; tx = o.target.x; tz = o.target.z; ty = o.target.sprite.position.y + o.target.def.h * 0.55; }
+  if (o.from === 'party') { x = o.x ?? G.pos.x; z = o.z ?? G.pos.z; y = o.y ?? camera.position.y - 0.3; tx = o.target.x; tz = o.target.z; ty = o.target.sprite.position.y + o.target.def.h * 0.55; }
   else { x = o.m.x; z = o.m.z; y = o.m.sprite.position.y + o.m.def.h * 0.7; tx = G.pos.x; tz = G.pos.z; ty = camera.position.y - 0.3; }
   const d = Math.hypot(tx - x, ty - y, tz - z) || 1;
   s.position.set(x, y, z); scene.add(s);
@@ -603,10 +654,13 @@ function updateMonsters(dt, t, light) {
   const z = G.zone;
   const tacBlocked=(x,z,r)=>blocked(x,z,r)||!!(tactical.grid?.ready&&(tactical.grid.flags[tactical.grid.index(x,z)]&2));
   tacSlotTimer-=dt;
-  if(tactical.active&&tacSlotTimer<=0){tacSlotTimer=.45;tacSlots=slotsEngagement(G.monsters,G.pos,tacBlocked)}
+  let tp = G.pos; // la position que vise le monstre en cours : la compagnie, ou en vue tactique le héros le plus proche
+  if(tactical.active&&tacSlotTimer<=0){tacSlotTimer=.45;
+    if(TH){tacSlots=new Map();for(const m of G.monsters)m.tacHero=heroFor(m);for(const u of TH.units){if(!heroLive(u))continue;for(const [id,q] of slotsEngagement(G.monsters.filter(m=>m.tacHero===u),u,tacBlocked))tacSlots.set(id,q)}}
+    else tacSlots=slotsEngagement(G.monsters,G.pos,tacBlocked)}
   let planBudget=1;
   const move = (m, dx, dz) => {
-    if(tactical.active)return mouvementSepare(m,dx,dz,G.monsters,G.pos,tacBlocked);
+    if(tactical.active)return mouvementSepare(m,dx,dz,G.monsters,tp,tacBlocked);
     if (!blocked(m.x + dx, m.z + dz, 0.45)) { m.x += dx; m.z += dz; }
     else if (!blocked(m.x + dx, m.z, 0.45)) m.x += dx;
     else if (!blocked(m.x, m.z + dz, 0.45)) m.z += dz;
@@ -622,12 +676,13 @@ function updateMonsters(dt, t, light) {
       const o=G.monsters.find(o=>o!==m&&!o.dying&&!o.gone&&Math.hypot(m.x-o.x,m.z-o.z)<rayonUnite(m)+rayonUnite(o)+.07);
       if(o){let dx=m.x-o.x,dz=m.z-o.z,l=Math.hypot(dx,dz);if(l<.0001){const a=G.monsters.indexOf(m)*2.399963;dx=Math.cos(a);dz=Math.sin(a);l=1}move(m,dx/l*dt*2,dz/l*dt*2)}
     }
-    const d = distTo(m), reach = 2.6 + m.def.h * 0.4;
+    tp = TH ? (m.tacHero && heroLive(m.tacHero) ? m.tacHero : (m.tacHero = heroFor(m))) : G.pos;
+    const d = Math.hypot(m.x - tp.x, m.z - tp.z), reach = 2.6 + m.def.h * 0.4;
     let moving = false;
     if (m.def.prey) { // gibier : il broute et flâne, puis détale quand on l'approche
       const fl = m.def.flee || 12;
       if (m.state !== 'flee' && d < fl) m.state = 'flee'; else if (m.state === 'flee' && d > fl * 2.6) { m.state = 'idle'; m.hx = m.x; m.hz = m.z; m.wt = 0; }
-      if (m.state === 'flee') { const ax = (m.x - G.pos.x) / (d || 1), az = (m.z - G.pos.z) / (d || 1); move(m, ax * m.def.speed * dt, az * m.def.speed * dt); m.yaw = Math.atan2(ax, az); m.actor.pose('run'); }
+      if (m.state === 'flee') { const ax = (m.x - tp.x) / (d || 1), az = (m.z - tp.z) / (d || 1); move(m, ax * m.def.speed * dt, az * m.def.speed * dt); m.yaw = Math.atan2(ax, az); m.actor.pose('run'); }
       else { m.wt -= dt; if (m.wt <= 0) { m.wt = 4 + Math.random() * 7; m.wx = m.hx + (Math.random() - 0.5) * 14; m.wz = m.hz + (Math.random() - 0.5) * 14; }
         const wd = Math.hypot(m.wx - m.x, m.wz - m.z); if (wd > 0.6) { move(m, (m.wx - m.x) / wd * m.def.speed * 0.16 * dt, (m.wz - m.z) / wd * m.def.speed * 0.16 * dt); m.yaw = Math.atan2(m.wx - m.x, m.wz - m.z); m.actor.pose('walk'); } else m.actor.pose('idle'); }
       m.hurt -= dt; m.actor.face(m.yaw); m.sprite.position.set(m.x, z.heightAt(m.x, m.z), m.z); m.actor.update(dt, light, m.hurt > 0); continue;
@@ -637,17 +692,17 @@ function updateMonsters(dt, t, light) {
       if (m.wt <= 0) { m.wt = 2 + Math.random() * 4; m.wx = m.hx + (Math.random() - 0.5) * 8; m.wz = m.hz + (Math.random() - 0.5) * 8; }
       const wd = Math.hypot(m.wx - m.x, m.wz - m.z);
       if (wd > 0.5) { move(m, (m.wx - m.x) / wd * m.def.speed * 0.3 * dt, (m.wz - m.z) / wd * m.def.speed * 0.3 * dt); moving = true; }
-      if (d < m.def.aggro && los(m.x, m.z, G.pos.x, G.pos.z)) {
+      if (d < m.def.aggro && los(m.x, m.z, tp.x, tp.z)) {
         m.state = 'chase';
         for (const o of G.monsters) if (o.state === 'idle' && !o.def.prey && Math.hypot(o.x - m.x, o.z - m.z) < 12) o.state = 'chase';
       }
     } else {
       if (d > 75) m.state = 'idle';
-      const see = m.def.ranged && d < m.def.ranged && d > 3.5 && los(m.x, m.z, G.pos.x, G.pos.z);
+      const see = m.def.ranged && d < m.def.ranged && d > 3.5 && los(m.x, m.z, tp.x, tp.z);
       if (see) { m.cd -= dt; if (m.cd <= 0) { m.cd = 2.4 + Math.random(); m.actor.pose('attack'); sfx('shot'); fire({ from: 'monster', m, color: '#c8e080', size: 0.4, speed: 22 }); } }
       else if(tactical.active){
         const q=tacSlots.get(m.id),dist=q?Math.hypot(q.x-m.x,q.z-m.z):Infinity;
-        if(q?.attack&&d<=reach&&dist<.85&&los(m.x,m.z,G.pos.x,G.pos.z)){m.cd-=dt;if(m.cd<=0){m.cd=1.5+Math.random()*.6;m.actor.pose('attack');monsterStrike(m)}}
+        if(q?.attack&&d<=reach&&dist<.85&&los(m.x,m.z,tp.x,tp.z)){m.cd-=dt;if(m.cd<=0){m.cd=1.5+Math.random()*.6;m.actor.pose('attack');monsterStrike(m, TH ? G.party[tp.i] : undefined)}}
         else if(q&&dist>.25){
           const step=Math.min(dist,m.def.speed*dt),sign=(x,z)=>{let l=Math.hypot(x-m.x,z-m.z)||1;return move(m,(x-m.x)/l*Math.min(l,step),(z-m.z)/l*Math.min(l,step))};
           m.tacReplan=(m.tacReplan??0)-dt;if(!m.tacGoal||Math.hypot(q.x-m.tacGoal.x,q.z-m.tacGoal.z)>1.2){m.tacPath=[];m.tacGoal=q;m.tacReplan=0}
@@ -656,8 +711,8 @@ function updateMonsters(dt, t, light) {
           if(!moving&&planBudget>0&&m.tacReplan<=0&&tactical.grid?.ready){planBudget--;m.tacReplan=.85;m.tacPath=chemin(tactical.grid,m,q,{radius:rayonUnite(m),maxNodes:2200})||[]}
         }
       }
-      else if (d > reach) { move(m, (G.pos.x - m.x) / d * m.def.speed * dt, (G.pos.z - m.z) / d * m.def.speed * dt); moving = true; }
-      else { m.cd -= dt; if (m.cd <= 0) { m.cd = 1.5 + Math.random() * 0.6; m.actor.pose('attack'); monsterStrike(m); } }
+      else if (d > reach) { move(m, (tp.x - m.x) / d * m.def.speed * dt, (tp.z - m.z) / d * m.def.speed * dt); moving = true; }
+      else { m.cd -= dt; if (m.cd <= 0) { m.cd = 1.5 + Math.random() * 0.6; m.actor.pose('attack'); monsterStrike(m, TH ? G.party[tp.i] : undefined); } }
     }
     if(!tactical.active)for (const o of G.monsters) { // séparation
       if (o === m || o.dying) continue;
@@ -666,7 +721,7 @@ function updateMonsters(dt, t, light) {
     }
     m.hurt -= dt;
     m.actor.pose(moving ? (m.state === 'chase' ? 'run' : 'walk') : 'idle');
-    if (m.state === 'chase') m.yaw = Math.atan2(G.pos.x - m.x, G.pos.z - m.z);
+    if (m.state === 'chase') m.yaw = Math.atan2(tp.x - m.x, tp.z - m.z);
     else if (moving) m.yaw = Math.atan2(m.wx - m.x, m.wz - m.z);
     m.actor.face(m.yaw);
     m.sprite.position.set(m.x, z.heightAt(m.x, m.z) + (moving && !m.actor.isModel ? Math.abs(Math.sin(t * 9 + m.ph)) * 0.09 : 0), m.z);
@@ -747,12 +802,17 @@ export function initInput(canvas) {
   addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
+    if (tactical.active && TH && G.started && !G.paused && !G.ui.isOpen?.()) { // en vue tactique, 1 à 4 et Tab choisissent les héros (avant les raccourcis des fiches)
+      if (k >= '1' && k <= '4') { const u = TH.units.find((u) => u.i === +k - 1 && heroLive(u)); if (u) TH.sel = new Set([u.i]); e.preventDefault(); return; }
+      if (e.code === 'Tab') { TH.sel = new Set(TH.units.filter(heroLive).map((u) => u.i)); e.preventDefault(); return; } }
     if (G.ui.key?.(k, e)) { e.preventDefault(); return; }
     if (!G.started || G.paused) return;
     if(k==='t'&&!e.repeat){toggleTactical();e.preventDefault();return}
     if(tactical.active){
       if(e.code==='Space'){if(!e.repeat)tactical.paused=!tactical.paused;e.preventDefault();return}
       if(k==='g'){tactical.gridOn=!tactical.gridOn;return}
+      if(TH&&k>='1'&&k<='4'){const u=TH.units.find(u=>u.i===+k-1&&heroLive(u));if(u)TH.sel=new Set([u.i]);e.preventDefault();return}
+      if(TH&&e.code==='Tab'){TH.sel=new Set(TH.units.filter(heroLive).map(u=>u.i));e.preventDefault();return}
       if(k==='['||k===']'){tactical.angle+=(k==='['?-1:1)*Math.PI/4;return}
       if(tactical.paused)return;
     }
@@ -771,6 +831,7 @@ export function initInput(canvas) {
   canvas.addEventListener('mousedown', (e) => {
     if(tactical.active&&!G.paused&&(e.button===0||e.button===2)){
       e.preventDefault();const r=canvas.getBoundingClientRect(),nx=(e.clientX-r.left)/r.width*2-1,ny=1-(e.clientY-r.top)/r.height*2;
+      if(TH){if(!tactical.paused||true)heroesOrder(nx,ny,e.button);return}
       const m=e.button===0?tactical.pick(nx,ny,G.monsters):null;if(m){tactical.path=[];tactical.drawPath();tactical.target=m.id;setTarget(m)}
       else{const p=tactical.rayGround(nx,ny);if(p&&!tactical.setPath(G.pos,p))log('Passage inaccessible ou grille en construction.','dim')}
       return;
@@ -836,6 +897,7 @@ export function floorAt(x, z, y) {
   return best;
 }
 function updatePlayer(dt) {
+  if(tactical.active&&TH){look.dx=look.dy=0;stick.x=stick.y=0;updateHeroes(dt,1);G.y=floorAt(G.pos.x,G.pos.z,G.y??G.zone.heightAt(G.pos.x,G.pos.z));camera.position.set(G.pos.x,G.y+EYE,G.pos.z);camera.rotation.set(0,G.yaw,0);torch.position.copy(camera.position);return}
   if(tactical.active){
     look.dx=look.dy=0;stick.x=stick.y=0;
     const p=tactical.path[0];

@@ -326,6 +326,14 @@ la compagnie au lieu de s'empiler. Voir `docs/combat-tactique.md` (`src/terrain-
 `src/vue-tactique.js`, tests : `node tools/tactique.mjs`). La brume du monde est écartée pendant le
 rendu de cette vue. `api.tactique()` donne l'état.
 
+**Quatre héros.** En vue tactique, chaque compagnon vivant a son pion (son modèle animé), sa
+position, son chemin, sa cible et son propre rythme d'attaque. Touches 1 à 4 : choisir un héros ;
+Tab : tous ; clic sur un héros : le choisir. Clic au sol : les héros choisis s'y rendent en
+formation. Clic sur un ennemi : ils l'attaquent, au contact ou à distance s'ils ont une arme de
+tir. Un héros sans ordre se défend contre qui l'approche. Les monstres visent le héros le plus
+proche et se répartissent autour de chacun. La caméra suit le premier héros choisi ; au retour à
+la vue subjective, la compagnie se retrouve à sa place.
+
 ### Fêtes
 
 Sept fêtes tombent aux mêmes jours partout : les six jours intercalaires et la fête de Sigmar
