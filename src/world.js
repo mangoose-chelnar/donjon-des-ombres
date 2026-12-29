@@ -268,6 +268,36 @@ function buildOutdoor(id, cfg, flags) {
     }
   }
   // Enceinte (monastère) : murs de pierre, porte au sud
+  // Portes de ville et de forteresse. Une porte a ses vantaux : ouverts et rabattus le jour, fermés la nuit et sous alerte
+  // (updateGates dans game.js). Une grande porte a ses deux gardes en faction. nx, nz : vers l'extérieur.
+  const townGates = [], gardes = [], Mgate = new THREE.MeshLambertMaterial({ map: tex('planks', 2), color: 0x6a5238 }), Mbar = new THREE.MeshLambertMaterial({ color: 0x2c2c30 });
+  const porte = (gx, gz, ang, dw, dh, grand, old, guet = grand) => { const y = heightAt(gx, gz), ux = Math.cos(ang), uz = -Math.sin(ang); let nx = -uz, nz = ux; if (nx * gx + nz * gz < 0) { nx = -nx; nz = -nz; } // u : le long du mur ; n : vers le dehors
+    const leaf = new THREE.Group(); leaf.position.set(gx, y, gz); leaf.rotation.y = ang; leaf.visible = false; group.add(leaf);
+    const pl = new THREE.Mesh(new THREE.BoxGeometry(dw, dh, 0.35), Mgate); pl.position.y = dh / 2; leaf.add(pl);
+    for (const yy of [0.6, dh * 0.5, dh - 0.6]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(dw, 0.22, 0.5), M.iron || Mbar); bar.position.y = yy; leaf.add(bar); }
+    const ouverts = new THREE.Group(); ouverts.position.set(gx, y, gz); ouverts.rotation.y = ang; group.add(ouverts); // les deux vantaux rabattus vers l'intérieur, contre les jambages
+    const dedans = Math.sign(-(nx * -uz + nz * ux)) || 1; // côté intérieur, dans le repère de la porte (axe z local)
+    for (const s of [-1, 1]) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.3, dh, dw / 2), Mgate); v.position.set(s * (dw / 2 - 0.15), dh / 2, dedans * dw / 4); ouverts.add(v); for (const yy of [0.6, dh - 0.6]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, dw / 2), M.iron || Mbar); bar.position.set(s * (dw / 2 - 0.15), yy, dedans * dw / 4); ouverts.add(bar); } }
+    const solid = { x: gx, z: gz, hw: dw / 2 + 0.2, hd: 0.5, rot: ang, wall: true, off: true }; addBox(solid);
+    const gate = { x: gx, z: gz, nx, nz, w: dw, main: grand, old: !!old, leaf, ouverts, solid, openUntil: 0 }; townGates.push(gate);
+    if (grand) interactables.push({ kind: 'gate', gate, x: gx, z: gz, r: 5.5, label: 'Frapper à la porte', hidden: true });
+    if (guet) for (const s of [-1, 1]) { const px = gx + ux * s * (dw / 2 - 0.45) - nx * 2.6, pz = gz + uz * s * (dw / 2 - 0.45) - nz * 2.6; // deux gardes en faction, juste derrière la porte
+        const a = createActor(soldat(s < 0 ? 'garde' : 'hallebardier', true), s < 0 ? 2.0 : 2.0, 'garde:' + townGates.length + s); a.obj.position.set(px, heightAt(px, pz), pz); a.face(Math.atan2(nx, nz)); a.pose('idle'); group.add(a.obj); gardes.push(a); addCircle(px, pz, 0.45);
+        interactables.push({ kind: 'parole', x: px, z: pz, r: 2.6, label: 'Parler au garde', text: old ? '« Poterne de la vieille ville. On ferme à la nuit. »' : '« On ferme les portes à la nuit tombée, et plus tôt les jours de crainte. Après, il faut frapper et payer le guet. Circulez. »' }); }
+    return gate; };
+  // Chemin de ronde : une galerie de bois accrochée au côté intérieur du mur, où l'on marche ; on y monte par un escalier.
+  // (xa, za) → (xb, zb) : le pan de mur ; Y : hauteur du plancher ; ep : demi-épaisseur du mur ; escalier : du côté de a.
+  const ronde = (xa, za, xb, zb, Y, ep, escalier, garde) => { const dx = xb - xa, dz = zb - za, len = Math.hypot(dx, dz) || 1, rot = Math.atan2(-dz, dx), mx = (xa + xb) / 2, mz = (za + zb) / 2; let nx = -dz / len, nz = dx / len, sg = 1; if (nx * mx + nz * mz > 0) { nx = -nx; nz = -nz; sg = -1; } // n : vers l'intérieur
+    const cx = mx + nx * (ep + 1.35), cz = mz + nz * (ep + 1.35), y = heightAt(cx, cz), c = Math.cos(rot), s = Math.sin(rot);
+    const pl = box(M.timber, len + 0.6, 0.14, 2.1, cx, Y - 0.07, cz); pl.rotation.y = rot; surfaces.push({ x: cx, z: cz, hw: len / 2 + 0.3, hd: 1.05, rot, c, s, y0: Y, y1: Y });
+    const rl = box(M.timber, len + 0.6, 0.1, 0.1, cx + nx * 1.0, Y + 0.95, cz + nz * 1.0); rl.rotation.y = rot; // main courante côté cour
+    for (let k = 0; k <= Math.round(len / 3); k++) { const f = k / Math.max(1, Math.round(len / 3)) - 0.5, px = cx + dx * f + nx * 0.95, pz = cz + dz * f + nz * 0.95; box(M.timber, 0.16, Y - heightAt(px, pz) + 1.0, 0.16, px, (Y + 1.0 + heightAt(px, pz)) / 2, pz); } // poteaux
+    if (escalier) { const L = Math.min(len, Math.max(5, (Y - y) * 1.5)), ex = xa + dx / len * (L / 2 + 0.3) + nx * (ep + 3.4), ez = za + dz / len * (L / 2 + 0.3) + nz * (ep + 3.4), y0 = heightAt(xa + nx * (ep + 3.4), za + nz * (ep + 3.4)), r2 = rot + Math.PI / 2;
+      surfaces.push({ x: ex, z: ez, hw: 1.0, hd: L / 2, rot: r2, c: Math.cos(r2), s: Math.sin(r2), y0, y1: Y });
+      const n = Math.max(6, Math.round((Y - y0) / 0.32)); for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, sx = xa + dx / len * (0.3 + L * f) + nx * (ep + 3.4), sz = za + dz / len * (0.3 + L * f) + nz * (ep + 3.4), st = box(M.timber, L / n + 0.05, 0.12, 1.9, sx, y0 + (Y - y0) * f, sz); st.rotation.y = rot; } // marches
+      const lim = box(M.timber, 0.14, Y - y0 + 0.2, 0.14, xa + dx / len * (0.3 + L) + nx * (ep + 4.3), (Y + y0) / 2, za + dz / len * (0.3 + L) + nz * (ep + 4.3)); lim.rotation.y = rot; }
+    if (garde) { const a = createActor(soldat('arbaletrier', true), 1.9, 'ronde:' + surfaces.length); a.obj.position.set(cx, Y, cz); a.face(Math.atan2(-nx, -nz)); a.pose('idle'); group.add(a.obj); gardes.push(a); }
+    void sg; };
   if (cfg.enclosure) {
     const e = cfg.enclosure, x0 = e.x - e.w / 2, x1 = e.x + e.w / 2, z0 = e.z - e.d / 2, z1 = e.z + e.d / 2;
     const wall = (xa, za, xb, zb) => { box(M.stone, Math.abs(xb - xa) + 0.9, 3.4, Math.abs(zb - za) + 0.9, (xa + xb) / 2, 1.7, (za + zb) / 2); aabbs.push({ x0: Math.min(xa, xb) - 0.65, x1: Math.max(xa, xb) + 0.65, z0: Math.min(za, zb) - 0.65, z1: Math.max(za, zb) + 0.65 }); };
@@ -280,7 +310,9 @@ function buildOutdoor(id, cfg, flags) {
       }
       for (const sx of [-1, 1]) { box(M.stone, 3, 7.5, 4, e.x + sx * 4.4, 3.75, z1); aabbs.push({ x0: e.x + sx * 4.4 - 1.7, x1: e.x + sx * 4.4 + 1.7, z0: z1 - 2.2, z1: z1 + 2.2 }); }
       box(M.stone, 6, 2.2, 3.4, e.x, 6.4, z1);
+      ronde(e.x + 6.2, z1, x1 - 4, z1, 2.2, 0.45, true, true); ronde(e.x - 6.2, z1, x0 + 4, z1, 2.2, 0.45, true, false); // chemin de ronde de part et d'autre du châtelet
     }
+    porte(e.x, z1, 0, e.towers ? 5.4 : 5.6, e.towers ? 4.6 : 3.2, true, false, !!e.towers); // la porte de l'enceinte : château (avec son guet) ou monastère
   }
   // Routes qui partent du lieu : un poteau indicateur à chaque sortie
   const roadsOut = stream ? roadExits(place) : [];
@@ -382,7 +414,6 @@ function buildOutdoor(id, cfg, flags) {
     for (const sz of [-1, 1]) add(new THREE.BoxGeometry(span + 0.5, 0.16, 2.3), M.roof, 0, 6.05, sz * 0.9, sz * 0.62); // toit à deux pans, faîte en travers de la venelle
     gA.position.set(ar.x, y, ar.z); gA.rotation.y = ar.rot + Math.PI / 2; group.add(gA);
   }
-  const townGates = [], Mgate = new THREE.MeshLambertMaterial({ map: tex('planks', 2), color: 0x6a5238 }), Mbar = new THREE.MeshLambertMaterial({ color: 0x2c2c30 });
   // Remparts : palissade de bois ou mur de pierre crénelé, tours rondes, portes là où passent les grandes rues et les routes
   for (const rp of cfg.ramparts || []) {
     const stone = rp.kind === 'pierre', H = stone ? (rp.old ? 5.2 : 6.6) : 3.4, T = stone ? 1.7 : 0.5, mat = stone ? M.stone : M.timber;
@@ -421,7 +452,7 @@ function buildOutdoor(id, cfg, flags) {
       const c = new THREE.Mesh(new THREE.ConeGeometry(3.3, 2.6, 4), M.roof); c.position.set(p[0], y + H + 4.4, p[1]); c.rotation.y = rot + Math.PI / 4; group.add(c);
       addBox({ x: p[0], z: p[1], hw: 2.1, hd: 2.1, rot, wall: true });
     };
-    let gateFrom = null, sinceTower = 4; const ditch = [];
+    let gateFrom = null, sinceTower = 4, rondeApres = 0; const ditch = [];
     for (let n = 0; n < N; n++) {
       const i = (first + n) % N, p = P[i], q = P[(i + 1) % N], dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz) || 1, rot = Math.atan2(-dz, dx), mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, y = heightAt(mx, mz);
       if (open[i]) { if (!gateFrom) { gateFrom = p; grand = false; for (let k = i; open[k % N] && k < i + N; k++) if (big[k % N]) grand = true; post(p, rot); } continue; }
@@ -430,12 +461,7 @@ function buildOutdoor(id, cfg, flags) {
         const gl = Math.hypot(p[0] - gateFrom[0], p[1] - gateFrom[1]), lt = box(mat, gl, stone ? 1.8 : 0.5, stone ? 2.2 : 0.5, (p[0] + gateFrom[0]) / 2, heightAt(p[0], p[1]) + H + (stone ? 0.4 : 0.6), (p[1] + gateFrom[1]) / 2); lt.rotation.y = Math.atan2(-(p[1] - gateFrom[1]), p[0] - gateFrom[0]);
         // Vantaux : fermés la nuit et en cas d'alerte (voir updateGates dans game.js)
         const gx = (p[0] + gateFrom[0]) / 2, gz = (p[1] + gateFrom[1]) / 2, ang = lt.rotation.y, dw = Math.max(1.6, gl - (stone ? (grand ? 3.8 : 1.8) : 0.9)), dh = stone ? H - 0.6 : H - 0.2;
-        const leaf = new THREE.Group(); leaf.position.set(gx, heightAt(gx, gz), gz); leaf.rotation.y = ang; leaf.visible = false; group.add(leaf);
-        const pl = new THREE.Mesh(new THREE.BoxGeometry(dw, dh, 0.35), Mgate); pl.position.y = dh / 2; leaf.add(pl);
-        for (const yy of [0.6, dh * 0.5, dh - 0.6]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(dw, 0.22, 0.5), M.iron || Mbar); bar.position.y = yy; leaf.add(bar); }
-        const solid = { x: gx, z: gz, hw: dw / 2 + 0.2, hd: 0.5, rot: ang, wall: true, off: true }; addBox(solid);
-        const gate = { x: gx, z: gz, main: grand, old: !!rp.old, leaf, solid, openUntil: 0 }; townGates.push(gate);
-        if (grand) interactables.push({ kind: 'gate', gate, x: gx, z: gz, r: 5.5, label: 'Frapper à la porte', hidden: true });
+        porte(gx, gz, ang, dw, dh, grand, rp.old); if (grand && stone && !rp.old) rondeApres = 3; // une grande porte de pierre a son chemin de ronde
         gateFrom = null; sinceTower = 0;
       }
       if (stone && !rp.old && !open[(i + 1) % N] && !open[(i + N - 1) % N]) { // fossé boueux au pied du mur, interrompu devant les portes
@@ -444,12 +470,13 @@ function buildOutdoor(id, cfg, flags) {
       }
       const m = box(mat, len + 0.5, H, T, mx, y + H / 2 - 0.3, mz); m.rotation.y = rot;
       addBox({ x: mx, z: mz, hw: len / 2 + 0.25, hd: T / 2 + 0.25, rot, wall: true });
+      if (rondeApres > 0) { ronde(p[0], p[1], q[0], q[1], y + H - 1.6, T / 2 + 0.25, rondeApres === 3, rondeApres === 2); rondeApres--; }
       if (stone) for (const k of [-1, 0, 1]) { const mm = box(mat, 1.1, 0.9, T, mx + k * dx / len * 2.1, y + H + 0.1, mz + k * dz / len * 2.1); mm.rotation.y = rot; } // créneaux
       else { const st = box(mat, len + 0.5, 0.5, T * 0.6, mx, y + H + 0.1, mz); st.rotation.y = rot; }
       if (stone && ++sinceTower >= 8 && !open[(i + 1) % N] && !open[(i + 2) % N]) { // tour ronde tous les 50 m environ
         const r = rp.old ? 2.5 : 3.2, t = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, H + 3, 12), mat); t.position.set(q[0], heightAt(q[0], q[1]) + (H + 3) / 2 - 0.3, q[1]); group.add(t);
         const c = new THREE.Mesh(new THREE.ConeGeometry(r + 0.5, 3.4, 12), M.roof); c.position.set(q[0], heightAt(q[0], q[1]) + H + 4.4, q[1]); group.add(c);
-        addCircle(q[0], q[1], r + 0.2); sinceTower = 0;
+        addCircle(q[0], q[1], r + 0.2); sinceTower = 0; rondeApres = 0; // le chemin de ronde s'arrête à la tour
       }
     }
     if (ditch.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ditch, 3)); g.computeVertexNormals(); group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x2f3a2c, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -1.5 }))); }
@@ -593,7 +620,7 @@ function buildOutdoor(id, cfg, flags) {
         box(Msack, 0.5, 0.4, 0.5, x + 0.7, heightAt(x, z) + 0.2, z + 0.3); speak(x, z, label, text); };
       for (let k = 0; k < etat.refugies; k++) who(k, 0, { kind: 'model', model: k % 2 ? 'rogue_hooded' : 'mage', hide: ['Mage_Hat'], tint: ['#8a7a66', '#77705e', '#9a8468'][k % 3] }, 1.7 + (k % 3) * 0.06, 'Parler au réfugié', [`« Nous venons de ${etat.origine}. Ils ont tout brûlé ; nous n'avons sauvé que ce que nous portions. »`, `« À ${etat.origine}, il ne reste que des murs noirs. On rebâtira, si on nous laisse le temps. »`, `« Vous allez vers ${etat.origine} ? N'y allez pas seul. »`][k % 3]);
       for (let k = 0; k < etat.blesses; k++) who(k, 1, soldat(k % 2 ? 'milicien' : 'hallebardier'), 1.85, 'Parler au soldat blessé', [`« Ils sont venus à la tombée du jour. On a tenu la porte tant qu'on a pu. »`, `« La moitié de la milice est au lit ou en terre. Si vous savez vous battre, le bailli vous écoutera. »`][k % 2]); } }
-  return { group, indoor: false, conseq: etat ? { etat, ...conseq } : null, conseqActors, setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
+  return { group, indoor: false, conseq: etat ? { etat, ...conseq } : null, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); } };
 }
 

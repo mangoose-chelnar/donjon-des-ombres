@@ -197,3 +197,9 @@ Refonte des règles de combat (complément V1.3 du cahier des carrières). Impac
 les soins du prêtre referment maintenant aussi les blessures critiques (service existant
 « Demander des soins »). Les habitants ne commentent pas encore les blessés de la compagnie ; à
 relier au sujet « Réfugiés et blessés » quand la médecine (branche L-MED) sera branchée.
+
+## Portes, guet et chemin de ronde ; végétation réglée sur la fluidité
+
+Impact dialogue : les gardes en faction aux grandes portes disent les heures de fermeture et le
+péage de nuit (texte fixe, interaction « Parler au garde ») ; le contrôle aux portes parle par le
+journal. Ils ne passent pas par les sujets des habitants. Végétation : aucun impact dialogue.

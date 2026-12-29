@@ -68,7 +68,7 @@ export function impostor(name) {
   for (const side of [0, 1]) { const tris = [];
     for (let i = 0; i < P.count; i += 3) { let z = 0, r = 0, gg = 0, b = 0, sh = 0; const q = [];
       for (let k = 0; k < 3; k++) { const j = i + k, hx = side ? -(P.getZ(j) - cz) : P.getX(j) - cx; q.push([side * W + hx / w * W + W / 2, H - P.getY(j) / h * H]); z += side ? P.getX(j) : P.getZ(j); if (C) { r += C.getX(j); gg += C.getY(j); b += C.getZ(j); } sh += N ? N.getY(j) * 0.55 + 0.45 : 0.5; }
-      const k = 0.78 + 0.22 * Math.max(0, sh / 3), s = (v) => Math.round(255 * Math.pow(Math.min(1, Math.max(0, (C ? v / 3 : 0.5) * k)), 1 / 2.2));
+      const k = 0.6 + 0.28 * Math.max(0, sh / 3), /* un peu d'ombre propre, comme le modèle éclairé : l'image ne paraît pas plus vive que lui */ s = (v) => Math.round(255 * Math.pow(Math.min(1, Math.max(0, (C ? v / 3 : 0.5) * k)), 1 / 2.2));
       tris.push({ z, q, c: `rgb(${s(r)},${s(gg)},${s(b)})` }); }
     tris.sort((a, b) => a.z - b.z); // du fond vers l'avant
     ctx.save(); ctx.beginPath(); ctx.rect(side * W, 0, W, H); ctx.clip();

@@ -377,6 +377,31 @@ Le tirage est stable : la même maison reste brûlée tant que les dégâts ne s
 réparations consomment bois et outils, chaque semaine). À l'arrivée, le journal résume l'état du
 lieu. `api.etat(id)` le donne ; `api.raid(id, gravité)` frappe une localité pour essai.
 
+### Portes, guet et chemin de ronde
+
+- **Vantaux** : chaque porte de ville, de château et de monastère a ses vantaux, rabattus contre
+  les jambages le jour, fermés la nuit et sous alerte (`porte()` dans `src/world.js`,
+  `updateGates` dans `src/game.js`). Les châteaux et les monastères n'en avaient pas ;
+- **Heures** : fermeture de 21 h à 6 h ; plus tôt les jours de crainte, plus tard les jours de
+  fête. Porte close : on frappe, et le guet ouvre contre un péage ;
+- **Gardes** : deux gardes en faction derrière chaque grande porte ; on peut leur parler ;
+- **Contrôle** : quand la compagnie entre par une grande porte, de jour, le guet l'arrête parfois
+  (une fois au plus par porte et par jour ; 45 % en ville, 30 % ailleurs). En ville, on paie une
+  couronne d'octroi ; le garde remarque un compagnon blessé (`controleAuxPortes`) ;
+- **Chemin de ronde** : une galerie de bois accrochée au côté intérieur du mur, avec son escalier
+  et un arbalétrier : sur les trois pans qui suivent chaque grande porte des enceintes de pierre,
+  et de part et d'autre du châtelet des châteaux (`ronde()`). On y monte et on y marche.
+
+### Végétation réglée sur la fluidité
+
+Les distances de détail des arbres suivent le nombre d'images par seconde (`updateDetail` dans
+`src/game.js`, `setDetail` dans `src/terrain.js`). Image fluide (plus de 52 par seconde, deux
+mesures de suite) : la qualité monte d'un cran ; image lente (moins de 38, puis moins de 26) : elle
+baisse. De 0,5 à 3 : le modèle détaillé va de 14 m à 216 m, l'image plate commence entre 60 m et
+260 m. Un arbre ne change de forme qu'après avoir nettement franchi un seuil (12 % de marge).
+L'image plate avait une face noire (éclairée à l'envers) : corrigé, et sa teinte est accordée au
+modèle. `api.detail()` donne le réglage en cours.
+
 ### Pas de niveaux : Blessures, dégâts et blessures critiques
 
 Le niveau général n'existe plus comme source de puissance. L'expérience est un capital à investir

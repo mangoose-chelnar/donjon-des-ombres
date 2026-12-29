@@ -337,6 +337,7 @@ export const api = {
   festival: () => festNow(), nextFestival: () => { const z = G.zone, base = z && DB.zones[z.id.split('~')[0]]; return nextFestival(G.time, z?.place ? { id: z.place.id, name: z.place.name } : null, base?.role); }, day: () => G.time / 1440,
   alert: (placeId, minutes = 240) => { (G.flags.alerts = G.flags.alerts || {})[placeId] = minutes ? G.time + minutes : 0; },
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
+  detail: (q) => { const s = G.zone?.stream; if (!s?.setDetail) return null; if (q != null) { FLUIDE.q = s.setDetail(q); FLUIDE.t = -30; } return { ...s.detail(), ips: Math.round(1000 / FLUIDE.ms) }; }, // qualité de la végétation (essais : la fixer pour 30 s)
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
@@ -1174,7 +1175,25 @@ function updateFestival() {
 }
 export const alertAt = (placeId) => !!placeId && (G.flags.alerts?.[placeId] || 0) > G.time;
 export const gatesClosed = () => { const h = hourOf(), f = festNow(); return (f?.kind === 'crainte' ? h >= 17 || h < 7 : f?.kind === 'joie' ? h >= 23.5 || h < 6 : h >= 21 || h < 6) || alertAt(G.zone?.place?.id); }; // jour de crainte : on ferme tôt ; jour de fête : tard
+// Végétation réglée sur la fluidité. On mesure le temps d'image ; s'il reste court, les arbres détaillés s'affichent plus
+// loin (et le passage à l'image plate recule d'autant) ; s'il s'allonge, on rapproche. Les pas sont petits et espacés :
+// pas de yo-yo, et jamais deux réglages dans la même seconde.
+const FLUIDE = { ms: 16, t: 0, q: 1, calme: 0 };
+function updateDetail(dtReel) { const z = G.zone; if (!z?.stream?.setDetail || tactical.active) return; FLUIDE.ms += (Math.min(250, dtReel * 1000) - FLUIDE.ms) * 0.05; FLUIDE.t += dtReel; if (FLUIDE.t < 1.5) return; FLUIDE.t = 0;
+  const fps = 1000 / FLUIDE.ms, q0 = FLUIDE.q; if (fps > 52) FLUIDE.calme++; else FLUIDE.calme = 0;
+  if (fps < 26) FLUIDE.q -= 0.3; else if (fps < 38) FLUIDE.q -= 0.1; else if (FLUIDE.calme >= 2) FLUIDE.q += 0.1; // on ne monte qu'après deux mesures fluides de suite
+  FLUIDE.q = Math.max(0.5, Math.min(3, FLUIDE.q)); void q0; FLUIDE.q = z.stream.setDetail(FLUIDE.q); } // (appliqué à chaque mesure : une zone où l'on vient d'entrer reprend le réglage en cours)
 let gateState = null;
+// Contrôle aux portes. Quand la compagnie franchit une grande porte vers l'intérieur, de jour, le guet l'arrête parfois :
+// une fois au plus par porte et par jour, plus souvent dans une ville qu'au château. Dans les villes, on paie l'octroi.
+function controleAuxPortes() { const z = G.zone; if (!z?.gates?.length || tactical.active) return; const day = Math.floor(G.time / 1440);
+  for (const q of z.gates) { if (!q.main || q.nx == null) continue; const dx = G.pos.x - q.x, dz = G.pos.z - q.z; if (Math.hypot(dx, dz) > 7) { q.cote = null; continue; }
+    const cote = dx * q.nx + dz * q.nz > 0 ? 1 : -1, avant = q.cote; q.cote = cote; if (avant !== 1 || cote !== -1 || q.controle === day || gatesClosed()) continue; q.controle = day; // on vient de passer du dehors au dedans
+    const pop = z.place ? gamePop(z.place) : 0, ville = pop >= 1000; if (Math.random() > (ville ? 0.45 : 0.3)) continue;
+    const blesse = G.party.find((c) => !c.mort && c.blessures?.length), nom = z.place?.name || 'la ville'; sfx('door');
+    log(`« Halte ! » Le guet de ${nom} arrête la compagnie${G.party.length > 1 ? ' et dévisage chacun' : ''} : d'où venez-vous, qu'apportez-vous ?`, 'info');
+    if (blesse) log(`« ${blesse.name} est mal en point. Voyez le prêtre${ville ? ', à la chapelle' : ''}. »`, 'dim');
+    if (ville && G.gold >= 1) { G.gold -= 1; log("« C'est une couronne d'octroi. Passez. »", 'dim'); } else log(ville ? '« Pas un sou ? Passez, mais on vous aura à l\'œil. »' : '« Rien à signaler. Passez. »', 'dim'); } }
 function updateGates(force) {
   const z = G.zone; if (!z?.gates?.length) return;
   const closed = gatesClosed(), key = z.id + closed;
@@ -1184,7 +1203,7 @@ function updateGates(force) {
   for (const q of z.gates) {
     if (q.openUntil && q.openUntil <= G.time && Math.hypot(G.pos.x - q.x, G.pos.z - q.z) > 4) q.openUntil = 0; // elle ne se referme pas sur la compagnie
     const shut = closed && !q.openUntil;
-    q.leaf.visible = shut; q.solid.off = !shut;
+    q.leaf.visible = shut; if (q.ouverts) q.ouverts.visible = !shut; q.solid.off = !shut;
   }
   for (const it of z.interactables) if (it.kind === 'gate') it.hidden = !(closed && !it.gate.openUntil);
 }
@@ -1244,13 +1263,13 @@ function updateSky(dt = 0.016) {
 let last = 0, autosave = 0, hudT = 0;
 export function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+  const dtReel = (now - last) / 1000 || 0, dt = Math.min(0.05, dtReel); last = now; if (G.started && !G.paused) updateDetail(dtReel);
   if (!G.started || !G.zone) return;
   const t = now / 1000;
   if (!G.paused&&!tactical.paused) {
     G.time += dt * (G.flags.clock || CLOCK);
     for (const c of G.party) c.rec = Math.max(0, c.rec - dt);
-    updateWounds(dt);
+    updateWounds(dt); controleAuxPortes();
     updateCasting(dt);
     for (const b in G.buffs) G.buffs[b] = Math.max(0, G.buffs[b] - dt);
     if (!alive(G.party[G.sel]) || G.party[G.sel].rec > 0) advanceSel();
