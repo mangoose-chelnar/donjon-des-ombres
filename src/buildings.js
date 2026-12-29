@@ -6,6 +6,7 @@
 //
 // Repère local : centre de l'emprise au sol, la façade (porte) regarde vers +z.
 import * as THREE from '../vendor/three.module.min.js';
+import { enrichirPlan, pansCroupes } from './architecture.js';
 
 const rngOf = (str) => { let a = 2166136261; for (const c of str) a = Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0; return () => (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296; };
 const pick = (R, l) => l[Math.floor(R() * l.length)];
@@ -39,17 +40,41 @@ function prism(w, d, h, apex = 0) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
   return g;
 }
+// Les quatre croupes se rejoignent sur un vrai faîtage (un point pour un pavillon carré).
+function hipGeometry(w, d, h) {
+  const v = [], uv = [];
+  for (const f of pansCroupes(w,d,h)) for (let i=1;i<f.length-1;i++) {
+    for (const p of [f[0], f[i+1], f[i]]) { v.push(...p); uv.push(p[0]/w+.5,p[2]/d+.5); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); geo.computeVertexNormals();
+  return geo;
+}
+// Une matière par maillage : le moteur regroupe ensuite les géométries statiques par matériau.
+function splitGable(geo, start, end) {
+  const part = new THREE.BufferGeometry();
+  for (const [name,attr] of Object.entries(geo.attributes))
+    part.setAttribute(name,new THREE.BufferAttribute(attr.array.slice(start*attr.itemSize,end*attr.itemSize),attr.itemSize));
+  return part;
+}
 function roof(g, v, x, y, z, W, D, R) {
   const rm = roofMat(v.roofMat), rh = v.rh || Math.min(W, D) * (0.42 + R() * 0.16) * (v.rhMul || 1);
   let o;
-  if (v.roof === 'hip') { o = new THREE.Mesh(new THREE.ConeGeometry(1, rh, 4, 1).rotateY(Math.PI / 4), rm); o.scale.set(W / Math.SQRT2, 1, D / Math.SQRT2); o.position.set(x, y + rh / 2, z); }
+  if (v.roof === 'hip') { o = new THREE.Mesh(hipGeometry(W,D,rh), rm); o.position.set(x, y, z); }
   else if (v.roof === 'flat') { // terrasse crénelée
     box(g, wallMat(v.wall), W - 0.5, 0.3, D - 0.5, x, y + 0.15, z);
     for (let i = -W / 2 + 0.6; i <= W / 2 - 0.5; i += 1.7) for (const s of [-1, 1]) box(g, wallMat(v.wall), 0.9, 0.9, 0.5, x + i, y + 0.75, z + s * (D / 2 - 0.5));
     for (let i = -D / 2 + 0.6; i <= D / 2 - 0.5; i += 1.7) for (const s of [-1, 1]) box(g, wallMat(v.wall), 0.5, 0.9, 0.9, x + s * (W / 2 - 0.5), y + 0.75, z + i);
     return rh;
-  } else if (v.ridge === 'x') { o = new THREE.Mesh(prism(D, W, rh, v.roof === 'lean' ? (v.lean || 1) * D / 2 : 0).rotateY(Math.PI / 2), rm); o.position.set(x, y, z); }
-  else { o = new THREE.Mesh(prism(W, D, rh, v.roof === 'lean' ? (v.lean || 1) * W / 2 : 0), rm); o.position.set(x, y, z); }
+  } else {
+    const across = v.ridge === 'x', w = across ? D : W, d = across ? W : D;
+    const geo = prism(w,d,rh,v.roof === 'lean' ? (v.lean || 1)*w/2 : 0);
+    if(across) geo.rotateY(Math.PI/2);
+    o = new THREE.Mesh(splitGable(geo,0,12),rm); o.position.set(x,y,z);
+    const end = new THREE.Mesh(splitGable(geo,12,18),wallMat(v.wall)); end.position.set(x,y,z); g.add(end);
+    geo.dispose();
+  }
   g.add(o);
   return rh;
 }
@@ -102,6 +127,13 @@ function volume(g, v, R) {
     box(g, wallMat(v.wall), 1.1, 1, 1.1, x, y + 0.5, z); const p = new THREE.Mesh(prism(1.35, 1.3, 0.6), roofMat(v.roofMat)); p.position.set(x, y + 1, z); g.add(p);
     box(g, GLASS(), 0.6, 0.6, 0.06, x, y + 0.5, z + 0.56);
   }
+  if (v.decor) {
+    // Ventilation de la récolte ou claire-voie de stockage, impostes et traverses.
+    const zf = v.z+v.d/2+0.395, yf = top+rh*.23, ww = Math.min(1.45,v.w*.22);
+    box(g,T(),ww+.18,.78,.08,v.x,yf,zf);
+    box(g,GLASS(),ww,.60,.10,v.x,yf,zf+.025);
+    for(let i=1;i<=3;i++) box(g,T(),.08,.60,.12,v.x+ww*(i/4-.5),yf,zf+.03);
+  }
   if (v.posts) for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, T(), 0.22, v.sh, 0.22, v.x + sx * (v.w / 2 - 0.15), v.sh / 2, v.z + sz * (v.d / 2 - 0.15)); // auvent sur poteaux
 }
 function round(g, v, R) {
@@ -121,13 +153,13 @@ function round(g, v, R) {
 //   shut : part des maisons à volets · shutCols : couleurs de volets · win : largeur des fenêtres
 //   stilts : maisons sur pilotis
 export const ARCH = {
-  centre: { label: 'Stirland central', plaster: ['creme', 'ocre', 'rose', 'blanc', 'gris'], stone: 0.14, wood: 0.1, roofs: ['chaume', 'tuile', 'tuile', 'chaume'], shapes: ['simple', 'simple', 'l', 'l', 'annexe', 'tourelle', 'longere'], rh: 1, patterns: ['grille', 'croix', 'croix', 'serre'], shut: 0.6 },
-  ouest: { label: 'Grande Forêt, marches du Reikland', plaster: ['blanc', 'creme', 'blanc'], stone: 0.05, wood: 0.05, roofs: ['tuile', 'tuile', 'tuile_sombre'], shapes: ['simple', 'l', 'l', 'annexe', 'simple'], rh: 1.4, jetty: 0.65, patterns: ['serre', 'croix', 'serre'], shut: 0.7 },
-  stir: { label: 'Vallée du Stir, pays de vigne', plaster: ['blanc', 'blanc', 'blanc', 'creme'], stone: 0.1, wood: 0.03, roofs: ['tuile', 'tuile'], shapes: ['simple', 'l', 'annexe', 'simple', 'tourelle'], rh: 1, patterns: ['grille', 'croix'], shut: 0.9, shutCols: [1, 1, 0] },
-  collines: { label: 'Stirhügel et Collines Hantées', plaster: ['gris', 'creme'], stone: 0.78, wood: 0.04, roofs: ['ardoise', 'ardoise', 'chaume'], shapes: ['longere', 'simple', 'longere', 'l', 'tourelle'], rh: 0.75, patterns: ['grille'], shut: 0.3, win: 0.75 },
-  sud: { label: "Plaines de l'Aver, lisière du Moot", plaster: ['ocre', 'ocre', 'rose', 'creme'], stone: 0.04, brick: 0.3, wood: 0.05, roofs: ['chaume', 'chaume', 'tuile'], shapes: ['longere', 'simple', 'l', 'tourelle', 'tourelle', 'annexe'], rh: 1.1, hip: 0.55, patterns: ['grille', 'croix'], shut: 0.5 },
-  est: { label: 'Marches de Sylvanie', plaster: ['sale', 'gris', 'sale'], stone: 0.15, wood: 0.4, roofs: ['tuile_sombre', 'ardoise', 'tuile_sombre'], shapes: ['simple', 'simple', 'l', 'annexe'], rh: 1.6, jetty: 0.35, patterns: ['serre', 'grille'], shut: 0.12, win: 0.65 },
-  marais: { label: 'Marais', plaster: ['sale', 'gris'], stone: 0, wood: 0.82, roofs: ['chaume', 'chaume', 'tuile_sombre'], shapes: ['simple', 'longere', 'annexe', 'simple'], rh: 1.25, patterns: ['grille'], shut: 0.08, stilts: true },
+  centre: { composed: 0.65, label: 'Stirland central', plaster: ['creme', 'ocre', 'rose', 'blanc', 'gris'], stone: 0.14, wood: 0.1, roofs: ['chaume', 'tuile', 'tuile', 'chaume'], shapes: ['simple', 'simple', 'l', 'l', 'annexe', 'tourelle', 'longere'], rh: 1, patterns: ['grille', 'croix', 'croix', 'serre'], shut: 0.6 },
+  ouest: { composed: 0.65, label: 'Grande Forêt, marches du Reikland', plaster: ['blanc', 'creme', 'blanc'], stone: 0.05, wood: 0.05, roofs: ['tuile', 'tuile', 'tuile_sombre'], shapes: ['simple', 'l', 'l', 'annexe', 'simple'], rh: 1.4, jetty: 0.65, patterns: ['serre', 'croix', 'serre'], shut: 0.7 },
+  stir: { composed: 0.72, label: 'Vallée du Stir, pays de vigne', plaster: ['blanc', 'blanc', 'blanc', 'creme'], stone: 0.1, wood: 0.03, roofs: ['tuile', 'tuile'], shapes: ['simple', 'l', 'annexe', 'simple', 'tourelle'], rh: 1, patterns: ['grille', 'croix'], shut: 0.9, shutCols: [1, 1, 0] },
+  collines: { composed: 0.42, label: 'Stirhügel et Collines Hantées', plaster: ['gris', 'creme'], stone: 0.78, wood: 0.04, roofs: ['ardoise', 'ardoise', 'chaume'], shapes: ['longere', 'simple', 'longere', 'l', 'tourelle'], rh: 0.75, patterns: ['grille'], shut: 0.3, win: 0.75 },
+  sud: { composed: 0.62, label: "Plaines de l'Aver, lisière du Moot", plaster: ['ocre', 'ocre', 'rose', 'creme'], stone: 0.04, brick: 0.3, wood: 0.05, roofs: ['chaume', 'chaume', 'tuile'], shapes: ['longere', 'simple', 'l', 'tourelle', 'tourelle', 'annexe'], rh: 1.1, hip: 0.55, patterns: ['grille', 'croix'], shut: 0.5 },
+  est: { composed: 0.48, label: 'Marches de Sylvanie', plaster: ['sale', 'gris', 'sale'], stone: 0.15, wood: 0.4, roofs: ['tuile_sombre', 'ardoise', 'tuile_sombre'], shapes: ['simple', 'simple', 'l', 'annexe'], rh: 1.6, jetty: 0.35, patterns: ['serre', 'grille'], shut: 0.12, win: 0.65 },
+  marais: { composed: 0, label: 'Marais', plaster: ['sale', 'gris'], stone: 0, wood: 0.82, roofs: ['chaume', 'chaume', 'tuile_sombre'], shapes: ['simple', 'longere', 'annexe', 'simple'], rh: 1.25, patterns: ['grille'], shut: 0.08, stilts: true },
 };
 
 // --------------------------------------------------------------------------- Formes
@@ -210,18 +242,33 @@ function sign(g, use, name, door, R) {
 }
 
 // Construit le bâtiment dans `group`. Renvoie la porte, le point d'entrée devant elle, et les emprises au sol.
-export function buildBuilding(env, b) {
-  tex = env.tex;
+function prepareBuilding(env, b, legacy = false) {
   const R = rngOf(`${b.id || ''}:${Math.round(b.x)}:${Math.round(b.z)}:${b.use || b.kind}`), side = b.door || 's', along = side === 's' || side === 'n';
   // b.rot : orientation libre (la façade regarde vers (sin rot, cos rot)) ; alors w est la façade et d la profondeur
   const free = b.rot != null, F = free || along ? b.w : b.d, Dp = free || along ? b.d : b.w, turn = free ? b.rot : { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[side];
   const A = ARCH[b.arch] || ARCH[env.arch] || ARCH.centre;
-  const { V, Rd, door, use } = plan(b, F, Dp, R, A), g = new THREE.Group();
+  const old = plan(b,F,Dp,R,A);
+  return { ...(!legacy ? enrichirPlan(b,F,Dp,A,old) : old), R, turn, A, F, Dp };
+}
+// Plan sans WebGL ni textures : utile à un catalogue, à l'export et aux validations.
+export function describeBuilding(b, arch, { legacy = false } = {}) {
+  const {R,A,...p}=prepareBuilding({arch},b,legacy);
+  return p;
+}
+export function buildBuilding(env, b) {
+  tex = env.tex;
+  const { V, Rd, door, use, R, turn, A } = prepareBuilding(env,b), g = new THREE.Group();
   const lift = A.stilts && !b.row && !['palace', 'keep', 'temple'].includes(b.kind) ? 1.1 : 0; // marais : maison sur pilotis
   for (const v of V) volume(g, v, R);
   for (const r of Rd) round(g, r, R);
   box(g, DOOR(), door.w, door.h, 0.16, door.x, door.h / 2, door.z + 0.05);
   box(g, T(), door.w + 0.3, 0.2, 0.2, door.x, door.h + 0.1, door.z + 0.06);
+  if (V[0]?.decor) {
+    const zf=door.z+.15;
+    for(const dy of [.4,door.h-.4]) box(g,T(),door.w-.07,.13,.09,door.x,dy,zf);
+    box(g,T(),.10,door.h,.09,door.x,door.h/2,zf);
+    for(const sx of [-1,1]) box(g,T(),.13,door.h,.09,door.x+sx*(door.w*.5-.08),door.h/2,zf);
+  }
   box(g, wallMat('pierre'), door.w + 0.6, 0.16, 0.7, door.x, 0.08, door.z + 0.4); // seuil
   if (door.emblem) { box(g, GOLD(), 0.26, 1.9, 0.12, door.x, door.h + 2, door.z + 0.1); box(g, GOLD(), 1.1, 0.5, 0.14, door.x, door.h + 2.9, door.z + 0.1); } // marteau de Sigmar, ou armes du seigneur
   // Coursive : galerie de bois à l'étage, sur l'arrière, avec son escalier (auberges, maisons de ville aisées)

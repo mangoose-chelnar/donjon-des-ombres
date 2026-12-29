@@ -262,3 +262,7 @@ aumône, travaux, anoblissement, construction, exode) restent dans son journal :
 les colportent pas encore. Aucun impact dialogue : stockage IndexedDB, laboratoire démographique,
 contrôle syntaxique, renvoi des effectifs agrégés à l'économie provinciale (les sujets « commerce »
 lisent toujours les prix et stocks réels, qui en découlent).
+
+## Architecture V2 — volumes de maisons et toitures
+
+Aucun impact dialogue : les formes, pignons et détails de granges sont uniquement visuels ; aucun métier, service, lieu, événement, propriétaire ni secret nouveau. Les accès et identités demeurent ceux du plan existant ; les sujets locaux, de production et de reconstruction gardent leurs sources.

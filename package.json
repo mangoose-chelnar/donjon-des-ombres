@@ -30,7 +30,8 @@
     "test:demographie-province": "node tools/test-demographie-province.mjs",
     "verifier:syntaxe": "node tools/verifier-syntaxe.mjs",
     "labo:demographie": "node tools/labo-demographie.mjs",
-    "test:stockage": "node tools/test-stockage.mjs"
+    "test:stockage": "node tools/test-stockage.mjs",
+    "test:architecture": "node tools/test-architecture.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",
