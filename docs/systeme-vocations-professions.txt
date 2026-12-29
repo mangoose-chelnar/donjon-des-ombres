@@ -564,14 +564,17 @@ L-SCR|Scribe|I|P,N,N,F,D,F|10,5,5,8,3,8|B:1,I:10,DEX:20,INT:20,CL:10,FM:10,SOC:1
 L-MED|Médecin|I|F,P,F,N,D,S|8,10,8,7,3,5|B:2,I:10,DEX:20,INT:20,CL:20,FM:10,SOC:10|LECTURE_BASE,SOINS_BASE,DIAGNOSTIC_BASE|L-ARC,L-ALC,L-INT
 L-ALC|Alchimiste|I|F,N,P,F,D,S|8,7,10,8,3,5|B:2,I:10,DEX:20,INT:20,CL:10,FM:10|LECTURE_BASE,ALCHIMIE_BASE,REACTIFS_BASE|L-ARC,L-INT,L-OCC,L-MED
 L-ART|Artisan mécanicien|I|F,S,N,P,D,S|8,5,7,10,3,5|F:1,E:1,B:2,I:10,DEX:20,INT:20,CL:10|ATELIER_BASE,REPARATION_BASE,MATERIAUX_BASE|L-INT,L-ARC,L-ALC
-L-OCC|Apprenti occultiste|I|F,S,N,N,P,S|8,5,7,7,6,5|B:2,I:10,DEX:10,INT:20,CL:10,FM:20|LECTURE_BASE,FORMATION_ARCANIQUE|L-MYS,L-ARC,L-SCR
+L-OCC|Apprenti sorcier|I|F,S,N,N,P,S|8,5,7,7,4,5|B:2,I:10,DEX:10,INT:10,CL:10,FM:10|LECTURE_BASE,FORMATION_ARCANIQUE|L-SO1,L-ARC,L-SCR
 L-NOV|Novice religieux|I|F,F,N,S,D,P|8,8,7,5,3,6|B:2,I:10,INT:20,CD:10,CL:10,FM:20,SOC:10|LECTURE_BASE,FORMATION_RELIGIEUSE|L-OFF,L-ARC,L-SCR
 L-ARC|Archiviste savant|A|P,N,F,F,S,F|10,8,9,9,3,9|B:3,I:20,DEX:20,INT:40,CL:20,FM:20,SOC:20|LECTURE_BASE,ARCHIVES_BASE,RECHERCHE_BASE|L-INT,L-SCR,L-MED,L-OCC
 L-INT|Intendant érudit|A|P,F,F,P,D,F|10,9,9,10,3,9|B:3,I:20,DEX:30,CD:20,INT:30,CL:20,FM:10,SOC:20|LECTURE_BASE,ATELIER_BASE,GESTION_BASE|L-ARC,L-ART,L-ALC,R-NEG
 
 EXTENSIONS DE CARRIÈRE (3 métiers supplémentaires nécessaires au graphe)
 F-GUI|Guide des terres sauvages|A|N,F,P,P,N,F|8,10,10,10,8,9|M:2,CC:20,CT:20,E:2,B:4,I:30,DEX:20,INT:20,CL:20,SOC:10|CAMP_BASE,ORIENTATION_BASE,PISTAGE_BASE|F-PIS,F-ECL,F-VYG
-L-MYS|Occultiste confirmé|A|F,S,F,N,P,S|10,6,9,8,10,5|B:3,I:20,DEX:20,INT:40,CL:20,FM:40,SOC:10|LECTURE_BASE,FORMATION_ARCANIQUE,RECHERCHE_BASE|L-ARC,L-OCC,L-ALC
+L-MYS|Sorcier du troisième degré|A|F,S,F,N,P,S|10,6,9,8,9,5|B:3,I:20,DEX:20,INT:40,CL:20,FM:40,SOC:10|LECTURE_BASE,FORMATION_ARCANIQUE,RECHERCHE_BASE|L-SO4,L-ARC,L-OCC,L-ALC
+L-SO1|Sorcier du premier degré|A|F,S,N,N,P,S|8,5,7,7,6,5|B:2,I:10,DEX:10,INT:20,CL:10,FM:20|LECTURE_BASE,FORMATION_ARCANIQUE|L-SO2,L-ARC,L-SCR
+L-SO2|Sorcier du deuxième degré|A|F,S,F,N,P,S|9,6,8,8,7,5|B:3,I:20,DEX:20,INT:30,CL:20,FM:30,SOC:10|LECTURE_BASE,FORMATION_ARCANIQUE,RECHERCHE_BASE|L-MYS,L-ARC,L-ALC
+L-SO4|Sorcier du quatrième degré|A|F,S,F,N,P,S|10,6,9,8,10,5|B:4,I:30,DEX:20,CD:10,INT:50,CL:30,FM:50,SOC:20|LECTURE_BASE,FORMATION_ARCANIQUE,RECHERCHE_BASE|L-MYS,L-ARC,L-INT
 L-OFF|Officiant|A|F,F,N,S,D,P|10,9,8,6,3,10|B:3,I:20,CD:20,INT:30,CL:20,FM:30,SOC:30|LECTURE_BASE,FORMATION_RELIGIEUSE,COMMANDEMENT_CULTE|L-ARC,L-NOV,L-MED
 
 Total du catalogue livré : 35 professions (8 Guerriers, 9 Forestiers, 8 Filous,
@@ -1140,7 +1143,10 @@ P|L-NOV|Mentor religieux|SUPPORT_RITUEL|FM|Participer à une initiation cérémo
 P|L-ARC|Archiviste responsable|KIT_ECRITURE,ARCHIVES|INT|Établir un index et expliquer un document d'archive.
 P|L-INT|Intendant en poste|REGISTRE_COMMERCE,KIT_ECRITURE|INT|Établir un inventaire et valider un budget d'exercice.
 P|F-GUI|Guide expérimenté|KIT_VOYAGE,CARTE|I|Conduire un groupe simulé à destination et choisir un lieu de repos adapté.
-P|L-MYS|Mentor arcanique confirmé|GRIMOIRE_ENTRAINEMENT|FM|Présenter la formation arcanique acquise et réussir un exercice de concentration.
+P|L-MYS|Maître sorcier|GRIMOIRE_ENTRAINEMENT|FM|Présenter les acquis du deuxième degré et tenir une incantation longue sans la rompre.
+P|L-SO1|Sorcier confirmé|GRIMOIRE_ENTRAINEMENT|FM|Présenter la formation arcanique acquise et réussir un exercice de concentration.
+P|L-SO2|Maître sorcier|GRIMOIRE_ENTRAINEMENT|FM|Exposer une spécialité et maîtriser un sort d'exercice sous contrainte.
+P|L-SO4|Archimage ou conseil de maîtres|GRIMOIRE_ENTRAINEMENT,ARCHIVES|FM|Soutenir un ouvrage de maîtrise devant ses pairs et conduire un rituel d'exercice.
 P|L-OFF|Responsable religieux|SUPPORT_RITUEL|FM|Présenter la formation religieuse acquise et diriger une cérémonie simulée.
 
 MATÉRIEL DE FORMATION — CATÉGORIES
@@ -1790,7 +1796,7 @@ D|L-ALC|L-MED|DI|200|0|même|-|-|-|-
 D|L-ART|L-INT|DA|200|0|même|L-ART:3|DEX:+10|PREUVE_L-INT|-
 D|L-ART|L-ARC|DA|200|0|même|L-ERU:3|INT:+10|PREUVE_L-ARC|-
 D|L-ART|L-ALC|DI|200|0|même|-|-|-|-
-D|L-OCC|L-MYS|DA|200|0|même|L-MAG:5|FM:+20|PREUVE_L-MYS|FORMATION_ARCANIQUE
+D|L-OCC|L-SO1|DA|200|0|même|L-MAG:3|FM:+10|PREUVE_L-SO1|FORMATION_ARCANIQUE
 D|L-OCC|L-ARC|DA|200|0|même|L-ERU:3|INT:+10|PREUVE_L-ARC|-
 D|L-OCC|L-SCR|DI|200|0|même|-|-|-|-
 D|L-NOV|L-OFF|DA|200|0|même|L-THE:5|FM:+20|PREUVE_L-OFF|FORMATION_RELIGIEUSE
@@ -1807,9 +1813,19 @@ D|L-INT|R-NEG|DA|200|0|inter|L-ERU:4|INT:+20|PREUVE_R-NEG|-
 D|F-GUI|F-PIS|DA|200|0|même|F-PIS:4|I:+20|PREUVE_F-PIS|-
 D|F-GUI|F-ECL|DA|200|0|même|F-MOB:4|I:+20|PREUVE_F-ECL|-
 D|F-GUI|F-VYG|DI|200|0|même|-|-|-|-
+D|L-MYS|L-SO4|DA|200|0|même|L-MAG:8|FM:+40|PREUVE_L-SO4|FORMATION_ARCANIQUE
 D|L-MYS|L-ARC|DA|200|0|même|L-ERU:4|INT:+20|PREUVE_L-ARC|-
 D|L-MYS|L-OCC|DI|200|0|même|-|-|-|-
 D|L-MYS|L-ALC|DI|200|0|même|-|-|-|-
+D|L-SO1|L-SO2|DA|200|0|même|L-MAG:5|FM:+20|PREUVE_L-SO2|FORMATION_ARCANIQUE
+D|L-SO1|L-ARC|DA|200|0|même|L-ERU:3|INT:+10|PREUVE_L-ARC|-
+D|L-SO1|L-SCR|DI|200|0|même|-|-|-|-
+D|L-SO2|L-MYS|DA|200|0|même|L-MAG:6|FM:+30|PREUVE_L-MYS|FORMATION_ARCANIQUE
+D|L-SO2|L-ARC|DA|200|0|même|L-ERU:4|INT:+20|PREUVE_L-ARC|-
+D|L-SO2|L-ALC|DI|200|0|même|-|-|-|-
+D|L-SO4|L-MYS|DA|200|0|même|L-MAG:8|FM:+40|PREUVE_L-MYS|FORMATION_ARCANIQUE
+D|L-SO4|L-ARC|DA|200|0|même|L-ERU:4|INT:+20|PREUVE_L-ARC|-
+D|L-SO4|L-INT|DA|200|0|même|L-ERU:4|INT:+20|PREUVE_L-INT|-
 D|L-OFF|L-ARC|DA|200|0|même|L-ERU:4|INT:+20|PREUVE_L-ARC|-
 D|L-OFF|L-NOV|DI|200|0|même|-|-|-|-
 D|L-OFF|L-MED|DI|200|0|même|-|-|-|-
@@ -1880,6 +1896,9 @@ R|L-ARC|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,
 R|L-INT|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
 R|F-GUI|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
 R|L-MYS|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+R|L-SO1|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+R|L-SO2|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+R|L-SO4|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
 R|L-OFF|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
 
 16.7 — IMPLÉMENTATION ET VALIDATION DES ACCÈS
@@ -1994,5 +2013,47 @@ T60 Test de reachabilité structurelle : atteindre les 35 métiers depuis
     chacun des 35 sommets avec D + RI. Vérifier aussi chaque avancée depuis
     au moins une initiale via les arêtes directes. Signaler les problèmes
     avant publication d'une nouvelle version de catalogue.
+
+17. COMPLÉMENT V1.2 — FILIÈRE DES SORCIERS (coordonné avec docs/systeme-magie.txt)
+================================================
+Décision : les caractéristiques exceptionnelles d'un grand sorcier viennent de sa
+progression professionnelle, pas d'un mécanisme à part. La filière arcanique
+compte donc cinq professions, une par degré de magie :
+
+  Apprenti sorcier [L-OCC] (initiale)   degré 0    plan INT +10, FM +10   magie jusqu'au rang 4
+  Sorcier du premier degré [L-SO1]      degré I    plan INT +20, FM +20   rang 6
+  Sorcier du deuxième degré [L-SO2]     degré II   plan INT +30, FM +30   rang 7
+  Sorcier du troisième degré [L-MYS]    degré III  plan INT +40, FM +40   rang 9
+  Sorcier du quatrième degré [L-SO4]    degré IV   plan INT +50, FM +50   rang 10
+
+Les plans sont des plafonds cumulés depuis le profil de départ, non additionnés
+d'une profession à l'autre (section 2). Chaque gain s'achète 100 XP.
+
+Ce qui change par rapport à la version 1.1 :
+- L-OCC garde son identifiant ; il s'appelait « Apprenti occultiste », avec un
+  plan INT +20, FM +20 et la magie jusqu'au rang 6. Son débouché vers L-MYS est
+  remplacé par un débouché vers L-SO1.
+- L-MYS garde son identifiant et son plan ; il s'appelait « Occultiste
+  confirmé », avec la magie jusqu'au rang 10 (désormais 9). Il gagne un débouché
+  vers L-SO4.
+- Trois professions avancées sont ajoutées : L-SO1, L-SO2, L-SO4, avec leurs
+  profils d'admission (16.2), leurs débouchés (16.4) et leurs reconversions (16.6).
+- Les lignes « machine » des sections 7, 16.2, 16.4 et 16.6 ont été mises à jour
+  en place : ce sont elles que le jeu importe.
+
+Nouveau bilan du graphe (remplace les comptes des sections 1, 7 et 16) :
+- 38 professions : 19 initiales, 19 avancées ; 8 Guerriers, 9 Forestiers,
+  8 Filous, 13 Lettrés.
+- 139 débouchés directs, dont 58 vers une initiale et 81 vers une avancée ;
+  16 entre vocations.
+- 528 reconversions génériques ; 667 transitions au total.
+- Les fiches en lecture humaine de la section 16.3 n'ont pas été réécrites pour
+  ces cinq professions : en cas d'écart, les tables 7, 16.2, 16.4 et 16.6 font foi.
+- Les exemples 4 de la section 12 et T54 de la section 16.7 se lisent maintenant :
+  apprenti sorcier -> sorcier du premier degré : DA, L-MAG rang 3 OU FM +10
+  acquis, FORMATION_ARCANIQUE, preuve et règle générale.
+
+La profession fixe le degré de magie le plus haut que l'on peut atteindre ; elle
+ne le donne pas. Les autres conditions sont dans docs/systeme-magie.txt.
 
 FIN DU CAHIER DES CHARGES

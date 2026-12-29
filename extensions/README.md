@@ -381,8 +381,10 @@ lieu. `api.etat(id)` le donne ; `api.raid(id, gravité)` frappe une localité po
 
 Cahier des charges : `docs/systeme-vocations-professions.txt`. Ses lignes « machine » sont importées
 sans ressaisie par `node tools/importer-carrieres.mjs` vers `src/carrieres/catalogue.js` (fichier
-généré : 4 vocations, 24 branches, 240 talents, 35 professions, 129 débouchés directs, 489
-reconversions, 35 épreuves d'admission).
+généré : 4 vocations, 24 branches, 240 talents, 38 professions, 139 débouchés directs, 528
+reconversions, 38 épreuves d'admission). La filière des sorciers compte cinq professions, une par
+degré de magie (complément V1.2 du cahier) ; le cahier de la magie est `docs/systeme-magie.txt`
+(proposition, pas encore codée).
 
 - `src/carrieres/moteur.js` — moteur pur : prix d'un rang selon l'affinité de la profession,
   plafonds, achat de rangs (PS) et de caractéristiques (XP), changement de profession par route
@@ -390,7 +392,7 @@ reconversions, 35 épreuves d'admission).
   transactions rejouables sans double débit. Une vérification qui échoue ne modifie rien ;
 - `src/carrieres/jeu.js` — raccord au jeu : chaque compagnon porte sa progression (`ch.prog`), créée
   à la demande à partir de sa classe (soldat → Mercenaire, brise-fer → Garde, prêtresse → Novice,
-  sorcier → Apprenti occultiste). Les gains achetés s'ajoutent aux caractéristiques du jeu ; les
+  sorcier → Apprenti sorcier). Les gains achetés s'ajoutent aux caractéristiques du jeu ; les
   talents listés dans `EFFETS` agissent en combat et chez les marchands ;
 - `src/carrieres/interface.js` — fenêtre « Carrière » (touche K, ou bouton de la fiche) :
   caractéristiques, arbres des quatre vocations, professions et conditions, acquis et historique.

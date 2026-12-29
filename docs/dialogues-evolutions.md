@@ -184,3 +184,9 @@ Documentation : `docs/batailles.md` ; tests : `npm run test:batailles`.
 
 Quatre races et dix-neuf professions initiales à la création. Aucun impact dialogue : les habitants
 ne réagissent pas encore à la race ni au métier du personnage ; à relier avec la réputation.
+
+## Filière des sorciers : cinq professions (cahier des carrières V1.2)
+
+Apprenti sorcier, puis sorciers du premier au quatrième degré ; cahier de la magie en version 0.2
+(document seul). Aucun impact dialogue à cette étape : les maîtres sorciers ne sont pas encore des
+personnages, et la suspicion magique, qui passera par les dialogues, n'est pas codée.
