@@ -84,3 +84,37 @@ Interface : la réponse et le journal montrent une provenance et l'ancienneté
 de la nouvelle, ainsi que le degré d'assurance exprimé par le PNJ.
 Les propos déformés n'affichent pas leur source interne ; aucune note de
 fiabilité numérique ni vérité cachée n'est révélée.
+
+## V4 — cartes mentales et cartographie interactive
+
+- Profil stable de hardiesse (cinq seuils entre ×0,4 et ×2,5, définissant
+  six niveaux, dont téméraire) et horizon selon métier.
+- Graphe des vrais lieux, routes et liaisons fluviales ; coût selon
+  type de route, métier et hardiesse. Il ne prétend pas simuler des voyages
+  antérieurs : niveau 3 au plus hors du lieu de rencontre, sauf provenance
+  effective d'un voyageur. Les voyageurs exposent leur départ/destination.
+- Nouveau sujet « Quels lieux connaissez-vous ? », réponses sur les
+  localités accessibles dans l'horizon. Reposer la question propose une
+  autre localité. Refus, ignorance et déformation ne révèlent rien sur la carte.
+- Un renseignement accepté ne révèle jamais un lieu comme visité ;
+  le niveau 1–2 indique une zone arrondie, le niveau 3 une position connue.
+  Le nom du témoin et la date sont conservés. Une meilleure indication
+  remplace la précédente, une moins bonne ne la dégrade pas.
+- La carte du monde masque les données non connues. Suppression de la rumeur
+  omnisciente sur le site remarquable le plus proche. La carte et l'ancienne
+  découverte par déplacement restent compatibles. Le voyage rapide est
+  strictement réservé aux lieux visités.
+- Kit Canvas original : parchemin, grain, rose des vents, signes de localités,
+  routes et relief exploré, calques, zoom et déplacement, marqueurs de ports
+  et relais visités. Mini-carte : cadre, zoom molette, routes réelles, rivières,
+  enseignes connues et ennemis proches en poursuite ; les cellules de donjon
+  inconnues ne donnent plus les portes ou murs de façon systématique.
+- Limites : les horizons sont calculés à la demande ; pas d'itinéraires
+  quotidiens autonomes supplémentaires, pas d'origine ancienne simulée,
+  pas de carte hors route des forestiers, pas de propagation des annotations
+  entre joueurs. Les transports ne sont pas un suivi en temps réel.
+  Calques économie et armées non exposés (pas de données omniscientes).
+
+Contrôles : `npm run test:cartographie` (horizon, accès, provenance, géométrie,
+persistance et rendu Canvas simulé), essais provinciaux, non-régression des
+dialogues et de la magie. Aucun asset externe ajouté.

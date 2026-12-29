@@ -1,3 +1,4 @@
+import { hardiesse } from './dialogue-horizon.js';
 import { recordAid, recordConversation } from './dialogue-social.js';
 import { decide } from './dialogue-reseau.js';
 import { TOPICS, profileOverrides, profileMatchers } from './dialogue-registre.js';
@@ -69,6 +70,7 @@ export function getMemory(state,npc,ctx){
   const rnd=k=>hash(id+':'+k);
   m=state.npcs[id]={name:npc.name,role:profession(npc),place:ctx.placeName,placeId:ctx.placeId,first:ctx.day,last:ctx.day,visits:0,affinity:0,asked:{},knowledge:[],personality:{social:.25+.7*rnd('social'),honesty:.3+.68*rnd('honest'),caution:.15+.8*rnd('caution')},family:rnd('family')>.45?'des proches dans les environs':rnd('family')>.18?'un foyer à tenir':'peu de proches à qui parler'};
  }
+ m.personality.hardiesse=hardiesse(npc);
  // Le même jour, rouvrir le dialogue ne crée pas indéfiniment de confiance.
  if(ctx.day>m.last){m.asked={};m.last=ctx.day;}
  m.knowledge=m.knowledge.filter(f=>f.learned<=ctx.day&&f.day<=ctx.day&&ctx.day-f.learned<=f.ttl&&ctx.day-f.day<=f.ttl);
@@ -101,7 +103,7 @@ export function availableFact(m,npc,ctx,topic){
   if(score<.28||(!f.socialRelay&&hash(m.name+'|'+f.id) > clamp(score+.25-(f.hops||0)*.20)))continue;
   learn(m,{...f,quality},ctx);
  }
- return m.knowledge.filter(f=>topic==='rumeurs'?f.news:f.topic===topic).sort((a,b)=>b.day-a.day||b.quality-a.quality)[0]||null;
+ return m.knowledge.filter(f=>(!ctx.factChoice||f.id===ctx.factChoice)&&(topic==='rumeurs'?f.news:f.topic===topic)).sort((a,b)=>b.day-a.day||b.quality-a.quality)[0]||null;
 }
 const quote=s=>'« '+s+' »';
 export function answer(state,npc,ctx,input){
@@ -116,7 +118,9 @@ export function answer(state,npc,ctx,input){
  if(topic==='famille')return {topic,action:'prudent',text:quote(m.affinity<.25&&m.personality.caution>.55?'Je préfère garder ces choses-là pour moi.':'J’ai '+m.family+'. Les temps sont durs pour tout le monde.')};
  if(topic==='relation')return {topic,action:'franc',text:quote(m.visits>1||m.affinity>0?'Je me souviens de vous. '+(m.affinity>0?'J’ai apprécié votre aide.':'Nous nous sommes déjà parlé.'):'Nous venons à peine de faire connaissance.')};
  if(topic==='aide')return help(m,npc,ctx);
- const fact=availableFact(m,npc,ctx,topic);
+ const choices=topic==='orientation'?ctx.facts.filter(f=>f.topic===topic&&f.mapHint):[];
+ const chosen=choices.length?choices[repeat%choices.length]:null;
+ const fact=availableFact(m,npc,chosen?{...ctx,facts:[chosen],factChoice:chosen.id}:ctx,topic);
  if(!fact)return {topic,action:'ignorance',text:quote('Je n’en sais rien de sûr. '+(topic==='magie'?'Demandez plutôt à un érudit ou à un prêtre.':topic==='commerce'?'Voyez les marchands.':topic==='securite'?'La garde en saura peut-être davantage.':'Quelqu’un d’autre pourra peut-être vous renseigner.'))};
  const trust=clamp(.24+m.affinity*.65+Math.min(m.visits,10)*.025);
  const fatigue=ctx.hour>=21||ctx.hour<6?.8:.25,age=Math.max(0,ctx.day-fact.day);
@@ -133,7 +137,8 @@ export function answer(state,npc,ctx,input){
   const known=state.heard.findIndex(r=>r.id===fact.id&&r.from===npc.name);if(known>=0)state.heard.splice(known,1);state.heard.push({id:fact.id,from:npc.name,day:ctx.day,topic:fact.topic,text:phrase,action,source:action==='deforme'?null:fact.source,eventDay:fact.day,hops:fact.hops||0});
   if(state.heard.length>40)state.heard.shift();
  }
- return {topic,action,text:quote(phrase),fact:action==='refus'?null:{id:fact.id,source:fact.source,day:fact.day,hops:fact.hops||0,quality}};
+ const hint=fact.mapHint;const mapHint=hint&&['franc','prudent','rumeur'].includes(action)?{...hint,level:action==='franc'?hint.level:Math.min(2,hint.level),radius:action==='franc'?hint.radius:Math.max(1500,hint.radius)}:null;
+ return {topic,action,mapHint,text:quote(phrase),fact:action==='refus'?null:{id:fact.id,source:fact.source,day:fact.day,hops:fact.hops||0,quality}};
 }
 function help(m,npc,ctx){
  if(npc.role==='traveller')return {topic:'aide',text:quote('Rien pour l’instant, je poursuis ma route.')};

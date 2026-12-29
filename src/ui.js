@@ -2,7 +2,8 @@
 import { DB } from './registry.js';
 import { topicsFor, topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, taskAction, tasks as dialogueTasks } from './dialogues.js';
 import { makeDialogueContext } from './dialogue-province.js';
-import { carte, lieuConnu, indications, commercesConnus, dessinerAlentours, ECHELLES, COULEUR } from './carte.js';
+import { carte, lieuConnu, positionConnue, noterIndication, indications, commercesConnus, dessinerAlentours, ECHELLES, COULEUR } from './carte.js';
+import { compass, drawProvince } from './carte-style.js';
 import { portrait } from './art.js';
 import { STAT_NAMES, xpForLevel } from './data.js';
 import * as Game from './game.js';
@@ -14,6 +15,7 @@ const { G, api } = Game;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let panel = null; // nom du panneau ouvert
+let provinceView={zoom:1,dx:0,dz:0};const mapLayers={relief:true,roads:true,water:true,towns:true,sites:true,transport:true};let miniZoom=1;
 let mapMode = 'alentours', mapZoom = 1, mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
 
 export function initUI() {
@@ -24,6 +26,7 @@ export function initUI() {
   $('title').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('party').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) { const i = +c.dataset.i; if (Game.alive(G.party[i])) G.sel = i; } });
   const tactique=document.createElement('button');tactique.dataset.a='tactical';tactique.textContent='Tactique (T)';$('buttons').append(tactique);
+  const mini=$('minimap');mini.addEventListener('wheel',e=>{e.preventDefault();miniZoom=Math.max(.6,Math.min(3,miniZoom*(e.deltaY<0?1.25:.8)));minimap();},{passive:false});
   showTitle();
 }
 initUI.title = () => showTitle();
@@ -43,6 +46,9 @@ const ACTIONS = {
   castnow: (v) => { Game.cast(tab, v); render(); },
   dialogueTopic: (v) => askDialogue(v),
   mapMode: (v) => { mapMode = v; render(); },
+  provinceZoom: (v) => { provinceView.zoom=Math.max(1,Math.min(12,provinceView.zoom*(+v>0?1.5:1/1.5)));render(); },
+  provinceReset: () => { provinceView={zoom:1,dx:0,dz:0};render(); },
+  mapLayer: (v) => {if(Object.hasOwn(mapLayers,v)){mapLayers[v]=!mapLayers[v];render();}},
   mapZoom: (v) => { mapZoom = Math.max(0, Math.min(ECHELLES.length - 1, mapZoom + +v)); render(); },
   dialogueReturn: () => { if(!dlg)return;dlg.node=dlg.npc.role==='villager'&&!DB.npcs[dlg.npc.id]?{text:'Que voulez-vous savoir ?',options:[]}:talkNode(dlg.npc);dlg.response=null;render(); },
   dialogueTask: (v) => {if(!dlg||panel!=='dialogue')return;dlg.response=taskAction(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,'aide'),v,G);if(dlg.response.done)log('Service rendu à '+dlg.npc.name+'.','good');render();},
@@ -126,33 +132,39 @@ function refresh() {
 }
 function minimap() {
   const cv = $('minimap'), g = cv.getContext('2d'), S = cv.width, z = G.zone; if (!z) return;
-  g.fillStyle = z.indoor ? '#0c0a08' : '#3c5a2c'; g.fillRect(0, 0, S, S);
+  const bg=g.createRadialGradient(S/2,S/2,8,S/2,S/2,S*.68);bg.addColorStop(0,z.indoor?'#29251d':'#506747');bg.addColorStop(1,'#181b17');g.fillStyle=bg;g.fillRect(0,0,S,S);
   const CS = z.cs || 4;
-  const sc = z.indoor ? (CS < 4 ? 4 : 1.5) : 1.1, X = (x) => S / 2 + (x - G.pos.x) * sc, Y = (y) => S / 2 + (y - G.pos.z) * sc;
+  const sc = (z.indoor ? (CS < 4 ? 4 : 1.5) : 1.1)*miniZoom, X = (x) => S / 2 + (x - G.pos.x) * sc, Y = (y) => S / 2 + (y - G.pos.z) * sc;
   if (z.indoor) {
-    const ex = G.flags.explored[z.id] || {};
+    const ex = G.flags.explored[z.id] || {},seen=(x,y)=>!!ex[Math.floor(x/CS)+','+Math.floor(y/CS)];
     for (const k in ex) { const [c, r] = k.split(',').map(Number), ch = z.grid[r]?.[c]; if (!ch) continue; g.fillStyle = ch === '#' ? '#5a5248' : ch === 'D' ? '#a06a30' : '#b8a888'; g.fillRect(X(c * CS), Y(r * CS), CS * sc + 0.5, CS * sc + 0.5); }
     g.strokeStyle = '#5a5248'; g.lineWidth = 2;
-    for (const s of z.segs || []) { g.beginPath(); g.moveTo(X(s[0]), Y(s[1])); g.lineTo(X(s[2]), Y(s[3])); g.stroke(); }
+    for (const s of z.segs || []) { if(!seen((s[0]+s[2])/2,(s[1]+s[3])/2))continue;g.beginPath(); g.moveTo(X(s[0]), Y(s[1])); g.lineTo(X(s[2]), Y(s[3])); g.stroke(); }
     g.strokeStyle = '#a06a30';
-    for (const k in z.thin || {}) { const s = z.thin[k].s; g.beginPath(); g.moveTo(X(s[0]), Y(s[1])); g.lineTo(X(s[2]), Y(s[3])); g.stroke(); }
-    g.fillStyle = '#ffe060'; for (const n of z.npcs) g.fillRect(X(n.x) - 2, Y(n.z) - 2, 4, 4);
+    for (const k in z.thin || {}) { const s = z.thin[k].s; if(!seen((s[0]+s[2])/2,(s[1]+s[3])/2))continue;g.beginPath(); g.moveTo(X(s[0]), Y(s[1])); g.lineTo(X(s[2]), Y(s[3])); g.stroke(); }
+    g.fillStyle = '#ffe060'; for (const n of z.npcs) if(seen(n.x,n.z))g.fillRect(X(n.x) - 2, Y(n.z) - 2, 4, 4);
   } else {
-    g.strokeStyle = '#c8b080'; for (const r of z.roadsOut || []) { g.lineWidth = r.w * 0.8; g.beginPath(); g.moveTo(X(r.x), Y(r.z)); g.lineTo(X(r.fx), Y(r.fz)); g.stroke(); }
+    // Rivers from the spatial index and the same traced roads as the 3D terrain.
+    if(z.place){const radius=S/(2*sc),gx=z.place.gx+G.pos.x,gz=z.place.gz+G.pos.z;
+      g.strokeStyle='#7399a0';g.lineCap='round';
+      for(const r of Rivers.riverSegsIn(gx-radius-80,gz-radius-80,2*radius+160)){g.lineWidth=Math.max(1.5,2*r.w*sc);g.beginPath();g.moveTo(X(r.ax-z.place.gx),Y(r.az-z.place.gz));g.lineTo(X(r.bx-z.place.gx),Y(r.bz-z.place.gz));g.stroke();}
+      for(const r of z.roadSegs||[]){if(Math.abs((r.ax+r.bx)/2-G.pos.x)>radius+100||Math.abs((r.az+r.bz)/2-G.pos.z)>radius+100)continue;g.strokeStyle='#c8b080';g.lineWidth=Math.max(1,r.w*sc*.8);g.beginPath();g.moveTo(X(r.ax),Y(r.az));g.lineTo(X(r.bx),Y(r.bz));g.stroke();}
+    }
+    g.strokeStyle = '#c8b080'; for (const r of z.roadSegs?.length?[]:(z.roadsOut||[])) { g.lineWidth = r.w * 0.8; g.beginPath(); g.moveTo(X(r.x), Y(r.z)); g.lineTo(X(r.fx), Y(r.fz)); g.stroke(); }
     g.strokeStyle = '#b89a68'; for (const st of z.cfg.streets || []) { g.lineWidth = Math.max(1, st.w * sc * 0.8); g.beginPath(); g.moveTo(X(st.a[0]), Y(st.a[1])); g.lineTo(X(st.b[0]), Y(st.b[1])); g.stroke(); }
     g.strokeStyle = '#b89a68'; g.lineWidth = 3;
-    for (const p of z.cfg.paths) { g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.stroke(); }
+    for (const p of z.cfg.paths||[]) { g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.stroke(); }
     g.fillStyle = '#7a4a30';
-    for (const o of z.obbs || []) { if (Math.abs(X(o.x) - S / 2) > S || Math.abs(Y(o.z) - S / 2) > S) continue; g.save(); g.translate(X(o.x), Y(o.z)); g.rotate(-(o.rot || 0)); g.fillStyle = o.wall ? '#4a443c' : '#7a4a30'; g.fillRect(-o.hw * sc, -o.hd * sc, o.hw * 2 * sc, o.hd * 2 * sc); g.restore(); }
+    for (const o of z.obbs || []) { if (Math.abs(X(o.x) - S / 2) > S || Math.abs(Y(o.z) - S / 2) > S) continue; g.save(); g.translate(X(o.x), Y(o.z)); g.rotate(-(o.rot || 0)); g.fillStyle=o.wall?'#424038':'#996f4c';g.strokeStyle='#302b22';g.lineWidth=.9;g.fillRect(-o.hw*sc,-o.hd*sc,o.hw*2*sc,o.hd*2*sc);g.strokeRect(-o.hw*sc,-o.hd*sc,o.hw*2*sc,o.hd*2*sc); g.restore(); }
     g.fillStyle = '#ffe060'; for (const n of z.npcs) g.fillRect(X(n.x) - 1.5, Y(n.z) - 1.5, 3, 3);
     if (z.place) for (const b of commercesConnus(G.flags, z.place)) { const x = X(b.x), y = Y(b.z); if (Math.abs(x - S / 2) > S / 2 || Math.abs(y - S / 2) > S / 2) continue; g.fillStyle = COULEUR[b.use] || '#888'; g.strokeStyle = '#000'; g.lineWidth = 1; g.fillRect(x - 3.5, y - 3.5, 7, 7); g.strokeRect(x - 3.5, y - 3.5, 7, 7); } // enseignes connues
   }
-  g.fillStyle = '#fff'; for (const it of z.interactables) if (['enter', 'exit', 'sign', 'link'].includes(it.kind)) g.fillRect(X(it.x) - 2, Y(it.z) - 2, 4, 4);
+  g.fillStyle = '#fff'; for (const it of z.interactables) if (['enter', 'exit', 'sign', 'link'].includes(it.kind)&&(!z.indoor||G.flags.explored[z.id]?.[Math.floor(it.x/CS)+','+Math.floor(it.z/CS)])) g.fillRect(X(it.x) - 2, Y(it.z) - 2, 4, 4);
   g.fillStyle = '#ff4030';
-  for (const m of G.monsters) { if (m.dying) continue; const d = Math.hypot(m.x - G.pos.x, m.z - G.pos.z); if (d < (z.indoor ? 14 : 45) && (!z.indoor || m.state === 'chase')) g.fillRect(X(m.x) - 1.5, Y(m.z) - 1.5, 3, 3); }
+  for (const m of G.monsters) { if (m.dying) continue; const d = Math.hypot(m.x - G.pos.x, m.z - G.pos.z); if(d< (z.indoor?14:35)&&m.state==='chase') g.fillRect(X(m.x) - 1.5, Y(m.z) - 1.5, 3, 3); }
   g.save(); g.translate(S / 2, S / 2); g.rotate(-G.yaw);
   g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 6); g.lineTo(0, 3); g.lineTo(-5, 6); g.fill(); g.restore();
-  g.fillStyle = '#e8d8a8'; g.font = 'bold 11px Georgia'; g.textAlign = 'center'; g.fillText('N', S / 2, 12);
+  g.strokeStyle='#c1a473';g.lineWidth=2;g.beginPath();g.arc(S/2,S/2,S/2-4,0,Math.PI*2);g.stroke();g.strokeStyle='#514229';g.lineWidth=1;g.beginPath();g.arc(S/2,S/2,S/2-8,0,Math.PI*2);g.stroke();compass(g,S/2,23,9,true);g.fillStyle='#efe0b3';g.font='10px Georgia';g.textAlign='center';g.fillText(Math.round(S/sc/2)+' m',S/2,S-15);
 }
 
 // --------------------------------------------------------------------------- Panneaux
@@ -206,7 +218,8 @@ function journalPanel() {
 function mapPanel() {
   const here = Game.currentSettlement(), sel = Prov.settlement(mapSel);
   let info = 'Cliquez un lieu pour voir la distance par la route. On peut y aller à pied en suivant les routes, ou y revenir par la carte une fois le lieu connu.';
-  if (sel) {
+  if(sel&&lieuConnu(G.flags,sel)&&!G.flags.visited?.[sel.id]&&sel!==here){const r=carte(G.flags).renseignements[sel.id],pos=positionConnue(G.flags,sel);info='<b>'+esc(sel.name)+'</b> · '+(pos.exact?'emplacement connu, non visité':'emplacement approximatif, à vérifier')+(r?' · Source : '+esc(r.source):' · lieu de renom')+'. Aucun voyage rapide avant visite.';}
+  else if (sel&&lieuConnu(G.flags,sel)===1) {
     const pop = Prov.gamePop(sel), j = here && here !== sel ? Prov.journey(here, sel) : null, known = G.flags.visited?.[sel.id];
     const lay = Prov.layoutOf(sel), fo = Prov.FORMES[lay.forme], wl = lay.ramparts ? (lay.ramparts[0].kind === 'palissade' ? 'palissade' : lay.enclosure?.towers && lay.ramparts.length > 1 ? 'triple enceinte' : lay.ramparts.length > 1 ? 'double enceinte' : 'rempart de pierre') : null;
     const km2 = (v) => (v < 0.1 ? Math.round(v * 100) + ' ha' : v.toFixed(2).replace('.', ',') + ' km²');
@@ -216,14 +229,12 @@ function mapPanel() {
   }
   const remarquables=lieuxConnus(G.flags), lr=lieuRemarquable(mapSel);
   if(lr&&G.flags.lieuxRemarquables?.[lr.id]){const d=here?Math.hypot(lr.gx-here.gx,lr.gz-here.gz)/1000:0;info=`<b>${esc(lr.name)}</b> · ${esc(infoLieu(lr).nom)} · ${d.toFixed(1).replace('.',',')} km à vol d'oiseau depuis ${esc(here?.name||'la localité')} · ${G.flags.lieuxRemarquables[lr.id].etudie?'étudié':'découvert'}<br>${esc(infoLieu(lr).texte)}`;}
-  const origine=sel&&G.flags.visited?.[sel.id]?sel:here, indice=origine&&LIEUX.filter(s=>!G.flags.lieuxRemarquables?.[s.id]).map(s=>({s,d:Math.hypot(s.gx-origine.gx,s.gz-origine.gz)})).filter(a=>a.d<12000).sort((a,b)=>a.d-b.d)[0];
-  const direction=indice?['est','sud-est','sud','sud-ouest','ouest','nord-ouest','nord','nord-est'][(Math.round(Math.atan2(indice.s.gz-origine.gz,indice.s.gx-origine.gx)*4/Math.PI)+8)%8]:'';
-  const rumeur=indice?`<p class="hint">Rumeur à ${esc(origine.name)} : ${esc(infoLieu(indice.s).nom.toLowerCase())}, à environ ${Math.max(1,Math.round(indice.d/1000))} km vers le ${direction}. À vérifier sur le terrain.</p>`:'';
   const onglets = `<p class="tabs"><button data-a="mapMode" data-v="alentours" class="${mapMode === 'alentours' ? 'on' : ''}">Alentours</button> <button data-a="mapMode" data-v="pays" class="${mapMode === 'pays' ? 'on' : ''}">Province</button>${mapMode === 'alentours' ? ` <button data-a="mapZoom" data-v="-1">Zoom +</button> <button data-a="mapZoom" data-v="1">Zoom −</button> <small>largeur ${ECHELLES[mapZoom] * 2 >= 1000 ? (ECHELLES[mapZoom] * 2 / 1000).toString().replace('.', ',') + ' km' : ECHELLES[mapZoom] * 2 + ' m'}</small>` : ''}</p>`;
   if (mapMode === 'alentours') { const ici = Game.currentSettlement(), cs = ici ? commercesConnus(G.flags, ici) : [];
     const liste = cs.length ? `<p class="hint"><b>${esc(ici.name)}</b> — ce que vous y connaissez : ${cs.map((b) => `<span style="color:${COULEUR[b.use]}">■</span> ${esc(b.nom)}`).join(' · ')}</p>` : ici ? `<p class="hint">Vous ne connaissez encore aucune enseigne de ${esc(ici.name)}. Passez devant, ou demandez aux habitants (sujet « Commerce et vivres »).</p>` : '';
     return `${head('Les alentours')}${onglets}<canvas id="worldmap" width="900" height="560"></canvas>${liste}<p class="hint">La brume couvre ce que vous n'avez pas parcouru. Un nom en italique, cerclé de pointillés : un lieu dont on vous a parlé. Molette ou boutons : changer d'échelle.</p>`; }
-  return `${head('Le Stirland')}${onglets}<canvas id="worldmap" width="900" height="560"></canvas><p class="hint" id="mapinfo">${info}</p><p class="hint">La brume couvre les terres inconnues ; les villes de renom sont connues de tous. Échelle 1/2. ${DB.province.list.length} lieux, dont ${DB.province.list.filter((s) => s.type).length} fermes, hameaux, moulins et monastères. Trait épais : grande route, desservie par la diligence.</p><p class="hint">Losange violet : lieu remarquable découvert (${remarquables.length}/${LIEUX.length}). Les sites ne permettent pas le voyage rapide.</p>${rumeur}`;
+  const layers=Object.entries({relief:'Relief',roads:'Routes',water:'Rivières',towns:'Localités',sites:'Sites',transport:'Transports'}).map(([id,label])=>`<button data-a="mapLayer" data-v="${id}" class="${mapLayers[id]?'on':''}" aria-pressed="${mapLayers[id]}">${label}</button>`).join(' ');
+  return `${head('Le Stirland')}${onglets}<div class="maptools"><button data-a="provinceZoom" data-v="1">Zoom +</button> <button data-a="provinceZoom" data-v="-1">Zoom −</button> <button data-a="provinceReset">Recentrer</button> ${layers}</div><canvas id="worldmap" width="900" height="560"></canvas><p class="hint" id="mapinfo">${info}</p><p class="hint">Glissez pour déplacer la carte. Molette : zoom. Les cercles pointillés indiquent des positions approximatives ; les lieux visités sont précis. Échelle 1/2.</p><p class="hint">Losange violet : lieu remarquable découvert (${remarquables.length}/${LIEUX.length}). Les sites ne permettent pas le voyage rapide.</p>`;
 }
 
 function menuPanel() {
@@ -245,9 +256,11 @@ function dialogue(npc) {
 function askDialogue(topic) {
   if(!dlg||panel!=='dialogue')return;
   dlg.response=dialogueAnswer(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,topicOf(topic)||'quotidien'),topic);
-  // Les habitants indiquent : les commerces de leur bourg, ou les localités voisines. C'est noté sur la carte.
-  const ici=Game.currentSettlement(),ind=ici&&dlg.npc.role==='villager'?indications(G.flags,ici,topicOf(topic)||topic):null;
-  if(ind){const noms=ind.noms.slice(0,6).join(', ')+(ind.noms.length>6?'…':'');log(ind.quoi==='commerces'?`${dlg.npc.name} vous indique : ${noms}. Noté sur la carte.`:`${dlg.npc.name} vous parle de : ${noms}. Noté sur la carte.`,'good');}
+  const ici=Game.currentSettlement(),topicId=topicOf(topic);
+  const noted=noterIndication(G.flags,dlg.response.mapHint,dlg.npc.name,Math.floor(G.time/1440));
+  if(noted)log(dlg.npc.name+' vous indique '+noted.name+' — noté sur la carte.','good');
+  const ind=ici&&topicId==='commerce'&&['franc','prudent'].includes(dlg.response.action)&&['marchand','aubergiste','artisan','habitant'].includes(dlg.memory.role)?indications(G.flags,ici,'commerce'):null;
+  if(ind)log(dlg.npc.name+' vous indique : '+ind.noms.join(', ')+' — noté sur la carte.','good');
   render();
 }
 function dialoguePanel() {
@@ -273,47 +286,16 @@ function death(cb) { onDeath = cb; panel = 'death'; Game.releasePointer(); $('pa
 function deathPanel() { return `<h2>La compagnie a succombé</h2><p class="say">Les ombres des Collines Hantées se referment sur vous…</p><div class="opts"><button data-a="revive">Se réveiller à la chapelle de Leicheberg</button></div>`; }
 
 // Carte : projection des coordonnées de l'Atlas (toutes les localités de la province).
-let mapPts = [];
-function drawMap(cv) {
-  const g = cv.getContext('2d'), W = cv.width, H = cv.height, L = DB.province.list, k = Math.cos(48.5 * Math.PI / 180);
-  const px = (s) => s.lon * k, py = (s) => -s.lat;
-  const x0 = Math.min(...L.map(px)), x1 = Math.max(...L.map(px)), y0 = Math.min(...L.map(py)), y1 = Math.max(...L.map(py));
-  const sc = Math.min((W - 110) / (x1 - x0), (H - 90) / (y1 - y0)), ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
-  const X = (s) => ox + (px(s) - x0) * sc, Y = (s) => oy + (py(s) - y0) * sc;
-  // Brume : on ne dessine que ce que la compagnie connaît (lieux visités ou aperçus, et ceux dont on lui a parlé)
-  const K = new Map(L.map((s) => [s, lieuConnu(G.flags, s)])), KL = L.filter((s) => K.get(s)), pres = (x, y, d) => KL.some((s) => Math.abs(X(s) - x) < d && Math.abs(Y(s) - y) < d);
-  g.fillStyle = '#a3936c'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#d9c391'; for (const s of KL) { g.beginPath(); g.arc(X(s), Y(s), K.get(s) === 1 ? 44 : 30, 0, 7); g.fill(); }
-  g.fillStyle = '#8fa565'; for (const s of KL) { g.beginPath(); g.arc(X(s), Y(s), K.get(s) === 1 ? 26 : 16, 0, 7); g.fill(); }
-  g.fillStyle = '#9db374'; for (const s of KL) if (K.get(s) === 1) { g.beginPath(); g.arc(X(s), Y(s), 15, 0, 7); g.fill(); }
-  g.textAlign = 'center'; g.font = 'italic 14px Georgia'; g.fillStyle = 'rgba(70,50,20,.6)';
-  const lab = (t, lon, lat) => g.fillText(t, X({ lon, lat }), Y({ lon, lat }));
-  lab('Talabecland', 4.2, 51.25); lab('Reikland', 0.75, 49.4); lab('Averland', 3.6, 46.9); lab('Le Moot', 7.0, 47.3); lab('Sylvanie', 10.3, 49.3); lab('Ostermark', 8.6, 51.15);
-  // rivières
-  g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#4a7aa8';
-  for (const r of Rivers.RIVERS) { g.lineWidth = r.tier <= 0 ? 3 : r.tier === 1 ? 2.2 : r.tier === 2 ? 1.3 : 0.7; g.beginPath(); let on = false; r.pts.forEach((q) => { const [lon, lat] = Rivers.toLonLat(q[0], q[1]), x = X({ lon }), y = Y({ lat }); if (pres(x, y, 34)) { on ? g.lineTo(x, y) : g.moveTo(x, y); on = true; } else on = false; }); g.stroke(); }
-  // routes
-  for (const e of DB.province.edges) { if (!K.get(e.a) || !K.get(e.b)) continue; g.strokeStyle = e.cls === 'grande' ? '#6a4a24' : 'rgba(106,74,36,.55)'; g.lineWidth = e.cls === 'grande' ? 2.4 : e.cls === 'route' ? 1.1 : 0.6; g.beginPath(); g.moveTo(X(e.a), Y(e.a)); g.lineTo(X(e.b), Y(e.b)); g.stroke(); }
-  const here = Game.currentSettlement();
-  mapPts = KL.map((s) => ({ s, x: X(s), y: Y(s) }));
-  for (const { s, x, y } of mapPts) {
-    const pop = Prov.gamePop(s), known = G.flags.visited?.[s.id], show = s === here || s.id === mapSel;
-    g.fillStyle = s === here ? '#a02c20' : known ? '#f4ecd0' : s.type ? '#7a6a48' : '#4a3a24'; g.strokeStyle = '#2a1c0c'; g.lineWidth = 1;
-    g.beginPath();
-    if (s.type === 'monastery') { g.rect(x - 1, y - 4, 2, 8); g.rect(x - 3, y - 2, 6, 2); } // croix
-    else if (s.type) g.rect(x - 1.3, y - 1.3, 2.6, 2.6);
-    else g.arc(x, y, pop >= 5000 ? 6 : pop >= 1000 ? 4.5 : pop >= 250 ? 3 : 2, 0, 7);
-    if (K.get(s) === 2 && !known) { g.fillStyle = 'rgba(244,236,208,.35)'; g.setLineDash([2, 2]); g.fill(); g.stroke(); g.setLineDash([]); } else { g.fill(); if (known || s === here) g.stroke(); } // ouï-dire : en pointillé
-    if (show) { g.strokeStyle = s === here ? '#e8b820' : '#a02c20'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 10, 0, 7); g.stroke(); }
-    if (pop >= 1000 || show) { g.font = `${pop >= 1000 ? 'bold ' : ''}12px Georgia`; g.fillStyle = '#1a1008'; g.textAlign = 'center'; g.fillText(s.name, x, y - 8); }
-  }
-  for(const s of lieuxConnus(G.flags)){const x=X(s),y=Y(s);mapPts.push({s,x,y});g.fillStyle=G.flags.lieuxRemarquables[s.id].etudie?'#6c407b':'#9b69b0';g.strokeStyle='#382344';g.lineWidth=1;g.beginPath();g.moveTo(x,y-5);g.lineTo(x+5,y);g.lineTo(x,y+5);g.lineTo(x-5,y);g.closePath();g.fill();g.stroke();if(mapSel===s.id){g.font='12px Georgia';g.fillStyle='#422448';g.textAlign='center';g.fillText(s.name,x,y-9)}}
-  g.font = 'bold 30px Georgia'; g.fillStyle = '#2a1c0c'; g.textAlign = 'left'; g.fillText('Stirland', 24, 44);
-  cv.onclick = (e) => {
-    const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height;
-    const hit = mapPts.map((p) => ({ p, d: Math.hypot(p.x - mx, p.y - my) })).sort((a, b) => a.d - b.d)[0];
-    if (hit && hit.d < 16) { mapSel = hit.p.s.id; render(); }
-  };
+function drawMap(cv){
+ const draw=()=>drawProvince(cv,{places:DB.province.list,edges:DB.province.edges,rivers:Rivers.RIVERS,flags:G.flags,here:Game.currentSettlement(),selected:mapSel,sites:lieuxConnus(G.flags),view:provinceView,layers:mapLayers,routePoints:Prov.roadPoints,gamePop:Prov.gamePop});
+ let state=draw(),drag=null,moved=false;
+ const point=e=>{const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height};};
+ cv.onwheel=e=>{e.preventDefault();const p=point(e);provinceView.zoom=Math.max(1,Math.min(12,provinceView.zoom*(e.deltaY<0?1.3:1/1.3)));// recalcul précis après zoom
+ const before=state.projection;state=draw();provinceView.dx+=(p.x-cv.width/2)*(1/before.sc-1/state.projection.sc);provinceView.dz+=(p.y-cv.height/2)*(1/before.sc-1/state.projection.sc);state=draw();};
+ cv.onpointerdown=e=>{if(e.button!==0)return;drag=point(e);moved=false;cv.setPointerCapture?.(e.pointerId);};
+ cv.onpointermove=e=>{if(!drag)return;const p=point(e),dx=p.x-drag.x,dy=p.y-drag.y;if(Math.abs(dx)+Math.abs(dy)>1){moved=true;provinceView.dx-=dx/state.projection.sc;provinceView.dz-=dy/state.projection.sc;drag=p;state=draw();}};
+ cv.onpointercancel=()=>{drag=null;};
+ cv.onpointerup=e=>{if(!drag)return;drag=null;if(moved)return;const p=point(e),hit=state.hits.map(h=>({h,d:Math.hypot(h.x-p.x,h.y-p.y)})).sort((a,b)=>a.d-b.d)[0];if(hit&&hit.d<17){mapSel=hit.h.s.id;render();}};
 }
 
 function showTitle() {

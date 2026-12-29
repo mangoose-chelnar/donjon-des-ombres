@@ -12,7 +12,8 @@
     "test:dialogues-province": "node tools/test-dialogues-province.mjs",
     "test:dialogues-extensibles": "node tools/test-dialogues-extensibles.mjs",
     "verifier:dialogues": "node tools/verifier-dialogues.mjs",
-    "test:dialogues-sociaux": "node tools/test-dialogues-sociaux.mjs"
+    "test:dialogues-sociaux": "node tools/test-dialogues-sociaux.mjs",
+    "test:cartographie": "node tools/test-cartographie.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

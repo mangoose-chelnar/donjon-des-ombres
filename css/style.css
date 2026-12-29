@@ -81,3 +81,12 @@ small { opacity: .75; } .hint { font-size: 14px; opacity: .8; margin: 6px 0; }
   #party { gap: 4px; } .card { width: auto; flex: 1; padding: 3px; flex-direction: column; } .face canvas { width: 40px; height: 40px; } .nm { font-size: 12px; text-align: center; } .info { width: 100%; }
   #bottom { padding: 0 8px 8px; } #party { width: 100%; } #buttons button { padding: 6px 8px; } #log { bottom: 168px; font-size: 13px; left: 8px; } #minimap { width: 100px; height: 100px; right: 8px; } #info { left: 8px; font-size: 13px; max-width: 60vw; }
 }
+
+
+/* Cadre d'arpenteur : métal patiné et carte sur papier. */
+#minimap { width: 178px; height: 178px; border: 3px double #b39a67; box-shadow: 0 0 0 3px #312c22, 0 5px 16px #000b; background: #30362a; }
+#worldmap { border: 3px double #a88b58; border-radius: 4px; background:#cebb93; box-shadow:0 6px 20px #0006; touch-action:none; cursor:grab; }
+#worldmap:active {cursor:grabbing;}
+.maptools { display:flex; flex-wrap:wrap; gap:5px; margin:0 0 8px; }
+.maptools button { font-size:12px; }
+@media (max-width:760px) { #minimap { width:116px;height:116px; } .maptools button{padding:5px 8px;} }

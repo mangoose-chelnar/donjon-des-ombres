@@ -42,6 +42,16 @@ assert.ok(read('navigation',port).some(f=>f.detail.includes(boatLines(port)[0].t
 assert.deepEqual(dialogueErrors(),[]);
 console.log('V2 : reconstruction, blessés, production, population, magie, diligence et bateau vérifiés ; aucune erreur de fournisseur.');
 
+// Horizon réel : mêmes lieux et mêmes voies, hardiesse et métiers différents.
+const cautious={id:'essai-horizon-c',name:'Hans',title:'Fermier',role:'villager',hardiesse:0};
+const bold={...cautious,id:'essai-horizon-h',hardiesse:1};
+const expert={...bold,id:'essai-horizon-m',title:'Marchand'};
+const readH=n=>makeDialogueContext({time:600,zone:{id:zoneOf(here)}},{here:()=>here,DB},n,'orientation').facts.filter(f=>f.topic==='orientation');
+const hc=readH(cautious),hh=readH(bold),hm=readH(expert);
+assert.ok(hh.length>=hc.length&&hm.length>=hh.length);
+assert.ok(hm.length&&hm.every(f=>DB.province.byId[f.mapHint.id]));
+console.log(JSON.stringify({horizonLeicheberg:{prudent:hc.length,audacieux:hh.length,marchand:hm.length}},null,2));
+
 // Vérifie le courrier sur le vrai graphe, avec des jours et événements de test
 // isolés (on n'avance pas le simulateur militaire réel dans cet essai).
 const {advanceNews,localNews}=await import('../src/dialogue-nouvelles.js');

@@ -116,3 +116,5 @@ registerDialoguePack({id:'societe',description:'Voisinage et réputation personn
  },
  providers:[{id:'contacts',topics:['relations_locales','reputation_locale'],read:c=>(c.social||[]).filter(f=>['relations_locales','reputation_locale'].includes(f.topic)).map(f=>({...f,key:f.id}))}]
 });
+
+registerDialoguePack({id:'cartographie',description:'Horizon personnel et indications',topics:{orientation:{label:'Quels lieux connaissez-vous ?',words:'orientation lieux carte chemin environs horizon',aliases:['carte mentale','quel chemin','quels lieux connaissez vous'],knowledge:'routes',skills:{cartographe:.99,habitant:.78,paysan:.8,forestier:.94,marchand:.95,aubergiste:.9,batelier:.94,voyageur:.95}}},providers:[{id:'horizon',topics:['orientation'],read:c=>c.orientation||[]}]});

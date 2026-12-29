@@ -127,3 +127,13 @@ Aucun nouveau personnage n'est créé par cette couche.
 Tests supplémentaires : `npm run test:dialogues-sociaux`. Les relations
 familiales, la mémoire individuelle exhaustive de tous les habitants,
 les conversations visuelles et la réputation interurbaine ne sont pas simulées.
+
+## V4 — horizon de connaissance
+
+Le sujet « Quels lieux connaissez-vous ? » utilise `dialogue-horizon.js`.
+La hardiesse stable module le budget de connaissance, le métier pondère les
+tronçons, et le batelier peut exploiter les lignes fluviales existantes.
+Une connaissance de route n'est pas assimilée à une visite personnelle.
+Les cartes mentales sont recalculées à la demande. Les renseignements
+transmis à la compagnie sont persistants, avec source, date et précision.
+Voir `docs/cartographie.md` pour la carte du joueur.

@@ -6,7 +6,9 @@ import { nearest, stateOf, zoneOf } from './province.js';
 import { DB } from './registry.js';
 import { advanceNews, localNews } from './dialogue-nouvelles.js';
 import { socialFacts, seedLocalConversations } from './dialogue-social.js';
-import { stateOf as dialogueState, skillFor } from './dialogues.js';
+import { mentalMap, orientationFacts } from './dialogue-horizon.js';
+import { boatLines } from './province.js';
+import { stateOf as dialogueState, skillFor, profession } from './dialogues.js';
 import { collectDialogueFacts } from './dialogue-registre.js';
 import './dialogue-contenu.js';
 const FACTION={orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
@@ -76,10 +78,7 @@ export function makeDialogueContext(G,api,npc,requested=null){
   if(market.damage>.08)add('securite','degats:'+day,'Les bâtiments et les ateliers ont subi des dégâts. On reconstruit comme on peut.','Il reste des dégâts dans le bourg.',{news:true,urgency:.7});
  }
  if(here){
-  const near=nearest(here,3);
-  if(near.length)add('routes','voisins','Les localités proches sont '+near.map(n=>n.s.name+' (environ '+Math.round(n.km)+' km)').join(', ')+'.','On trouve '+near[0].s.name+' dans les environs.',{ttl:60,source:'connaissance des environs'});
-  const edges=(api.DB?.province?.edges||[]).filter(e=>e.a.id===here.id||e.b.id===here.id).slice(0,3);
-  if(edges.length)add('routes','etat:'+day,'Les chemins de '+placeName+' : '+edges.map(e=>(e.a.id===here.id?e.b.name:e.a.name)+' — '+stateOf(e)).join(' ; ')+'.','L’état des chemins dépend du tronçon.',{ttl:3});
+  
   const h=sector=sectorAt(here.gx,here.gz),s=sim=populationsState(),th=threatAt(here.gx,here.gz);
   if(th?.faction&&th.level>.25)add('securite','menace:'+day,'Des signes de présence de '+(FACTION[th.faction]||'bandes armées')+' ont été relevés dans le canton.','La garde signale des mouvements inquiétants.',{quality:.7,source:'signalements locaux',news:true,urgency:th.level,ttl:4});
   // Pas de téléportation par distance : seuls les courriers arrivés sont visibles.
@@ -104,7 +103,19 @@ export function makeDialogueContext(G,api,npc,requested=null){
  const roster=here?(api.DB?.zones?.[zoneOf(here)]?.npcs||[]):[];
  const ctx={day,hour,placeId,placeName,shortage,roster,weather:api.weatherDialogue?.(),festival:f?.name,season};
  const social=socialFacts(G.flags?.dialogues,npc,ctx);
- const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,sites,npc,social},requested);
+ let orientation=[];
+ if(here&&(!requested||requested==='orientation'||requested==='routes')){
+  const role=profession(npc),P=(api.DB||DB).province,links=(P.edges||[]).map(e=>({a:e.a.id,b:e.b.id,km:e.km,grade:e.cls==='grande'?4:e.cls==='route'?3:1}));
+  if(role==='batelier')for(const p of P.ports||[])for(const l of boatLines(p))links.push({a:p.id,b:l.to.id,km:l.km,water:true});
+  const map=mentalMap(npc,role,here,P.list||[],links);
+  orientation=orientationFacts(map,here,npc,day);
+  const known=new Set(map.known.filter(k=>k.level>=3).map(k=>k.id));
+  const roads=(P.edges||[]).filter(e=>e.a.id===here.id&&known.has(e.b.id)||e.b.id===here.id&&known.has(e.a.id)).slice(0,3);
+  if(roads.length&&(!requested||requested==='routes'))add('routes','etat:'+day,'Chemins familiers : '+roads.map(e=>(e.a.id===here.id?e.b.name:e.a.name)+' — '+stateOf(e)).join(' ; ')+'.','Je connais l’état de certains chemins proches.',{ttl:3});
+  if(!requested||requested==='routes')for(const f of orientation.slice(0,6))facts.push({...f,id:'orientation:'+here.id+':'+f.key,topic:'routes',day});
+ }
+
+ const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,sites,npc,social,orientation},requested);
  // Les nouvelles de voisinage conservent leur identifiant original et leur date.
  facts.push(...social.filter(f=>f.news));
  // Les anciennes sources restent compatibles. Les packs nouveaux ne lisent
