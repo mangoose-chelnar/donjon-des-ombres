@@ -359,6 +359,27 @@ Ajouter un sort : une entrée dans `spells` (`cercle`, `cost`, `kind` : bolt, he
 storm, wrath) et son nom dans `classSpells+` ; son grimoire est créé pour les sorts du jeu de base
 (pour une extension, déclarer l'objet `grimoire_<sort>` de type `grimoire`).
 
+### Donjons générés
+
+`src/donjons.js` produit des donjons à partir d'un type, d'une graine et d'une profondeur, sous la
+forme que bâtit déjà `buildDungeon` (une grille de caractères). La même graine redonne le même
+donjon : morts, portes ouvertes et coffres vidés restent justes d'une visite à l'autre.
+
+- **Six types** (`DONJONS`) : crypte, mine abandonnée, caverne, caves et cachots, égouts, sanctuaire
+  occulte. Chacun a son tracé, son habillage (`look` : texture, répétition et couleur des murs, du
+  sol et du plafond ; hauteur ; couleur des feux), ses occupants par profondeur, son chef et son décor ;
+- **Quatre tracés** : `salles` (pièces, couloirs, portes), `galeries` (boyaux et chambres),
+  `grotte` (automate cellulaire), `canaux` (réseau maillé) ;
+- **Niveaux** : un à trois, reliés par des escaliers ; le chef est au fond du dernier ; les coffres
+  sont loin de l'entrée, et le premier du dernier niveau peut tenir un grimoire ;
+- **Sous les lieux remarquables** (`donjonDuLieu`) : 161 des 300 lieux ont une entrée (une trappe
+  de pierre près du lieu). On ressort à l'endroit d'où l'on est descendu (`G.flags.donjons`).
+
+Contrôle : `node tools/donjons.mjs 200` (tout d'un seul tenant, sortie, escaliers, chef, coffres,
+occupants et objets connus, reproductibilité) ; `node tools/donjons.mjs --plan=crypte` affiche un plan.
+
+Ajouter un type : une entrée dans `DONJONS`, et dans `SOUS` le type de lieu qui y mène.
+
 ### Lieux remarquables (prototype)
 
 Trois cents sites à découvrir hors des localités (arbres vénérables, chapelles ruinées, dolmens,

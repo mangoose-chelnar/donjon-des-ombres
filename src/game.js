@@ -17,6 +17,7 @@ import { economieEtapes, economieReport, economieState, offreRation, acheterRati
 import { initPopulations, resetPopulations, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
 import { VueTactique } from './vue-tactique.js';
+import { donjonDuLieu, zonesDuDonjon, idDonjon } from './donjons.js';
 import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
 import { slotsEngagement, mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
 
@@ -248,6 +249,7 @@ export function loadGame(d) {
   for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; }
   Object.assign(G, { bag: d.bag.filter(ok), gold: d.gold, food: d.food, time: d.time, sel: d.sel || 0, quests: d.quests || {}, buffs: d.buffs || { bless: 0, shield: 0 } });
   G.flags = Object.assign({ dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {} }, d.flags);
+  if (d.zone?.startsWith('donjon:')) { G.flags.donjons = d.flags?.donjons || {}; ouvrirDonjon(d.zone.split(':')[1]); }
   const z = resolveZone(d.zone) ? d.zone : DB.startZone;
   start(z, z === d.zone ? { x: d.pos.x, z: d.pos.z, yaw: d.yaw } : null);
   log('Partie chargée.', 'good');
@@ -311,13 +313,16 @@ function roam(dt) {
     z.interactables.push({ kind: 'camp', site: s.id, faction: s.faction, group: s.kind, ruin: s.ruin, x: s.gx - z.place.gx + 1.2, z: s.gz - z.place.gz + 1.2, r: 4.5, label: s.ruin ? 'Fouiller les restes du campement' : s.kind === 'camp' ? (s.faction === 'empire' ? 'Camp impérial' : 'Incendier le campement') : s.faction === 'empire' ? "Bivouac d'un détachement impérial" : 'Bivouac de la horde' }); }
   roamT += dt; if (roamT < 1) return; roamT = 0;
   const actifs=z.stream.remarquablesActifs?.()||[];
-  for(let i=z.interactables.length-1;i>=0;i--)if(z.interactables[i].kind==='remarquable')z.interactables.splice(i,1);
+  for(let i=z.interactables.length-1;i>=0;i--)if(z.interactables[i].kind==='remarquable'||z.interactables[i].kind==='descente')z.interactables.splice(i,1);
+  const vus=new Set();
   for(const a of actifs){const s=lieuRemarquable(a.id);if(!s)continue;
     const d=Math.hypot(s.gx-z.place.gx-G.pos.x,s.gz-z.place.gz-G.pos.z);
     const known=d<45&&decouvrirLieu(G.flags,s.id,Math.floor(G.time/1440));
     if(known){log('Lieu découvert : '+s.name,'good');}
     z.interactables.push({kind:'remarquable',id:s.id,x:a.x,z:a.z,r:4.2,label:G.flags.lieuxRemarquables?.[s.id]?.etudie?'Relire la borne':'Examiner '+infoLieu(s).nom});
+    const dj=donjonDuLieu(s);if(dj){const [ex,ez]=descente(z,s.id,a.x,a.z);vus.add(s.id);z.interactables.push({kind:'descente',id:s.id,x:ex,z:ez,r:3,label:'Descendre : '+dj.nom})} // une entrée s'ouvre sous certains lieux
   }
+  if(z.descentes)for(const [id,o] of z.descentes)if(!vus.has(id)){z.group.remove(o.mesh);z.descentes.delete(id)}
   for (const m of G.monsters) if (m.wild && m.state !== 'chase' && distTo(m) > 340) { scene.remove(m.sprite); m.gone = true; }
   G.monsters = G.monsters.filter((m) => !m.gone);
   const gx = z.place.gx + G.pos.x, gz = z.place.gz + G.pos.z, np = nearestPlace(gx, gz);
@@ -487,7 +492,18 @@ export function initRenderer(canvas) {
   G.camera = camera; tactical.bind(canvas);
 }
 
+// Donjons générés sous les lieux remarquables. Leurs zones sont rebâties à la demande à partir de la graine du lieu ; la
+// sauvegarde ne garde que l'endroit d'où l'on est descendu (G.flags.donjons).
+function ouvrirDonjon(id) { const s = lieuRemarquable(id), d = s && donjonDuLieu(s), e = G.flags.donjons?.[id]; if (!d || !e) return false; if (!DB.zones[idDonjon(id, 1)] || DB.zones[idDonjon(id, 1)].exitTo !== e.exitTo) Object.assign(DB.zones, zonesDuDonjon(id, d, e.exitTo, e.exitPos, s.proche)); else for (let n = 1; n <= d.niveaux; n++) DB.zones[idDonjon(id, n)].exitPos = e.exitPos; return true; }
+// L'entrée, à la surface : une trappe de pierre près du lieu, à un endroit libre
+function descente(z, id, x0, z0) { z.descentes = z.descentes || new Map(); let o = z.descentes.get(id); if (o) return [o.x, o.z];
+  let x = x0 + 3.4, zz = z0; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + 0.5, px = x0 + Math.cos(a) * 3.4, pz = z0 + Math.sin(a) * 3.4; if (!blocked(px, pz, 1.1)) { x = px; zz = pz; break; } }
+  const m = new THREE.Group(), stone = new THREE.MeshStandardMaterial({ color: 0x6e6a64, roughness: 1 }), dark = new THREE.MeshBasicMaterial({ color: 0x050505 });
+  const b = (mat, w, h, d, px, py, pz) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); q.position.set(px, py, pz); m.add(q); };
+  b(stone, 2.6, 0.3, 0.4, 0, 0.15, -1.1); b(stone, 2.6, 0.3, 0.4, 0, 0.15, 1.1); b(stone, 0.4, 0.3, 2.6, -1.1, 0.15, 0); b(stone, 0.4, 0.3, 2.6, 1.1, 0.15, 0); b(dark, 1.8, 0.04, 1.8, 0, 0.06, 0); for (let i = 0; i < 3; i++) b(stone, 1.7, 0.12, 0.45, 0, 0.02 - i * 0.02, 0.6 - i * 0.5);
+  m.position.set(x, z.heightAt(x, zz), zz); z.group.add(m); z.descentes.set(id, { mesh: m, x, z: zz }); return [x, zz]; }
 export function enterZone(id, at, quiet) {
+  if (id?.startsWith('donjon:')) ouvrirDonjon(id.split(':')[1]);
   if (!resolveZone(id)) return log("Cette route n'est pas encore ouverte.", 'bad');
   if(tactical.active){heroesStop();tactical.close()}
   if (G.zone) { retirerConvois(G.zone); scene.remove(G.zone.group); }
@@ -829,6 +845,9 @@ export function interact() {
   const it = G.prompt; if (!it) return;
   const z = G.zone, rm = () => { z.interactables.splice(z.interactables.indexOf(it), 1); };
   switch (it.kind) {
+    case 'descente': { const s = lieuRemarquable(it.id), d = s && donjonDuLieu(s); if (!d) break; // l'entrée d'un donjon généré : on en ressortira ici même
+      (G.flags.donjons = G.flags.donjons || {})[s.id] = { exitTo: z.id, exitPos: { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI } }; ouvrirDonjon(s.id);
+      log(`Vous descendez : ${d.nom}.`, 'info'); enterZone(idDonjon(s.id, 1)); save(true); break; }
     case 'remarquable': {const s=lieuRemarquable(it.id);if(!s)break;const def=infoLieu(s),first=examinerLieu(G.flags,s.id,Math.floor(G.time/1440));log(s.name+' : '+def.texte,'info');if(first){giveXp(def.cat==='étrange'?35:15);log('Lieu étudié et inscrit sur la carte.','good');save(true)}it.label='Relire la borne';break;}
     case 'convoi': { const q = convoiVisible(z, it.convoi); if (q) log(`Le marchand transporte ${Math.round(q.qty)} lots de ${GOODS[q.good].nom.toLowerCase()} de ${q.origine} à ${q.destination}. ${q.escort ? q.escort + ' garde(s) de caravane.' : 'Sans escorte.'}${q.blocked ? ' La route est fermée.' : q.arrived ? ' Le convoi est arrivé, en attente de déchargement.' : q.moving ? ' Le convoi est en route.' : ' Le convoi se repose.'}`, 'info'); break; }
     case 'npc': G.ui.dialogue(z.npcs.find((n) => n.id === it.npc)); break;

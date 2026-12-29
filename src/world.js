@@ -568,10 +568,11 @@ function buildDungeon(id, cfg, flags) {
 
   const fl = [], ce = [], wa = [], fuv = [], cuv = [], wuv = [];
   const quad = (arr, uvs, a, b, c, d, vr = 1) => { arr.push(...a, ...b, ...c, ...a, ...c, ...d); uvs.push(0, 0, 1, 0, 1, vr, 0, 0, 1, vr, 0, vr); };
+  const L = cfg.look, lk = (k) => new THREE.MeshStandardMaterial({ map: tex(L[k][0], L[k][1]), roughness: 0.95, color: L[k][2] }); // habillage d'un donjon généré : [texture, répétition, couleur]
   const M = {
-    wall: house ? new THREE.MeshStandardMaterial({ map: tex('plaster', 1), roughness: 1, color: 0xe8dcc0 }) : new THREE.MeshStandardMaterial({ map: tex('stone', 2), normalMap: tex('stone_n', 2, 2, false), roughness: 0.95, color: 0xb8b0a8 }),
-    floor: house ? new THREE.MeshStandardMaterial({ map: tex('planks', 1), roughness: 0.9, color: 0xb09a80 }) : new THREE.MeshStandardMaterial({ map: tex('flag', 1), normalMap: tex('flag_n', 1, 1, false), roughness: 0.9, color: 0xa8a098 }),
-    ceil: house ? new THREE.MeshStandardMaterial({ map: tex('planks', 1), roughness: 1, color: 0x6a5444 }) : new THREE.MeshStandardMaterial({ map: tex('rock', 1), roughness: 1, color: 0x807870 }),
+    wall: L ? lk('wall') : house ? new THREE.MeshStandardMaterial({ map: tex('plaster', 1), roughness: 1, color: 0xe8dcc0 }) : new THREE.MeshStandardMaterial({ map: tex('stone', 2), normalMap: tex('stone_n', 2, 2, false), roughness: 0.95, color: 0xb8b0a8 }),
+    floor: L ? lk('floor') : house ? new THREE.MeshStandardMaterial({ map: tex('planks', 1), roughness: 0.9, color: 0xb09a80 }) : new THREE.MeshStandardMaterial({ map: tex('flag', 1), normalMap: tex('flag_n', 1, 1, false), roughness: 0.9, color: 0xa8a098 }),
+    ceil: L ? lk('ceil') : house ? new THREE.MeshStandardMaterial({ map: tex('planks', 1), roughness: 1, color: 0x6a5444 }) : new THREE.MeshStandardMaterial({ map: tex('rock', 1), roughness: 1, color: 0x807870 }),
     wood: new THREE.MeshStandardMaterial({ map: tex('planks', 1), roughness: 0.8 }),
     iron: new THREE.MeshStandardMaterial({ color: 0x40382c, roughness: 0.6, metalness: 0.6 }),
     gold: new THREE.MeshStandardMaterial({ color: 0xffd060, emissive: 0xc08010, emissiveIntensity: 1.2 }),
@@ -626,7 +627,7 @@ function buildDungeon(id, cfg, flags) {
       else { m = box(M.wood, 1.5, 0.9, 1, cx, 0.45, cz); box(M.iron, 1.56, 0.14, 1.06, cx, 0.8, cz); }
       interactables.push({ kind: 'chest', key, n, x: cx, z: cz, r: Math.min(3, CS * 1.2), label: 'Ouvrir le coffre', mesh: m });
     } else if (ch === 'T') {
-      const l = new THREE.PointLight(0xff8a3a, 22, 20, 1.3); l.position.set(cx, 2.6, cz); group.add(l); lights.push(l);
+      const l = new THREE.PointLight(cfg.torch || 0xff8a3a, 22, 20, 1.3); l.position.set(cx, Math.min(2.6, WH - 0.7), cz); group.add(l); lights.push(l);
       box(M.iron, 0.25, 1.6, 0.25, cx, 0.8, cz); box(M.iron, 0.8, 0.2, 0.8, cx, 1.65, cz);
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flame, blending: THREE.AdditiveBlending, depthWrite: false }));
       s.scale.set(1.5, 1.9, 1); s.position.set(cx, 2.4, cz); group.add(s); l.userData.flame = s;
@@ -641,7 +642,7 @@ function buildDungeon(id, cfg, flags) {
         interactables.push({ kind: 'relic', x: cx, z: cz, r: 3.4, label: 'Prendre la relique', mesh: g, light: l });
       }
     } else if (letters[ch]) {
-      spawns.push({ id: key, type: letters[ch], x: cx, z: cz });
+      spawns.push({ id: key, type: letters[ch], x: cx + (L ? (hash(c, r * 3.3) - 0.5) * CS * 0.5 : 0), z: cz + (L ? (hash(c * 1.7, r) - 0.5) * CS * 0.5 : 0) });
     }
     // Décor : dans les coins de salle, un objet tiré de cfg.decor
     const wx = at(c - 1, r) === '#' ? -1 : at(c + 1, r) === '#' ? 1 : 0, wz = at(c, r - 1) === '#' ? -1 : at(c, r + 1) === '#' ? 1 : 0;
