@@ -272,6 +272,13 @@ Stirland par `src/populations.js` :
   baisse le risque des convois) ; elle signale au commandement les bandes du secteur, accroche une
   horde plus faible qu'elle et peut y laisser un homme. À portée de vue, les soldats paraissent en
   file sur la route ; on peut leur demander d'où ils viennent ;
+- **Soldats** : huit modèles fabriqués par `node tools/generer-soldats.mjs` (milicien, garde de
+  porte, patrouilleur, hallebardier, arbalétrier, sergent, officier, porte-bannière), à la livrée
+  verte et jaune du Stirland. Onze os communs et neuf animations (repos, marche, course, faction,
+  salut, alerte, attaque, blessure, mort). Les pièces (casques, armures, armes, boucliers, cape,
+  bannière) se combinent dans la table `TYPES` du générateur ; `soldat(type)` dans `src/soldats.js`
+  donne l'apparence. Une patrouille marche derrière son sergent, un détachement derrière son
+  officier et sa bannière ;
 - **Influence territoriale** : chaque secteur a un propriétaire officiel (l'Empire) et une influence
   par faction, qui monte avec sa présence (campements, hordes, garnison, détachements ; un tiers
   chez les voisins) et s'efface de 3 % par jour. `controlAt` donne la faction dominante, si elle

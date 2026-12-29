@@ -199,7 +199,7 @@ const WAYFARERS = [
   { title: 'Colporteur', min: 0, art: (t) => ({ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: t }), does: (a, b) => `va de porte en porte, de ${a} à ${b}, sa balle sur le dos` },
   { title: 'Pèlerin', min: 1, art: () => ({ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: '#d8d0c0' }), does: (a, b) => `marche de ${a} vers le sanctuaire de ${b}` },
   { title: 'Marchand', min: 2, art: (t) => ({ kind: 'model', model: 'barbarian', tint: t }), does: (a, b, p) => `mène ${p} de ${a} à ${b}` },
-  { title: 'Patrouilleur', min: 2, art: () => ({ kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'], tint: '#b8c0b0' }), does: (a, b) => `patrouille la route entre ${a} et ${b}` },
+  { title: 'Patrouilleur', min: 2, art: () => ({ kind: 'model', model: 'sd_patrouilleur', clips: { idle: 'repos', walk: 'marche', run: 'course', attack: 'attaque', hit: 'blessure', death: 'mort' } }), does: (a, b) => `patrouille la route entre ${a} et ${b}` },
 ];
 const NAMES = ['Anselm', 'Berta', 'Conrad', 'Dietlinde', 'Emmerich', 'Frida', 'Gunther', 'Hedwig', 'Ignaz', 'Jutta', 'Karl', 'Lene', 'Matthias', 'Notburga', 'Oswin', 'Petra'];
 export function updateTravellers(z, ctx) {
