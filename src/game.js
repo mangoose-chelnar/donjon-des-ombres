@@ -26,7 +26,8 @@ import { etatLocalite, constat } from './consequences.js';
 import { applyRaid } from './economie.js';
 import { donjonDuLieu, zonesDuDonjon, idDonjon, petitInterieur, graine } from './donjons.js';
 import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
-import { slotsEngagement, mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
+import { mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
+import { planCombat, allies, ligneLibre } from './combat-ia.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
 // (une heure de jeu = 5 minutes). Une extension ou la console peut le changer : __game.G.flags.clock = 1 (journée de 24 min).
@@ -39,7 +40,7 @@ let tacSlots=new Map(),tacSlotTimer=0,tacAttackTimer=0;
 // Quatre héros en vue tactique. Chaque compagnon vivant a son pion (son modèle animé), sa position, son chemin, sa
 // cible et son propre rythme d'attaque. On les choisit avec 1 à 4 (Tab : tous) ou d'un clic ; un clic au sol envoie les
 // héros choisis, en formation ; un clic sur un ennemi le leur désigne. Un héros sans ordre se défend contre qui
-// l'approche. Les monstres visent le héros le plus proche et se répartissent autour de chacun. G.pos suit le meneur
+// l'approche. Les monstres choisissent leur cible et leurs positions via le planificateur local. G.pos suit le meneur
 // (le premier héros choisi) : la caméra, le terrain chargé et le retour à la vue subjective en dépendent.
 // ---------------------------------------------------------------------------
 const HERO_ART = { soldat: [{ kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'] }, 1.85], brisefer: [{ kind: 'model', model: 'barbarian', tint: '#c8a070' }, 1.45], pretresse: [{ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: '#f0e8d0' }, 1.75], sorcier: [{ kind: 'model', model: 'mage', tint: '#e07050' }, 1.8] };
@@ -78,14 +79,16 @@ function heroStrike(u, t) { const ch = G.party[u.i], d = Math.hypot(t.x - u.x, t
   if (melee) strikeMelee(ch, t, u);
   else if (ch.equip.ranged) strikeRanged(ch, t, u, { x: u.x, z: u.z, y: G.zone.heightAt(u.x, u.z) + 1.3 });
   else { const sid = minorBolt(ch); if (sid) cast(u.i, sid, t); } }
-// Moral. Quand un des leurs tombe, les ennemis proches doutent ; blessés ou débordés, ils peuvent fuir (m.rout, en secondes).
+// Moral : les pertes alliées alimentent le planificateur ; m.rout reste réservé aux effets forcés des sorts.
 // Morts-vivants et chefs ne fuient jamais ; gobelins et snotlings lâchent vite, orques et trolls tiennent, brigands et
 // bêtes décrochent quand ils sont blessés. Vaut dans les deux vues.
-const NERVE = { gobelin: 1.8, snotling: 2.4, gobelin_archer: 1.8, hobgobelin: 1.2, orque: 0.5, orque_pillard: 0.45, orque_noir: 0.3, troll: 0.25, brigand: 1.3, loup: 1.2 };
-function shaken(dead) { for (const m of G.monsters) { if (m === dead || m.dying || m.gone || m.rout > 0 || m.def.boss || m.def.undead || m.def.prey || m.state !== 'chase') continue; if (Math.hypot(m.x - dead.x, m.z - dead.z) > 14) continue;
-    m.fear = (m.fear || 0) + 1; const allies = G.monsters.filter((o) => o !== m && !o.dying && !o.gone && !(o.rout > 0) && o.state === 'chase' && Math.hypot(o.x - m.x, o.z - m.z) < 14).length, foes = G.party.filter(alive).length;
-    const p = (0.1 * m.fear + (m.hp < m.def.hp * 0.4 ? 0.3 : 0) + (allies + 1 < foes ? 0.25 : 0) - (dead.def.hp < m.def.hp * 0.5 ? 0.08 : 0) + (dead.def.hp > m.def.hp * 1.6 ? 0.25 : 0)) * (NERVE[m.type] ?? 1);
-    if (Math.random() < p) { m.rout = 9 + Math.random() * 6; if (!shaken.said || performance.now() - shaken.said > 2500) { shaken.said = performance.now(); log(`${m.def.name} prend la fuite !`, 'good'); } } } }
+function shaken(dead) {
+  for (const m of G.monsters) {
+    if(m===dead||m.dying||m.gone||m.def.boss||m.def.undead||m.def.prey||m.state!=='chase'||!allies(m,dead)||Math.hypot(m.x-dead.x,m.z-dead.z)>14)continue;
+    m.fear=(m.fear||0)+(dead.def.hp>m.def.hp*1.6?1.7:1);
+  }
+  tacSlotTimer=0;
+}
 function updateHeroes(dt, light) { const z = G.zone, grid = tactical.grid;
   for (const u of TH.units) { const ch = G.party[u.i];
     if (!alive(ch)) { if (!u.down) { u.down = true; u.actor.die(); u.ring.visible = false; TH.sel.delete(u.i); } u.actor.update(dt, light, false, 0); continue; }
@@ -195,7 +198,7 @@ function updateGroups(dt, light) {
   for (const q of near) { const x = q.gx - z.place.gx, zz = q.gz - z.place.gz, d = Math.hypot(x - G.pos.x, zz - G.pos.z); let g = GROUPS.get(q.id);
     if (!g) { if (d > 380) continue; g = { zone: z, mons: [], men: [], x, z: zz, it: { kind: 'camp', group: q.kind, mobile: q.id, faction: q.faction, x, z: zz, r: 5, label: '' } }; GROUPS.set(q.id, g); z.interactables.push(g.it);
       if (q.faction === 'empire') { for (let k = 0; k < Math.min(10, q.pop); k++) { const ranks = q.kind === 'patrouille' ? ['sergent', 'patrouilleur', 'patrouilleur', 'hallebardier', 'patrouilleur', 'arbaletrier'] : ['officier', 'banniere', 'hallebardier', 'hallebardier', 'arbaletrier', 'hallebardier', 'arbaletrier', 'sergent'], actor = createActor(soldat(ranks[k % ranks.length]), HAUTEUR[ranks[k % ranks.length]], 'npc:armee' + q.id + k), n = { actor, ox: (k % 2) * 1.6 - 0.8, oz: -Math.floor(k / 2) * 1.8, x: x + (k % 2) * 1.6, z: zz - Math.floor(k / 2) * 1.8, walking: false }; z.group.add(actor.obj); g.men.push(n); } }
-      else { const list = BAND[q.faction] || ['brigand']; for (let k = 0; k < Math.min(12, q.pop); k++) { const id = `g${q.id}_${k}_${Math.floor(day / 5)}`; if (G.flags.dead[id] || G.monsters.length >= 40) continue; spawn({ id, type: list[k % list.length], x: x + (k % 4) * 2.2 - 3.3, z: zz + Math.floor(k / 4) * 2.4 - 2.4 }); const m = G.monsters[G.monsters.length - 1]; m.wild = true; m.spot = q.id; m.ox = m.x - x; m.oz = m.z - zz; g.mons.push(m); } } }
+      else { const list = BAND[q.faction] || ['brigand']; for (let k = 0; k < Math.min(12, q.pop); k++) { const id = `g${q.id}_${k}_${Math.floor(day / 5)}`; if (G.flags.dead[id] || G.monsters.length >= 40) continue; spawn({ id, type: list[k % list.length], x: x + (k % 4) * 2.2 - 3.3, z: zz + Math.floor(k / 4) * 2.4 - 2.4 }); const m = G.monsters[G.monsters.length - 1]; m.wild = true; m.spot = q.id; m.mission = q.etat === 'bivouac' ? 'defendre' : (q.faction==='brigands'?'piller':'attaquer'); m.ox = m.x - x; m.oz = m.z - zz; g.mons.push(m); } } }
     g.x = x; g.z = zz; g.it.x = x; g.it.z = zz; g.it.label = q.kind === 'patrouille' ? `Patrouille de ${q.de} (${q.pop} hommes)` : q.faction === 'empire' ? `Détachement impérial (${q.pop} hommes)` : `Horde de ${NOM[q.faction]}`; g.info = q;
     for (const m of g.mons) if (!m.dying && m.state === 'idle') { m.hx = x + m.ox; m.hz = zz + m.oz; if (q.moving && Math.hypot(m.hx - m.x, m.hz - m.z) > 5) { m.wx = m.hx; m.wz = m.hz; m.wt = 3; } } } // les membres suivent le groupe tant qu'ils n'ont pas vu le joueur
 }
@@ -314,7 +317,7 @@ export const api = {
   raid: (id, gravite = 0.4) => { const e = economieState(); if (!e) return null; applyRaid(e, id, gravite); return etatLocalite(id); }, // (essais) frappe une localité
   journee: () => (dayPlan ? [dayPlan.i, dayPlan.steps.length] : null), // calcul de la journée en cours : étape, nombre d'étapes
   lieuxRemarquables: () => ({total:LIEUX.length,connus:lieuxConnus(G.flags).length,etudies:lieuxConnus(G.flags).filter(s=>G.flags.lieuxRemarquables[s.id].etudie).length}),
-  tactique: () => ({ordre:TH?.last??null,heros:TH?TH.units.map(u=>({nom:G.party[u.i].name,x:+u.x.toFixed(1),z:+u.z.toFixed(1),choisi:TH.sel.has(u.i),cible:u.target?.def?.name||null,pv:G.party[u.i].hp})):null,ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
+  tactique: () => ({ennemis:G.monsters.filter(m=>m.combatIntent&&!m.dying).map(m=>({id:m.id,nom:m.def.name,posture:m.combatIntent,role:tacSlots.get(m.id)?.role,but:tacSlots.get(m.id)?.but,moral:tacSlots.get(m.id)?.morale,rapport:tacSlots.get(m.id)?.ratio,x:m.x,z:m.z})),ordre:TH?.last??null,heros:TH?TH.units.map(u=>({nom:G.party[u.i].name,x:+u.x.toFixed(1),z:+u.z.toFixed(1),choisi:TH.sel.has(u.i),cible:u.target?.def?.name||null,pv:G.party[u.i].hp})):null,ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
   convois: () => bilanConvoisVisibles(G.zone), // convois économiques chargés à proximité
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
@@ -538,7 +541,7 @@ export function enterZone(id, at, quiet) {
   for (const m of G.monsters) scene.remove(m.sprite);
   for (const p of G.projectiles) scene.remove(p.sprite);
   for (const f of G.fx) scene.remove(f.sprite);
-  G.monsters = []; G.projectiles = []; G.fx = []; G.target = null;
+  G.monsters = []; G.projectiles = []; G.fx = []; G.target = null; tacSlots=new Map(); tacSlotTimer=0;
   G.flags.vegSeason = vegSeason(G.time); // les arbres sont bâtis avec le feuillage du moment
   const z = (G.zone = buildZone(id, G.flags));
   scene.add(z.group);
@@ -567,7 +570,7 @@ function spawn(sp) {
   const actor = createActor(def.art, def.h, sp.type);
   scene.add(actor.obj);
   // `sprite` désigne l'objet 3D affiché, qu'il s'agisse d'un sprite ou d'un modèle animé.
-  G.monsters.push({ id: sp.id, type: sp.type, def, actor, sprite: actor.obj, x: sp.x, z: sp.z, hx: sp.x, hz: sp.z, hp: def.hp, state: 'idle', cd: 0.6 + Math.random(), hurt: 0, wt: Math.random() * 3, wx: sp.x, wz: sp.z, dying: 0, ph: Math.random() * 6, yaw: Math.random() * 6 });
+  G.monsters.push({ id: sp.id, type: sp.type, spot:sp.spot, mission:sp.mission, def, actor, sprite: actor.obj, x: sp.x, z: sp.z, hx: sp.x, hz: sp.z, hp: def.hp, state: 'idle', cd: 0.6 + Math.random(), hurt: 0, wt: Math.random() * 3, wx: sp.x, wz: sp.z, dying: 0, ph: Math.random() * 6, yaw: Math.random() * 6 });
 }
 
 function blocked(x, z, r) {
@@ -798,19 +801,19 @@ function updateProjectiles(dt) {
 
 function updateMonsters(dt, t, light) {
   const z = G.zone;
-  const tacBlocked=(x,z,r)=>blocked(x,z,r)||!!(tactical.grid?.ready&&(tactical.grid.flags[tactical.grid.index(x,z)]&2));
+  const tacBlocked=(x,z,r)=>blocked(x,z,r)||!!(tactical.active&&tactical.grid?.ready&&(tactical.grid.flags[tactical.grid.index(x,z)]&2));
+  const heroes=TH?TH.units.filter(heroLive):[G.pos];
+  const power=ch=>{const w=item(ch.equip.weapon),damage=w?.dmg||[1,3];return (3+maxHp(ch)*.22+armorOf(ch)*2+(damage[0]+damage[1])*.45+(ch.equip.ranged?3:0))*(.35+.65*clamp(ch.hp/maxHp(ch),0,1));};
+  const planningHeroes=()=>TH?heroes.map(u=>({x:u.x,z:u.z,id:u.i,unit:u,health:G.party[u.i].hp/maxHp(G.party[u.i]),power:power(G.party[u.i])})): [{...G.pos,id:'party',health:1,power:G.party.filter(alive).reduce((sum,c)=>sum+power(c),0)}];
   tacSlotTimer-=dt;
-  let tp = G.pos; // la position que vise le monstre en cours : la compagnie, ou en vue tactique le héros le plus proche
-  if(tactical.active&&tacSlotTimer<=0){tacSlotTimer=.45;
-    if(TH){tacSlots=new Map();for(const m of G.monsters)m.tacHero=heroFor(m);for(const u of TH.units){if(!heroLive(u))continue;for(const [id,q] of slotsEngagement(G.monsters.filter(m=>m.tacHero===u),u,tacBlocked))tacSlots.set(id,q)}}
-    else tacSlots=slotsEngagement(G.monsters,G.pos,tacBlocked)}
+  let tp=G.pos;
+  if(tacSlotTimer<=0){tacSlotTimer=.55;
+    tacSlots=planCombat(G.monsters,planningHeroes(),{blocked:tacBlocked,los,height:(x,y)=>z.heightAt(x,y),cover:(x,y)=>Number([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>z.solidAt(x+dx*1.1,y+dz*1.1,true))),previous:tacSlots});
+  }
   let planBudget=1;
-  const move = (m, dx, dz) => {
-    const speed=speedFactor(m); dx*=speed; dz*=speed; if(!speed)return false;
-    if(tactical.active)return mouvementSepare(m,dx,dz,G.monsters,tp,tacBlocked);
-    if (!blocked(m.x + dx, m.z + dz, 0.45)) { m.x += dx; m.z += dz; }
-    else if (!blocked(m.x + dx, m.z, 0.45)) m.x += dx;
-    else if (!blocked(m.x, m.z + dz, 0.45)) m.z += dz;
+  const move=(m,dx,dz)=>{
+    const speed=speedFactor(m);dx*=speed;dz*=speed;if(!speed)return false;
+    return mouvementSepare(m,dx,dz,G.monsters,heroes,(x,y,r)=>tacBlocked(x,y,r)||Math.abs(z.heightAt(x,y)-z.heightAt(m.x,m.z))>Math.max(.5,Math.hypot(dx,dz)*1.3));
   };
   for (const m of G.monsters) {
     if(!m.dying&&!m.gone)tickStatuses(m,dt,(target,n,c)=>hurtMonster(target,n,c,'effet persistant'));
@@ -819,12 +822,15 @@ function updateMonsters(dt, t, light) {
       if (m.dying <= 0) { scene.remove(m.sprite); m.gone = true; if (G.target === m) G.target = null; }
       continue;
     }
-    if(tactical.active){
+    {
       // Dissoudre aussi les superpositions héritées d'une apparition ou du mode subjectif.
       const o=G.monsters.find(o=>o!==m&&!o.dying&&!o.gone&&Math.hypot(m.x-o.x,m.z-o.z)<rayonUnite(m)+rayonUnite(o)+.07);
       if(o){let dx=m.x-o.x,dz=m.z-o.z,l=Math.hypot(dx,dz);if(l<.0001){const a=G.monsters.indexOf(m)*2.399963;dx=Math.cos(a);dz=Math.sin(a);l=1}move(m,dx/l*dt*2,dz/l*dt*2)}
     }
-    tp = TH ? (m.tacHero && heroLive(m.tacHero) ? m.tacHero : (m.tacHero = heroFor(m))) : G.pos;
+    const q=tacSlots.get(m.id);
+    tp=TH?(q?.target?.unit&&heroLive(q.target.unit)?q.target.unit:heroFor(m)):G.pos; m.tacHero=TH?tp:null;
+    if(q?.mode==='repli'&&m.combatIntent!=='repli'&&Math.hypot(m.x-tp.x,m.z-tp.z)<25&&!m.def.prey)log(m.def.name+' se replie !','good');
+    m.combatIntent=q?.mode||null;
     const d = Math.hypot(m.x - tp.x, m.z - tp.z), reach = 2.6 + m.def.h * 0.4;
     let moving = false;
     if (m.def.prey) { // gibier : il broute et flâne, puis détale quand on l'approche
@@ -835,44 +841,39 @@ function updateMonsters(dt, t, light) {
         const wd = Math.hypot(m.wx - m.x, m.wz - m.z); if (wd > 0.6) { move(m, (m.wx - m.x) / wd * m.def.speed * 0.16 * dt, (m.wz - m.z) / wd * m.def.speed * 0.16 * dt); m.yaw = Math.atan2(m.wx - m.x, m.wz - m.z); m.actor.pose('walk'); } else m.actor.pose('idle'); }
       m.hurt -= dt; m.actor.face(m.yaw); m.sprite.position.set(m.x, z.heightAt(m.x, m.z), m.z); m.actor.update(dt, light, m.hurt > 0); continue;
     }
-    if (m.rout > 0) { m.rout -= dt; m.state = 'chase'; const ax = (m.x - tp.x) / (d || 1), az = (m.z - tp.z) / (d || 1); move(m, ax * m.def.speed * dt, az * m.def.speed * dt); m.yaw = Math.atan2(ax, az); m.actor.pose('run'); // en déroute : il fuit, puis se reprend
-      m.hurt -= dt; m.actor.face(m.yaw); m.sprite.position.set(m.x, z.heightAt(m.x, m.z), m.z); m.actor.update(dt, light, m.hurt > 0); if (m.rout <= 0 && d > 60) m.state = 'idle'; continue; }
+    if(m.rout>0){m.rout=Math.max(0,m.rout-dt);m.state='chase';if(q?.mode!=='repli')tacSlotTimer=0;}
     if (m.state === 'idle') {
+      m.fear=Math.max(0,(m.fear||0)-dt*.08);
       m.wt -= dt;
       if (m.wt <= 0) { m.wt = 2 + Math.random() * 4; m.wx = m.hx + (Math.random() - 0.5) * 8; m.wz = m.hz + (Math.random() - 0.5) * 8; }
       const wd = Math.hypot(m.wx - m.x, m.wz - m.z);
       if (wd > 0.5) { move(m, (m.wx - m.x) / wd * m.def.speed * 0.3 * dt, (m.wz - m.z) / wd * m.def.speed * 0.3 * dt); moving = true; }
-      if (d < m.def.aggro && los(m.x, m.z, tp.x, tp.z)) {
+      if (d < m.def.aggro && (m.mission!=='defendre'||Math.hypot(tp.x-m.hx,tp.z-m.hz)<38) && los(m.x, m.z, tp.x, tp.z)) {
         m.state = 'chase';
-        for (const o of G.monsters) if (o.state === 'idle' && !o.def.prey && Math.hypot(o.x - m.x, o.z - m.z) < 12) o.state = 'chase';
+        for (const o of G.monsters) if (o.state === 'idle' && !o.def.prey && allies(m,o) && Math.hypot(o.x - m.x, o.z - m.z) < 12) o.state = 'chase';
+        tacSlotTimer=0;
       }
     } else {
-      if (d > 75) m.state = 'idle';
-      const see = m.def.ranged && d < m.def.ranged && d > 3.5 && los(m.x, m.z, tp.x, tp.z);
-      if (see) { m.cd -= dt; if (m.cd <= 0) { m.cd = 2.4 + Math.random(); m.actor.pose('attack'); sfx('shot'); fire({ from: 'monster', m, color: '#c8e080', size: 0.4, speed: 22 }); } }
-      else if(tactical.active){
-        const q=tacSlots.get(m.id),dist=q?Math.hypot(q.x-m.x,q.z-m.z):Infinity;
-        if(q?.attack&&d<=reach&&dist<.85&&los(m.x,m.z,tp.x,tp.z)){m.cd-=dt;if(m.cd<=0){m.cd=1.5+Math.random()*.6;m.actor.pose('attack');monsterStrike(m, TH ? G.party[tp.i] : undefined)}}
-        else if(q&&dist>.25){
-          const step=Math.min(dist,m.def.speed*dt),sign=(x,z)=>{let l=Math.hypot(x-m.x,z-m.z)||1;return move(m,(x-m.x)/l*Math.min(l,step),(z-m.z)/l*Math.min(l,step))};
-          m.tacReplan=(m.tacReplan??0)-dt;if(!m.tacGoal||Math.hypot(q.x-m.tacGoal.x,q.z-m.tacGoal.z)>1.2){m.tacPath=[];m.tacGoal=q;m.tacReplan=0}
-          if(m.tacPath?.length){let a=m.tacPath[0];if(Math.hypot(a.x-m.x,a.z-m.z)<.35)m.tacPath.shift();if(m.tacPath.length)moving=!!sign(m.tacPath[0].x,m.tacPath[0].z)}
+      if(d>75){m.state='idle';m.combatIntent=null;m.wx=m.hx;m.wz=m.hz;m.wt=3;}
+      else if(q&&!(m.rout>0&&q.mode!=='repli')){
+        if(q.mode==='retour'&&Math.hypot(q.x-m.x,q.z-m.z)<.7){m.state='idle';m.wt=0;}
+        const dist=Math.hypot(q.x-m.x,q.z-m.z),see=q.mode==='tir'&&m.def.ranged&&d<m.def.ranged&&d>3.5&&los(m.x,m.z,tp.x,tp.z)&&ligneLibre(m,tp,G.monsters);
+        if(see&&dist<1.4){m.cd-=dt;if(m.cd<=0){m.cd=2.4+Math.random();m.actor.pose('attack');sfx('shot');fire({from:'monster',m,color:'#c8e080',size:.4,speed:22});}}
+        else if(q.attack&&d<=reach&&dist<.85&&los(m.x,m.z,tp.x,tp.z)){m.cd-=dt;if(m.cd<=0){m.cd=1.5+Math.random()*.6;m.actor.pose('attack');monsterStrike(m,TH?G.party[tp.i]:undefined);}}
+        else if(dist>.25){
+          const step=Math.min(dist,m.def.speed*dt),sign=(x,y)=>{const l=Math.hypot(x-m.x,y-m.z)||1;return move(m,(x-m.x)/l*Math.min(l,step),(y-m.z)/l*Math.min(l,step));};
+          m.tacReplan=(m.tacReplan??0)-dt;if(!m.tacGoal||Math.hypot(q.x-m.tacGoal.x,q.z-m.tacGoal.z)>1.2){m.tacPath=[];m.tacGoal=q;m.tacReplan=0;}
+          if(tactical.active&&m.tacPath?.length){const a=m.tacPath[0];if(Math.hypot(a.x-m.x,a.z-m.z)<.35)m.tacPath.shift();if(m.tacPath.length)moving=!!sign(m.tacPath[0].x,m.tacPath[0].z);}
           if(!moving)moving=!!sign(q.x,q.z);
-          if(!moving&&planBudget>0&&m.tacReplan<=0&&tactical.grid?.ready){planBudget--;m.tacReplan=.85;m.tacPath=chemin(tactical.grid,m,q,{radius:rayonUnite(m),maxNodes:2200})||[]}
+          if(tactical.active&&!moving&&planBudget>0&&m.tacReplan<=0&&tactical.grid?.ready){planBudget--;m.tacReplan=.85;m.tacPath=chemin(tactical.grid,m,q,{radius:rayonUnite(m),maxNodes:2200})||[];}
+          if(moving&&q.mode==='repli')m.yaw=Math.atan2(q.x-m.x,q.z-m.z);
         }
       }
-      else if (d > reach) { move(m, (tp.x - m.x) / d * m.def.speed * dt, (tp.z - m.z) / d * m.def.speed * dt); moving = true; }
-      else { m.cd -= dt; if (m.cd <= 0) { m.cd = 1.5 + Math.random() * 0.6; m.actor.pose('attack'); monsterStrike(m, TH ? G.party[tp.i] : undefined); } }
-    }
-    if(!tactical.active)for (const o of G.monsters) { // séparation
-      if (o === m || o.dying) continue;
-      const dx = m.x - o.x, dz = m.z - o.z, dd = Math.hypot(dx, dz);
-      if (dd < 1 && dd > 0.001) move(m, dx / dd * dt * 2, dz / dd * dt * 2);
     }
     m.hurt -= dt;
     m.actor.pose(moving ? (m.state === 'chase' ? 'run' : 'walk') : 'idle');
-    if (m.state === 'chase') m.yaw = Math.atan2(tp.x - m.x, tp.z - m.z);
-    else if (moving) m.yaw = Math.atan2(m.wx - m.x, m.wz - m.z);
+    if (m.state === 'chase' && !(moving&&q?.mode==='repli')) m.yaw = Math.atan2(tp.x - m.x, tp.z - m.z);
+    else if (moving && m.state !== 'chase') m.yaw = Math.atan2(m.wx - m.x, m.wz - m.z);
     m.actor.face(m.yaw);
     m.sprite.position.set(m.x, z.heightAt(m.x, m.z) + (moving && !m.actor.isModel ? Math.abs(Math.sin(t * 9 + m.ph)) * 0.09 : 0), m.z);
     m.actor.update(dt, z.indoor ? clamp(1.3 - d / 24, 0.15, 1) : light, m.hurt > 0);

@@ -118,3 +118,6 @@ registerDialoguePack({id:'societe',description:'Voisinage et réputation personn
 });
 
 registerDialoguePack({id:'cartographie',description:'Horizon personnel et indications',topics:{orientation:{label:'Quels lieux connaissez-vous ?',words:'orientation lieux carte chemin environs horizon',aliases:['carte mentale','quel chemin','quels lieux connaissez vous'],knowledge:'routes',skills:{cartographe:.99,habitant:.78,paysan:.8,forestier:.94,marchand:.95,aubergiste:.9,batelier:.94,voyageur:.95}}},providers:[{id:'horizon',topics:['orientation'],read:c=>c.orientation||[]}]});
+
+import { conseilCombat } from './combat-ia.js';
+registerDialoguePack({id:'combat',description:'Comportements des ennemis signalés',topics:{tactiques:{label:'Comportement des ennemis',words:'tactiques tactique comportement combat ennemi formation repli embuscade',aliases:['comment combattent les ennemis'],knowledge:'securite',skills:{garde:.98,forestier:.85,voyageur:.64,habitant:.18,paysan:.25}}},providers:[{id:'experience',topics:['tactiques'],read:c=>{const th=c.threat, conseil=th?.level>.25&&conseilCombat(th.faction);return conseil?[f('tactiques','habitudes:'+th.faction,conseil,'Les bandes de ce genre ont leurs propres habitudes au combat.',{quality:.8,source:'expérience et signalements locaux',ttl:8})]:[];}}]});

@@ -65,7 +65,7 @@ export function advanceProvinceNews(flags){
 }
 export function makeDialogueContext(G,api,npc,requested=null){
  const here=api.here?.(),day=Math.floor(G.time/1440),hour=(G.time%1440)/60,placeId=here?.id||G.zone?.id||'inconnu',placeName=here?.name||G.zone?.cfg?.name||'les environs';
- let sector=null,sim=null,sites=[];
+ let sector=null,sim=null,sites=[],threat=null;
  const facts=[],add=(topic,id,detail,short,opts={})=>facts.push({id:topic+':'+placeId+':'+id,topic,day,detail,short:short||detail,quality:.94,ttl:7,source:'observation locale',hops:0,...opts});
  const economy=economieState(),market=here&&economy?.settlements?.find(t=>t.id===here.id);
  const shortage=!!market&&(market.shortageDays>0||market.foodCoverage<.85);
@@ -79,7 +79,7 @@ export function makeDialogueContext(G,api,npc,requested=null){
  }
  if(here){
   
-  const h=sector=sectorAt(here.gx,here.gz),s=sim=populationsState(),th=threatAt(here.gx,here.gz);
+  const h=sector=sectorAt(here.gx,here.gz),s=sim=populationsState(),th=threat=threatAt(here.gx,here.gz);
   if(th?.faction&&th.level>.25)add('securite','menace:'+day,'Des signes de présence de '+(FACTION[th.faction]||'bandes armées')+' ont été relevés dans le canton.','La garde signale des mouvements inquiétants.',{quality:.7,source:'signalements locaux',news:true,urgency:th.level,ttl:4});
   // Pas de téléportation par distance : seuls les courriers arrivés sont visibles.
   if(s?.dialogueNews)facts.push(...localNews(s,here.id,day,api.DB?.province?.list||DB.province.list));
@@ -115,7 +115,7 @@ export function makeDialogueContext(G,api,npc,requested=null){
   if(!requested||requested==='routes')for(const f of orientation.slice(0,6))facts.push({...f,id:'orientation:'+here.id+':'+f.key,topic:'routes',day});
  }
 
- const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,sites,npc,social,orientation},requested);
+ const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,sites,npc,social,orientation,threat},requested);
  // Les nouvelles de voisinage conservent leur identifiant original et leur date.
  facts.push(...social.filter(f=>f.news));
  // Les anciennes sources restent compatibles. Les packs nouveaux ne lisent

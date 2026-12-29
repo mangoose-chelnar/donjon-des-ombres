@@ -118,3 +118,21 @@ fiabilité numérique ni vérité cachée n'est révélée.
 Contrôles : `npm run test:cartographie` (horizon, accès, provenance, géométrie,
 persistance et rendu Canvas simulé), essais provinciaux, non-régression des
 dialogues et de la magie. Aucun asset externe ajouté.
+
+## IA du combat local (temps réel)
+- Nouveau module déterministe `src/combat-ia.js` : les rôles sont déduits des
+  caractéristiques du bestiaire (armure, portée, vitesse, dégâts, taille), les
+  groupes partagent les mêmes alertes uniquement s'ils sont alliés. Le rapport
+  de force, la santé, le moral, les pertes et le motif modulent les décisions.
+- La réservation des positions d'engagement est commune aux deux vues ; six
+  attaquants au maximum par cible, places de réserve séparées, tirs en retrait,
+  flancs et repli. Terrain, pente, visibilité, couverture et alliés sur la
+  ligne de tir affectent le choix. A* reste disponible en mode tactique.
+- Nouveau sujet « Comportement des ennemis » : gardes, forestiers, voyageurs
+  peuvent décrire les habitudes de la faction déjà signalée dans leur canton ;
+  aucun emplacement ou effectif exact n'est divulgué. Les PNJ ignorants
+  continuent de passer par le filtre de compétence/confiance/mémoire.
+- Contrôles : `npm run test:combat-ia`, notamment 24 unités pendant 600
+  images, test de couloir, rôles, cibles, moral, tirs et séparation ;
+  `npm run test:dialogues-extensibles`. Pas d'apprentissage en jeu,
+  de munitions limitées ou d'ordres collectifs complexes à ce stade.
