@@ -1,0 +1,1998 @@
+SYSTÈME DE VOCATIONS, PROFESSIONS ET ARBRES DE SPÉCIALISATION
+Cahier des charges d'implémentation autonome — version 1.0 proposée
+Langue : français | Encodage : UTF-8
+
+OBJECTIF ET CONSIGNES À L'AGENT DE DÉVELOPPEMENT
+================================================
+Implémenter intégralement un système original de progression pour un jeu de rôle
+médiéval fantastique, inspiré du principe des carrières de jeu de rôle classique.
+Ne pas reproduire un jeu commercial, ses textes, ses tables officielles ou ses
+univers. Le présent fichier est la spécification de référence de NOTRE adaptation.
+
+Commencer par inspecter le projet existant (architecture, sauvegardes, règles de
+combat, équipement, magie, inventaire, dialogues, carte). Ne pas remplacer le
+moteur existant ni supprimer les données utilisateur. Fournir une migration
+non destructive. Utiliser les systèmes existants lorsqu'ils sont compatibles.
+Créer les catalogues, le moteur de progression, les validations, les interfaces
+et les tests décrits ci-dessous. Ne pas se contenter de menus décoratifs : chaque
+talent doit produire son effet lorsqu'un événement correspondant survient.
+Si un sous-système manque, créer son interface d'événements et une implémentation
+minimale testable ; ne jamais prétendre qu'un effet est fonctionnel si son système
+n'est pas connecté. Les valeurs proposées sont configurables et à équilibrer
+après essais. Aucun fichier du jeu existant n'est fourni avec ce cahier des charges.
+
+1. ARCHITECTURE
+================================================
+Race/origine : profil initial, aptitudes innées, équipement éventuel.
+Vocation : famille de six branches, dix rangs successifs chacune.
+Profession : carrière initiale ou avancée, plan d'amélioration de caractéristiques,
+affinités (prix) et plafonds d'apprentissage des six branches de sa vocation,
+savoir-faire professionnels et débouchés.
+Talent : avantage passif, technique active, accès ou bonus contextuel.
+Personnage : conserve ses acquis quand il change de profession, y compris les
+talents d'une ancienne vocation. Les achats concernent la vocation actuelle.
+Total : 4 vocations, 24 branches, 240 talents, 35 professions proposées.
+Les professions sont des métiers et non des classes de combat obligatoires.
+Les savoir-faire professionnels ne constituent pas une deuxième liste de
+compétences à monter rang par rang : un savoir-faire est un accès permanent à
+une recette, action, dialogue, outil ou formation.
+
+2. CARACTÉRISTIQUES
+================================================
+Profil à 14 caractéristiques, compatible avec une logique de jeu classique.
+ID   NOM                  ÉCHELLE     INCRÉMENT
+M    Mouvement            entière     +1
+CC   Capacité de combat   %           +10
+CT   Capacité de tir      %           +10
+F    Force                entière     +1
+E    Endurance            entière     +1
+B    Blessures maximales  entière     +1
+I    Initiative           %           +10
+A    Attaques             entière     +1
+DEX  Dextérité            %           +10
+CD   Commandement         %           +10
+INT  Intelligence         %           +10
+CL   Calme                %           +10
+FM   Force mentale        %           +10
+SOC  Sociabilité          %           +10
+
+Les plans de carrière ci-dessous sont NOS valeurs indicatives, pas des tables
+officielles. Toutes les valeurs de plan sont des plafonds d'augmentation cumulée
+depuis le profil de création (hors modificateurs temporaires, équipement et
+aptitudes innées initiales). Exemple : CC de départ 35, plan CC+20, CC déjà
+améliorée de +10 : un achat supplémentaire est permis, coût 100 XP, CC finale 55.
+En changeant de métier, un plafond inférieur n'enlève jamais un gain acquis.
+Ne pas remettre le compteur à zéro et ne pas additionner les plafonds.
+Les traits permanents distincts du plan sont stockés séparément ; le moteur
+applique des limites globales configurables. Par défaut : caractéristiques en %
+de 1 à 95 ; M de 1 à 12 ; F et E de 1 à 10 ; B de 1 à 40 ; A de 1 à 5.
+Ces bornes sont des garde-fous techniques proposés, non des règles historiques.
+Les blessures courantes sont distinctes des blessures maximales ; augmenter B
+augmente aussi les blessures courantes de 1, sans dépasser B maximal.
+
+Profil de création de secours, uniquement si le projet ne possède pas de
+génération raciale/personnage : M4, CC30, CT30, F3, E3, B8, I30, A1, DEX30,
+CD30, INT30, CL30, FM30, SOC30. Ne pas remplacer les profils raciaux existants.
+Le personnage sélectionne une profession initiale compatible. Sa vocation est
+déduite de celle-ci ; pas de double choix incohérent. Profession initiale gratuite.
+XP=0, PS=0, rangs=0 par défaut ; attribution initiale configurable.
+
+3. DEUX MONNAIES DE PROGRESSION
+================================================
+XP : expérience de carrière, achat des caractéristiques et changement de métier.
+PS : points de spécialisation, achat des rangs.
+Coût d'un incrément de caractéristique : 100 XP (configurable).
+Coût d'un changement de profession : 200 XP (configurable).
+Récompenses de départ suggérées : une quête significative = 100 XP et 100 PS,
+un jalon majeur = 200 XP et 200 PS. Ajuster à la durée du jeu, déclarer la
+récompense dans les données de quête, et n'attribuer chaque récompense qu'une fois.
+Ne pas convertir automatiquement XP en PS ou PS en XP. Pas de points négatifs.
+
+Coût de base du prochain rang, avant affinité professionnelle :
+Rang       1    2    3    4    5    6    7    8    9    10
+Base PS  100  100  100  200  200  200  300  300  400  500
+Cumul    100  200  300  500  700  900 1200 1500 1900 2400
+
+Affinités : P = principale ×0,50 ; F = favorable ×0,75 ; N = normale ×1 ;
+S = secondaire ×1,50 ; D = défavorable ×2 ; X = verrouillée.
+Stocker les multiplicateurs entiers 50, 75, 100, 150, 200 (%), pas des flottants.
+prix(rang, profession, branche) = ceil(base[rang] * affinité / 100).
+Le coût total théorique de dix rangs est 1200, 1800, 2400, 3600 ou 4800 PS.
+Les achats exigent le rang précédent ; le premier rang n'a pas de préalable.
+Plafond 0 = achats verrouillés ; plafond 1–10 = profondeur maximale permise.
+Une profession peut donc rendre une branche chère OU limiter sa profondeur.
+Tous les rangs déjà payés restent acquis et restent utilisables. Il n'y a pas
+de remboursement ni de facturation rétroactive lors d'un changement.
+Exemple : mercenaire, Tactique S, plafond 5 ; rang 4 coûte 300 PS.
+Sergent, Tactique P, plafond 8 ; rang 6 coûte 100 PS.
+Capitaine, Tactique P, plafond 10 ; rang 10 coûte 250 PS.
+Un plafond ne supprime pas les talents acquis ; il bloque seulement les achats.
+
+4. TRANSITIONS DE CARRIÈRE ET PRÉREQUIS
+================================================
+La liste des débouchés de chaque profession définit le graphe orienté autorisé.
+Pour entrer dans une profession avancée (A), il faut : débouché autorisé, 200 XP,
+au moins 3 améliorations distinctes ou répétées de caractéristiques APPRISES
+pendant la profession actuelle, et au moins 3 rangs achetés/acquis dans des
+branches de la vocation actuelle, dont une branche P ou F à rang 3 minimum.
+Les professions initiales (I) peuvent être rejointes par les débouchés indiqués,
+pour 200 XP, après au moins une amélioration OU un achat de rang depuis l'entrée.
+Pour éviter une impasse lorsque les plafonds de caractéristiques sont déjà
+atteints, le prérequis de 3 améliorations pour une carrière avancée est aussi
+satisfait par trois jalons d'expérience significatifs enregistrés depuis l'entrée.
+Si aucune progression supplémentaire n'est possible dans la profession, une
+transition vers un débouché initial est autorisée contre 200 XP sans achat
+supplémentaire. Une formation de reconversion peut ouvrir une profession initiale
+d'une autre vocation : quête/mentor validé, 200 XP, deux jalons d'expérience
+depuis l'entrée ; un débouché de reconversion déjà listé suit la règle initiale.
+Le système doit afficher les conditions exactes à l'utilisateur. Pas d'aller-retour
+gratuit ; pas de bonus d'entrée répété.
+
+Quand la profession change :
+- Déduire les XP seulement après validation complète.
+- Archiver l'identifiant précédent, l'instant d'entrée/sortie, les gains et rangs
+  acquis dans cette carrière, et l'historique des coûts réellement payés.
+- Modifier vocation active, profession, affinités et plafonds instantanément.
+- Conserver les statistiques, les savoir-faire, les talents et leur équipement.
+- Les arbres des anciennes vocations deviennent consultables mais non achetables.
+- Les effets déjà acquis fonctionnent toujours, sous réserve de leurs propres
+  conditions (arme, outil, ressources, etc.), pas de l'ancienne profession.
+- Pour apprendre la magie pratique, l'achat de MAG4 et + exige l'aptitude
+  permanente FORMATION_ARCANIQUE (acquise comme apprenti occultiste ou occultiste).
+  THÉ5 et + exige FORMATION_RELIGIEUSE (novice ou officiant).
+  Les achats restent soumis au plafond de la profession active.
+  L'actuelle profession ne désactive pas une formation ou un pouvoir déjà appris.
+- Ne pas donner automatiquement un talent d'arbre de rang 5 à un métier débutant :
+  si un savoir-faire ressemble à un talent, il donne un accès de base, et le
+  talent en améliore la qualité ; pas de double bonus pour le même acquis.
+
+5. CONTRAT DES EFFETS DE TALENTS
+================================================
+Format des données : ID|Nom|Type|Effet précis. Le dernier nombre du rang est son
+ordre dans la branche, de 01 à 10. Tous les noms et effets sont notre adaptation.
+P = passif ; A = technique active ; U = déblocage/utilitaire permanent ;
+C = choix de spécialité permanent. Les réductions sont en % de la quantité
+concernée ; les bonus sur un jet de pourcentage sont en POINTS de pourcentage
+(pp), pas en multiplicateurs. Les bonus indiqués sont supplémentaires, sauf
+mention "remplace". Les événements opèrent uniquement dans le contexte indiqué.
+
+Moteur de résolution (adapter les hooks au moteur existant) :
+- TEST : jet d100 <= clamp(caractéristique + difficulté + bonus, 5, 95).
+  Difficultés proposées : très facile +30, facile +15, normale 0, difficile -15,
+  extrême -30. Pour un moteur non-d100, convertir les pp en variation équivalente
+  de probabilité de réussite. Conserver les règles existantes si compatibles.
+- Dégâts : utiliser le moteur existant ; bonus de dégâts relatifs additionnés
+  avant multiplicateur, maximum +30% par action ; réductions relatives additionnées,
+  maximum 50%, arrondir en fin de calcul. Par défaut fallback dégâts physiques =
+  max(1, F + d6 - E - protection) si attaque réussie. Soins plafonnés aux B max.
+- Bonus de test issus des talents : plafond +30 pp, malus -30 pp. Les critiques
+  sont distincts : chance de base existante ou 5% sur une attaque réussie,
+  plafond 25% après bonus ; critique fallback ×1,5, sans retrigger d'attaques.
+- Plusieurs bonus du même événement peuvent se cumuler dans les plafonds ;
+  deux effets explicitement identiques du même groupe (ex. parade/riposte,
+  bonus de garde) prennent le plus fort. Un personnage ne peut déclencher plus
+  d'une réaction par tour ; pas de boucle attaque supplémentaire → attaque
+  supplémentaire. Les effets des armes s'appliquent uniquement aux armes concernées.
+- Techniques actives : sauf précision, coût une action principale, recharge
+  3 tours après usage. Une réaction ne consomme pas l'action principale, mais
+  compte dans le maximum d'une réaction/tour. Durées indiquées en tours de combat
+  ou en étapes d'exploration. Une "fois par scène" se réinitialise à la sortie
+  réelle de la scène, pas en ouvrant le menu. Un combat dure jusqu'à résolution.
+- Statuts : exposé (-10 pp défense), étourdi (perd sa prochaine action principale),
+  immobilisé (M=0 jusqu'à expiration, peut agir), terrifié (-10 pp tests offensifs),
+  saignement (1 B/tour, max 3 tours), protégé (+10 pp défense), ralenti (M-1,
+  minimum 1). Réappliquer un statut renouvelle sa durée, sans empilement.
+  Une cible ne peut être étourdie deux tours consécutifs par des talents.
+  Les immunités du moteur priment.
+- En combat, les cibles doivent être valides, visibles, à portée et du bon camp.
+  "Allié" exclut l'utilisateur si ce n'est pas précisé. Pour les effets de zone,
+  utiliser un rayon existant ou 2 cases par défaut.
+- En exploration : une étape = changement de zone ou segment significatif,
+  progression de l'horloge de jeu. Détection s'applique aux tests de danger,
+  pièges ou créatures ; réduction de coût/temps <=50% de base. Rien ne se
+  déclenche en réalité hors jeu.
+- Ressources : utiliser mana/fatigue existants. Si absents, prévoir une réserve
+  de concentration (RC) de 6 + floor(FM/20) par repos long. Pouvoirs magiques
+  coûtent 2 RC par défaut ; pouvoirs religieux surnaturels coûtent également
+  2 RC. Les pouvoirs sont soumis à une action, à une recharge et à la portée.
+  Une fois par repos ne se réinitialise que sur un vrai événement REPOS_LONG.
+- U : ajouter un identifiant à l'ensemble permanent des actions autorisées.
+  Vérifier outils, matériaux, accès aux PNJ, recettes, faction et contexte.
+  Ne pas inventer de récompense gratuite sans prérequis. Les libellés de recettes
+  sont des catégories d'accès, les recettes exactes utilisent l'inventaire du jeu.
+- C : demander le choix avant de débiter les PS ; stocker l'identifiant.
+  Les choix de familles d'armes/pièges/matériaux utilisent le catalogue du jeu ;
+  à défaut, armes = lames, masses, haches, armes d'hast, armes légères, arcs,
+  arbalètes, projectiles ; matériaux = bois, cuir, métal, pierre.
+- Les pouvoirs surnaturels ne doivent jamais être confondus avec un simple
+  bonus de caractéristique dans le plan de carrière.
+- Les interactions (serrures, persuasion, artisanat, médecine, magie, etc.)
+  sont des actions DANS LE JEU, jamais des instructions réelles.
+
+6. CATALOGUE COMPLET DES 240 TALENTS
+================================================
+Les branches sont listées dans le même ordre que les lignes des professions.
+Les rangs 1 à 10 sont linéaires ; il est possible de monter plusieurs branches
+simultanément. Le rang 10 représente la maîtrise profonde, pas le niveau maximal
+du personnage. Les ID ci-dessous sont uniques et doivent rester stables.
+
+GUERRIER [G] : ARM / DEF / PUI / TIR / TAC / DIS
+
+[G-ARM] Maîtrise des armes
+G-ARM-01|Maniement|P|+5 pp aux attaques avec armes courantes.
+G-ARM-02|Coup précis|P|+2 pp aux critiques de mêlée.
+G-ARM-03|Coup puissant|P|+5% dégâts de mêlée.
+G-ARM-04|Désarmement|A|Test CC opposé à CC ; succès : arme tenue indisponible jusqu'à fin du prochain tour adverse.
+G-ARM-05|Spécialisation|C|Choisir une famille d'armes de mêlée ; +5 pp attaque avec cette famille.
+G-ARM-06|Feinte|A|Test CC ; succès : cible exposée 2 tours.
+G-ARM-07|Ambidextrie|P|Réduit de 10 pp le malus de main secondaire, sans ajouter d'action.
+G-ARM-08|Brise-garde|A|Attaque de mêlée réussie : ignore 25% de la protection de la cible.
+G-ARM-09|Enchaînement|A|Deux attaques de mêlée sur la même cible, chacune à -10 pp ; pas de réaction ni attaque supplémentaire déclenchée.
+G-ARM-10|Maître d'armes|P|+10% dégâts et +3 pp critiques avec la famille choisie au rang 5.
+
+[G-DEF] Défense et protection
+G-DEF-01|Garde|P|+5 pp aux tests de défense de mêlée.
+G-DEF-02|Parade|A|Réaction : test CC à une attaque de mêlée réussie, annule cette attaque si succès.
+G-DEF-03|Esquive|A|Réaction : test I, annule une attaque évitable si succès.
+G-DEF-04|Bouclier|P|+10 pp aux parades lorsque équipé d'un bouclier.
+G-DEF-05|Protection|A|Un allié adjacent devient protégé pendant 2 tours.
+G-DEF-06|Riposte|A|Réaction : après échec d'une attaque ennemie de mêlée, attaque immédiate à -10 pp.
+G-DEF-07|Garde renforcée|P|+5 pp au test de garde et réduction de 5% des dégâts physiques reçus.
+G-DEF-08|Interception|A|Réaction : recevoir à la place d'un allié adjacent une attaque simple, avec -20% dégâts reçus.
+G-DEF-09|Dernier rempart|P|Une fois par repos long, une attaque non massive qui mettrait à 0 B laisse à 1 B.
+G-DEF-10|Bastion|A|Pendant 2 tours, soi et alliés adjacents sont protégés ; soi subit -15% dégâts physiques supplémentaires.
+
+[G-PUI] Puissance physique
+G-PUI-01|Robustesse|P|+5 pp aux tests d'effort et d'endurance physique.
+G-PUI-02|Effort|P|Capacité de charge +10%.
+G-PUI-03|Endurance|P|Épuisement physique accumulé -10%.
+G-PUI-04|Charge|A|Se déplacer jusqu'à M puis attaquer en mêlée, +10% dégâts si déplacement préalable.
+G-PUI-05|Lutte|A|Test F (F×10 pour d100) opposé à F : cible immobilisée 1 tour.
+G-PUI-06|Renversement|A|Test F opposé à F ; succès : cible ralentie et exposée 1 tour.
+G-PUI-07|Force maîtrisée|P|+10 pp aux tests de déplacement d'objets lourds ; +5% dégâts armes lourdes.
+G-PUI-08|Impact brutal|A|Attaque d'arme lourde, +15% dégâts, cible ralentie 1 tour si succès.
+G-PUI-09|Assaut dévastateur|A|Attaque de mêlée à -10 pp, +25% dégâts sur succès.
+G-PUI-10|Force herculéenne|P|Capacité de charge +20% supplémentaire et +5 pp aux tests de lutte.
+
+[G-TIR] Combat à distance
+G-TIR-01|Visée|P|+5 pp aux tests de tir.
+G-TIR-02|Rechargement|P|Temps de rechargement -15%, sans supprimer une action minimale.
+G-TIR-03|Tir précis|P|+3 pp critiques à distance.
+G-TIR-04|Tir rapide|A|Recharger puis tirer dans la même action à -15 pp ; recharge 4 tours.
+G-TIR-05|Arme spécialisée|C|Choisir arcs, arbalètes ou projectiles ; +5 pp sur cette famille.
+G-TIR-06|Tir lointain|P|Portée efficace +15%.
+G-TIR-07|Tir mobile|P|Réduit de 10 pp le malus de tir après déplacement.
+G-TIR-08|Tir pénétrant|A|Attaque à distance ignorant 25% de la protection physique.
+G-TIR-09|Tir d'élite|A|Attaque à distance +10 pp, +5 pp critiques ; nécessite absence de déplacement depuis le début du tour.
+G-TIR-10|Maître tireur|P|+10% dégâts et +3 pp critiques avec la famille choisie au rang 5.
+
+[G-TAC] Tactique et commandement
+G-TAC-01|Vigilance|P|+5 pp détection d'embuscades.
+G-TAC-02|Observation|U|Action Évaluer : révèle armure approximative et statut visible d'un adversaire.
+G-TAC-03|Formation|P|+5 pp défense si adjacent à un allié non incapacitant.
+G-TAC-04|Coordination|A|Un allié gagne +10 pp à sa prochaine attaque avant la fin du prochain tour.
+G-TAC-05|Commandement|P|+10 pp tests CD pour ordonner ou rallier.
+G-TAC-06|Ralliement|A|Test CD ; retire terrifié à un allié à portée.
+G-TAC-07|Anticipation|P|+10 pp aux tests d'initiative en début de combat.
+G-TAC-08|Contre-tactique|A|Test CD opposé à CD de l'ennemi ; annule un bonus de formation visible, 2 tours.
+G-TAC-09|Meneur de guerre|A|Alliés à portée : +5 pp attaque et défense 2 tours.
+G-TAC-10|Stratège|P|Une fois par combat, début de premier tour : déplacement gratuit de M/2 (arrondi inférieur, min 1) pour soi et un allié.
+
+[G-DIS] Discipline et résistance
+G-DIS-01|Sang-froid|P|+5 pp aux tests CL contre la peur.
+G-DIS-02|Courage|P|Durée de terrifié -1 tour (minimum 1).
+G-DIS-03|Résistance|P|+5 pp aux tests E×10 contre fatigue physique.
+G-DIS-04|Tolérance à la douleur|P|Réduit de 5 pp les malus de blessure sur les tests.
+G-DIS-05|Résistance aux toxines|P|+10 pp aux tests de résistance aux toxines fictives.
+G-DIS-06|Récupération|P|+10% récupération de fatigue lors d'un repos normal.
+G-DIS-07|Volonté de fer|P|+10 pp aux tests FM contre contrôle mental.
+G-DIS-08|Intrépidité|P|Une fois par combat, ignore la première application de terrifié.
+G-DIS-09|Ténacité|A|Retire ralenti et exposé de soi ; recharge 5 tours.
+G-DIS-10|Indomptable|P|Une fois par repos long, relance un test CL ou FM raté ; le second résultat est définitif.
+
+FORESTIER [F] : CHA / PIS / SUR / MOB / PIE / ANI
+
+[F-CHA] Chasse et tir
+F-CHA-01|Chasseur|U|Action Chasser : test CT en zone giboyeuse, ressources selon faune locale, une fois par étape.
+F-CHA-02|Visée naturelle|P|+5 pp tir à l'arc en terrain naturel.
+F-CHA-03|Approche|P|+10 pp approche discrète de créatures non alertées.
+F-CHA-04|Tir silencieux|P|Bruit de tir à l'arc -20% dans le calcul d'alerte.
+F-CHA-05|Dépeçage|P|Rendement des ressources animales +20%, arrondi selon le système de loot.
+F-CHA-06|Tir ciblé|A|Tir réussi : cible ralentie 2 tours.
+F-CHA-07|Chasse au gros gibier|P|+10 pp aux tests de chasse sur grande créature.
+F-CHA-08|Traque des monstres|U|Action Étudier créature : test INT, révèle une résistance ou vulnérabilité connue.
+F-CHA-09|Tir fatal|A|Tir contre une cible non alertée : +20% dégâts si succès, recharge 5 tours.
+F-CHA-10|Maître chasseur|P|+10% dégâts à distance contre bêtes et rendement de chasse +15% supplémentaire.
+
+[F-PIS] Pistage et perception
+F-PIS-01|Observation|P|+5 pp aux tests de perception.
+F-PIS-02|Ouïe fine|P|Portée de détection sonore +15%.
+F-PIS-03|Vue perçante|P|Portée de détection visuelle +15%.
+F-PIS-04|Lecture des traces|U|Action Pister : test I, affiche direction et fraîcheur des indices accessibles.
+F-PIS-05|Recherche|P|+10 pp tests de recherche en extérieur.
+F-PIS-06|Sens du danger|P|+10 pp détection d'embuscades et dangers naturels.
+F-PIS-07|Piste ancienne|P|Réduit de 15 pp le malus de piste ancienne.
+F-PIS-08|Contre-pistage|A|Test I en exploration : réduit de 25% la progression des poursuivants pendant une étape.
+F-PIS-09|Instinct du pisteur|P|Une fois par scène, relance un test de pistage raté.
+F-PIS-10|Traqueur suprême|P|+10 pp pistage et accès à un indice supplémentaire lors d'une réussite critique de recherche.
+
+[F-SUR] Survie et nature
+F-SUR-01|Cueillette|U|Action Récolter : test INT, ressources végétales selon biome et saison.
+F-SUR-02|Feu de camp|U|Action Installer camp si matériel et lieu valides ; permet un repos normal.
+F-SUR-03|Pêche|U|Action Pêcher si eau et outil valides : test DEX, ressources locales.
+F-SUR-04|Orientation|P|+10 pp pour éviter de s'égarer en nature.
+F-SUR-05|Herboristerie|U|Identifier et récolter les catégories de plantes médicinales du jeu.
+F-SUR-06|Résistance climatique|P|Fatigue provenant de la météo -20%.
+F-SUR-07|Abri amélioré|P|Repos en camp naturel : +1 B récupérée si repos autorisé.
+F-SUR-08|Survie extrême|P|+10 pp contre risques climatiques ou d'épuisement.
+F-SUR-09|Autonomie|P|Consommation de provisions en voyage -20%.
+F-SUR-10|Maître de la nature|P|Une fois par étape, première récolte naturelle réussie : +1 unité commune si disponible.
+
+[F-MOB] Mobilité et exploration
+F-MOB-01|Marche|P|Fatigue de déplacement en extérieur -10%.
+F-MOB-02|Escalade|U|Action Escalader avec test F×10 ou DEX selon obstacle ; équipement requis si dangereux.
+F-MOB-03|Natation|U|Action Nager dans les passages autorisés ; +5 pp au test de traversée.
+F-MOB-04|Franchissement|P|+10 pp tests d'obstacles naturels.
+F-MOB-05|Course|A|Déplacement maximal +2 cases ce tour ; pas d'attaque supplémentaire.
+F-MOB-06|Marche silencieuse|P|Bruit de déplacement en terrain naturel -20%.
+F-MOB-07|Terrain difficile|P|Réduit de 1 case la pénalité de mouvement liée au terrain.
+F-MOB-08|Infatigable|P|Fatigue de voyage -15% supplémentaire.
+F-MOB-09|Passage invisible|A|Test DEX : permet de traverser une zone naturelle surveillée sans accroître l'alerte si succès.
+F-MOB-10|Voyageur infatigable|P|Vitesse de voyage en terrain naturel +15%, sans franchir les zones interdites.
+
+[F-PIE] Pièges et embuscades
+F-PIE-01|Collets|U|Débloque les recettes et actions de petits pièges de chasse du jeu.
+F-PIE-02|Détection|P|+10 pp aux tests de détection de pièges.
+F-PIE-03|Désamorçage|U|Action Désactiver piège détecté, test DEX avec outils requis.
+F-PIE-04|Camouflage|P|+10 pp pour dissimuler ses pièges en milieu naturel.
+F-PIE-05|Piège spécialisé|C|Choisir une catégorie de pièges du jeu ; +10 pp installation.
+F-PIE-06|Embuscade|P|Première attaque en combat depuis une position non détectée : +5 pp.
+F-PIE-07|Immobilisation|U|Débloque les pièges ludiques infligeant immobilisé 1 tour.
+F-PIE-08|Piège complexe|P|+10 pp désactivation des pièges complexes, avec outils adaptés.
+F-PIE-09|Zone piégée|P|Capacité maximale de pièges actifs personnels +1, dans les limites de la carte.
+F-PIE-10|Maître trappeur|P|Pièges de la catégorie choisie : +15% efficacité (dégâts OU durée ; durée +1 tour au maximum).
+
+[F-ANI] Animaux et dressage
+F-ANI-01|Soins animaliers|U|Action Soigner animal apprivoisé : consomme un soin, test INT, restaure 1 B.
+F-ANI-02|Affinité animale|P|+10 pp interactions pacifiques avec animaux.
+F-ANI-03|Dressage|U|Apprendre un ordre de base à un animal compatible par entraînement.
+F-ANI-04|Équitation|U|Utiliser les montures autorisées et +5 pp tests de contrôle de monture.
+F-ANI-05|Apaisement|A|Test SOC sur bête non hostile ou effrayée : réduit son agitation d'un niveau.
+F-ANI-06|Compagnon animal|U|Permet de recruter et gérer un compagnon compatible, maximum un actif.
+F-ANI-07|Dressage avancé|U|Débloque les ordres Garder, Rapporter, Suivre à distance.
+F-ANI-08|Coordination animale|A|Compagnon en portée gagne +10 pp à sa prochaine action avant fin du prochain tour.
+F-ANI-09|Lien animal|P|+10 pp tests pour rappeler ou rassurer le compagnon.
+F-ANI-10|Maître des bêtes|P|Compagnon actif reçoit +10% B max et +5 pp aux actions commandées.
+
+FILOU [R] : FUR / VOL / TRO / COM / RES / EVA
+
+[R-FUR] Furtivité et infiltration
+R-FUR-01|Discrétion|P|+5 pp tests de furtivité.
+R-FUR-02|Dissimulation|P|+10 pp pour se cacher à couvert.
+R-FUR-03|Pas silencieux|P|Bruit de déplacement -15%.
+R-FUR-04|Camouflage urbain|P|+10 pp furtivité en milieu urbain.
+R-FUR-05|Infiltration|U|Action Repérer passage discret : révèle les voies prévues pour infiltration dans la zone.
+R-FUR-06|Filature|P|+10 pp pour suivre un PNJ sans alerter.
+R-FUR-07|Dissimulation avancée|P|Portée de détection ennemie contre soi -10% lorsqu'on est caché.
+R-FUR-08|Contre-filature|A|Test I en exploration : révèle un poursuivant actif détectable.
+R-FUR-09|Présence effacée|P|Une fois par scène, un échec de furtivité non critique peut être relancé.
+R-FUR-10|Ombre|P|+10 pp furtivité et bruit -10% supplémentaire tant que non détecté.
+
+[R-VOL] Vol et manipulation
+R-VOL-01|Escamotage|U|Action Escamoter un objet autorisé par le scénario : test DEX.
+R-VOL-02|Crochetage|U|Interagir avec serrure simple du jeu, test DEX et outil de crochetage.
+R-VOL-03|Vol à la tire|U|Action de vol fictive sur PNJ éligible : test DEX ; alerte/réputation si échec.
+R-VOL-04|Évaluation|P|+10 pp identification de valeur des objets et butins.
+R-VOL-05|Serrures complexes|U|Autorise les serrures de difficulté intermédiaire dans le jeu.
+R-VOL-06|Fouille experte|P|+10 pp aux tests de fouille de contenants.
+R-VOL-07|Coffres renforcés|U|Autorise les serrures difficiles sauf verrou scénaristique.
+R-VOL-08|Dextérité supérieure|P|+10 pp tests DEX des interactions de précision.
+R-VOL-09|Vol magistral|P|Une fois par scène, relance un test raté d'escamotage ou d'ouverture.
+R-VOL-10|Maître voleur|P|+10 pp aux tests de serrures et de vol du jeu ; temps d'interaction -20%.
+
+[R-TRO] Tromperie et influence
+R-TRO-01|Baratin|P|+5 pp sur dialogues de persuasion trompeuse.
+R-TRO-02|Comédie|U|Débloque dialogues de performance et diversion sociale.
+R-TRO-03|Charme|P|+5 pp sur persuasion pacifique.
+R-TRO-04|Déguisement|U|Équiper une identité de couverture prévue par le scénario ; test SOC.
+R-TRO-05|Imitation|P|+10 pp lorsque déguisement cohérent avec le rôle.
+R-TRO-06|Bluff|A|Dialogue : test SOC opposé à INT ; réduit le soupçon d'un cran si scénario autorise.
+R-TRO-07|Fausse identité|U|Maintenir un identifiant de couverture persistant parmi ceux autorisés.
+R-TRO-08|Manipulation|P|+10 pp sur dialogues d'influence non coercitive.
+R-TRO-09|Imposture|P|Une fois par scène sociale, relance un jet de couverture raté.
+R-TRO-10|Maître manipulateur|P|+10 pp tromperie, débloque options de négociation experte scriptées.
+
+[R-COM] Combat opportuniste
+R-COM-01|Arme légère|P|+5 pp attaques aux armes légères.
+R-COM-02|Coup bas|A|Attaque légère réussie : cible exposée 1 tour.
+R-COM-03|Attaque surprise|P|+10% dégâts contre cible non alertée, première attaque du combat.
+R-COM-04|Étourdissement|A|Attaque légère à -15 pp ; succès puis test E adverse raté : étourdi 1 tour.
+R-COM-05|Frappe ciblée|P|+3 pp critiques avec arme légère.
+R-COM-06|Feinte sournoise|A|Test CC opposé à I : cible exposée 2 tours.
+R-COM-07|Exploitation des failles|P|+10% dégâts contre cible exposée.
+R-COM-08|Contre-attaque|A|Réaction : après échec d'une attaque ennemie de mêlée, frappe légère à -5 pp.
+R-COM-09|Attaque opportuniste|A|Attaque légère sur cible exposée ou immobilisée : +20% dégâts, recharge 5 tours.
+R-COM-10|Duelliste des ombres|P|+5 pp attaque et défense avec arme légère en duel contre un seul ennemi adjacent.
+
+[R-RES] Réseaux et commerce
+R-RES-01|Commérage|U|Action Rumeurs : accès aux indices sociaux existants, une fois par PNJ et scène.
+R-RES-02|Marchandage|P|Prix d'achat marchand -5%, prix de vente +5%, marge anti-arbitrage obligatoire.
+R-RES-03|Connaissance des rues|P|+10 pp recherche de lieux et interlocuteurs urbains.
+R-RES-04|Corruption|U|Débloque les dialogues de transaction douteuse prévus par le scénario, sans garantie de succès.
+R-RES-05|Receleurs|U|Accès aux PNJ receleurs éligibles, selon faction et réputation.
+R-RES-06|Contacts|U|Débloque un emplacement de contact, recruté par quête ou dialogue.
+R-RES-07|Informateurs|P|+10 pp vérification de rumeurs auprès de contacts.
+R-RES-08|Marché clandestin|U|Accès au catalogue clandestin scripté, selon réputation.
+R-RES-09|Réseau influent|P|Coût en monnaie des informations auprès de contacts -15%.
+R-RES-10|Maître des réseaux|P|Emplacement de contact +2 et +5 pp négociation avec contacts actifs.
+
+[R-EVA] Agilité et évasion
+R-EVA-01|Souplesse|P|+5 pp tests de manœuvre DEX.
+R-EVA-02|Acrobaties|U|Action Franchir par acrobatie sur les obstacles compatibles ; test DEX.
+R-EVA-03|Esquive|A|Réaction : test I annule une attaque évitable si succès, groupe Esquive commun.
+R-EVA-04|Réflexes|P|+10 pp initiative au début d'un combat.
+R-EVA-05|Fuite|A|Se déplacer jusqu'à M sans déclencher de réaction de désengagement, recharge 4 tours.
+R-EVA-06|Escalade urbaine|P|+10 pp escalade de structures urbaines.
+R-EVA-07|Dégagement|A|Test DEX : retire immobilisé de soi si la source physique le permet.
+R-EVA-08|Évasion complexe|P|+10 pp évasion de contraintes physiques prévues par le jeu.
+R-EVA-09|Insaisissable|P|Une fois par combat, +15 pp sur la première tentative de fuite.
+R-EVA-10|Roi de l'évasion|P|+5 pp esquive et +1 M lors de l'action Fuite uniquement.
+
+LETTRÉ [L] : ERU / MED / ALC / ART / MAG / THE
+
+[L-ERU] Érudition et connaissances
+L-ERU-01|Lecture et écriture|U|Accès à la lecture et rédaction des documents courants.
+L-ERU-02|Histoire|P|+10 pp sur tests de connaissance historique.
+L-ERU-03|Linguistique|C|Choisir une langue du monde disponible ; apprendre cette langue.
+L-ERU-04|Cartographie|U|Action Cartographier : révèle les informations cartographiques prévues pour une zone explorée.
+L-ERU-05|Recherche|P|+10 pp recherche dans livres et archives.
+L-ERU-06|Déchiffrement|U|Action Déchiffrer les textes compatibles, test INT et langue requise.
+L-ERU-07|Expertise|C|Choisir une discipline savante ; +10 pp tests de connaissance correspondants.
+L-ERU-08|Savoirs anciens|P|+10 pp tests de connaissance des ruines et objets anciens.
+L-ERU-09|Savoir interdit|U|Accès aux documents occultes autorisés par scénario, tests FM de risque conservés.
+L-ERU-10|Grand érudit|P|Une fois par scène, relance un test INT de connaissance raté.
+
+[L-MED] Médecine et soins
+L-MED-01|Premiers soins|U|Action Soigner : consomme un pansement du jeu, test DEX, +1 B ; une fois par cible/scène.
+L-MED-02|Diagnostic|U|Action Examiner : test INT révèle les statuts médicaux du jeu.
+L-MED-03|Traumatologie|P|+1 B aux premiers soins réussis.
+L-MED-04|Pharmacologie|P|+10 pp à l'identification des médicaments fictifs.
+L-MED-05|Chirurgie|U|Débloque les soins avancés en lieu équipé ; test DEX, matériaux consommés.
+L-MED-06|Traitement des maladies|U|Débloque les traitements des maladies du jeu, recettes et délais requis.
+L-MED-07|Soins avancés|P|+10% efficacité des consommables de soin appliqués à un allié.
+L-MED-08|Chirurgie complexe|P|+10 pp aux tests de soins chirurgicaux fictifs.
+L-MED-09|Sauvetage critique|A|Une fois par repos long, stabilise un allié à 0 B encore secourable et lui rend 1 B, avec kit.
+L-MED-10|Maître médecin|P|+10 pp tests de soins et +1 B aux premiers soins réussis, en respectant le plafond de la cible.
+
+[L-ALC] Alchimie et préparations
+L-ALC-01|Identification|U|Action Identifier les réactifs fictifs, test INT.
+L-ALC-02|Préparations|U|Débloque recettes de mélanges alchimiques communs du jeu.
+L-ALC-03|Extraction|P|Rendement des réactifs alchimiques +10%.
+L-ALC-04|Chimie|P|+10 pp tests de fabrication alchimique.
+L-ALC-05|Antidotes|U|Débloque recettes d'antidotes fictifs contre statuts toxiques.
+L-ALC-06|Distillation|P|Temps de fabrication alchimique -15%.
+L-ALC-07|Préparations rares|U|Débloque recettes de qualité rare autorisées et découvertes.
+L-ALC-08|Transmutation|U|Débloque recettes fantastiques de transformation de matériaux, selon coût et niveau.
+L-ALC-09|Élixirs supérieurs|P|+10% durée des consommables bénéfiques fabriqués, maximum +1 tour.
+L-ALC-10|Grand alchimiste|P|Une fois par repos long, sur fabrication réussie, restitue 1 unité d'un ingrédient commun consommé.
+
+[L-ART] Artisanat et ingénierie
+L-ART-01|Outils|U|Utiliser les établis et outils de base compatibles.
+L-ART-02|Réparation|U|Restaurer la durabilité d'un objet réparable, matériaux et test requis.
+L-ART-03|Matériaux|P|+10 pp tests d'identification des matériaux.
+L-ART-04|Fabrication|U|Débloque fabrication de biens communs à partir des recettes découvertes.
+L-ART-05|Métallurgie|U|Débloque les recettes de transformation des métaux du jeu.
+L-ART-06|Mécanismes|U|Fabriquer/réparer les mécanismes simples prévus par le catalogue.
+L-ART-07|Ingénierie|C|Choisir une spécialité de matériau ; +10 pp aux tests de fabrication correspondants.
+L-ART-08|Perfectionnement|P|Durabilité +10% à la création d'objets de la spécialité.
+L-ART-09|Invention|U|Débloque les recettes avancées d'ingénierie découvertes, sans les inventer automatiquement.
+L-ART-10|Maître ingénieur|P|Temps fabrication/réparation -20% dans la spécialité ; +5 pp qualité.
+
+[L-MAG] Magie et occultisme
+L-MAG-01|Sensibilité magique|P|+5 pp tests pour reconnaître manifestations magiques.
+L-MAG-02|Détection magique|U|Action Examiner aura : test INT, révèle aura prévue par le scénario.
+L-MAG-03|Méditation|P|Récupération de concentration au repos court +1 RC, une fois par repos long.
+L-MAG-04|Langage mystique|U|FORMATION_ARCANIQUE requise ; utiliser grimoires et formules accessibles.
+L-MAG-05|Incantation|U|FORMATION_ARCANIQUE ; débloque sorts élémentaires du catalogue après apprentissage de chacun.
+L-MAG-06|Concentration|P|+10 pp tests pour maintenir une incantation.
+L-MAG-07|Maîtrise des sorts|P|+5 pp tests de lancement de sorts connus.
+L-MAG-08|Enchantement|U|Débloque recettes d'enchantements fictifs, avec FORMATION_ARCANIQUE et composants.
+L-MAG-09|Rituels avancés|U|Débloque les rituels avancés découverts ; temps, lieu et composants requis.
+L-MAG-10|Maîtrise arcanique|P|Une fois par combat, premier sort réussi coûte 1 RC de moins, minimum 1.
+
+[L-THE] Théologie et éloquence
+L-THE-01|Connaissance des cultes|P|+10 pp sur tests de connaissance religieuse.
+L-THE-02|Rituels|U|Participer aux rites sociaux et cérémonies accessibles, sans pouvoir surnaturel.
+L-THE-03|Éloquence|P|+5 pp discours de persuasion pacifique.
+L-THE-04|Consolation|A|Test SOC : allié gagne +10 pp au prochain test contre peur de la scène.
+L-THE-05|Liturgie|U|FORMATION_RELIGIEUSE requise ; débloque les prières surnaturelles connues du catalogue.
+L-THE-06|Protection spirituelle|A|2 RC ; un allié gagne +10 pp résistance aux effets spirituels 2 tours.
+L-THE-07|Résistance spirituelle|P|+10 pp résistance à la peur et influence surnaturelle.
+L-THE-08|Exorcisme|A|2 RC ; test FM opposé à source surnaturelle, retire un statut de possession si règles le permettent ; 1/repos long.
+L-THE-09|Autorité religieuse|U|Débloque dialogues d'autorité auprès des institutions alliées selon réputation.
+L-THE-10|Maître théologien|P|Une fois par combat, première prière réussie coûte 1 RC de moins, minimum 1.
+
+7. CATALOGUE PROFESSIONNEL COMPLET — 35 MÉTIERS
+================================================
+Format machine-readable :
+ID|Nom|Type I/A|Affinités dans l'ordre des six branches|Plafonds (six entiers)|
+Plan d'amélioration (clé:gain)|Savoir-faire permanents (ID séparés par virgule)|
+Débouchés (ID séparés par virgule)
+
+Tout gain absent du plan = 0. Les savoir-faire sont ajoutés lors de l'entrée
+dans la profession. Débouchés non listés = transition interdite sauf reconversion.
+Les professions I sont sélectionnables à la création ; A uniquement en progression.
+Tous les plafonds de branche sont proposés ; une fois un talent acquis, son
+utilisation ne dépend jamais du plafond ultérieur.
+
+GUERRIER : ARM, DEF, PUI, TIR, TAC, DIS
+
+G-MER|Mercenaire|I|P,F,N,N,S,F|10,8,8,7,5,8|CC:20,CT:10,F:1,E:1,B:2,I:10,A:1,CL:10|ARMES_COURANTES,CONTRATS_MILITAIRES|G-SER,G-CHE,G-GLA,G-GAR,F-ECL
+G-GLA|Gladiateur|I|P,F,P,D,D,N|10,8,10,3,3,7|CC:20,F:2,E:1,B:2,I:10,A:1,CL:10,SOC:10|ARMES_COURANTES,ARENES|G-MAI,G-MER,G-GAR,R-DUE
+G-ARC|Archer|I|S,S,N,P,N,F|5,5,7,10,6,8|CC:10,CT:20,F:1,E:1,B:2,I:20,DEX:10,CL:10|ARMES_TIR,ENTRETIEN_ARC|G-SER,G-MAI,F-CHA,G-GAR
+G-GAR|Garde|I|F,P,N,S,N,F|8,10,7,5,7,8|CC:20,CT:10,F:1,E:1,B:2,I:10,CD:10,CL:10|ARMES_COURANTES,PATROUILLE|G-SER,G-CHE,G-MER,R-ENQ
+G-SER|Sergent|A|F,F,N,N,P,P|10,9,8,7,8,9|CC:30,CT:20,F:1,E:2,B:4,I:20,A:1,CD:20,CL:20,FM:10,SOC:10|ARMES_COURANTES,COMMANDEMENT_UNITE|G-CAP,G-CHE,G-MER,F-ECL
+G-CHE|Chevalier|A|P,P,F,S,N,F|10,10,9,5,8,9|M:1,CC:30,CT:10,F:2,E:2,B:4,I:20,A:1,CD:20,CL:20,SOC:10|ARMES_COURANTES,EQUITATION_BASE,ORDRE_MARTIAL|G-CAP,G-MAI,G-MER
+G-MAI|Instructeur martial|A|P,F,F,F,N,F|10,10,9,10,7,9|CC:40,CT:30,F:2,E:2,B:4,I:20,A:2,DEX:20,CD:10,CL:20|ARMES_COURANTES,FORMATION_MARTIALE|G-CAP,G-SER,G-MER
+G-CAP|Capitaine|A|F,N,S,N,P,P|10,10,8,8,10,10|CC:30,CT:20,F:2,E:2,B:4,I:30,A:1,CD:40,INT:10,CL:30,FM:20,SOC:20|ARMES_COURANTES,COMMANDEMENT_UNITE,CONTRATS_MILITAIRES|G-SER,G-MAI,G-MER,L-INT
+
+FORESTIER : CHA, PIS, SUR, MOB, PIE, ANI
+
+F-CHA|Chasseur|I|P,F,F,N,N,S|10,8,8,7,7,5|CC:10,CT:20,F:1,E:1,B:2,I:20,DEX:10,CL:10|ARMES_TIR,CHASSE_BASE,DEPECAGE_BASE|F-TRA,F-ECL,F-PIS,G-ARC
+F-TRP|Trappeur|I|F,F,F,N,P,S|8,8,8,7,10,5|CC:10,CT:10,E:1,B:2,I:20,DEX:20,INT:10,CL:10|PIEGES_BASE,RECOLTE_BASE|F-TRA,F-PIS,F-CHA,F-GIB
+F-GIB|Garde-chasse|I|F,P,N,N,F,F|8,10,7,7,8,8|CC:10,CT:20,F:1,E:1,B:2,I:20,CD:10,CL:10|ARMES_TIR,CHASSE_BASE,PATROUILLE|F-TRA,F-ECL,F-ANI,F-CHA
+F-VYG|Voyageur|I|S,N,P,P,N,S|5,7,10,10,6,5|M:1,CC:10,CT:10,E:1,B:2,I:20,DEX:10,INT:10,CL:10|CAMP_BASE,ORIENTATION_BASE|F-ECL,F-GUI,F-CHA,R-CNT
+F-PIS|Pisteur|A|F,P,F,F,N,S|9,10,9,9,8,6|M:1,CC:20,CT:20,F:1,E:2,B:4,I:30,DEX:20,INT:10,CL:20|PISTAGE_BASE,ORIENTATION_BASE|F-ECL,F-TRA,F-GUI,F-CHA
+F-ECL|Éclaireur|A|F,P,N,P,N,S|9,10,8,10,7,6|M:1,CC:20,CT:30,F:1,E:2,B:4,I:30,DEX:20,CD:10,CL:20|ARMES_TIR,PISTAGE_BASE,PATROUILLE|F-PIS,F-GUI,G-SER,F-VYG
+F-TRA|Traqueur de créatures|A|P,F,F,F,P,N|10,10,9,9,10,8|M:1,CC:20,CT:30,F:2,E:2,B:4,I:30,DEX:20,INT:10,CL:20,FM:10|CHASSE_BASE,BESTIAIRE_BASE,PIEGES_BASE|F-ECL,F-PIS,F-CHA
+F-ANI|Dresseur|A|S,F,F,N,S,P|6,8,9,8,6,10|M:1,CC:10,CT:10,F:1,E:1,B:3,I:20,DEX:20,CD:20,INT:10,CL:20,SOC:20|DRESSAGE_BASE,EQUITATION_BASE,SOINS_ANIMAUX_BASE|F-GIB,F-GUI,F-VYG
+
+FILOU : FUR, VOL, TRO, COM, RES, EVA
+
+R-VOL|Voleur|I|P,P,N,S,F,F|10,10,7,6,8,8|CC:10,CT:10,B:2,I:20,DEX:20,INT:10,CL:10,SOC:10|ESCAMOTAGE_BASE,SERRURES_BASE|R-ESP,R-ASS,R-CNT,R-ENQ
+R-CHA|Charlatan|I|N,S,P,D,F,F|7,5,10,3,8,8|B:1,I:10,DEX:10,INT:10,CL:10,FM:10,SOC:20|COMEDIE_BASE,NEGOCIATION_BASE|R-ESP,R-NEG,R-CNT,R-VOL
+R-CNT|Contrebandier|I|F,N,F,N,P,F|8,7,8,7,10,8|CC:10,CT:10,E:1,B:2,I:10,DEX:10,INT:10,CL:10,SOC:20|COMMERCE_BASE,CONTACTS_BASE|R-NEG,R-ESP,R-VOL,F-VYG
+R-ENQ|Enquêteur|I|F,N,F,S,P,N|8,7,8,5,10,7|CC:10,B:2,I:20,DEX:10,INT:20,CL:10,FM:10,SOC:10|ENQUETE_BASE,COMMÉRAGE_BASE|R-ESP,R-NEG,G-GAR,L-ARC
+R-DUE|Duelliste|I|N,S,F,P,N,P|7,5,8,10,7,10|CC:20,F:1,B:2,I:20,A:1,DEX:20,CL:10,SOC:10|ARMES_LEGERES,DUELS|R-ASS,R-ESP,G-GLA,G-MAI
+R-ASS|Lame clandestine|A|P,S,N,P,N,F|10,7,8,10,7,9|CC:30,CT:20,F:1,E:1,B:4,I:30,A:1,DEX:30,CL:20,FM:10|ARMES_LEGERES,CONTRATS_DISCRETS|R-ESP,R-DUE,R-VOL
+R-ESP|Espion|A|P,N,P,F,F,F|10,8,10,8,9,9|CC:20,CT:10,B:4,I:30,DEX:20,INT:30,CL:20,FM:20,SOC:30|COUVERTURE_BASE,ENQUETE_BASE,CONTACTS_BASE|R-NEG,R-ASS,R-ENQ,R-CHA
+R-NEG|Négociant influent|A|N,N,F,S,P,N|7,7,10,5,10,8|B:3,I:20,DEX:10,CD:20,INT:30,CL:20,FM:10,SOC:40|COMMERCE_BASE,CONTACTS_BASE,NEGOCIATION_BASE|R-ESP,R-CNT,L-INT,R-CHA
+
+LETTRÉ : ERU, MED, ALC, ART, MAG, THE
+
+L-SCR|Scribe|I|P,N,N,F,D,F|10,5,5,8,3,8|B:1,I:10,DEX:20,INT:20,CL:10,FM:10,SOC:10|LECTURE_BASE,ECRITURE_BASE,ARCHIVES_BASE|L-ARC,L-INT,L-OCC,L-NOV
+L-MED|Médecin|I|F,P,F,N,D,S|8,10,8,7,3,5|B:2,I:10,DEX:20,INT:20,CL:20,FM:10,SOC:10|LECTURE_BASE,SOINS_BASE,DIAGNOSTIC_BASE|L-ARC,L-ALC,L-INT
+L-ALC|Alchimiste|I|F,N,P,F,D,S|8,7,10,8,3,5|B:2,I:10,DEX:20,INT:20,CL:10,FM:10|LECTURE_BASE,ALCHIMIE_BASE,REACTIFS_BASE|L-ARC,L-INT,L-OCC,L-MED
+L-ART|Artisan mécanicien|I|F,S,N,P,D,S|8,5,7,10,3,5|F:1,E:1,B:2,I:10,DEX:20,INT:20,CL:10|ATELIER_BASE,REPARATION_BASE,MATERIAUX_BASE|L-INT,L-ARC,L-ALC
+L-OCC|Apprenti occultiste|I|F,S,N,N,P,S|8,5,7,7,6,5|B:2,I:10,DEX:10,INT:20,CL:10,FM:20|LECTURE_BASE,FORMATION_ARCANIQUE|L-MYS,L-ARC,L-SCR
+L-NOV|Novice religieux|I|F,F,N,S,D,P|8,8,7,5,3,6|B:2,I:10,INT:20,CD:10,CL:10,FM:20,SOC:10|LECTURE_BASE,FORMATION_RELIGIEUSE|L-OFF,L-ARC,L-SCR
+L-ARC|Archiviste savant|A|P,N,F,F,S,F|10,8,9,9,3,9|B:3,I:20,DEX:20,INT:40,CL:20,FM:20,SOC:20|LECTURE_BASE,ARCHIVES_BASE,RECHERCHE_BASE|L-INT,L-SCR,L-MED,L-OCC
+L-INT|Intendant érudit|A|P,F,F,P,D,F|10,9,9,10,3,9|B:3,I:20,DEX:30,CD:20,INT:30,CL:20,FM:10,SOC:20|LECTURE_BASE,ATELIER_BASE,GESTION_BASE|L-ARC,L-ART,L-ALC,R-NEG
+
+EXTENSIONS DE CARRIÈRE (3 métiers supplémentaires nécessaires au graphe)
+F-GUI|Guide des terres sauvages|A|N,F,P,P,N,F|8,10,10,10,8,9|M:2,CC:20,CT:20,E:2,B:4,I:30,DEX:20,INT:20,CL:20,SOC:10|CAMP_BASE,ORIENTATION_BASE,PISTAGE_BASE|F-PIS,F-ECL,F-VYG
+L-MYS|Occultiste confirmé|A|F,S,F,N,P,S|10,6,9,8,10,5|B:3,I:20,DEX:20,INT:40,CL:20,FM:40,SOC:10|LECTURE_BASE,FORMATION_ARCANIQUE,RECHERCHE_BASE|L-ARC,L-OCC,L-ALC
+L-OFF|Officiant|A|F,F,N,S,D,P|10,9,8,6,3,10|B:3,I:20,CD:20,INT:30,CL:20,FM:30,SOC:30|LECTURE_BASE,FORMATION_RELIGIEUSE,COMMANDEMENT_CULTE|L-ARC,L-NOV,L-MED
+
+Total du catalogue livré : 35 professions (8 Guerriers, 9 Forestiers, 8 Filous,
+10 Lettrés), dont 19 initiales et 16 avancées. Les trois extensions évitent de
+créer des impasses pour les guides et pour les deux voies surnaturelles.
+Les métiers additionnels (pêcheur, forgeron, ratier, etc.) peuvent être ajoutés
+en reprenant exactement ce format ; ne pas recopier une liste commerciale.
+
+8. SAVOIR-FAIRE PROFESSIONNELS ET ACTIONS COMMUNES
+================================================
+Ces accès donnent une compétence élémentaire sans niveau, sans XP supplémentaires
+et sans bonus cumulatif avec le talent de même fonction. Un personnage peut
+toujours utiliser les armes et outils permis par les règles fondamentales.
+Le système doit dédupliquer les actions accessibles par plusieurs origines.
+ID = effet de base. Si le jeu possède déjà cette fonction, créer un alias stable.
+
+ARMES_COURANTES = maniement de lames, masses et armes courantes.
+ARMES_TIR = accès aux armes de tir compatibles et leur entretien ordinaire.
+ARMES_LEGERES = maniement des armes légères.
+CONTRATS_MILITAIRES = accès aux contrats militaires scriptés, selon réputation.
+CONTRATS_DISCRETS = accès aux contrats de renseignement/escorte clandestine scriptés.
+ARENES = inscription aux arènes autorisées.
+PATROUILLE = missions de garde et de surveillance.
+COMMANDEMENT_UNITE = accès aux ordres de base destinés aux alliés recrutés.
+EQUITATION_BASE = utilisation des montures ordinaires, sans bonus d'équitation.
+ORDRE_MARTIAL = accès aux interlocuteurs de l'ordre si affiliation confirmée.
+FORMATION_MARTIALE = possibilité d'enseigner une manœuvre de base aux PNJ prévus.
+ENTRETIEN_ARC = entretien simple d'arcs et accessoires.
+CHASSE_BASE = action Chasser de niveau élémentaire.
+DEPECAGE_BASE = collecte normale de ressources animales.
+PIEGES_BASE = accès aux pièges ludiques simples et recettes découvertes.
+RECOLTE_BASE = récolte ordinaire de plantes/matériaux.
+CAMP_BASE = installation de camp dans les zones autorisées.
+ORIENTATION_BASE = consultation de la carte et des repères ordinaires.
+PISTAGE_BASE = action Pister de niveau élémentaire.
+BESTIAIRE_BASE = consultation des entrées déjà découvertes du bestiaire.
+DRESSAGE_BASE = ordres simples d'animaux.
+SOINS_ANIMAUX_BASE = soin simple d'animal, test INT et consommable.
+ESCAMOTAGE_BASE = action fictive Escamoter de niveau élémentaire.
+SERRURES_BASE = action d'ouverture de serrure simple du jeu avec outil.
+COMEDIE_BASE = dialogues et activités de représentation.
+NEGOCIATION_BASE = dialogues ordinaires de négociation.
+COMMERCE_BASE = accès aux transactions de marchands autorisés.
+CONTACTS_BASE = un emplacement de contact de base (non cumulatif).
+ENQUETE_BASE = action Examiner un indice scénarisé.
+COMMÉRAGE_BASE = accès aux rumeurs locales.
+DUELS = droit de solliciter un duel lorsqu'autorisé par le scénario.
+COUVERTURE_BASE = accès aux déguisements autorisés, sans bonus.
+LECTURE_BASE = lecture des documents courants.
+ECRITURE_BASE = rédaction ordinaire de documents.
+ARCHIVES_BASE = consultation d'archives accessibles.
+SOINS_BASE = premiers soins simples, avec kit et limite une fois/cible/scène.
+DIAGNOSTIC_BASE = examen médical fictif de base.
+ALCHIMIE_BASE = fabrication de préparations communes à partir des recettes connues.
+REACTIFS_BASE = identification de réactifs communs.
+ATELIER_BASE = utilisation d'établi.
+REPARATION_BASE = réparation ordinaire avec matériaux.
+MATERIAUX_BASE = reconnaissance de matériaux communs.
+FORMATION_ARCANIQUE = condition permanente d'accès aux talents magiques avancés.
+FORMATION_RELIGIEUSE = condition permanente d'accès aux prières avancées.
+RECHERCHE_BASE = consultation et recherche documentaire simple.
+GESTION_BASE = accès aux actions d'intendance et comptabilité scriptées.
+COMMANDEMENT_CULTE = accès aux ordres et cérémonies d'une organisation alliée.
+
+Pour toute compétence professionnelle supplémentaire :
+- métier de fabrication : déblocage de catégorie de recettes, outils et ateliers ;
+- savoir académique : nouveaux identifiants de connaissance et dialogues ;
+- activité commerciale : accès à fournisseurs, informations ou marchés ;
+- sport et exploration : nouvelles actions de déplacement ;
+- aptitude raciale : stocker dans les traits innés, sans la payer via les arbres.
+Des actions inutiles mécaniquement ne doivent pas encombrer les arbres ; elles
+restent des savoir-faire contextuels de métier.
+
+9. MINI-CATALOGUE MAGIQUE DE SECOURS
+================================================
+Si un catalogue de magie existe, conserver ses sorts, ses écoles, ses coûts et
+ses règles d'apprentissage ; relier les talents aux hooks correspondants.
+Sinon initialiser le catalogue original suivant, clairement séparé des 240
+talents. Les sorts ne sont pas donnés automatiquement avec le rang de talent :
+le personnage apprend un sort chez un mentor ou dans un grimoire compatible
+pour 100 XP, une seule fois, en vérifiant le talent requis et la formation.
+Toutes les capacités sont fictives.
+
+ID|Nom|Voie|Talent requis|Coût RC|Effet
+S01|Étincelle d'ambre|ARCANIQUE|L-MAG-05|2|Test FM ; attaque magique à distance, 2 B de dégâts avant défenses magiques, portée 6.
+S02|Voile de brume|ARCANIQUE|L-MAG-05|2|Test FM ; soi protégé 2 tours.
+S03|Lueur errante|ARCANIQUE|L-MAG-05|1|Test FM ; illumine un rayon de 3 cases pour 3 étapes d'exploration.
+S04|Sceau d'arrêt|ARCANIQUE|L-MAG-07|3|Test FM opposé à FM ; cible ralentie 2 tours, portée 4.
+S05|Cercle de répit|RELIGIEUSE|L-THE-05|2|Test FM ; retire terrifié d'un allié à portée 4.
+S06|Main bienveillante|RELIGIEUSE|L-THE-05|2|Test FM ; rend 2 B à un allié à portée 2, une fois par cible/scène.
+S07|Vigile intérieure|RELIGIEUSE|L-THE-07|2|Test FM ; protection spirituelle de soi et alliés proches 2 tours.
+S08|Bannière d'espoir|RELIGIEUSE|L-THE-07|3|Test FM ; alliés proches +5 pp aux tests CL et FM 2 tours.
+Les échecs consomment la ressource et déclenchent la recharge ; le sort n'a pas
+d'effet. Le moteur peut définir ses complications magiques propres.
+Une formation religieuse ou arcanique n'impose pas de croire en une religion réelle.
+
+10. STRUCTURE DES DONNÉES ET MOTEUR DE PROGRESSION
+================================================
+Utiliser des données structurées (JSON, table SQL, ressources du moteur, etc.)
+adaptées au projet. Ne pas coder les 35 professions dans des conditions dispersées.
+Séparer les catalogues des sauvegardes. Les ID bruts de branches et professions
+peuvent coïncider (L-MED, F-CHA) : namespaces ou collections distinctes obligatoires.
+
+VocationDefinition {
+  id, name, branchIds[6], description
+}
+BranchDefinition {
+  id, vocationId, name, talentIds[10]
+}
+TalentDefinition {
+  id, branchId, rank, name, type, description, baseCost,
+  prerequisites[], effects[], options?, cooldown?, resourceCost?
+}
+CareerDefinition {
+  id, vocationId, name, tier, affinitiesByBranch, capsByBranch,
+  characteristicCaps, grantedKnowHowIds[], exits[], requirements[]
+}
+CharacterProgression {
+  schemaVersion,
+  characterId, currentCareerId, creationProfile, advancementByStat,
+  xp, specializationPoints,
+  learnedRankByBranch, learnedTalentIds, choicesByTalent,
+  knowHowIds, learnedSpellIds,
+  careerHistory[], currentCareerActivity,
+  purchaseHistory[], claimableRewardIds, claimedRewardIds,
+  persistentFlags, cooldowns, sceneTriggers, resources
+}
+CareerHistoryEntry {
+  careerId, enteredAt, exitedAt, statPurchasesCount, talentPurchasesCount,
+  earnedMilestones, learnedTalentIds, xpSpent, psSpent
+}
+PurchaseHistoryEntry {
+  transactionId, type, targetId, rankOrStatIncrement, currency,
+  actualCost, careerId, affinityAtPurchase, timestamp
+}
+
+Le rang de branche est une valeur dérivée du plus haut rang contigu appris ;
+si les deux représentations sont utilisées, elles doivent toujours correspondre.
+Le solde, les achats, les choix et les changements doivent être persistés
+transactionnellement. Valider les données provenant des clients sur le serveur
+ou dans le moteur authoritative du jeu. Jamais de mutation sur simple survol ou
+ouverture du menu. Les messages du moteur doivent être explicites.
+
+Contrat d'effet recommandé :
+EffectDefinition { trigger, filter, operation, target, amount, unit,
+                   duration, group, stackPolicy, limit, conditions }
+Triggers :
+TEST_BEFORE_ROLL, TEST_AFTER_ROLL, COMBAT_START, TURN_START, TURN_END,
+ATTACK_BEFORE_ROLL, ATTACK_HIT, DAMAGE_BEFORE_APPLY, DAMAGE_AFTER_APPLY,
+DEFENSE_ATTEMPT, REACTION_WINDOW, STATUS_BEFORE_APPLY,
+MOVE, DETECTION, REST_SHORT, REST_LONG, SCENE_ENTER, SCENE_EXIT,
+TRAVEL_SEGMENT, RESOURCE_GATHER, CRAFT_CALCULATE, CRAFT_COMPLETE,
+MERCHANT_PRICE, DIALOGUE_TEST, INTERACT_ATTEMPT, KNOWLEDGE_TEST,
+HEAL_BEFORE_APPLY, SPELL_CAST, SPELL_RESOLVE, QUEST_REWARD.
+Operations :
+ADD_TEST_PP, ADD_CRIT_PP, ADD_RELATIVE, REDUCE_RELATIVE, GRANT_ACCESS,
+ENABLE_ACTION, APPLY_STATUS, REMOVE_STATUS, ALTER_RESOURCE,
+CHANGE_TARGET, MODIFY_MOVEMENT, REROLL_ONCE, GRANT_REACTION,
+ADD_RECIPE_CATEGORY, ADD_CHOICE_BONUS.
+Ajouter d'autres opérations selon besoins, sans "eval" du texte des talents.
+
+Ordre de résolution d'un test :
+1. Déduire caractéristique applicable et difficulté.
+2. Collecter effets valides uniquement (filtre, cible, groupe, contexte).
+3. Appliquer plafonds de cumul. Résoudre le jet.
+4. Si test opposé et d100 de secours : chaque opposant lance un dé. Un succès
+   bat un échec ; deux succès : plus grande marge (seuil - résultat) gagne ;
+   deux échecs ou égalité : le défenseur gagne. F/E utilisent valeur×10.
+5. Appliquer relance si disponible et demandée. Pas de relance d'une relance.
+6. Appliquer résultat, ressources, statuts, compteurs, puis sauvegarder.
+Un succès critique de test hors attaque peut être 01–05 si le test réussit.
+Critiques d'attaque : jet de chance séparé après réussite.
+Si le moteur a une résolution différente déjà fonctionnelle, la préserver
+et convertir explicitement les bonus en unités équivalentes.
+
+Arrondis : prix PS et coûts en ressources au supérieur, dégâts/soins et
+quantités de loot au plus proche (demi vers le haut) après cumul ; les bonus
+de rendement fractionnaires peuvent être accumulés par type de ressource.
+Prix marchands entiers, prix d'achat >= prix de vente + 1 pour un même objet,
+avec limites de stock ; empêcher les gains par achat/revente au même marchand.
+Les prix ne doivent pas être négatifs. Les objets uniques et scénaristiques
+ne peuvent pas être générés via bonus de rendement.
+
+Algorithme ACHETER_TALENT(personnage, branche, choix, transactionId) :
+  charger personnage et catalogues ; verrouiller/versionner la sauvegarde
+  carrière = catalogue[personnage.currentCareerId]
+  vérifier branche.vocationId == carrière.vocationId
+  rang = rang_actuel(branche) + 1
+  exiger 1 <= rang <= 10
+  exiger affinité non verrouillée et rang <= plafond[branche]
+  exiger prérequis talent, formation, objet si requis
+  exiger choix valide si talent de type C
+  prix = ceil(base[rang] * coefficient / 100)
+  exiger PS >= prix et transactionId non traité
+  atomiquement : PS -= prix, ajouter talent, enregistrer choix et rang,
+    incrémenter compteur d'achats de la carrière, écrire l'historique précis
+  rafraîchir effets et interface ; résultat succès, nouveau solde et rang
+  sinon : aucun débit, aucun gain, raison d'échec retournée
+
+Algorithme ACHETER_CARACTERISTIQUE(personnage, stat, transactionId) :
+  exiger stat connue, transactionId nouveau et XP >= 100
+  exiger advancement[stat]+increment[stat] <= plafond actuel[stat]
+  exiger valeur finale <= borne globale si applicable
+  atomiquement : déduire XP, augmenter advancement, mettre à jour B si besoin,
+    incrémenter compteur d'améliorations de carrière, enregistrer l'achat
+  sinon : rien ne change
+Un incrément ne doit jamais être partiellement appliqué. Un plafond global
+est évalué sur la valeur permanente de base sans l'équipement temporaire.
+
+Algorithme CHANGER_PROFESSION(personnage, nouvelle, transactionId) :
+  exiger ID distinct, profession connue, XP >= 200
+  vérifier débouché ou reconversion, exigences de type I/A, formation et
+    compteur d'activité depuis l'entrée dans la carrière
+  atomiquement : déduire XP, clôturer entrée de l'historique, archiver progrès,
+    ouvrir nouvelle entrée, ajouter savoir-faire permanents sans doublons,
+    mettre à zéro compteurs d'activité de carrière, conserver tout le reste
+  rafraîchir prix/plafonds/vocation et effets
+  aucun changement si validation échoue
+Lors d'un changement de vocation, les rangs de l'ancienne vocation restent
+dans learnedRankByBranch. Ils ne sont jamais déplacés vers une autre branche.
+
+Conditions avancées précisées :
+- Le critère de 3 achats de caractéristiques est évalué depuis l'entrée dans
+  la profession actuelle, ou remplacé par trois jalons d'expérience depuis
+  l'entrée. Les achats répétés sur une caractéristique comptent chacun.
+- Le critère de rangs est évalué sur les talents acquis de la vocation
+  active, quelle que soit la carrière durant laquelle ils furent acquis.
+- La branche P/F à rang 3 est évaluée avec l'affinité de la profession active.
+- Un jalon est enregistré à l'attribution d'une récompense marquée significative
+  et identifiée par un ID unique, pas pour chaque petit combat répétable.
+- La sortie d'impasse est permise si aucune caractéristique achetable ne reste
+  ET aucune branche active n'a d'achat possible (hors insuffisance de solde).
+  La sortie doit rester un débouché initial autorisé.
+
+RÈGLES DE PRÉREQUIS ET D'ACCÈS :
+- Apprendre un talent ne nécessite pas l'équipement mentionné par l'effet,
+  sauf prérequis explicite ; l'utiliser exige l'équipement/contexte.
+- Déblocages de recettes et actions ne créent pas d'objets dans l'inventaire.
+- Si une catégorie de recette nécessite mentor ou découverte en jeu, afficher
+  "catégorie autorisée, recette non découverte" et proposer une voie de découverte.
+- Un talent actif doit être sélectionnable sur une barre de raccourcis ; n'est
+  cliquable que si cible, action, ressource et recharge sont valides.
+- Détection, fabrication, soin, magie, marchandage et autres actions doivent
+  vérifier l'identifiant de contexte de la scène/zone et les règles existantes.
+- Les sorts et prières ne doublent pas les avantages des talents génériques.
+- Rangs 1–3 = Initié ; 4–6 = Confirmé ; 7–8 = Expert ; 9–10 = Maître.
+  Ces noms sont informatifs, sans bonus caché.
+- REPOS_COURT et REPOS_LONG sont des événements autorisés par le moteur, jamais
+  un bouton réinitialisant gratuitement les ressources en combat.
+- Le fichier ne définit pas la géographie, le bestiaire, les objets, les races
+  ou toute l'économie du jeu ; utiliser les catalogues existants. Les actions
+  ciblant du contenu absent doivent avoir un statut explicite "contenu à relier".
+
+11. INTERFACES À CRÉER
+================================================
+1. CRÉATION DU PERSONNAGE
+   Choix de race/origine si le projet le propose, profil initial, quatre
+   vocations en affichage des familles de métiers, liste des professions I.
+   Fiche métier : profil, six affinités, profondeur, savoir-faire, débouchés.
+   Prévisualiser les arbres et confirmer le métier ; aucun achat à ce stade.
+
+2. FICHE DE PERSONNAGE
+   Profil de 14 caractéristiques : base, gain acquis, équipement/traits,
+   valeur totale, plafond du plan, prochain gain et coût 100 XP.
+   Afficher les caractéristiques non achetables avec motif (plafond, XP).
+   Afficher XP, PS, profession et vocation actuelles. Historique consultable.
+
+3. ARBRES DE VOCATION
+   Une vocation = six branches verticales, chacune de dix rangs.
+   Afficher quatre onglets de vocations. La vocation actuelle seule autorise
+   les achats ; les anciennes sont visibles et montrent les rangs acquis.
+   Aucun arbre spécifique différent pour chaque métier : les données de branche
+   restent partagées. L'utilisateur doit voir l'effet des métiers sur les coûts.
+   En-tête de branche : nom, rang/10, affinité, coefficient, plafond.
+   Afficher le prix réel du prochain rang, le coût de référence,
+   le coût des rangs restants accessibles et le coût complet théorique.
+   État d'une case : acquis ; prochain achetable ; prochain avec PS insuffisants ;
+   verrouillé (rang précédent) ; bloqué (plafond) ; formation manquante ;
+   ancienne vocation. Ne pas dépendre uniquement d'une couleur (icône et texte).
+   Cliquer sur un talent ouvre détail : nom, type, effet exact, prérequis,
+   valeur du coefficient, prix, recharge, ressource, statut et bouton Acheter.
+   Prévisualisation du choix au rang C ; annuler ne coûte rien.
+   Valider les achats, mettre à jour immédiatement les soldes et les effets.
+   Interface responsive et navigation au clavier ; ajouter zoom/scroll
+   horizontal sur petits écrans plutôt que rendre les textes illisibles.
+   Couleurs proposées : Guerrier rouge sombre ; Forestier vert ; Filou ocre ;
+   Lettré bleu ardoise, avec contraste suffisant. Respecter le style existant.
+
+4. TRANSITION DE PROFESSION
+   Afficher profession actuelle et débouchés, distinguer débouchés remplis,
+   conditions manquantes et accès par reconversion.
+   Fiche comparative des six branches et des caractéristiques :
+     ancienne/nouvelle affinité, ancien/nouveau plafond, coût du prochain achat,
+     rang actuel, prix des nouveaux rangs accessibles.
+   Souligner toute branche dont le prix baisse ou monte ; afficher plafond
+   sous le rang acquis : "talents conservés, progression suspendue".
+   En cas de vocation différente, afficher séparément ancienne et nouvelle.
+   Le bouton de confirmation indique clairement 200 XP, aucune confiscation.
+   Changement effectif uniquement après confirmation et validation par moteur.
+
+5. GRIMOIRE, ACTIONS ET SAVOIR-FAIRE
+   Vue des talents actifs disponibles, passifs actifs selon contexte, choix
+   permanents et accès aux recettes/compétences professionnelles.
+   Afficher les sorts connus, ceux disponibles à l'apprentissage et ressources.
+   Ne pas générer une action non implémentée comme si elle était utilisable.
+   Historique consultable des acquisitions et des coûts réellement payés.
+
+12. EXEMPLES ET VÉRIFICATIONS CHIFFRÉES
+================================================
+Exemple 1 : MERCENAIRE / G-ARM rang 3.
+Base des rangs 1–3 = 300 PS ; P ×0,50 = 150 PS dépensés.
+Le rang 4 coûte 200 ×0,50 = 100 PS.
+Si changement vers G-SER avec F ×0,75, le même rang 4 coûte 150 PS.
+Les 150 PS déjà payés pour les trois premiers rangs ne changent pas.
+
+Exemple 2 : MERCENAIRE / G-TAC rang 1.
+Le rang 1 a coûté 150 PS (100 ×1,50).
+Le rang 2 coûte 150 PS avant changement ; après devenir Sergent, il coûte 50 PS.
+Capacité maximale d'acquisition passe de 5 à 8.
+Puis Capitaine, coefficient P, plafond 10.
+Chaque carrière demande ses propres exigences et 200 XP.
+
+Exemple 3 : GLADIATEUR / G-PUI rang 10, après passage vers MERCENAIRE.
+Ancien plafond 10, nouveau 8. Les 10 talents restent acquis et utilisables :
+aucune perte et aucun remboursement, aucun achat supplémentaire possible.
+Un passage vers une autre vocation conserve également l'ensemble de ces talents.
+
+Exemple 4 : MAGIE.
+Un scribe peut apprendre L-MAG-01 à 03 si PS et rangs requis.
+Une fois le plafond 3 atteint, il ne peut pas apprendre L-MAG-04.
+Reconversion vers apprenti occultiste : FORMATION_ARCANIQUE est accordée,
+plafond 6, affinité P ; accès aux rangs 4–6 et aux sorts compatibles.
+Le passage ultérieur vers Occultiste confirmé permet les rangs 7–10.
+Les pouvoirs appris persistent si le personnage reprend le métier de scribe.
+
+Exemple 5 : CARACTÉRISTIQUES.
+CC de départ 30. Mercenaire dispose du plan CC+20. Deux achats à 100 XP donnent
+CC50. Après Sergent, plan +30 : un achat possible, CC60. S'il revient à
+Mercenaire, CC60 reste acquise mais le plan +20 est dépassé ; achat bloqué.
+
+Exemple 6 : PRIX PAR PROFESSION (branche entière si plafond 10).
+GUERRIER / G-ARM : Mercenaire 1200 PS, Sergent 1800, Capitaine 1800.
+FILOU / R-COM : Lame clandestine 1200 PS, Duelliste 1200.
+Pour les professions avec plafond 5, calculer uniquement les rangs 1–5
+pour le coût d'acquisition possible ; ne pas confondre avec coût théorique.
+
+13. PLAN DE VALIDATION AUTOMATIQUE
+================================================
+Tests de cohérence du catalogue :
+T01 4 vocations, 6 branches/vocation, 10 talents/branche = 240.
+T02 ID de talent unique, 35 professions uniques, 6 coefficients et 6 plafonds.
+T03 Tous les débouchés existent, tous les savoir-faire existent.
+T04 Tous rangs présents de 1 à 10, aucun rang 0 ou 11.
+T05 Coefficient dans {50,75,100,150,200,verrouillé} et plafond 0 à 10.
+T06 Plans de caractéristiques uniquement sur ID connus, valeurs >=0,
+    multiples de l'incrément de la caractéristique.
+T07 Les prérequis des talents de type C et des formations existent.
+T08 Les types de talent sont P/A/U/C et effets non vides.
+Tests du moteur :
+T09 Achat au rang 1 de branche P = 50 PS ; F = 75 ; N = 100 ; S = 150 ; D = 200.
+T10 Rang 10 prix N = 500, P = 250, D = 1000.
+T11 Branche complète N = 2400 ; coût cumulé P = 1200 ; F = 1800.
+T12 Achat sans PS : erreur et aucune mutation.
+T13 Achat rang 5 sans rang 4 : erreur, pas de débit.
+T14 Achat hors plafond ou vocation : erreur.
+T15 Achat type C sans choix valide : rejet ; annuler conserve PS.
+T16 Achat répété/double clic même transaction : un seul débit.
+T17 Achat de caractéristique au plafond : rejet, conservation du solde.
+T18 Changement sans XP ou prérequis : rejet, aucune mutation.
+T19 Changement admissible : débit 200 XP unique et nouveau coefficient.
+T20 Rangs et gains conservés après baisse de plafonds ou reconversion.
+T21 Savoir-faire acquis via deux professions : un seul ID, pas de bonus dupliqué.
+T22 Formation arcanique et religieuse vérifiée aux achats concernés.
+T23 Historique réel des coûts et anciennes professions inchangé.
+T24 Sauvegarde/rechargement : restauration exacte des choix, acquis, soldes.
+T25 Tentative d'édition client du coût ou du plafond : rejet.
+Tests d'effets :
+T26 Le bonus G-ARM-03 augmente les dégâts de mêlée et non les dégâts de tir.
+T27 La parade et l'esquive ne peuvent pas annuler deux attaques dans un tour.
+T28 Les attaques supplémentaires ne déclenchent pas une boucle.
+T29 Riposte, recharge, statuts et ressources respectent les limites.
+T30 Les bonus de métier ne doublent pas les déblocages de talents.
+T31 Prix marchand négatif ou arbitrage immédiat : impossible.
+T32 Récompense de quête avec même ID : accordée une seule fois.
+T33 Soins limités aux B max, ressources limitées à leur réserve.
+T34 Un changement de métier conserve la capacité d'utiliser les talents acquis.
+T35 Un coût de sort impossible ou une cible invalide empêche l'usage.
+T36 Une action de scénario inaccessible n'est pas forcée par un talent.
+T37 Tous les 240 talents ont au moins un test de comportement et un hook réel
+    (les tests paramétrés peuvent couvrir plusieurs talents).
+T38 Interface : clavier, petits écrans, motifs de blocage, prix et plafonds.
+T39 Migration réexécutée sans duplication, pertes ni nouvelle récompense.
+T40 Sauvegarde corrompue : signaler, restaurer depuis sauvegarde de secours ;
+    ne jamais réinitialiser automatiquement tout un personnage.
+
+14. PLAN D'IMPLÉMENTATION
+================================================
+ÉTAPE 1 : audit du code, repérer règles, UI, sauvegarde et mécanismes existants.
+ÉTAPE 2 : créer et valider les catalogues dans le format natif, avec les ID stables.
+ÉTAPE 3 : moteur métier, coûts, plafonds, achats, changements et historique.
+ÉTAPE 4 : représentations de talents et effets, connecter le moteur d'événements.
+ÉTAPE 5 : interface de création, fiche, arbres, comparaison, grimoire et historique.
+ÉTAPE 6 : migration + sauvegarde ; préserver les choix et statistiques préexistants.
+ÉTAPE 7 : tests automatiques, test réel d'un personnage sur chaque vocation.
+ÉTAPE 8 : équilibrage des gains XP/PS et ajustement sans changement d'ID.
+ÉTAPE 9 : contrôler le build, tester les interactions de bout en bout, documenter
+          les dépendances éventuelles et les effets non intégrables au moteur.
+Livrer le code, les catalogues, le rapport de tests, une liste des modifications,
+les instructions de migration et une liste honnête des fonctionnalités restantes.
+Ne pas effacer d'anciennes données sans autorisation explicite.
+
+15. POINTS D'ÉQUILIBRAGE À SURVEILLER
+================================================
+- Aucun métier ne doit être universellement optimal : ses points forts se
+  compensent par des coûts élevés, des plafonds ou des spécialisations absentes.
+- Le système doit récompenser le parcours, sans encourager une reconversion
+  répétée uniquement pour acheter un talent à prix réduit.
+- Les deux monnaies doivent progresser ensemble : le joueur ne doit pas sacrifier
+  ses gains de caractéristiques pour acquérir un talent.
+- Les coûts croissants permettent la polyvalence aux premiers rangs ; la
+  maîtrise profonde nécessite un investissement et un métier adapté.
+- Les capacités non combattantes doivent disposer de situations réelles de jeu
+  (dialogues, exploration, recettes, informations, commerce) et d'une utilité
+  comparable aux capacités de combat.
+- Les savoir-faire professionnels ne doivent jamais rendre inutiles les branches.
+- L'équilibrage des chiffres est provisoire : tester les coûts, plafonds,
+  fréquences des gains XP/PS, actions, bonus, recharges et durées.
+- Les professions et les talents sont des propositions originales pour le jeu
+  de l'utilisateur, non un inventaire exhaustif d'un jeu commercial.
+- Aucun changement n'a été appliqué à un dépôt existant par la création de ce
+  fichier. Il s'agit d'une spécification d'implémentation exhaustive du système,
+  à donner à un agent de développement ayant accès au projet.
+
+16. RÉSEAU EXHAUSTIF DES ACCÈS ET DÉBOUCHÉS — COMPLÉMENT V1.1
+================================================
+Objet : préciser les transitions du catalogue de la section 7, sans changer
+les 35 professions, leurs plans de carrière, les 240 talents, les coûts des
+arbres ni les effets des acquis. Le présent complément est normatif pour les
+conditions détaillées de changement de profession ; les règles générales de
+la section 4 restent obligatoires. Il ne crée ni profession ni talent nouveau.
+
+BILAN DU GRAPHE
+- 35 professions : 19 initiales (I), 16 avancées (A).
+- 129 débouchés directs orientés, dont 56 vers I et 73 vers A.
+- 16 débouchés directs inter-vocations.
+- 489 reconversions génériques supplémentaires entre vocations, exclusivement vers I.
+- 618 transitions autorisées au total, dont 505 inter-vocations.
+- Aucune boucle vers la profession actuelle, aucun débouché inconnu.
+- Les accès inverses sont calculés à partir des débouchés, pas saisis indépendamment.
+  Une transition A -> B n'implique pas automatiquement B -> A.
+- Chaque profession avancée dispose d'au moins un chemin depuis une initiale.
+- Depuis chacune des 35 professions, les 35 professions sont atteignables
+  dans le graphe structurel complet, moyennant les conditions et le financement.
+  Cette propriété ne promet pas que tous les parcours seront immédiatement
+  accessibles à un personnage particulier en cours de jeu.
+
+16.1 — RÈGLES DE TRANSITION COMMUNES
+================================================
+Les identifiants des carrières, branches et attributs sont ceux de la section 7.
+Un accès = une profession de départ donnant le droit de candidater à la destination.
+Un débouché = une destination que le personnage peut candidater à rejoindre.
+Un accès ne signifie pas une entrée automatique : toutes les conditions ci-dessous
+sont évaluées avec le personnage actuel et son historique. Les professions I sont
+également accessibles à la création, gratuitement, sans exigence d'expérience.
+
+CODES DE RÈGLE
+CREATION : départ sans profession -> profession I, 0 XP.
+  Respecter race/origine si le moteur les utilise ; pas de prérequis d'expérience,
+  pas de test d'admission. Le matériel de métier relève du système de création
+  existant ; ne pas en générer gratuitement à chaque reconversion.
+
+DI : débouché direct vers une profession initiale.
+  200 XP ; au moins un achat de rang OU une augmentation de caractéristique
+  depuis l'entrée dans la profession actuelle, OU sortie d'impasse définie
+  en section 10. Candidature automatique si ces conditions sont réunies.
+  Aucun minimum supplémentaire de caractéristique ni de rang ; le profil
+  d'admission indique le mentor/équipement et exercice d'initiation facultatif.
+  Un débouché direct qui change de vocation reste DI s'il vise une I.
+
+DA : débouché direct vers une profession avancée.
+  200 XP ; (3 achats de caractéristiques depuis l'entrée OU 3 jalons
+  significatifs depuis l'entrée) ET (une branche de la vocation ACTUELLE
+  d'affinité P ou F à rang 3 minimum). Cette dernière condition implique
+  au moins 3 rangs acquis dans la vocation actuelle, comme en section 4.
+  ET qualification supplémentaire propre à la transition (voir tableau 16.4) :
+  RANG(branche de la profession source) >= R OU gain permanent de
+  carrière sur une caractéristique >= G. Utiliser advancementByStat,
+  pas l'équipement temporaire ni la valeur raciale de départ.
+  Ces alternatives sont cumulées avec la règle générale, pas avec chacune
+  l'autre. Elles peuvent avoir été acquises avant la profession actuelle.
+  ET preuve d'admission du métier de destination validée par son mentor
+  (section 16.2) depuis l'entrée dans la profession actuelle.
+  Pour DA vers L-MYS : FORMATION_ARCANIQUE déjà acquise obligatoire.
+  Pour DA vers L-OFF : FORMATION_RELIGIEUSE déjà acquise obligatoire.
+  Les autres DA ne nécessitent aucune formation non spécifiée.
+  Si la destination change de vocation, la qualification de branche reste
+  dans la vocation source ; ne jamais demander un rang non achetable de
+  la vocation cible. Les anciennes branches deviennent consultables et
+  leurs effets continuent à fonctionner une fois l'entrée confirmée.
+
+RI : reconversion générique supplémentaire vers une initiale d'une autre vocation.
+  Autorisée uniquement si la destination I n'est PAS un débouché direct
+  de la profession actuelle ; 200 XP ; deux jalons d'expérience significatifs
+  depuis l'entrée actuelle ET preuve de formation/reconversion validée auprès
+  du mentor de la destination (section 16.2).
+  Aucun rang ni gain de caractéristique spécifique à la vocation cible n'est
+  requis avant son ouverture. Une reconversion n'ouvre jamais directement
+  une profession avancée A non listée dans les débouchés directs.
+  Une profession I de la même vocation non listée n'est pas une RI : choisir
+  un débouché valide ou passer par un autre métier.
+
+ORDRE DE PRIORITÉ : CREATION (si applicable), puis DI/DA si arête directe,
+sinon RI si elle satisfait la définition, sinon REFUS. Une route directe ne
+peut pas être contournée par une route de reconversion moins exigeante.
+Coût de toutes les transitions DI/DA/RI = 200 XP, 0 PS. Aucun supplément
+automatique en monnaie, objet ou PS. Les PS éventuellement nécessaires pour
+apprendre des talents et les XP pour avancer les caractéristiques restent
+des achats distincts aux tarifs de la profession source. Aucun débit durant
+la prévisualisation, la validation de la preuve ou l'annulation.
+
+16.2 — PROFILS D'ADMISSION DES 35 PROFESSIONS
+================================================
+Chaque destination possède un mentor de rôle (PNJ ou instance de formation),
+un ensemble de catégories d'équipement pour l'exercice, une caractéristique
+d'évaluation et une preuve pratique. Ce sont des conditions originales
+de gameplay, pas des tables officielles d'un jeu commercial.
+
+Pour DA et RI, PREUVE_<destination> est un enregistrement valable pendant
+le séjour en cours dans la profession source ; il atteste la réalisation
+de l'épreuve de destination auprès du mentor compétent. Pour DI, l'épreuve
+est proposée mais pas obligatoire. CREATION est dispensée. Les éventuels
+parrainages sont attribués par la même validation, jamais par un achat
+ou une appartenance d'origine impossible à atteindre.
+
+FORMAT P|destination|mentor|équipement de l'épreuve|stat de test|activité
+P|G-MER|Recruteur d'une compagnie|ARME_MELEE,PROTECTION_LEGERE|CC|Exécuter un exercice d'arme et accepter un contrat de compagnie.
+P|G-GLA|Maître d'arène|ARME_MELEE,PROTECTION_LEGERE|CC|Terminer un duel d'entraînement dans une arène.
+P|G-ARC|Instructeur de tir|ARME_TIR,MUNITIONS_ENTRAINEMENT|CT|Réussir un exercice de tir sur cible.
+P|G-GAR|Responsable de la garde|ARME_MELEE,PROTECTION_LEGERE|I|Effectuer une ronde d'évaluation et signaler un incident simulé.
+P|G-SER|Officier recruteur|ARME_MELEE,INSIGNE_UNITE|CD|Coordonner une unité d'entraînement et donner un ordre valide.
+P|G-CHE|Représentant d'un ordre martial|ARME_MELEE,PROTECTION_LOURDE,MONTURE|CC|Terminer une épreuve de garde et de maîtrise équestre simulée ; obtenir la recommandation de l'ordre.
+P|G-MAI|Instructeur expérimenté|ARME_ENTRAINEMENT|CC|Démontrer puis expliquer une manœuvre martiale à un élève.
+P|G-CAP|Commandant de compagnie|INSIGNE_UNITE,CARTE|CD|Diriger une mission d'exercice et présenter un plan tactique validé.
+P|F-CHA|Chasseur expérimenté|ARME_TIR,OUTIL_RECOLTE|CT|Accomplir une chasse de formation en zone autorisée.
+P|F-TRP|Trappeur expérimenté|KIT_PIEGES_LUDIQUES|DEX|Installer et récupérer un piège de chasse simulé.
+P|F-GIB|Responsable d'un domaine|ARME_TIR,CARTE|I|Inspecter un territoire et signaler des traces de faune.
+P|F-VYG|Guide de caravane|KIT_VOYAGE,CARTE|I|Tracer puis parcourir un itinéraire d'initiation.
+P|F-PIS|Mentor pisteur|CARTE,KIT_VOYAGE|I|Retrouver un indice de piste scénarisé et identifier sa direction.
+P|F-ECL|Chef des éclaireurs|CARTE,KIT_VOYAGE|I|Reconnaître un itinéraire et transmettre un rapport de reconnaissance.
+P|F-TRA|Mentor de traque|ARME_TIR,KIT_PIEGES_LUDIQUES|I|Identifier une créature fictive et terminer une épreuve de traque.
+P|F-ANI|Responsable animalier|MATERIEL_ANIMALIER|SOC|Apaiser un animal compatible et lui faire accomplir un ordre élémentaire.
+P|R-VOL|Mentor des rues|KIT_SERRURES_LUDIQUES|DEX|Réussir un parcours d'adresse sur objets et serrures d'entraînement autorisés.
+P|R-CHA|Maître de troupe|ACCESSOIRES_SCENE|SOC|Réussir une scène d'improvisation et une interaction sociale scénarisée.
+P|R-CNT|Intermédiaire commercial|REGISTRE_COMMERCE,KIT_VOYAGE|SOC|Mener une transaction fictive et livrer une cargaison de formation.
+P|R-ENQ|Enquêteur expérimenté|CARNET_ENQUETE|INT|Examiner des indices et remettre un rapport sur une enquête simulée.
+P|R-DUE|Maître de duel|ARME_ENTRAINEMENT|CC|Terminer un duel amical en respectant les règles de l'arène.
+P|R-ASS|Maître de la confrérie clandestine|ARME_ENTRAINEMENT|CC|Terminer une épreuve fictive de discrétion et toucher une cible d'entraînement.
+P|R-ESP|Agent recruteur|ACCESSOIRES_SCENE,CARNET_ENQUETE|INT|Maintenir une identité de couverture simulée et rapporter une information scénarisée.
+P|R-NEG|Responsable d'un comptoir|REGISTRE_COMMERCE|SOC|Négocier un contrat d'exercice et vérifier un registre commercial.
+P|L-SCR|Maître scribe|KIT_ECRITURE|DEX|Copier puis classer un document d'exercice.
+P|L-MED|Médecin formateur|KIT_SOINS_LUDIQUES|INT|Identifier un état médical fictif et effectuer un soin simulé.
+P|L-ALC|Maître alchimiste|KIT_ALCHIMIE_LUDIQUE|INT|Identifier des réactifs fictifs et sélectionner une recette autorisée.
+P|L-ART|Maître artisan|KIT_ATELIER|DEX|Réparer un objet d'exercice avec une recette existante.
+P|L-OCC|Mentor arcanique|GRIMOIRE_ENTRAINEMENT|FM|Terminer une initiation arcanique sans lancer de sort ; la formation est acquise à l'entrée.
+P|L-NOV|Mentor religieux|SUPPORT_RITUEL|FM|Participer à une initiation cérémonielle ; la formation religieuse est acquise à l'entrée.
+P|L-ARC|Archiviste responsable|KIT_ECRITURE,ARCHIVES|INT|Établir un index et expliquer un document d'archive.
+P|L-INT|Intendant en poste|REGISTRE_COMMERCE,KIT_ECRITURE|INT|Établir un inventaire et valider un budget d'exercice.
+P|F-GUI|Guide expérimenté|KIT_VOYAGE,CARTE|I|Conduire un groupe simulé à destination et choisir un lieu de repos adapté.
+P|L-MYS|Mentor arcanique confirmé|GRIMOIRE_ENTRAINEMENT|FM|Présenter la formation arcanique acquise et réussir un exercice de concentration.
+P|L-OFF|Responsable religieux|SUPPORT_RITUEL|FM|Présenter la formation religieuse acquise et diriger une cérémonie simulée.
+
+MATÉRIEL DE FORMATION — CATÉGORIES
+Les ID sont des tags à relier au système d'objets existant. Ils ne désignent
+pas un objet spécifique à inventer au prix d'or, ni du matériel réel.
+Pour une catégorie, l'équipement approprié doit être accessible dans la
+scène de formation : matériel possédé OU matériel fourni temporairement
+par le mentor. Le prêt vaut pour l'épreuve, n'est pas transféré dans
+l'inventaire permanent et n'est pas consommé au changement de métier.
+Pour DI ou CREATION, ces catégories sont indicatives ; les règles d'utilisation
+ordinaire du métier et des armes restent celles du moteur. Pour DA et RI,
+l'accès à l'équipement est vérifié lors de l'épreuve, pas en exigeant son
+achat ou sa possession permanente lors de la confirmation de la transition.
+Le mentor fournit obligatoirement une solution de prêt/accès si le catalogue
+existant ne propose pas la catégorie pour le personnage.
+E|ARME_MELEE|Arme de mêlée compatible avec le personnage, y compris arme d'exercice.
+E|PROTECTION_LEGERE|Protection légère adaptée ou protection d'entraînement.
+E|PROTECTION_LOURDE|Protection lourde compatible ou équipement d'exercice prêté.
+E|ARME_TIR|Arme de tir compatible, utilisée sur cible d'exercice uniquement.
+E|MUNITIONS_ENTRAINEMENT|Munitions fictives disponibles pour l'épreuve du jeu.
+E|INSIGNE_UNITE|Insigne d'exercice ou autorisation de commandement du mentor.
+E|MONTURE|Monture d'exercice compatible fournie par le mentor.
+E|ARME_ENTRAINEMENT|Arme non létale d'exercice du catalogue du jeu.
+E|CARTE|Carte de zone d'exercice ou plan de la scène.
+E|OUTIL_RECOLTE|Outil de récolte fictif compatible.
+E|KIT_PIEGES_LUDIQUES|Kit d'installation/désactivation de pièges simulés du jeu.
+E|KIT_VOYAGE|Matériel de voyage ou de camp de base.
+E|MATERIEL_ANIMALIER|Matériel de dressage fictif et animal disponible pour l'exercice.
+E|KIT_SERRURES_LUDIQUES|Outils ludiques et serrure d'entraînement autorisée.
+E|ACCESSOIRES_SCENE|Accessoires de représentation ou déguisement d'exercice.
+E|REGISTRE_COMMERCE|Registre d'inventaire ou de transaction.
+E|CARNET_ENQUETE|Carnet ou interface de collecte d'indices.
+E|KIT_ECRITURE|Matériel d'écriture ou accès équivalent à l'interface documentaire.
+E|KIT_SOINS_LUDIQUES|Kit de soin fictif pour un mannequin ou une scène simulée.
+E|KIT_ALCHIMIE_LUDIQUE|Atelier et réactifs fictifs destinés à un exercice.
+E|KIT_ATELIER|Établi et outils compatibles avec une recette d'exercice.
+E|GRIMOIRE_ENTRAINEMENT|Grimoire fictif ou document de formation fourni par le mentor.
+E|SUPPORT_RITUEL|Document, symbole ou objet cérémoniel du monde du jeu.
+E|ARCHIVES|Accès à un ensemble de documents d'exercice.
+
+RÉSOLUTION DE LA PREUVE D'ADMISSION
+1. Le personnage sélectionne une destination structurée autorisée. Le moteur
+   affiche le rôle du mentor, le lieu si connu, matériel et épreuve.
+2. Si une mission existante correspond à l'épreuve, son accomplissement
+   authentifié déclenche l'événement ADMISSION_ACTIVITY_COMPLETE. Elle
+   doit être associée à la destination, au personnage et au séjour courant.
+3. Sinon proposer une scène de mentorat de secours : équipement d'exercice
+   prêté, action d'évaluation contrôlée par le moteur, test d100 sur la
+   caractéristique du profil P à difficulté normale (section 5).
+   Ce test restreint les conditions à des données existantes ; une épreuve
+   de reconnaissance, d'aura ou d'équitation n'accorde aucun talent.
+   Si le système de quête n'existe pas, utiliser ce test d'évaluation
+   et non un bouton qui accorde directement la preuve.
+4. Si l'épreuve est réussie, enregistrer PREUVE_<destination> pour le
+   currentCareerStayId. En cas d'échec, aucun XP/PS n'est débité ;
+   une nouvelle tentative est permise après un jalon significatif OU un
+   repos long validé. Après deux échecs, le mentor propose un entraînement
+   encadré : achever une étape d'entraînement validée par le moteur accorde
+   la preuve sans jet supplémentaire. Ce recours évite tout verrou aléatoire.
+5. Pour le changement de profession, la preuve est vérifiée avec le
+   séjour courant. Après changement, une nouvelle preuve est requise
+   pour toute nouvelle entrée DA ou RI, même dans une profession déjà
+   pratiquée. Les compétences et formations déjà acquises restent permanentes.
+6. L'épreuve ne donne pas de récompenses XP/PS répétables ; un jalon
+   comptabilisé doit provenir d'une récompense significative unique du jeu.
+   L'équipement emprunté et les éléments d'exercice ne sont pas un butin.
+7. Si la scène est impossible ou le mentor absent, afficher la cause et
+   activer l'évaluation de secours. La disponibilité d'un PNJ ne doit pas
+   créer une impasse permanente dans le graphe.
+8. Une fois la preuve acquise, la transaction finale vérifie de nouveau le
+   solde, le type I/A, activité de carrière, qualification, formation et
+   route autorisée avant toute mutation. La preuve seule ne change pas de métier.
+
+16.3 — FICHES DE CARRIÈRE : ACCÈS ET DÉBOUCHÉS (LECTURE HUMAINE)
+================================================
+I = initiale ; A = avancée. Les routes DI et DA sont les débouchés directs
+existants. Chaque liste inverse provient exactement du même graphe.
+Les reconversions supplémentaires n'effacent pas les accès directs.
+
+--- GUERRIER ---
+
+Mercenaire [G-MER] — initiale
+  Création : oui (0 XP)
+  Accès directs : Gladiateur [G-GLA]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+  Débouchés DI : Gladiateur [G-GLA]; Garde [G-GAR].
+  Débouchés DA : Sergent [G-SER]; Chevalier [G-CHE]; Éclaireur [F-ECL].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Recruteur d'une compagnie. Équipement de l'épreuve : ARME_MELEE, PROTECTION_LEGERE.
+  Épreuve : Exécuter un exercice d'arme et accepter un contrat de compagnie. Test : CC.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Gladiateur [G-GLA] — initiale
+  Création : oui (0 XP)
+  Accès directs : Mercenaire [G-MER]; Duelliste [R-DUE].
+  Débouchés DI : Mercenaire [G-MER]; Garde [G-GAR]; Duelliste [R-DUE].
+  Débouchés DA : Instructeur martial [G-MAI].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Maître d'arène. Équipement de l'épreuve : ARME_MELEE, PROTECTION_LEGERE.
+  Épreuve : Terminer un duel d'entraînement dans une arène. Test : CC.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Archer [G-ARC] — initiale
+  Création : oui (0 XP)
+  Accès directs : Chasseur [F-CHA].
+  Débouchés DI : Chasseur [F-CHA]; Garde [G-GAR].
+  Débouchés DA : Sergent [G-SER]; Instructeur martial [G-MAI].
+  Reconversions RI sortantes : Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Forestier : Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Instructeur de tir. Équipement de l'épreuve : ARME_TIR, MUNITIONS_ENTRAINEMENT.
+  Épreuve : Réussir un exercice de tir sur cible. Test : CT.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Garde [G-GAR] — initiale
+  Création : oui (0 XP)
+  Accès directs : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Enquêteur [R-ENQ].
+  Débouchés DI : Mercenaire [G-MER]; Enquêteur [R-ENQ].
+  Débouchés DA : Sergent [G-SER]; Chevalier [G-CHE].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Responsable de la garde. Équipement de l'épreuve : ARME_MELEE, PROTECTION_LEGERE.
+  Épreuve : Effectuer une ronde d'évaluation et signaler un incident simulé. Test : I.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Sergent [G-SER] — avancée
+  Création : non
+  Accès directs : Mercenaire [G-MER]; Archer [G-ARC]; Garde [G-GAR]; Instructeur martial [G-MAI]; Capitaine [G-CAP]; Éclaireur [F-ECL].
+  Débouchés DI : Mercenaire [G-MER].
+  Débouchés DA : Capitaine [G-CAP]; Chevalier [G-CHE]; Éclaireur [F-ECL].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Officier recruteur. Équipement de l'épreuve : ARME_MELEE, INSIGNE_UNITE.
+  Épreuve : Coordonner une unité d'entraînement et donner un ordre valide. Test : CD.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Chevalier [G-CHE] — avancée
+  Création : non
+  Accès directs : Mercenaire [G-MER]; Garde [G-GAR]; Sergent [G-SER].
+  Débouchés DI : Mercenaire [G-MER].
+  Débouchés DA : Capitaine [G-CAP]; Instructeur martial [G-MAI].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Représentant d'un ordre martial. Équipement de l'épreuve : ARME_MELEE, PROTECTION_LOURDE, MONTURE.
+  Épreuve : Terminer une épreuve de garde et de maîtrise équestre simulée ; obtenir la recommandation de l'ordre. Test : CC.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Instructeur martial [G-MAI] — avancée
+  Création : non
+  Accès directs : Gladiateur [G-GLA]; Archer [G-ARC]; Chevalier [G-CHE]; Capitaine [G-CAP]; Duelliste [R-DUE].
+  Débouchés DI : Mercenaire [G-MER].
+  Débouchés DA : Capitaine [G-CAP]; Sergent [G-SER].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Instructeur expérimenté. Équipement de l'épreuve : ARME_ENTRAINEMENT.
+  Épreuve : Démontrer puis expliquer une manœuvre martiale à un élève. Test : CC.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Capitaine [G-CAP] — avancée
+  Création : non
+  Accès directs : Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI].
+  Débouchés DI : Mercenaire [G-MER].
+  Débouchés DA : Sergent [G-SER]; Instructeur martial [G-MAI]; Intendant érudit [L-INT].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Commandant de compagnie. Équipement de l'épreuve : INSIGNE_UNITE, CARTE.
+  Épreuve : Diriger une mission d'exercice et présenter un plan tactique validé. Test : CD.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+--- FORESTIER ---
+
+Chasseur [F-CHA] — initiale
+  Création : oui (0 XP)
+  Accès directs : Archer [G-ARC]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Traqueur de créatures [F-TRA].
+  Débouchés DI : Archer [G-ARC].
+  Débouchés DA : Traqueur de créatures [F-TRA]; Éclaireur [F-ECL]; Pisteur [F-PIS].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Chasseur expérimenté. Équipement de l'épreuve : ARME_TIR, OUTIL_RECOLTE.
+  Épreuve : Accomplir une chasse de formation en zone autorisée. Test : CT.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Trappeur [F-TRP] — initiale
+  Création : oui (0 XP)
+  Accès directs : aucun.
+  Débouchés DI : Chasseur [F-CHA]; Garde-chasse [F-GIB].
+  Débouchés DA : Traqueur de créatures [F-TRA]; Pisteur [F-PIS].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Trappeur expérimenté. Équipement de l'épreuve : KIT_PIEGES_LUDIQUES.
+  Épreuve : Installer et récupérer un piège de chasse simulé. Test : DEX.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Garde-chasse [F-GIB] — initiale
+  Création : oui (0 XP)
+  Accès directs : Trappeur [F-TRP]; Dresseur [F-ANI].
+  Débouchés DI : Chasseur [F-CHA].
+  Débouchés DA : Traqueur de créatures [F-TRA]; Éclaireur [F-ECL]; Dresseur [F-ANI].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Responsable d'un domaine. Équipement de l'épreuve : ARME_TIR, CARTE.
+  Épreuve : Inspecter un territoire et signaler des traces de faune. Test : I.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Voyageur [F-VYG] — initiale
+  Création : oui (0 XP)
+  Accès directs : Éclaireur [F-ECL]; Dresseur [F-ANI]; Contrebandier [R-CNT]; Guide des terres sauvages [F-GUI].
+  Débouchés DI : Chasseur [F-CHA]; Contrebandier [R-CNT].
+  Débouchés DA : Éclaireur [F-ECL]; Guide des terres sauvages [F-GUI].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Guide de caravane. Équipement de l'épreuve : KIT_VOYAGE, CARTE.
+  Épreuve : Tracer puis parcourir un itinéraire d'initiation. Test : I.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Pisteur [F-PIS] — avancée
+  Création : non
+  Accès directs : Chasseur [F-CHA]; Trappeur [F-TRP]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Guide des terres sauvages [F-GUI].
+  Débouchés DI : Chasseur [F-CHA].
+  Débouchés DA : Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Guide des terres sauvages [F-GUI].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Mentor pisteur. Équipement de l'épreuve : CARTE, KIT_VOYAGE.
+  Épreuve : Retrouver un indice de piste scénarisé et identifier sa direction. Test : I.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Éclaireur [F-ECL] — avancée
+  Création : non
+  Accès directs : Mercenaire [G-MER]; Sergent [G-SER]; Chasseur [F-CHA]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Traqueur de créatures [F-TRA]; Guide des terres sauvages [F-GUI].
+  Débouchés DI : Voyageur [F-VYG].
+  Débouchés DA : Pisteur [F-PIS]; Guide des terres sauvages [F-GUI]; Sergent [G-SER].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Chef des éclaireurs. Équipement de l'épreuve : CARTE, KIT_VOYAGE.
+  Épreuve : Reconnaître un itinéraire et transmettre un rapport de reconnaissance. Test : I.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Traqueur de créatures [F-TRA] — avancée
+  Création : non
+  Accès directs : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Pisteur [F-PIS].
+  Débouchés DI : Chasseur [F-CHA].
+  Débouchés DA : Éclaireur [F-ECL]; Pisteur [F-PIS].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Mentor de traque. Équipement de l'épreuve : ARME_TIR, KIT_PIEGES_LUDIQUES.
+  Épreuve : Identifier une créature fictive et terminer une épreuve de traque. Test : I.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Dresseur [F-ANI] — avancée
+  Création : non
+  Accès directs : Garde-chasse [F-GIB].
+  Débouchés DI : Garde-chasse [F-GIB]; Voyageur [F-VYG].
+  Débouchés DA : Guide des terres sauvages [F-GUI].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Responsable animalier. Équipement de l'épreuve : MATERIEL_ANIMALIER.
+  Épreuve : Apaiser un animal compatible et lui faire accomplir un ordre élémentaire. Test : SOC.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Guide des terres sauvages [F-GUI] — avancée
+  Création : non
+  Accès directs : Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Dresseur [F-ANI].
+  Débouchés DI : Voyageur [F-VYG].
+  Débouchés DA : Pisteur [F-PIS]; Éclaireur [F-ECL].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Guide expérimenté. Équipement de l'épreuve : KIT_VOYAGE, CARTE.
+  Épreuve : Conduire un groupe simulé à destination et choisir un lieu de repos adapté. Test : I.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+--- FILOU ---
+
+Voleur [R-VOL] — initiale
+  Création : oui (0 XP)
+  Accès directs : Charlatan [R-CHA]; Contrebandier [R-CNT]; Lame clandestine [R-ASS].
+  Débouchés DI : Contrebandier [R-CNT]; Enquêteur [R-ENQ].
+  Débouchés DA : Espion [R-ESP]; Lame clandestine [R-ASS].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Mentor des rues. Équipement de l'épreuve : KIT_SERRURES_LUDIQUES.
+  Épreuve : Réussir un parcours d'adresse sur objets et serrures d'entraînement autorisés. Test : DEX.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Charlatan [R-CHA] — initiale
+  Création : oui (0 XP)
+  Accès directs : Espion [R-ESP]; Négociant influent [R-NEG].
+  Débouchés DI : Contrebandier [R-CNT]; Voleur [R-VOL].
+  Débouchés DA : Espion [R-ESP]; Négociant influent [R-NEG].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Maître de troupe. Équipement de l'épreuve : ACCESSOIRES_SCENE.
+  Épreuve : Réussir une scène d'improvisation et une interaction sociale scénarisée. Test : SOC.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Contrebandier [R-CNT] — initiale
+  Création : oui (0 XP)
+  Accès directs : Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Négociant influent [R-NEG].
+  Débouchés DI : Voleur [R-VOL]; Voyageur [F-VYG].
+  Débouchés DA : Négociant influent [R-NEG]; Espion [R-ESP].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Intermédiaire commercial. Équipement de l'épreuve : REGISTRE_COMMERCE, KIT_VOYAGE.
+  Épreuve : Mener une transaction fictive et livrer une cargaison de formation. Test : SOC.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Enquêteur [R-ENQ] — initiale
+  Création : oui (0 XP)
+  Accès directs : Garde [G-GAR]; Voleur [R-VOL]; Espion [R-ESP].
+  Débouchés DI : Garde [G-GAR].
+  Débouchés DA : Espion [R-ESP]; Négociant influent [R-NEG]; Archiviste savant [L-ARC].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Enquêteur expérimenté. Équipement de l'épreuve : CARNET_ENQUETE.
+  Épreuve : Examiner des indices et remettre un rapport sur une enquête simulée. Test : INT.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Duelliste [R-DUE] — initiale
+  Création : oui (0 XP)
+  Accès directs : Gladiateur [G-GLA]; Lame clandestine [R-ASS].
+  Débouchés DI : Gladiateur [G-GLA].
+  Débouchés DA : Lame clandestine [R-ASS]; Espion [R-ESP]; Instructeur martial [G-MAI].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Mentor : Maître de duel. Équipement de l'épreuve : ARME_ENTRAINEMENT.
+  Épreuve : Terminer un duel amical en respectant les règles de l'arène. Test : CC.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Lame clandestine [R-ASS] — avancée
+  Création : non
+  Accès directs : Voleur [R-VOL]; Duelliste [R-DUE]; Espion [R-ESP].
+  Débouchés DI : Duelliste [R-DUE]; Voleur [R-VOL].
+  Débouchés DA : Espion [R-ESP].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Maître de la confrérie clandestine. Équipement de l'épreuve : ARME_ENTRAINEMENT.
+  Épreuve : Terminer une épreuve fictive de discrétion et toucher une cible d'entraînement. Test : CC.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Espion [R-ESP] — avancée
+  Création : non
+  Accès directs : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Négociant influent [R-NEG].
+  Débouchés DI : Enquêteur [R-ENQ]; Charlatan [R-CHA].
+  Débouchés DA : Négociant influent [R-NEG]; Lame clandestine [R-ASS].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Agent recruteur. Équipement de l'épreuve : ACCESSOIRES_SCENE, CARNET_ENQUETE.
+  Épreuve : Maintenir une identité de couverture simulée et rapporter une information scénarisée. Test : INT.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Négociant influent [R-NEG] — avancée
+  Création : non
+  Accès directs : Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Espion [R-ESP]; Intendant érudit [L-INT].
+  Débouchés DI : Contrebandier [R-CNT]; Charlatan [R-CHA].
+  Débouchés DA : Espion [R-ESP]; Intendant érudit [L-INT].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Responsable d'un comptoir. Équipement de l'épreuve : REGISTRE_COMMERCE.
+  Épreuve : Négocier un contrat d'exercice et vérifier un registre commercial. Test : SOC.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+--- LETTRÉ ---
+
+Scribe [L-SCR] — initiale
+  Création : oui (0 XP)
+  Accès directs : Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC].
+  Débouchés DI : Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Débouchés DA : Archiviste savant [L-ARC]; Intendant érudit [L-INT].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+  Mentor : Maître scribe. Équipement de l'épreuve : KIT_ECRITURE.
+  Épreuve : Copier puis classer un document d'exercice. Test : DEX.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Médecin [L-MED] — initiale
+  Création : oui (0 XP)
+  Accès directs : Alchimiste [L-ALC]; Archiviste savant [L-ARC]; Officiant [L-OFF].
+  Débouchés DI : Alchimiste [L-ALC].
+  Débouchés DA : Archiviste savant [L-ARC]; Intendant érudit [L-INT].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+  Mentor : Médecin formateur. Équipement de l'épreuve : KIT_SOINS_LUDIQUES.
+  Épreuve : Identifier un état médical fictif et effectuer un soin simulé. Test : INT.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Alchimiste [L-ALC] — initiale
+  Création : oui (0 XP)
+  Accès directs : Médecin [L-MED]; Artisan mécanicien [L-ART]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS].
+  Débouchés DI : Apprenti occultiste [L-OCC]; Médecin [L-MED].
+  Débouchés DA : Archiviste savant [L-ARC]; Intendant érudit [L-INT].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+  Mentor : Maître alchimiste. Équipement de l'épreuve : KIT_ALCHIMIE_LUDIQUE.
+  Épreuve : Identifier des réactifs fictifs et sélectionner une recette autorisée. Test : INT.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Artisan mécanicien [L-ART] — initiale
+  Création : oui (0 XP)
+  Accès directs : Intendant érudit [L-INT].
+  Débouchés DI : Alchimiste [L-ALC].
+  Débouchés DA : Intendant érudit [L-INT]; Archiviste savant [L-ARC].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+  Mentor : Maître artisan. Équipement de l'épreuve : KIT_ATELIER.
+  Épreuve : Réparer un objet d'exercice avec une recette existante. Test : DEX.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Apprenti occultiste [L-OCC] — initiale
+  Création : oui (0 XP)
+  Accès directs : Scribe [L-SCR]; Alchimiste [L-ALC]; Archiviste savant [L-ARC]; Occultiste confirmé [L-MYS].
+  Débouchés DI : Scribe [L-SCR].
+  Débouchés DA : Occultiste confirmé [L-MYS]; Archiviste savant [L-ARC].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+  Mentor : Mentor arcanique. Équipement de l'épreuve : GRIMOIRE_ENTRAINEMENT.
+  Épreuve : Terminer une initiation arcanique sans lancer de sort ; la formation est acquise à l'entrée. Test : FM.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Novice religieux [L-NOV] — initiale
+  Création : oui (0 XP)
+  Accès directs : Scribe [L-SCR]; Officiant [L-OFF].
+  Débouchés DI : Scribe [L-SCR].
+  Débouchés DA : Officiant [L-OFF]; Archiviste savant [L-ARC].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires :
+    Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
+    Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
+    Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
+  Mentor : Mentor religieux. Équipement de l'épreuve : SUPPORT_RITUEL.
+  Épreuve : Participer à une initiation cérémonielle ; la formation religieuse est acquise à l'entrée. Test : FM.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Archiviste savant [L-ARC] — avancée
+  Création : non
+  Accès directs : Enquêteur [R-ENQ]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+  Débouchés DI : Scribe [L-SCR]; Médecin [L-MED]; Apprenti occultiste [L-OCC].
+  Débouchés DA : Intendant érudit [L-INT].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Archiviste responsable. Équipement de l'épreuve : KIT_ECRITURE, ARCHIVES.
+  Épreuve : Établir un index et expliquer un document d'archive. Test : INT.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Intendant érudit [L-INT] — avancée
+  Création : non
+  Accès directs : Capitaine [G-CAP]; Négociant influent [R-NEG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Archiviste savant [L-ARC].
+  Débouchés DI : Artisan mécanicien [L-ART]; Alchimiste [L-ALC].
+  Débouchés DA : Archiviste savant [L-ARC]; Négociant influent [R-NEG].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Intendant en poste. Équipement de l'épreuve : REGISTRE_COMMERCE, KIT_ECRITURE.
+  Épreuve : Établir un inventaire et valider un budget d'exercice. Test : INT.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Occultiste confirmé [L-MYS] — avancée
+  Création : non
+  Accès directs : Apprenti occultiste [L-OCC].
+  Débouchés DI : Apprenti occultiste [L-OCC]; Alchimiste [L-ALC].
+  Débouchés DA : Archiviste savant [L-ARC].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Mentor arcanique confirmé. Équipement de l'épreuve : GRIMOIRE_ENTRAINEMENT.
+  Épreuve : Présenter la formation arcanique acquise et réussir un exercice de concentration. Test : FM.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Officiant [L-OFF] — avancée
+  Création : non
+  Accès directs : Novice religieux [L-NOV].
+  Débouchés DI : Novice religieux [L-NOV]; Médecin [L-MED].
+  Débouchés DA : Archiviste savant [L-ARC].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Responsable religieux. Équipement de l'épreuve : SUPPORT_RITUEL.
+  Épreuve : Présenter la formation religieuse acquise et diriger une cérémonie simulée. Test : FM.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+16.4 — TABLE EXHAUSTIVE DES DÉBOUCHÉS DIRECTS (IMPORT MOTEUR)
+================================================
+Une ligne par transition, sans doublon. Le champ qualification est utilisé
+uniquement pour DA ; '-' signifie aucune qualification supplémentaire.
+Les champs RANG et GAIN sont des alternatives logiques OU ; il faut aussi
+satisfaire toutes les autres exigences de la règle DA.
+La colonne formation exige une aptitude permanente déjà acquise.
+La preuve s'identifie par PREUVE_<destination>, exigée pour DA, non DI.
+La colonne vocation indique si la transition change la famille d'arbres.
+Format :
+D|source|destination|règle|XP|PS|vocation|qualification rang|qualification gain|preuve|formation
+Format qualification rang : ID_BRANCHE:seuil_minimal_de_rang (rang >=).
+Format qualification gain : STAT:+gain_minimal permanent (gain >=).
+Le champ 'même' ou 'inter' ne change pas le coût.
+D|G-MER|G-SER|DA|200|0|même|G-TAC:3|CC:+10|PREUVE_G-SER|-
+D|G-MER|G-CHE|DA|200|0|même|G-ARM:3|CC:+10|PREUVE_G-CHE|-
+D|G-MER|G-GLA|DI|200|0|même|-|-|-|-
+D|G-MER|G-GAR|DI|200|0|même|-|-|-|-
+D|G-MER|F-ECL|DA|200|0|inter|G-TAC:3|I:+10|PREUVE_F-ECL|-
+D|G-GLA|G-MAI|DA|200|0|même|G-ARM:3|CC:+10|PREUVE_G-MAI|-
+D|G-GLA|G-MER|DI|200|0|même|-|-|-|-
+D|G-GLA|G-GAR|DI|200|0|même|-|-|-|-
+D|G-GLA|R-DUE|DI|200|0|inter|-|-|-|-
+D|G-ARC|G-SER|DA|200|0|même|G-TIR:3|CT:+10|PREUVE_G-SER|-
+D|G-ARC|G-MAI|DA|200|0|même|G-TIR:3|CT:+10|PREUVE_G-MAI|-
+D|G-ARC|F-CHA|DI|200|0|inter|-|-|-|-
+D|G-ARC|G-GAR|DI|200|0|même|-|-|-|-
+D|G-GAR|G-SER|DA|200|0|même|G-DEF:3|CD:+10|PREUVE_G-SER|-
+D|G-GAR|G-CHE|DA|200|0|même|G-DEF:3|CC:+10|PREUVE_G-CHE|-
+D|G-GAR|G-MER|DI|200|0|même|-|-|-|-
+D|G-GAR|R-ENQ|DI|200|0|inter|-|-|-|-
+D|G-SER|G-CAP|DA|200|0|même|G-TAC:5|CD:+20|PREUVE_G-CAP|-
+D|G-SER|G-CHE|DA|200|0|même|G-DEF:4|CC:+20|PREUVE_G-CHE|-
+D|G-SER|G-MER|DI|200|0|même|-|-|-|-
+D|G-SER|F-ECL|DA|200|0|inter|G-TAC:4|I:+10|PREUVE_F-ECL|-
+D|G-CHE|G-CAP|DA|200|0|même|G-TAC:4|CD:+20|PREUVE_G-CAP|-
+D|G-CHE|G-MAI|DA|200|0|même|G-ARM:4|CC:+20|PREUVE_G-MAI|-
+D|G-CHE|G-MER|DI|200|0|même|-|-|-|-
+D|G-MAI|G-CAP|DA|200|0|même|G-TAC:4|CD:+10|PREUVE_G-CAP|-
+D|G-MAI|G-SER|DA|200|0|même|G-TAC:3|CC:+20|PREUVE_G-SER|-
+D|G-MAI|G-MER|DI|200|0|même|-|-|-|-
+D|G-CAP|G-SER|DA|200|0|même|G-TAC:4|CD:+20|PREUVE_G-SER|-
+D|G-CAP|G-MAI|DA|200|0|même|G-ARM:4|CC:+20|PREUVE_G-MAI|-
+D|G-CAP|G-MER|DI|200|0|même|-|-|-|-
+D|G-CAP|L-INT|DA|200|0|inter|G-TAC:4|CD:+20|PREUVE_L-INT|-
+D|F-CHA|F-TRA|DA|200|0|même|F-CHA:3|CT:+10|PREUVE_F-TRA|-
+D|F-CHA|F-ECL|DA|200|0|même|F-PIS:3|I:+10|PREUVE_F-ECL|-
+D|F-CHA|F-PIS|DA|200|0|même|F-PIS:3|I:+10|PREUVE_F-PIS|-
+D|F-CHA|G-ARC|DI|200|0|inter|-|-|-|-
+D|F-TRP|F-TRA|DA|200|0|même|F-PIE:3|DEX:+10|PREUVE_F-TRA|-
+D|F-TRP|F-PIS|DA|200|0|même|F-PIS:3|I:+10|PREUVE_F-PIS|-
+D|F-TRP|F-CHA|DI|200|0|même|-|-|-|-
+D|F-TRP|F-GIB|DI|200|0|même|-|-|-|-
+D|F-GIB|F-TRA|DA|200|0|même|F-CHA:3|CT:+10|PREUVE_F-TRA|-
+D|F-GIB|F-ECL|DA|200|0|même|F-PIS:3|I:+10|PREUVE_F-ECL|-
+D|F-GIB|F-ANI|DA|200|0|même|F-ANI:3|CD:+10|PREUVE_F-ANI|-
+D|F-GIB|F-CHA|DI|200|0|même|-|-|-|-
+D|F-VYG|F-ECL|DA|200|0|même|F-MOB:3|I:+10|PREUVE_F-ECL|-
+D|F-VYG|F-GUI|DA|200|0|même|F-SUR:3|I:+10|PREUVE_F-GUI|-
+D|F-VYG|F-CHA|DI|200|0|même|-|-|-|-
+D|F-VYG|R-CNT|DI|200|0|inter|-|-|-|-
+D|F-PIS|F-ECL|DA|200|0|même|F-PIS:4|I:+20|PREUVE_F-ECL|-
+D|F-PIS|F-TRA|DA|200|0|même|F-PIS:4|I:+20|PREUVE_F-TRA|-
+D|F-PIS|F-GUI|DA|200|0|même|F-SUR:4|I:+20|PREUVE_F-GUI|-
+D|F-PIS|F-CHA|DI|200|0|même|-|-|-|-
+D|F-ECL|F-PIS|DA|200|0|même|F-PIS:4|I:+20|PREUVE_F-PIS|-
+D|F-ECL|F-GUI|DA|200|0|même|F-MOB:4|I:+20|PREUVE_F-GUI|-
+D|F-ECL|G-SER|DA|200|0|inter|F-PIS:3|CD:+10|PREUVE_G-SER|-
+D|F-ECL|F-VYG|DI|200|0|même|-|-|-|-
+D|F-TRA|F-ECL|DA|200|0|même|F-PIS:4|I:+20|PREUVE_F-ECL|-
+D|F-TRA|F-PIS|DA|200|0|même|F-PIS:4|I:+20|PREUVE_F-PIS|-
+D|F-TRA|F-CHA|DI|200|0|même|-|-|-|-
+D|F-ANI|F-GIB|DI|200|0|même|-|-|-|-
+D|F-ANI|F-GUI|DA|200|0|même|F-MOB:4|I:+10|PREUVE_F-GUI|-
+D|F-ANI|F-VYG|DI|200|0|même|-|-|-|-
+D|R-VOL|R-ESP|DA|200|0|même|R-FUR:3|DEX:+10|PREUVE_R-ESP|-
+D|R-VOL|R-ASS|DA|200|0|même|R-FUR:3|DEX:+10|PREUVE_R-ASS|-
+D|R-VOL|R-CNT|DI|200|0|même|-|-|-|-
+D|R-VOL|R-ENQ|DI|200|0|même|-|-|-|-
+D|R-CHA|R-ESP|DA|200|0|même|R-TRO:3|SOC:+10|PREUVE_R-ESP|-
+D|R-CHA|R-NEG|DA|200|0|même|R-TRO:3|SOC:+10|PREUVE_R-NEG|-
+D|R-CHA|R-CNT|DI|200|0|même|-|-|-|-
+D|R-CHA|R-VOL|DI|200|0|même|-|-|-|-
+D|R-CNT|R-NEG|DA|200|0|même|R-RES:3|SOC:+10|PREUVE_R-NEG|-
+D|R-CNT|R-ESP|DA|200|0|même|R-RES:3|SOC:+10|PREUVE_R-ESP|-
+D|R-CNT|R-VOL|DI|200|0|même|-|-|-|-
+D|R-CNT|F-VYG|DI|200|0|inter|-|-|-|-
+D|R-ENQ|R-ESP|DA|200|0|même|R-RES:3|INT:+10|PREUVE_R-ESP|-
+D|R-ENQ|R-NEG|DA|200|0|même|R-RES:3|INT:+10|PREUVE_R-NEG|-
+D|R-ENQ|G-GAR|DI|200|0|inter|-|-|-|-
+D|R-ENQ|L-ARC|DA|200|0|inter|R-RES:3|INT:+10|PREUVE_L-ARC|-
+D|R-DUE|R-ASS|DA|200|0|même|R-COM:3|CC:+10|PREUVE_R-ASS|-
+D|R-DUE|R-ESP|DA|200|0|même|R-TRO:3|SOC:+10|PREUVE_R-ESP|-
+D|R-DUE|G-GLA|DI|200|0|inter|-|-|-|-
+D|R-DUE|G-MAI|DA|200|0|inter|R-COM:3|CC:+10|PREUVE_G-MAI|-
+D|R-ASS|R-ESP|DA|200|0|même|R-FUR:4|DEX:+20|PREUVE_R-ESP|-
+D|R-ASS|R-DUE|DI|200|0|même|-|-|-|-
+D|R-ASS|R-VOL|DI|200|0|même|-|-|-|-
+D|R-ESP|R-NEG|DA|200|0|même|R-TRO:4|SOC:+20|PREUVE_R-NEG|-
+D|R-ESP|R-ASS|DA|200|0|même|R-FUR:4|DEX:+20|PREUVE_R-ASS|-
+D|R-ESP|R-ENQ|DI|200|0|même|-|-|-|-
+D|R-ESP|R-CHA|DI|200|0|même|-|-|-|-
+D|R-NEG|R-ESP|DA|200|0|même|R-RES:4|SOC:+20|PREUVE_R-ESP|-
+D|R-NEG|R-CNT|DI|200|0|même|-|-|-|-
+D|R-NEG|L-INT|DA|200|0|inter|R-RES:4|INT:+20|PREUVE_L-INT|-
+D|R-NEG|R-CHA|DI|200|0|même|-|-|-|-
+D|L-SCR|L-ARC|DA|200|0|même|L-ERU:3|INT:+10|PREUVE_L-ARC|-
+D|L-SCR|L-INT|DA|200|0|même|L-ERU:3|INT:+10|PREUVE_L-INT|-
+D|L-SCR|L-OCC|DI|200|0|même|-|-|-|-
+D|L-SCR|L-NOV|DI|200|0|même|-|-|-|-
+D|L-MED|L-ARC|DA|200|0|même|L-ERU:3|INT:+10|PREUVE_L-ARC|-
+D|L-MED|L-ALC|DI|200|0|même|-|-|-|-
+D|L-MED|L-INT|DA|200|0|même|L-ERU:3|INT:+10|PREUVE_L-INT|-
+D|L-ALC|L-ARC|DA|200|0|même|L-ERU:3|INT:+10|PREUVE_L-ARC|-
+D|L-ALC|L-INT|DA|200|0|même|L-ALC:3|INT:+10|PREUVE_L-INT|-
+D|L-ALC|L-OCC|DI|200|0|même|-|-|-|-
+D|L-ALC|L-MED|DI|200|0|même|-|-|-|-
+D|L-ART|L-INT|DA|200|0|même|L-ART:3|DEX:+10|PREUVE_L-INT|-
+D|L-ART|L-ARC|DA|200|0|même|L-ERU:3|INT:+10|PREUVE_L-ARC|-
+D|L-ART|L-ALC|DI|200|0|même|-|-|-|-
+D|L-OCC|L-MYS|DA|200|0|même|L-MAG:5|FM:+20|PREUVE_L-MYS|FORMATION_ARCANIQUE
+D|L-OCC|L-ARC|DA|200|0|même|L-ERU:3|INT:+10|PREUVE_L-ARC|-
+D|L-OCC|L-SCR|DI|200|0|même|-|-|-|-
+D|L-NOV|L-OFF|DA|200|0|même|L-THE:5|FM:+20|PREUVE_L-OFF|FORMATION_RELIGIEUSE
+D|L-NOV|L-ARC|DA|200|0|même|L-ERU:3|INT:+10|PREUVE_L-ARC|-
+D|L-NOV|L-SCR|DI|200|0|même|-|-|-|-
+D|L-ARC|L-INT|DA|200|0|même|L-ERU:4|INT:+20|PREUVE_L-INT|-
+D|L-ARC|L-SCR|DI|200|0|même|-|-|-|-
+D|L-ARC|L-MED|DI|200|0|même|-|-|-|-
+D|L-ARC|L-OCC|DI|200|0|même|-|-|-|-
+D|L-INT|L-ARC|DA|200|0|même|L-ERU:4|INT:+20|PREUVE_L-ARC|-
+D|L-INT|L-ART|DI|200|0|même|-|-|-|-
+D|L-INT|L-ALC|DI|200|0|même|-|-|-|-
+D|L-INT|R-NEG|DA|200|0|inter|L-ERU:4|INT:+20|PREUVE_R-NEG|-
+D|F-GUI|F-PIS|DA|200|0|même|F-PIS:4|I:+20|PREUVE_F-PIS|-
+D|F-GUI|F-ECL|DA|200|0|même|F-MOB:4|I:+20|PREUVE_F-ECL|-
+D|F-GUI|F-VYG|DI|200|0|même|-|-|-|-
+D|L-MYS|L-ARC|DA|200|0|même|L-ERU:4|INT:+20|PREUVE_L-ARC|-
+D|L-MYS|L-OCC|DI|200|0|même|-|-|-|-
+D|L-MYS|L-ALC|DI|200|0|même|-|-|-|-
+D|L-OFF|L-ARC|DA|200|0|même|L-ERU:4|INT:+20|PREUVE_L-ARC|-
+D|L-OFF|L-NOV|DI|200|0|même|-|-|-|-
+D|L-OFF|L-MED|DI|200|0|même|-|-|-|-
+
+16.5 — TRANSITIONS DIRECTES ENTRE VOCATIONS : LECTURE RAPIDE
+================================================
+Les routes DA inter-vocations ne se confondent pas avec les reconversions RI.
+Les compétences déjà apprises sont conservées. Les prix changent pour les
+futurs achats selon la nouvelle profession.
+- Mercenaire [G-MER] (Guerrier) -> Éclaireur [F-ECL] (Forestier) : DA, 200 XP.
+- Gladiateur [G-GLA] (Guerrier) -> Duelliste [R-DUE] (Filou) : DI, 200 XP.
+- Archer [G-ARC] (Guerrier) -> Chasseur [F-CHA] (Forestier) : DI, 200 XP.
+- Garde [G-GAR] (Guerrier) -> Enquêteur [R-ENQ] (Filou) : DI, 200 XP.
+- Sergent [G-SER] (Guerrier) -> Éclaireur [F-ECL] (Forestier) : DA, 200 XP.
+- Capitaine [G-CAP] (Guerrier) -> Intendant érudit [L-INT] (Lettré) : DA, 200 XP.
+- Chasseur [F-CHA] (Forestier) -> Archer [G-ARC] (Guerrier) : DI, 200 XP.
+- Voyageur [F-VYG] (Forestier) -> Contrebandier [R-CNT] (Filou) : DI, 200 XP.
+- Éclaireur [F-ECL] (Forestier) -> Sergent [G-SER] (Guerrier) : DA, 200 XP.
+- Contrebandier [R-CNT] (Filou) -> Voyageur [F-VYG] (Forestier) : DI, 200 XP.
+- Enquêteur [R-ENQ] (Filou) -> Garde [G-GAR] (Guerrier) : DI, 200 XP.
+- Enquêteur [R-ENQ] (Filou) -> Archiviste savant [L-ARC] (Lettré) : DA, 200 XP.
+- Duelliste [R-DUE] (Filou) -> Gladiateur [G-GLA] (Guerrier) : DI, 200 XP.
+- Duelliste [R-DUE] (Filou) -> Instructeur martial [G-MAI] (Guerrier) : DA, 200 XP.
+- Négociant influent [R-NEG] (Filou) -> Intendant érudit [L-INT] (Lettré) : DA, 200 XP.
+- Intendant érudit [L-INT] (Lettré) -> Négociant influent [R-NEG] (Filou) : DA, 200 XP.
+
+16.6 — TABLE EXHAUSTIVE DES RECONVERSIONS SUPPLÉMENTAIRES (IMPORT MOTEUR)
+================================================
+Chaque ligne R définit l'ensemble exact des destinations initiales d'autres
+vocations non déjà présentes dans D pour cette source. Développer une ligne R
+en une arête par ID de destination. Coût et prérequis RI communs pour chaque
+arête ; preuve obligatoire PREUVE_<destination>. Les listes sont explicites,
+sans droit implicite vers une carrière avancée. Elles sont calculées selon
+la règle générale de la section 4. Ne pas additionner DI et RI pour un même
+couple source/destination.
+Format : R|source|règle|XP|PS|jalons depuis entrée|min preuve|destinations
+R|G-MER|RI|200|0|2|PREUVE_DESTINATION|F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|G-GLA|RI|200|0|2|PREUVE_DESTINATION|F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|G-ARC|RI|200|0|2|PREUVE_DESTINATION|F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|G-GAR|RI|200|0|2|PREUVE_DESTINATION|F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|G-SER|RI|200|0|2|PREUVE_DESTINATION|F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|G-CHE|RI|200|0|2|PREUVE_DESTINATION|F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|G-MAI|RI|200|0|2|PREUVE_DESTINATION|F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|G-CAP|RI|200|0|2|PREUVE_DESTINATION|F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|F-CHA|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-GAR,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|F-TRP|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|F-GIB|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|F-VYG|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,R-VOL,R-CHA,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|F-PIS|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|F-ECL|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|F-TRA|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|F-ANI|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|R-VOL|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|R-CHA|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|R-CNT|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|R-ENQ|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,F-CHA,F-TRP,F-GIB,F-VYG,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|R-DUE|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|R-ASS|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|R-ESP|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|R-NEG|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|L-SCR|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+R|L-MED|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+R|L-ALC|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+R|L-ART|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+R|L-OCC|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+R|L-NOV|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+R|L-ARC|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+R|L-INT|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+R|F-GUI|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE,L-SCR,L-MED,L-ALC,L-ART,L-OCC,L-NOV
+R|L-MYS|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+R|L-OFF|RI|200|0|2|PREUVE_DESTINATION|G-MER,G-GLA,G-ARC,G-GAR,F-CHA,F-TRP,F-GIB,F-VYG,R-VOL,R-CHA,R-CNT,R-ENQ,R-DUE
+
+16.7 — IMPLÉMENTATION ET VALIDATION DES ACCÈS
+================================================
+La section 10 reste applicable. Ajouter les données de transition explicites :
+CareerTransitionDefinition {
+  id: sourceId + '>' + destinationId,
+  sourceCareerId, destinationCareerId,
+  ruleCode: DI | DA | RI,
+  xpCost: 200, psCost: 0,
+  isCrossVocation,
+  qualificationAnyOf: [{branchId,minRank},{stat,minCareerGain}] ou [],
+  admissionProfileId: destinationCareerId,
+  requiresAdmissionProof: boolean,
+  requiredKnowHowIds: [],
+  schemaVersion: 1
+}
+CareerAdmissionProfile {
+  careerId, mentorRole, equipmentTags[], assessmentStat, assessmentDescription
+}
+CareerAdmissionProof {
+  characterId, currentCareerStayId, destinationCareerId,
+  completionEventId, validationMode, validatedAt
+}
+CharacterProgression ajoute currentCareerStayId, admissionProofs[],
+admissionAttemptsByDestination et admissionTrainingFlags. Les tentatives
+sont scoped au séjour courant ; la réinitialisation de l'interface ne les
+efface pas. Si migration ancienne sauvegarde : conserver tous ses acquis ;
+générer un stayId stable pour son séjour actuel et initialiser les champs
+d'admission sans preuve fictive. Les professions déjà exercées ne sont pas
+retirées. Pas de requalification rétroactive lorsqu'un personnage exerce
+déjà un métier avancé au moment de la migration.
+
+Génération du réseau :
+- Lire 35 CareerDefinition et leurs sorties (section 7).
+- Lire exactement 35 profils P, 129 arêtes D et 35 lignes R.
+- Vérifier les lignes R en recalculant I d'autre vocation moins D.
+- Construire exitsByCareer[source] et entrancesByCareer[destination]
+  à partir d'une même table de transitions. L'interface affiche les deux.
+- Les D doivent être strictement identiques aux débouchés de la section 7.
+- Toute évolution du catalogue impose de régénérer les inverses et les RI.
+- Rejeter les ID de carrière, de branche, de stat et tags d'équipement inconnus.
+- Éviter les contradictions entre la table de transitions et les affinités.
+
+VALIDATION DE CANDIDATURE (complète la procédure CHANGER_PROFESSION)
+1. Vérifier source actuelle, ID destination connu, pas d'auto-transition.
+2. Choisir route DI/DA/RI selon la priorité ; sinon renvoyer NOT_ALLOWED.
+3. Vérifier solde XP. Pour DI : activité de base ou exception d'impasse.
+4. DA : activité avancée, branche P/F rang 3, alternative rang/gain,
+   formations requises et preuve du séjour courant.
+5. RI : deux jalons significatifs depuis l'entrée et preuve du séjour courant.
+6. Afficher la liste intégrale des motifs manquants de manière exploitable :
+   XP_INSUFFISANT, ACTIVITE_INSUFFISANTE, JALONS_INSUFFISANTS,
+   BRANCHE_AFFINITAIRE_INSUFFISANTE, QUALIFICATION_INSUFFISANTE,
+   FORMATION_MANQUANTE, PREUVE_ADMISSION_MANQUANTE, ROUTE_INTERDITE.
+7. Confirmer puis appeler la transaction unique de la section 10.
+   La route et le coût doivent être recalculés à partir de la profession
+   réellement active ; refuser toute référence périmée après mutation
+   concurrente. Ne pas consommer la preuve ni modifier les données si échec.
+8. Archiver stayId, le type de route, le métier source/destination, le coût
+   et l'identifiant de la preuve validée si applicable. Créer un nouveau
+   séjour. Appliquer les coefficients/plafonds nouveaux, sans recalcul rétroactif.
+   Les formations/savoir-faire permanents sont ajoutés selon section 7.
+
+INTERFACE DE CARRIÈRE
+- Afficher la profession actuelle, une vue réseau et une vue liste.
+- Les arêtes D sont continues ; les RI pointillées avec filtre dédié.
+- Filtrer par métier, vocation, type I/A, accessibilité et changement de vocation.
+- Sur la fiche de tout métier : l'ensemble de ses accès et débouchés, plus
+  leurs conditions et le coût ; afficher "à la création" pour les I.
+- Ne pas afficher tous les liens RI sur un graphe statique illisible par
+  défaut. Montrer les arêtes directes, puis les routes RI sur demande ou
+  pour la profession sélectionnée.
+- Fiche d'une destination : coût, gains, adaptations de coefficients et de
+  plafonds, statut de chaque prérequis, mentor et épreuve.
+- Afficher les étapes d'un chemin éventuel : pas de coût global garanti en
+  dehors des 200 XP par transition (achat des gains et rangs distinct).
+- Le bouton "devenir ..." ne doit être actif que si la route et les exigences
+  correspondent au personnage ; offrir "préparer l'admission" si approprié.
+
+TESTS SUPPLÉMENTAIRES À IMPLÉMENTER DANS LE JEU
+T41 Vérifier les 35 profils P et leurs tags.
+T42 Vérifier 129 arêtes D distinctes, 489 arêtes RI distinctes, aucun doublon.
+T43 Vérifier les inverses exacts et l'absence d'auto-transition.
+T44 Chaque DA doit avoir exactement une qualification rang/gain alternative ;
+    le rang est achetable dans la profession source et le gain dans son plan.
+T45 Une DA inter-vocations n'utilise aucun prérequis d'une branche cible.
+T46 Une RI non directe atteint exclusivement une I d'autre vocation ; refuser
+    une avancée non listée même si elle est de même domaine.
+T47 Le coût ne dépend pas du nombre de carrières exercées ni de la vocation.
+T48 La preuve d'un autre personnage, d'un autre métier ou séjour est refusée.
+T49 Un prêt de matériel d'exercice n'entre pas dans l'inventaire permanent.
+T50 Exemple : mercenaire -> sergent exige DA, G-TAC rang 3 OU CC+10 acquis,
+    critères généraux et preuve du sergent ; les coefficients changent ensuite.
+T51 Exemple : mercenaire -> éclaireur exige DA, G-TAC rang 3 OU I+10 acquis,
+    critères généraux et preuve de l'éclaireur ; ne pas exiger de talent F-PIS.
+T52 Exemple : garde -> enquêteur est DI ; un achat depuis entrée ou impasse,
+    200 XP ; les rangs Guerrier restent acquis.
+T53 Exemple : chasseur -> scribe non listé directement : RI, 2 jalons et
+    preuve du scribe, 200 XP ; pas de prérequis d'érudition.
+T54 Exemple : apprenti occultiste -> occultiste confirmé : DA, L-MAG rang 5
+    OU FM+20 acquis, et FORMATION_ARCANIQUE, preuve et règle générale.
+T55 Exemple : novice religieux -> officiant : DA, L-THE rang 5 OU FM+20
+    acquis, et FORMATION_RELIGIEUSE, preuve et règle générale.
+T56 Aucune transition autorisée ne donne de récompense d'admission répétable.
+T57 Un retour dans une profession conserve les gains/talents, mais ne
+    réutilise pas la preuve d'un séjour précédent pour franchir les règles.
+T58 Vérifier que la sortie d'impasse DI n'impose pas de preuve additionnelle.
+T59 Migration depuis v1 : maintien des professions, des 240 acquis possibles,
+    des choix de talents, des statistiques et de l'historique.
+T60 Test de reachabilité structurelle : atteindre les 35 métiers depuis
+    chacun des 35 sommets avec D + RI. Vérifier aussi chaque avancée depuis
+    au moins une initiale via les arêtes directes. Signaler les problèmes
+    avant publication d'une nouvelle version de catalogue.
+
+FIN DU CAHIER DES CHARGES
