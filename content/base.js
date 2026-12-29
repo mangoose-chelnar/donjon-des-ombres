@@ -47,6 +47,8 @@ const STIRLAND = {
   },
 };
 
+function recrue(api, cls, cost, text) { const r = api.recrue(cls); return { text, options: r && !r.deja ? [{ label: r.pleine ? 'La compagnie est au complet (quatre)' : `Engager ${r.nom}, ${r.classe.toLowerCase()} (${cost} co)`, go: () => api.recruit(cls, cost) }] : [] }; }
+
 const CRYPT_MAP = [
   '##############################',
   '#<...#.......#####...k....####',
@@ -97,6 +99,11 @@ const ZONES = {
       { id: 'brandt', name: 'Capitaine Brandt', title: 'Milice du Stirland', x: 4, z: 9, art: { kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'], tint: '#a8d090' }, face: { skin: '#d8a888', body: '#3f7a30', legs: '#c8b030', hat: 'helm', weapon: 'spear', sleeve: '#c8b030' } },
       { id: 'gunther', name: 'Gunther Eisenfaust', title: 'Forgeron', x: -25, z: -9, art: { kind: 'model', model: 'barbarian', hide: ['Barbarian_Hat', 'Barbarian_Cape'], tint: '#c8a890' }, face: { skin: '#d8a078', hair: '#2a2018', beard: '#2a2018', body: '#5a4030' } },
       { id: 'ruprecht', name: 'Ruprecht', title: 'Palefrenier du relais', x: 30, z: 0, art: { kind: 'model', model: 'rogue_hooded', tint: '#b8a070' }, face: { skin: '#e0b090', hair: '#a07030', hat: 'cap', hatColor: '#6a5030', body: '#7a6a40' } },
+      // Compagnons à recruter : chacun attend près de ce qui lui ressemble (absent s'il fait déjà partie de la compagnie)
+      { id: 'recrue_soldat', recrue: 'soldat', name: 'Markus', title: 'Soldat sans emploi', x: 3, z: 15, art: { kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'] }, face: { skin: '#e0b090', hair: '#5a3a20', hat: 'helm', body: '#3f7a30' } },
+      { id: 'recrue_brisefer', recrue: 'brisefer', name: 'Borin', title: 'Brise-fer nain', x: -24, z: -3, h: 1.45, art: { kind: 'model', model: 'barbarian', tint: '#c8a070' }, face: { skin: '#d8a080', hair: '#c05a18', beard: '#c05a18', hat: 'helm', body: '#586070' } },
+      { id: 'recrue_pretresse', recrue: 'pretresse', name: 'Elsbeth', title: 'Prêtresse de Sigmar', x: 16, z: -3, art: { kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: '#f0e8d0' }, face: { skin: '#ecc4a4', hair: '#d8c070', long: true, body: '#e8e0d0' } },
+      { id: 'recrue_sorcier', recrue: 'sorcier', name: 'Aldric', title: 'Sorcier flamboyant', x: -10, z: 5, art: { kind: 'model', model: 'mage', tint: '#e07050' }, face: { skin: '#e4b898', hair: '#d04010', beard: '#d04010', hat: 'hood', hatColor: '#b83010', body: '#b83010' } },
       { id: 'paysan', name: 'Vieux Jochen', title: 'Berger', x: -5, z: 20, art: { kind: 'model', model: 'rogue_hooded', tint: '#a08a60' }, face: { skin: '#d8a888', body: '#6a5a3a', legs: '#4a3a2a', hair: '#b0b0b0', hat: 'cap', hatColor: '#5a4a30', weapon: 'staff' } },
     ],
     spawns: [
@@ -136,6 +143,11 @@ const ZONES = {
 
 
 const npcs = {
+  // Compagnons à recruter : ce qu'ils disent, et leur solde d'engagement
+  recrue_soldat: { talk: (api) => recrue(api, 'soldat', 25, "« La milice n'a plus de quoi payer ses hommes, et je ne sais faire que ça : tenir une ligne. Si vous prenez la route, il vous faut quelqu'un devant. »") },
+  recrue_brisefer: { talk: (api) => recrue(api, 'brisefer', 40, "« J'ai une dette envers le forgeron et une rancune envers ce qui grouille sous ces collines. Réglez la première, je m'occupe de la seconde. »") },
+  recrue_pretresse: { talk: (api) => recrue(api, 'pretresse', 15, "« Les morts ne reposent plus, et le père Odric est trop vieux pour aller voir pourquoi. Une offrande à la chapelle, et je marche avec vous. »") },
+  recrue_sorcier: { talk: (api) => recrue(api, 'sorcier', 30, "« Le Collège m'a envoyé étudier les lueurs des Collines Hantées, sans un sou pour le voyage. Payez mon ardoise à l'auberge et mon feu est à vous. »") },
   otto: {
     talk: (api) => ({
       text: "« Bienvenue au Pendu Souriant, étrangers. La bière est tiède, mais les lits n'ont pas de puces. Enfin, presque pas. »",

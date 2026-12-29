@@ -541,6 +541,7 @@ function buildOutdoor(id, cfg, flags) {
 
   // PNJ
   for (const n of cfg.npcs || []) {
+    if (n.recrue && flags.compagnie?.[n.recrue]) continue; // ce compagnon a déjà rejoint la compagnie (ou c'est le personnage du joueur)
     const actor = createActor(n.art || n.face, n.h || 1.85, 'npc:' + n.id);
     actor.obj.position.set(n.x, heightAt(n.x, n.z), n.z); actor.face(Math.atan2(-n.x, -n.z)); group.add(actor.obj);
     const walker = n.home && n.role === 'villager'; // un habitant qui va et vient : pas d'obstacle fixe, et son repère le suit

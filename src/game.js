@@ -151,16 +151,17 @@ export const canUse = (ch, it) => !it.who || it.who.includes(ch.cls);
 const hourOf = () => (G.time / 60) % 24;
 export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.time % 60); const w = weatherNow(), mo = h >= 20 || h < 6 ? moons(G.time, fearMoons()) : null, fe = festNow(); return `${fe && !['hexenstag', 'mitterfruhl', 'sonnstill', 'geheimnistag', 'mittherbst', 'mondstille'].includes(fe.id) ? fe.name + ' · ' : ''}${dayName(G.time)}, ${h}h${String(m).padStart(2, '0')} · ${w ? w.season : seasonOf(G.time)}${w ? ', ' + w.label : ''}${mo && w ? ' · ' + mo.mann.label + (mo.morr.label ? ', ' + mo.morr.label : '') : ''}`; };
 
-export function newGame() {
-  G.party = DB.heroes.map((h) => {
-    const ch = { ...JSON.parse(JSON.stringify(h)), level: 1, xp: 0, rec: 0 };
-    ch.hp = maxHp(ch); ch.mp = maxMp(ch); ch.quick = spellsOf(ch)[0] || null;
-    return ch;
-  });
-  Object.assign(G, { bag: ['potion_soin', 'potion_soin', 'potion_magie'], gold: 60, food: 4, time: 8 * 60, sel: 0, quests: {}, buffs: { bless: 0, shield: 0 } });
-  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {}, popFresh: true }; resetPopulations(); popWait = null; popDisk = null; dayPlan = null; updatePopulations.eco0 = false; // nouvelle partie : la province repart de son état initial
+// Un compagnon tout neuf, tiré d'un des héros du jeu
+function recruitOf(h, name) { const ch = { ...JSON.parse(JSON.stringify(h)), level: 1, xp: 0, rec: 0 }; if (name) ch.name = name; ch.hp = maxHp(ch); ch.mp = maxMp(ch); ch.quick = spellsOf(ch)[0] || null; return ch; }
+// Nouvelle partie. On commence seul : `hero` est l'indice du personnage choisi parmi DB.heroes, `name` son nom. Les autres
+// héros attendent dans la province, et se recrutent (voir recruit). Sans argument : l'ancienne compagnie de quatre (essais).
+export function newGame(hero, name) {
+  const solo = Number.isInteger(hero) && DB.heroes[hero];
+  G.party = solo ? [recruitOf(DB.heroes[hero], String(name || '').trim().slice(0, 18))] : DB.heroes.map((h) => recruitOf(h));
+  Object.assign(G, { bag: solo ? ['potion_soin', 'potion_soin', 'potion_soin', 'potion_magie'] : ['potion_soin', 'potion_soin', 'potion_magie'], gold: 60, food: 4, time: 8 * 60, sel: 0, quests: {}, buffs: { bless: 0, shield: 0 } });
+  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {}, popFresh: true }; G.flags.compagnie = Object.fromEntries(G.party.map((c) => [c.cls, 1])); if (solo) G.flags.seul = true; resetPopulations(); popWait = null; popDisk = null; dayPlan = null; updatePopulations.eco0 = false; // nouvelle partie : la province repart de son état initial
   start(DB.startZone);
-  log('Votre compagnie arrive à Leicheberg, aux confins orientaux du Stirland.', 'good');
+  log(solo ? `${G.party[0].name} arrive seul à Leicheberg, aux confins orientaux du Stirland. Des compagnons attendent qu'on les engage : à la milice, à la forge, à la chapelle, à l'auberge.` : 'Votre compagnie arrive à Leicheberg, aux confins orientaux du Stirland.', 'good');
   log('Entrez dans les bâtiments et parlez aux habitants : approchez-vous et appuyez sur E.');
 }
 export function serialize() {
@@ -208,7 +209,7 @@ function updatePopulations(dt) {
     // le disque fait référence : sa copie est prise avant celle du navigateur, qui peut être périmée
     if (!G.flags.popFresh && popWait === null) { popWait = hasServer().then((ok) => (ok ? fetch('/__sauvegarde/populations').then((r) => (r.ok ? r.text() : null), () => null) : null)).then((t) => { if (t) popDisk = t; popWait = false; }); popTick = 0.2; return; }
     if (popWait) { popTick = 0.2; return; } // réponse du serveur attendue : on repasse vite
-    initPopulations(G.flags.popFresh ? null : popDisk || loadPop()); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport().jour; ecology.sites = sitesIn; }
+    initPopulations(G.flags.popFresh ? null : popDisk || loadPop()); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport()?.jour ?? 0; /* (nulle un instant quand on recommence une partie) */ ecology.sites = sitesIn; }
   const day = Math.floor(G.time / 1440), gx = G.zone.place.gx + G.pos.x, gz = G.zone.place.gz + G.pos.z;
   // La journée de la province se calcule par étapes, étalées entre 2 % et 90 % de la journée de jeu : aucune image ne
   // porte plus d'une étape, et le changement de jour ne fait pas d'à-coup. En retard de plus d'un jour (voyage, repos),
@@ -286,6 +287,14 @@ export const api = {
   gold: (n) => { G.gold += n; log(n >= 0 ? `Vous recevez ${n} couronnes.` : `Vous payez ${-n} couronnes.`, n >= 0 ? 'good' : ''); sfx('coin'); },
   xp: (n) => giveXp(n),
   pay(cost) { if (G.gold < cost) { log("Vous n'avez pas assez de couronnes.", 'bad'); return false; } G.gold -= cost; sfx('coin'); return true; },
+  // Recrutement : un héros rejoint la compagnie contre sa solde d'engagement (quatre compagnons au plus)
+  recrue(cls) { const h = DB.heroes.find((q) => q.cls === cls); return h ? { nom: h.name, deja: !!G.flags.compagnie?.[cls], pleine: G.party.length >= 4, classe: DB.classes[cls]?.name } : null; },
+  recruit(cls, cost = 0) { const h = DB.heroes.find((q) => q.cls === cls); if (!h || G.flags.compagnie?.[cls]) return { text: '« Nous faisons déjà route ensemble. »' };
+    if (G.party.length >= 4) return { text: '« Vous êtes déjà quatre. Une compagnie plus nombreuse ne passe pas inaperçue. »' };
+    if (G.gold < cost) return { text: `« Il me faut ${cost} couronnes pour m'équiper et régler mes dettes. Revenez quand vous les aurez. »` };
+    G.gold -= cost; G.party.push(recruitOf(h)); (G.flags.compagnie = G.flags.compagnie || {})[cls] = 1;
+    const z = G.zone, n = z?.npcs.find((q) => q.recrue === cls); if (n) { n.actor.obj.visible = false; const k = z.interactables.findIndex((it) => it.npc === n.id); if (k >= 0) z.interactables.splice(k, 1); z.npcs.splice(z.npcs.indexOf(n), 1); }
+    if (TH) { heroesStop(); heroesStart(); } G.ui.party?.(); sfx('level'); log(`${h.name} rejoint la compagnie.`, 'good'); save(true); G.ui.closePanel?.(); return null; },
   commerce: (id) => COMMERCES.find((c) => c.id === id) || null, // ce que vend une boutique, selon son métier
   foodOffer(cost) { const offer = offreRation(currentSettlement()?.id, cost); return offer ? (offer.good ? `Acheter une ration (${offer.price} co)` : 'Rations indisponibles') : `Acheter une ration (${cost} co)`; },
   buyFood(cost) { const id = currentSettlement()?.id, offer = offreRation(id, cost); if (offer && !offer.good) { log('Il ne reste plus de vivres à vendre.', 'bad'); return; }

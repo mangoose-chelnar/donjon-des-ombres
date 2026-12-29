@@ -19,7 +19,7 @@ let provinceView={zoom:1,dx:0,dz:0};const mapLayers={relief:true,roads:true,wate
 let mapMode = 'alentours', mapZoom = 1, mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
 
 export function initUI() {
-  Object.assign(G.ui, { log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close() });
+  Object.assign(G.ui, { party: buildParty, log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close() });
   $('panel').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('panel').addEventListener('submit',e=>{if(e.target.id!=='dialogue-keyword')return;e.preventDefault();const input=e.target.elements.mot; if(input?.value.trim())askDialogue(input.value.slice(0,120));});
   $('buttons').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
@@ -33,7 +33,10 @@ initUI.title = () => showTitle();
 
 // --------------------------------------------------------------------------- Actions
 const ACTIONS = {
-  new: () => { $('title').hidden = true; Game.newGame(); buildParty(); },
+  new: () => showCreation(),
+  pickHero: (v) => { creation.hero = +v; creation.name = DB.heroes[+v].name; showCreation(); },
+  begin: () => { const inp = document.getElementById('heroname'); $('title').hidden = true; Game.newGame(creation.hero, inp?.value || creation.name); buildParty(); },
+  backTitle: () => showTitle(),
   continue: () => { const s = Game.readSave(); if (s) { $('title').hidden = true; Game.loadGame(s); buildParty(); } },
   tactical: () => Game.toggleTactical(),
   attack: () => Game.attack(), cast: () => Game.quickCast(), use: () => Game.interact(), rest: () => Game.rest(),
@@ -64,7 +67,7 @@ const ACTIONS = {
   save: () => { Game.save(); close(); },
   travel: (v) => { close(); if (Game.travelTo(v)) mapSel = null; },
   asknew: () => { confirmNew = true; render(); },
-  restart: () => { close(); Game.newGame(); buildParty(); },
+  restart: () => { close(); showCreation(); },
   revive: () => { const f = onDeath; onDeath = null; panel = null; $('panel').hidden = true; f?.(); },
 };
 function act(a, v) { ACTIONS[a]?.(v); }
@@ -298,6 +301,17 @@ function drawMap(cv){
  cv.onpointerup=e=>{if(!drag)return;drag=null;if(moved)return;const p=point(e),hit=state.hits.map(h=>({h,d:Math.hypot(h.x-p.x,h.y-p.y)})).sort((a,b)=>a.d-b.d)[0];if(hit&&hit.d<17){mapSel=hit.h.s.id;render();}};
 }
 
+// Création du personnage : on commence seul. On choisit qui l'on est parmi quatre vocations, et son nom.
+const creation = { hero: 0, name: null };
+const VOCATION = { soldat: "Ancien de la milice. Solide, bien armé, il tient la ligne : le plus sûr pour voyager seul.", brisefer: "Nain des forteresses. Lent, mais presque impossible à abattre, et sa hache ne pardonne pas.", pretresse: "Servante de Sigmar. Elle se soigne elle-même et les morts-vivants la craignent ; fragile au corps à corps.", sorcier: "Sorcier flamboyant. Sa magie frappe de loin, mais seul, le moindre brigand est un danger." };
+function showCreation() {
+  if (creation.name == null) creation.name = DB.heroes[creation.hero].name;
+  const cards = DB.heroes.map((h, i) => `<button data-a="pickHero" data-v="${i}" class="vocation ${i === creation.hero ? 'on' : ''}" style="display:block;width:100%;text-align:left;margin:4px 0"><b>${esc(DB.classes[h.cls].name)}</b> <small>· ${esc(h.race)}</small><br><small>${esc(VOCATION[h.cls] || '')}</small></button>`).join('');
+  $('title').innerHTML = `<div class="tbox"><p class="over">Nouvelle partie</p><h1>Qui êtes-vous ?</h1><p class="lead">Vous arrivez seul à Leicheberg, avec votre bourse et vos armes. Des compagnons, il faudra en trouver : au poste de la milice, à la forge, à la chapelle, à l'auberge. Chacun a son prix.</p>
+  ${cards}<p style="margin:10px 0"><label>Votre nom : <input id="heroname" maxlength="18" value="${esc(creation.name)}" style="font:inherit;padding:4px 6px"></label></p>
+  <div class="menu"><button data-a="begin">Commencer</button><button data-a="backTitle">Retour</button></div></div>`;
+  $('title').hidden = false;
+}
 function showTitle() {
   const has = !!Game.readSave();
   $('title').innerHTML = `<div class="tbox"><p class="over">Une aventure dans le Vieux Monde</p><h1>Donjon des Ombres</h1><p class="lead">Stirland oriental. Aux portes de la Sylvanie, les morts des Collines Hantées ne dorment plus, et quelque chose gratte sous le vieux tumulus de Leicheberg.</p>

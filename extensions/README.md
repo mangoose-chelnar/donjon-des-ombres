@@ -377,6 +377,23 @@ Le tirage est stable : la même maison reste brûlée tant que les dégâts ne s
 réparations consomment bois et outils, chaque semaine). À l'arrivée, le journal résume l'état du
 lieu. `api.etat(id)` le donne ; `api.raid(id, gravité)` frappe une localité pour essai.
 
+### Départ seul et recrutement
+
+Une nouvelle partie commence par la création du personnage : on choisit sa vocation parmi les
+quatre du jeu et son nom, et l'on arrive **seul** à Leicheberg (`newGame(hero, name)`). La
+compagnie compte de un à quatre membres ; la fiche, le combat, la vue tactique et la sauvegarde
+suivent cet effectif.
+
+Les autres héros attendent dans le bourg, chacun près de ce qui lui ressemble, et s'engagent contre
+une solde : Markus près de la milice (25 co), Borin près de la forge (40 co), Elsbeth près de la
+chapelle (15 co), Aldric près de l'auberge (30 co). Un compagnon engagé disparaît du bourg
+(`G.flags.compagnie`, par classe). Un PNJ de zone marqué `recrue: '<classe>'` n'est bâti que si ce
+compagnon n'est pas déjà dans la compagnie ; son dialogue appelle `api.recrue(classe)` et
+`api.recruit(classe, coût)`.
+
+Une ancienne partie à quatre héros se charge telle quelle. `newGame()` sans argument donne encore
+la compagnie de quatre (essais).
+
 ### Commerces : lesquels, et où
 
 `COMMERCES` (`src/province.js`) donne les boutiques, le seuil de population où chacune paraît, et

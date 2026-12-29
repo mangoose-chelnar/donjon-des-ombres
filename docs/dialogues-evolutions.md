@@ -118,3 +118,11 @@ fiabilité numérique ni vérité cachée n'est révélée.
 Contrôles : `npm run test:cartographie` (horizon, accès, provenance, géométrie,
 persistance et rendu Canvas simulé), essais provinciaux, non-régression des
 dialogues et de la magie. Aucun asset externe ajouté.
+
+## Départ seul et compagnons à recruter
+
+Les quatre héros sont des PNJ scénarisés de Leicheberg tant qu'ils ne sont pas engagés. Impact
+dialogue : chacun a un texte propre (`recrue_<classe>` dans `content/base.js`) qui dit pourquoi il
+cherche un engagement et propose sa solde ; il n'offre plus rien une fois engagé, et annonce quand
+la compagnie est au complet. Ils ne passent pas par les sujets des habitants et ne livrent aucun
+fait de la simulation. Test : `node tools/test-recrues.mjs`.
