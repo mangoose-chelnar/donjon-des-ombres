@@ -1,0 +1,168 @@
+{
+  "nom": "Bataille du vieux gué",
+  "echelle": "armee",
+  "largeur": 180,
+  "hauteur": 125,
+  "maxPas": 800,
+  "terrain": [
+    {
+      "type": "colline",
+      "x": 52,
+      "z": 30,
+      "r": 18,
+      "h": 6
+    },
+    {
+      "type": "foret",
+      "x": 95,
+      "z": 22,
+      "r": 14
+    },
+    {
+      "type": "marais",
+      "x": 95,
+      "z": 102,
+      "r": 15
+    },
+    {
+      "type": "rocher",
+      "x": 91,
+      "z": 65,
+      "r": 5
+    }
+  ],
+  "unites": [
+    {
+      "id": "e1",
+      "camp": "Empire",
+      "type": "lancier",
+      "x": 35,
+      "z": 42,
+      "effectif": 80,
+      "front": 10,
+      "but": "attaquer",
+      "direction": 0
+    },
+    {
+      "id": "e2",
+      "camp": "Empire",
+      "type": "garde",
+      "x": 35,
+      "z": 65,
+      "effectif": 80,
+      "front": 10,
+      "but": "attaquer",
+      "direction": 0
+    },
+    {
+      "id": "e3",
+      "camp": "Empire",
+      "type": "lancier",
+      "x": 35,
+      "z": 88,
+      "effectif": 80,
+      "front": 10,
+      "but": "attaquer",
+      "direction": 0
+    },
+    {
+      "id": "e4",
+      "camp": "Empire",
+      "type": "arbaletrier",
+      "x": 21,
+      "z": 42,
+      "effectif": 48,
+      "front": 12,
+      "but": "attaquer",
+      "direction": 0
+    },
+    {
+      "id": "e5",
+      "camp": "Empire",
+      "type": "arbaletrier",
+      "x": 21,
+      "z": 88,
+      "effectif": 48,
+      "front": 12,
+      "but": "attaquer",
+      "direction": 0
+    },
+    {
+      "id": "e6",
+      "camp": "Empire",
+      "type": "chevalier",
+      "x": 45,
+      "z": 108,
+      "effectif": 30,
+      "front": 6,
+      "but": "reserve",
+      "direction": 0
+    },
+    {
+      "id": "o1",
+      "camp": "Peaux-vertes",
+      "type": "orque",
+      "x": 145,
+      "z": 42,
+      "effectif": 80,
+      "front": 10,
+      "but": "attaquer",
+      "direction": 3.141592653589793
+    },
+    {
+      "id": "o2",
+      "camp": "Peaux-vertes",
+      "type": "orque",
+      "x": 145,
+      "z": 65,
+      "effectif": 80,
+      "front": 10,
+      "but": "attaquer",
+      "direction": 3.141592653589793
+    },
+    {
+      "id": "o3",
+      "camp": "Peaux-vertes",
+      "type": "gobelin",
+      "x": 145,
+      "z": 88,
+      "effectif": 100,
+      "front": 12,
+      "but": "attaquer",
+      "direction": 3.141592653589793
+    },
+    {
+      "id": "o4",
+      "camp": "Peaux-vertes",
+      "type": "gobelin_archer",
+      "x": 158,
+      "z": 42,
+      "effectif": 60,
+      "front": 12,
+      "but": "attaquer",
+      "direction": 3.141592653589793
+    },
+    {
+      "id": "o5",
+      "camp": "Peaux-vertes",
+      "type": "gobelin_archer",
+      "x": 158,
+      "z": 88,
+      "effectif": 60,
+      "front": 12,
+      "but": "attaquer",
+      "direction": 3.141592653589793
+    },
+    {
+      "id": "o6",
+      "camp": "Peaux-vertes",
+      "type": "troll",
+      "x": 130,
+      "z": 108,
+      "effectif": 15,
+      "front": 5,
+      "but": "attaquer",
+      "direction": 3.141592653589793
+    }
+  ]
+}

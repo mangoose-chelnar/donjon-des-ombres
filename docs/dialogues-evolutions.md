@@ -165,3 +165,10 @@ fait de la simulation. Test : `node tools/test-recrues.mjs`.
 - Limites : commandement local sans état persistant, ordres calculés et non
   transmis par messagers, pas de perception du bruit ni d'animation dédiée ;
   le modèle neuronal n'est pas entraîné ni utilisé pour ces décisions.
+
+## Atelier des batailles V1
+Aucun impact dialogue : le banc hors jeu utilise des scénarios fictifs
+indépendants de la province et ne produit aucun événement que les PNJ
+pourraient connaître. Toute future intégration au monde devra publier
+les nouvelles de batailles avec leurs sources, dates et délais habituels.
+Documentation : `docs/batailles.md` ; tests : `npm run test:batailles`.

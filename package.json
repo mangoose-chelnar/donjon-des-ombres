@@ -16,7 +16,9 @@
     "test:cartographie": "node tools/test-cartographie.mjs",
     "test:combat-ia": "node tools/test-combat-ia.mjs",
     "test:recrues": "node tools/test-recrues.mjs",
-    "test:combat-commandement": "node tools/test-combat-commandement.mjs"
+    "test:combat-commandement": "node tools/test-combat-commandement.mjs",
+    "batailles": "node tools/batailles.mjs",
+    "test:batailles": "node tools/test-batailles.mjs && node tools/test-batailles-ui.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",
