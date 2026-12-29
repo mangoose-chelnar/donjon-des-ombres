@@ -15,6 +15,8 @@ import { torrentsIn } from './torrents.js';
 import { ROCKS, ROCK_MODELS } from './rocks.js';
 import { HYDRO, HYDRO_MODELS } from './hydro.js';
 import { faunaFor } from './fauna.js';
+import { lieuxParcelle } from './lieux-remarquables.js';
+import { modeleDuLieu } from './lieux-remarquables-modeles.js';
 export { ROCK_MODELS, HYDRO_MODELS };
 import { landAt, landColor, landName, crownOf, CROWN_MAX } from './farmland.js';
 
@@ -275,7 +277,8 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     const dry = (x, z, m) => { const r = riverNear(x + ax, z + az); return (!r || r.d > r.w + m) && !(wet && tcut(x, z) > 0.15) && !tlakes.some((l) => Math.hypot(x - l.x, z - l.z) < l.r + 3); };
     const offRoad = (x, z, m) => !near.some((s) => segDist(x, z, s) < s.w / 2 + m);
     const csites = ecology.sites ? ecology.sites(gx0, gz0).map((s) => ({ ...s, x: s.gx - ax, z: s.gz - az })) : [];
-    const clear = (x, z, m) => !places.some((p) => Math.hypot(x + ax - p.gx, z + az - p.gz) < layoutOf(p).flat + m) && !csites.some((s) => Math.hypot(x - s.x, z - s.z) < 17 + Math.min(m, 6));
+    const remarquables=lieuxParcelle(gx0,gz0);
+    const clear = (x, z, m) => !remarquables.some(s=>Math.hypot(x+ax-s.gx,z+az-s.gz)<s.r+Math.min(m,8)) && !places.some((p) => Math.hypot(x + ax - p.gx, z + az - p.gz) < layoutOf(p).flat + m) && !csites.some((s) => Math.hypot(x - s.x, z - s.z) < 17 + Math.min(m, 6));
     // arbres
     for (let j = 0; j < CHUNK / 8; j++) for (let i = 0; i < CHUNK / 8; i++) {
       const gi = cx * 12 + i, gj = cz * 12 + j, x = lx0 + (i + hash(gi, gj * 1.7)) * 8, z = lz0 + (j + hash(gi * 2.3, gj)) * 8, b = biomeAt(x + ax, z + az);
@@ -428,6 +431,9 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
           else if (fa.den === 'bauge') { const g = new THREE.CylinderGeometry(2.1, 2.3, 0.08, 10); g.translate(hx, H(hx, hz) + 0.05, hz); dark.push(g); }
           else { const ids = ROCKS.grotte, [id, hw] = ids[Math.floor(hash(cx, cz) * ids.length)], sc = fa.den === 'caverne' ? 1.3 : 0.75, gx = H(hx + 3, hz) - H(hx - 3, hz), gz = H(hx, hz + 3) - H(hx, hz - 3); c.trees.push({ x: hx, z: hz, y: H(hx, hz) - 0.3, sp: 'r_' + id, sc, k: Math.atan2(-gx, -gz) / 6.2832, soft: true }); c.blocks.push({ x: hx, z: hz, r: hw * sc * 0.6 }); }
           if (earth.length) c.objs.push(new THREE.Mesh(mergeGeometries(earth), TRACK)); if (dark.length) c.objs.push(new THREE.Mesh(mergeGeometries(dark), DITCH)); } } }
+    // Les lieux remarquables sont centrés dans leur parcelle absolue : mêmes objets depuis chaque ancre.
+    c.remarquables=[];
+    for(const s of remarquables){const model=modeleDuLieu(s,s.gx-ax,s.gz-az,H);c.objs.push(...model.objects);c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point});}
     for (const o of c.objs) group.add(o);
     return c;
   }
@@ -494,8 +500,8 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     },
     // Les rivières barrent le passage hors des ponts ; les ruisseaux se passent à gué
     solidAt(lx, lz, los) {
-      if (los) return false;
       const c = chunkAt(lx, lz); if (!c) return false;
+      if(los)return c.blocks.some(q=>q.remarkable&&q.los&&(lx-q.x)**2+(lz-q.z)**2<q.r*q.r);
       for (const q of c.blocks) if ((lx - q.x) ** 2 + (lz - q.z) ** 2 < q.r * q.r) return true; // granges des champs
       for (const t of c.trees) if (!t.soft && (lx - t.x) ** 2 + (lz - t.z) ** 2 < 0.2) return true; // les buissons du sous-bois ne barrent pas le passage
       const r = riverNear(lx + ax, lz + az);
@@ -517,6 +523,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       }
       if (changed || !plantAt || (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 49) { plantAt = [px, pz]; plant(); } // on replante tous les 12 m : ce qui s'approche redevient un vrai modèle
     },
+    remarquablesActifs(){return [...chunks.values()].flatMap(c=>c.remarquables||[]);},
     takeSpawns() { return fresh.splice(0); },
     takeSites() { return freshSites.splice(0); }, // campements et bivouacs des parcelles nouvellement construites
   };
