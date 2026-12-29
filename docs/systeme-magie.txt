@@ -1,0 +1,480 @@
+SYSTÈME DE MAGIE : DEGRÉS, DISCIPLINES, GRIMOIRES ET RÉPUTATION
+Cahier des charges — extension du système de vocations, professions et arbres
+Version 0.1 proposée, à valider avant tout développement
+Langue : français | Encodage : UTF-8
+
+OBJET
+================================================
+Faire de la magie un troisième système de progression, distinct de la carrière
+(professions, caractéristiques) et des arbres de vocation (rangs de talents).
+Un mage du quatrième degré doit être un personnage exceptionnel : rare, puissant,
+influent, parfois redouté. On n'y arrive pas en accumulant de l'expérience ni en
+changeant de profession ; on y arrive par l'étude, les maîtres, les grimoires,
+les épreuves et la reconnaissance (ou la clandestinité).
+
+Ce document complète docs/systeme-vocations-professions.txt, noté « cahier des
+carrières » ci-dessous. Il n'en modifie aucune ligne : ni les 35 professions,
+ni les 240 talents, ni le graphe des débouchés. Tous les noms, sorts, seuils et
+statuts sont notre adaptation ; rien n'est repris d'un jeu commercial.
+
+Aucun code n'a été écrit pour ce document. Les sections 12 et 13 listent ce qui
+existe déjà dans le jeu et ce qu'il faudra y changer.
+
+1. PRINCIPES
+================================================
+P1 Trois progressions séparées :
+   - la carrière donne les caractéristiques, les savoir-faire et le droit
+     d'étudier (formation arcanique ou religieuse) ;
+   - la branche Magie (L-MAG) ou Théologie (L-THE) donne la maîtrise générale :
+     concentration, lecture des grimoires, sûreté du lancement ;
+   - le DEGRÉ de magie et les DISCIPLINES donnent les sorts que l'on peut
+     apprendre et lancer.
+P2 Le degré ne s'achète pas seul : il se mérite (section 3). L'expérience est
+   une condition parmi d'autres, jamais la seule.
+P3 Chaque discipline s'étudie à part, sans jamais dépasser le degré général.
+   Un élémentaliste du degré IV peut n'être qu'au degré I en illusionnisme.
+P4 Les sorts s'apprennent un par un, dans un grimoire ou auprès d'un maître.
+P5 La différence entre les degrés est de nature, pas seulement de dégâts : un
+   apprenti allume une flamme, un archimage change un champ de bataille.
+P6 La magie a des conséquences dans le monde : renommée, légitimité, suspicion,
+   corruption (section 8). La puissance n'entraîne pas à elle seule la traque.
+P7 Rien n'est retiré à un personnage existant (section 13).
+
+2. DEGRÉS DE MAGIE
+================================================
+Format : G|degré|titre|ce qu'il permet|réserve maximale de magie
+G|0|Apprenti|Magie mineure|6
+G|1|Initié|Sorts du premier degré|12
+G|2|Confirmé|Sorts du deuxième degré ; première spécialisation approfondie|24
+G|3|Maître|Sorts du troisième degré ; personnage rare, reconnu ou redouté|40
+G|4|Archimage|Sorts du quatrième degré ; personnage exceptionnel à l'échelle du pays|60
+
+Le degré est propre à une FILIÈRE (section 4). Un personnage peut suivre
+plusieurs filières ; chacune a son degré. La réserve de magie est celle de la
+filière la plus avancée, pas leur somme.
+
+La réserve remplace, pour un lanceur, la réserve de magie actuelle du jeu
+(calculée sur la classe et le niveau). Elle se regagne au repos ; les élixirs
+restent valables. Une réserve ne dépasse jamais son maximum.
+
+3. PROMOTION D'UN DEGRÉ AU SUIVANT
+================================================
+Format : S|degré visé|INT min|FM min|rang de branche min|sorts du degré
+précédent maîtrisés|coût XP|épreuve|quête initiatique|reconnaissance
+S|0|30|30|1|0|0|non|non|non
+S|1|40|40|5|3|300|oui|non|non
+S|2|50|50|6|4|600|oui|non|non
+S|3|60|65|8|4|1000|oui|oui|oui
+S|4|75|80|10|5|2000|oui|oui|oui
+
+Lecture des colonnes :
+- INT et FM : valeurs PERMANENTES (profil de race + gains de carrière + traits
+  d'étude), hors équipement et effets temporaires.
+- Rang de branche : L-MAG pour les filières arcaniques, L-THE pour la filière
+  divine, selon la table de la section 4.
+- Sorts maîtrisés : sorts appris du degré juste inférieur, dans n'importe
+  quelle discipline de la filière. Pour le degré 1 : trois sorts mineurs.
+- Coût : XP de carrière, débités à la promotion et jamais avant.
+- Épreuve : épreuve de maîtrise devant un mentor (section 3.2).
+- Quête initiatique : un jalon majeur lié à la magie, propre au personnage.
+- Reconnaissance : institution, ou voie clandestine équivalente (section 3.3).
+
+Formation : aucun degré sans FORMATION_ARCANIQUE (filières arcaniques) ou
+FORMATION_RELIGIEUSE (filière divine), au sens du cahier des carrières.
+
+3.1 TRAITS D'ÉTUDE — rendre les seuils atteignables
+Le cahier des carrières plafonne l'Occultiste confirmé à INT +40 et FM +40.
+Un humain parti de 30 n'atteint donc que 70 et 70, sous les seuils du degré 4.
+Plutôt que de retoucher les plans de carrière :
+- chaque promotion aux degrés 1, 2 et 3 accorde un TRAIT D'ÉTUDE permanent,
+  au choix du joueur : INT +5 ou FM +5. Trois traits au plus ;
+- ces traits sont stockés à part des gains de carrière (le cahier des carrières
+  prévoit ce cas : « traits permanents distincts du plan ») ;
+- ils comptent dans les valeurs permanentes et dans les bornes générales.
+Conséquence chiffrée, à plan de carrière entièrement acheté :
+  Humain   30/30 → 70/70, puis INT +5 et FM +10 → 75/80 : possible, sans marge.
+  Nain     30/40 → 70/80, puis INT +5             → 75/80 : possible.
+  Elfe     40/40 → 80/80                           : possible, avec marge.
+  Halfelin 30/35 → 70/75, puis INT +5 et FM +5     → 75/80 : possible.
+La race aide, elle n'interdit pas.
+
+3.2 ÉPREUVE DE MAÎTRISE
+Mentor d'un degré au moins égal au degré visé, ou source de savoir
+exceptionnelle (grimoire majeur, lieu de pouvoir). Déroulement calqué sur les
+épreuves d'admission du cahier des carrières (section 16.2) : test de FM à
+difficulté normale ; après un échec, attendre un jalon ou un repos long ; après
+deux échecs, un entraînement encadré accorde la réussite sans jet. Pour les
+degrés 3 et 4, le test est difficile (-15) et l'entraînement encadré demande
+en plus un composant rare (section 6.3).
+Une épreuve réussie vaut pour le degré visé seulement, et pour ce personnage.
+
+3.3 RECONNAISSANCE
+Deux voies, au choix du joueur et de ses actes :
+- voie reconnue : légitimité (section 8) au moins égale à 50 pour le degré 3,
+  75 pour le degré 4, et l'aval d'une institution magique ou religieuse ;
+- voie clandestine : un maître hors-la-loi et une quête initiatique plus
+  dure ; aucune légitimité exigée, mais la promotion ajoute de la suspicion.
+La voie suivie est notée ; elle peut changer d'un degré à l'autre.
+
+4. FILIÈRES ET DISCIPLINES
+================================================
+Une FILIÈRE est une façon d'apprendre la magie ; elle a son degré, sa branche
+de maîtrise et sa formation. Une DISCIPLINE est un domaine de sorts à
+l'intérieur d'une filière ; elle a son propre degré, de I à IV.
+
+Format : F|filière|branche de maîtrise|formation exigée|caractéristique de lancement
+F|ARCANIQUE|L-MAG|FORMATION_ARCANIQUE|INT
+F|DIVINE|L-THE|FORMATION_RELIGIEUSE|FM
+F|DRUIDIQUE|L-MAG|FORMATION_DRUIDIQUE|FM
+F|ALCHIMIQUE|L-ALC|aucune|INT
+
+FORMATION_DRUIDIQUE est un savoir-faire nouveau, à accorder par un maître des
+bois (quête), sans profession dédiée dans un premier temps.
+La filière alchimique ne lance pas de sorts : ses « sorts » sont des
+préparations, fabriquées à l'établi, et son degré ouvre des recettes.
+
+Format : D|discipline|filière|nom|domaine|statut légal
+D|BATAILLE|ARCANIQUE|Magie de bataille|Projectiles, protections, enchantements temporaires, soutien des troupes|RECONNUE
+D|ELEMENTS|ARCANIQUE|Élémentalisme|Feu, eau, terre, air, phénomènes naturels, terrain|SURVEILLEE
+D|ILLUSIONS|ARCANIQUE|Illusionnisme|Illusions, invisibilité, sens trompés, dissimulation|SUSPECTE
+D|NECROMANCIE|ARCANIQUE|Nécromancie|Morts, esprits, affaiblissement vital, malédictions|INTERDITE
+D|DEMONOLOGIE|ARCANIQUE|Démonologie|Invocation, bannissement, pactes, entités|INTERDITE
+D|DIVINE|DIVINE|Magie divine|Prières, bénédictions, protections, guérison, exorcisme|SELON_CULTE
+D|DRUIDIQUE|DRUIDIQUE|Magie druidique|Nature, animaux, végétation, guérison, cycles|TOLEREE
+D|ALCHIMIE|ALCHIMIQUE|Alchimie magique|Transmutations, élixirs, substances enchantées|RECONNUE
+
+Statuts légaux (notre proposition pour ce monde) :
+RECONNUE     pratiquée ouvertement sous conditions (licence, institution).
+SURVEILLEE   permise, mais déclarée ; un incident fait monter la suspicion.
+SUSPECTE     ni interdite ni admise ; tout usage vu fait monter la suspicion.
+TOLEREE      selon la région et le seigneur ; mieux vue à la campagne.
+SELON_CULTE  admise pour les cultes reconnus, proscrite pour les autres.
+INTERDITE    passible de poursuites ; son étude même est un crime.
+
+4.1 DEGRÉ D'UNE DISCIPLINE
+Format : N|degré de discipline|sorts de la discipline à connaître|coût XP
+N|1|1 sort mineur ou du degré 1|100
+N|2|2 sorts du degré 1|200
+N|3|3 sorts du degré 2|400
+N|4|3 sorts du degré 3|800
+Règles : le degré d'une discipline ne dépasse jamais le degré général de sa
+filière ; il exige un grimoire ou un maître de cette discipline ; il ne demande
+ni épreuve ni reconnaissance (celles du degré général suffisent). On ne lance
+un sort que si le degré de SA discipline atteint le degré du sort.
+Première discipline : offerte au degré général 1, au choix (pas de coût).
+
+5. RATTACHEMENT DES TRADITIONS EXISTANTES
+================================================
+Le jeu contient déjà 114 sorts répartis en 38 traditions (src/magie-catalogue.js)
+et 13 sorts de base (src/data.js). Ils sont conservés. Chaque tradition est
+rangée dans une discipline ; ses sorts gardent leur cercle, qui devient leur
+degré (cercle 0 = mineur).
+
+Format : T|tradition existante|discipline|remarque
+T|mineure|BATAILLE|sorts mineurs communs à toute la filière arcanique
+T|bataille|BATAILLE|
+T|lumiere|BATAILLE|
+T|temps|BATAILLE|
+T|haute|BATAILLE|réservée au degré 3 et plus
+T|flamme|ELEMENTS|
+T|braise|ELEMENTS|
+T|terre|ELEMENTS|
+T|air|ELEMENTS|
+T|eau|ELEMENTS|
+T|glace|ELEMENTS|
+T|brume|ELEMENTS|
+T|astre|ELEMENTS|
+T|illusion|ILLUSIONS|
+T|or|ILLUSIONS|émotions et apparences
+T|necro|NECROMANCIE|
+T|ombre|NECROMANCIE|
+T|repos|DIVINE|rites funéraires : usage licite des mêmes forces
+T|demon|DEMONOLOGIE|
+T|mutation|DEMONOLOGIE|non enseignable à un personnage joueur sans corruption
+T|peste|DEMONOLOGIE|idem
+T|exces|DEMONOLOGIE|idem
+T|foi|DIVINE|
+T|guerison|DIVINE|
+T|guerre|DIVINE|
+T|mer|DIVINE|
+T|fortune|DIVINE|
+T|savoir|DIVINE|
+T|seve|DRUIDIQUE|
+T|ambre|DRUIDIQUE|
+T|nature|DRUIDIQUE|
+T|sylvestre|DRUIDIQUE|réservée aux elfes ou à leurs élèves
+T|alchimie|ALCHIMIE|
+T|runes|ALCHIMIE|réservée aux nains ; gravure, pas incantation
+T|rat|HORS_JOUEUR|magie des ennemis
+T|orque|HORS_JOUEUR|magie des ennemis
+T|gobelin|HORS_JOUEUR|magie des ennemis
+T|elfique_noire|HORS_JOUEUR|magie des ennemis
+
+HORS_JOUEUR : traditions gardées pour les lanceurs ennemis ; aucun grimoire
+n'en circule. Les 13 sorts de base se rangent ainsi : étincelle, trait, boule,
+bouclier, colonne, tempête → ELEMENTS ; réconfort, soin, marteau de Sigmar,
+bénédiction, guérison des fidèles, rempart de foi, colère de Sigmar → DIVINE.
+
+6. SORTS
+================================================
+6.1 APPRENDRE UN SORT
+Format : A|degré du sort|coût d'apprentissage en XP|points de magie à l'usage
+A|0|50|1-2
+A|1|100|2-4
+A|2|200|4-8
+A|3|400|8-15
+A|4|800|15-30
+Conditions, toutes requises : un grimoire du sort ou un maître qui le connaît ;
+le degré général au moins égal au degré du sort ; le degré de la discipline au
+moins égal au degré du sort ; les XP ; le sort pas déjà appris.
+Le grimoire n'est pas consommé par la lecture d'un sort mineur ou du degré 1 ;
+il l'est à partir du degré 2 (le savoir se paie).
+Recopier un sort d'un degré trop élevé reste permis, comme aujourd'hui : il
+attend, sans coût, et s'apprend le jour où les conditions sont réunies.
+
+6.2 LANCER
+Les règles actuelles sont conservées : coût en points de magie, incantation
+pour les degrés 3 et 4 (1,5 s et 3,5 s), incantation rompue par un coup une
+fois sur deux, retour de sort (5 % et 8 %). S'y ajoutent :
+- un test de lancement pour les degrés 3 et 4 : caractéristique de la filière,
+  difficile (-15) au degré 3, extrême (-30) au degré 4, + 5 par rang de la
+  branche de maîtrise au-dessus de 5 ; un échec consomme la magie sans effet ;
+- les talents L-MAG-07 (+5 au lancement) et L-MAG-10 (premier sort moins cher)
+  du cahier des carrières s'appliquent ici, et seulement ici.
+
+6.3 COMPOSANTS ET RITUELS
+Format : C|degré|composant|rituel
+C|0|aucun|aucun
+C|1|aucun|aucun
+C|2|composant commun, non consommé (focus)|aucun
+C|3|composant rare, consommé|aucun
+C|4|composant rare, consommé|rituel : préparation d'une heure de jeu, lieu propice
+Les composants sont des objets du jeu, vendus par l'apothicaire ou le libraire,
+trouvés en donjon, ou tirés de la faune. Un sort du degré 4 peut exiger
+plusieurs participants (un par tranche de 15 points de magie au-delà de 30).
+
+6.4 CE QUE FAIT CHAQUE DEGRÉ
+Exemples de sorts à écrire, un par discipline et par degré. Les noms sont les
+nôtres ; l'effet décrit la NATURE du sort, les chiffres viendront à l'équilibrage.
+Format : X|discipline|degré|nom|nature de l'effet
+X|BATAILLE|1|Projectile arcanique|un trait de force sur une cible
+X|BATAILLE|2|Barrière d'énergie|un mur que rien ne traverse pendant quelques secondes
+X|BATAILLE|3|Tempête arcanique|une zone battue en continu, où l'on ne tient pas
+X|BATAILLE|4|Forteresse mystique|un périmètre où la compagnie est hors d'atteinte des tirs et des charges
+X|ELEMENTS|1|Flamme vive|allume, éclaire, brûle une cible
+X|ELEMENTS|2|Mur de pierre|un obstacle durable qui change le terrain
+X|ELEMENTS|3|Ouragan|disperse et jette à terre sur une grande zone, éteint les feux, arrête les tirs
+X|ELEMENTS|4|Cataclysme localisé|ravage une zone entière ; le terrain en garde la marque
+X|ILLUSIONS|1|Image trompeuse|un leurre qui attire un ennemi
+X|ILLUSIONS|2|Invisibilité|un compagnon cesse d'être vu tant qu'il ne frappe pas
+X|ILLUSIONS|3|Illusion collective|une troupe entière voit un ennemi qui n'existe pas
+X|ILLUSIONS|4|Réalité illusoire|un lieu entier paraît autre : les ennemis s'y perdent ou s'entretuent
+X|NECROMANCIE|1|Perception des esprits|révèle les morts-vivants et ce qu'un mort a vu
+X|NECROMANCIE|2|Animation mineure|relève un mort pour un combat
+X|NECROMANCIE|3|Garde des morts|une garde de morts suit le lanceur jusqu'au repos
+X|NECROMANCIE|4|Légion spectrale|une troupe de spectres pour une bataille
+X|DEMONOLOGIE|1|Détection d'entités|révèle démons, possédés et lieux souillés
+X|DEMONOLOGIE|2|Bannissement mineur|chasse une entité faible
+X|DEMONOLOGIE|3|Invocation majeure|appelle une entité redoutable, qu'il faut tenir
+X|DEMONOLOGIE|4|Ouverture d'un seuil|ouvre un passage ; nul ne sait ce qui le franchit
+Les sorts des degrés 3 et 4 qui changent le terrain ou appellent des créatures
+demandent des points d'ancrage dans le moteur (obstacles temporaires, alliés
+invoqués, marque sur le terrain) : à créer, et à signaler « effet à relier »
+tant qu'ils ne le sont pas.
+
+7. RARETÉ
+================================================
+Répartition des pratiquants de la province, parmi les magiciens seulement :
+Format : R|degré|part
+R|0|50
+R|1|30
+R|2|15
+R|3|4.8
+R|4|0.2
+Conséquences : sur quelques centaines de pratiquants, la province compte une
+poignée de maîtres et, au plus, un archimage. Ce sont des personnages nommés,
+placés dans le monde, que l'on peut chercher comme mentors.
+Grimoires : degrés 1 et 2 chez les libraires et apothicaires des villes, à prix
+fort ; degré 3 chez les maîtres, dans les donjons et sur les chefs ; degré 4
+uniquement par une quête, un maître ou un lieu de pouvoir. Aucun grimoire du
+degré 4 ne se vend.
+
+8. RENOMMÉE, LÉGITIMITÉ, SUSPICION, CORRUPTION
+================================================
+Quatre jauges de 0 à 100, par personnage, propres aux pratiquants.
+Format : J|jauge|ce qu'elle mesure|ce qui la fait monter|ce qui la fait baisser
+J|RENOMMEE|notoriété des pouvoirs|sorts des degrés 3 et 4 lancés devant témoins, hauts faits, promotion|le temps, loin des lieux où l'on est connu
+J|LEGITIMITE|reconnaissance des autorités|licence, service rendu à une institution, promotion par la voie reconnue|condamnation, discipline interdite prouvée
+J|SUSPICION|méfiance des habitants et des autorités|magie suspecte ou interdite vue, morts inexpliquées, promotion clandestine|le temps, la légitimité, un répondant
+J|CORRUPTION|marque des forces interdites|sorts de nécromancie et de démonologie, pactes, lieux souillés|rien d'ordinaire : une quête de purification
+
+Seuils de suspicion (par localité, la plus haute valeur connue des habitants) :
+Format : U|seuil|état|effet dans le monde
+U|0|Ignoré|aucun
+U|25|Remarqué|les habitants en parlent ; certains refusent de répondre
+U|50|Surveillé|les autorités suivent le personnage ; prix et accueil se dégradent
+U|75|Recherché|contrôles aux portes, convocation, chasseur de sorciers dépêché
+U|100|Traqué|arrestation à vue dans les lieux où il est connu
+
+Règles :
+- la suspicion est locale et se propage comme les nouvelles (délais et relais
+  du système de dialogue existant) ; on peut la fuir, pas l'effacer d'un clic ;
+- la légitimité se retranche de la suspicion ressentie : suspicion ressentie =
+  suspicion - légitimité / 2. Un archimage reconnu exerce donc ouvertement ;
+- lancer un sort d'une discipline RECONNUE ne fait pas monter la suspicion ;
+  SURVEILLEE : +1 s'il y a un incident ; SUSPECTE : +2 par usage vu ;
+  INTERDITE : +10 par usage vu, et +2 de corruption par sort lancé, vu ou non ;
+- la corruption a des paliers (25, 50, 75) qui donnent chacun une marque
+  visible et un avantage trouble ; à 100, le personnage échappe au joueur.
+  Le détail des marques fera l'objet d'une liste séparée.
+
+9. PROFESSIONS
+================================================
+Le degré de magie est INDÉPENDANT de la profession. Les deux métiers magiques
+du cahier des carrières suffisent à porter les degrés :
+- Apprenti occultiste (L-OCC) : L-MAG plafonné au rang 6 → degrés 0 à 2 ;
+- Occultiste confirmé (L-MYS) : L-MAG jusqu'au rang 10 → degrés 3 et 4 ;
+- Novice religieux (L-NOV) et Officiant (L-OFF) : de même avec L-THE.
+Un guerrier chevronné ne devient donc pas archimage en changeant de métier :
+il lui faut la formation, les rangs, les sorts, les épreuves et les années.
+
+Professions à ajouter PLUS TARD, hors de cette extension, parce qu'elles
+obligent à régénérer le graphe des débouchés (comptes et tests du cahier des
+carrières) : Sorcier autodidacte, Druide initié, Apprenti alchimiste magique,
+Chasseur de sorciers, Archimage de cour, Maître de collège. Elles sont notées
+ici pour mémoire ; leur fiche (affinités, plafonds, plan, débouchés, épreuve)
+reste à écrire dans le format de la section 7 du cahier des carrières.
+
+10. DONNÉES ET MOTEUR
+================================================
+MagicProgression (par personnage, à côté de CharacterProgression) {
+  schemaVersion,
+  filieres: { <filière>: { degre, voie, promotions[] } },
+  disciplines: { <discipline>: degre },
+  sortsAppris[], sortsRecopies[],
+  traitsEtude: { INT, FM },
+  epreuves: { <filière>:<degré>: { echecs, attente, reussie } },
+  jauges: { renommee, legitimite, corruption },
+  suspicionParLieu: { <localité>: valeur },
+  historique[]            // promotions, apprentissages, coûts réellement payés
+}
+Mêmes règles que le moteur des carrières : fonctions pures, validation complète
+avant toute modification, identifiant de transaction, aucun débit en cas de
+refus, motifs de refus en clair.
+
+PROMOUVOIR(personnage, filière, transactionId)
+  exiger la formation de la filière ; degré visé = degré + 1, au plus 4
+  exiger INT, FM, rang de branche, sorts du degré précédent (table S)
+  exiger épreuve réussie pour ce degré ; quête initiatique et reconnaissance
+    ou voie clandestine aux degrés 3 et 4
+  exiger XP ; débiter ; inscrire la promotion et la voie
+  degrés 1 à 3 : demander le trait d'étude (INT +5 ou FM +5) AVANT de débiter
+  voie clandestine : ajouter la suspicion prévue
+Motifs : FORMATION_MANQUANTE, CARACTERISTIQUE_INSUFFISANTE, RANG_INSUFFISANT,
+SORTS_INSUFFISANTS, EPREUVE_MANQUANTE, QUETE_MANQUANTE,
+RECONNAISSANCE_MANQUANTE, XP_INSUFFISANT, DEGRE_MAXIMAL.
+
+ETUDIER_DISCIPLINE(personnage, discipline, transactionId)
+  exiger degré visé <= degré général de la filière ; sorts connus (table N) ;
+  grimoire ou maître de la discipline ; XP ; débiter ; inscrire.
+
+APPRENDRE_SORT(personnage, sort, source, transactionId)
+  exiger source valide (grimoire possédé ou maître présent) ; degré général et
+  degré de discipline suffisants ; XP (table A) ; sort non appris ;
+  débiter ; consommer le grimoire à partir du degré 2 ; inscrire.
+
+LANCER(personnage, sort, cible)
+  exiger sort appris, degrés toujours suffisants, points de magie, composant,
+  cible valide ; test de lancement aux degrés 3 et 4 ; appliquer l'effet par
+  le moteur de sorts existant ; mettre à jour suspicion, renommée, corruption.
+
+11. INTERFACES
+================================================
+I1 Fenêtre « Magie » (à côté de « Carrière ») : filières et degrés, conditions
+   de la prochaine promotion une à une (remplie ou non, en toutes lettres),
+   bouton de promotion actif seulement si tout est réuni.
+I2 Disciplines : degré de chacune, sorts connus, sorts recopiés en attente,
+   prochain degré et ce qu'il demande.
+I3 Grimoire : sorts par discipline et par degré ; pour chacun, coût, composant,
+   incantation, statut légal de sa discipline, et s'il est lançable maintenant.
+I4 Jauges : renommée, légitimité, corruption ; suspicion du lieu où l'on est,
+   avec son état (Ignoré à Traqué) et ce qu'il entraîne ici.
+I5 Mentors : sur la carte et dans les dialogues, comme les autres lieux et
+   personnes connus (par la vue ou par ouï-dire).
+I6 Jamais d'effet présenté comme actif s'il n'est pas relié au moteur.
+
+12. CE QUI EXISTE DÉJÀ DANS LE JEU
+================================================
+- cinq cercles (0 à 4) ouverts par le NIVEAU du personnage : à remplacer par le
+  degré ;
+- sorts appris un par un dans des grimoires : conservé, complété par le coût en
+  XP, le maître et la discipline ;
+- incantation, rupture et retour de sort : conservés ;
+- 114 sorts en 38 traditions, plus 13 sorts de base : conservés, rangés par la
+  table T ;
+- branche L-MAG et L-THE, formations arcanique et religieuse : conservées ;
+- dialogues avec mémoire et circulation des nouvelles : support de la suspicion ;
+- réputation générale : n'existe pas encore ; les quatre jauges sont propres à
+  la magie et ne la remplacent pas.
+
+13. MIGRATION
+================================================
+- Un lanceur existant reçoit le degré correspondant au cercle le plus élevé
+  qu'il peut lancer aujourd'hui, sans condition rétroactive ni débit.
+- Ses sorts appris restent appris ; chacun donne le degré de discipline
+  nécessaire pour continuer à le lancer.
+- Ses jauges partent de zéro ; aucun acte passé n'est reconstitué.
+- La migration, rejouée, ne change plus rien.
+
+14. TESTS
+================================================
+TM01 Tables G, S, N, A, C, R, U complètes ; degrés 0 à 4 ; parts de R = 100.
+TM02 Les 38 traditions existantes sont toutes rangées (table T), une fois chacune.
+TM03 Les seuils du degré 4 sont atteignables pour chacune des quatre races
+     avec le plan de L-MYS et les traits d'étude ; inatteignables sans eux
+     pour l'humain.
+TM04 Promotion refusée s'il manque une seule condition ; le motif est rendu ;
+     rien n'est débité.
+TM05 Promotion acceptée : débit unique, degré + 1, trait d'étude inscrit.
+TM06 Même transaction rejouée : un seul débit.
+TM07 Un degré de discipline ne dépasse jamais le degré général.
+TM08 Un sort ne se lance pas si le degré de sa discipline est insuffisant, même
+     si le degré général suffit.
+TM09 Apprendre un sort : source exigée ; grimoire consommé à partir du degré 2.
+TM10 Un guerrier sans formation arcanique ne peut rien promouvoir, quels que
+     soient ses XP.
+TM11 Changer de profession ne change ni le degré ni les sorts appris.
+TM12 Discipline INTERDITE : suspicion et corruption montent ; RECONNUE : non.
+TM13 La légitimité réduit la suspicion ressentie ; un archimage reconnu n'est
+     pas traqué.
+TM14 La suspicion est locale et suit les délais de circulation des nouvelles.
+TM15 Migration : degrés et sorts conservés ; rejouée sans effet.
+TM16 Sauvegarde et rechargement : état identique.
+TM17 Aucun sort HORS_JOUEUR n'est apprenable par un personnage joueur.
+TM18 Réserve de magie : celle de la filière la plus avancée, jamais la somme.
+
+15. ORDRE DE RÉALISATION PROPOSÉ
+================================================
+E1 Catalogue (tables de ce document) et moteur pur, avec les tests TM01 à TM11.
+E2 Migration et raccord au jeu : le degré remplace le niveau pour les cercles ;
+   réserve de magie par degré ; coût d'apprentissage en XP.
+E3 Fenêtre « Magie ».
+E4 Jauges et suspicion, branchées sur les dialogues ; tests TM12 à TM14.
+E5 Mentors nommés dans la province, épreuves, reconnaissance.
+E6 Sorts nouveaux des degrés 3 et 4 qui changent le terrain ou invoquent.
+E7 Composants, rituels, quêtes initiatiques.
+
+16. POINTS À TRANCHER AVANT DE CODER
+================================================
+Q1 Traits d'étude (section 3.1) : acceptés, ou préférez-vous relever les plans
+   de carrière des métiers magiques dans le cahier des carrières ?
+Q2 Nécromancie et démonologie : ouvertes au joueur, avec corruption, ou
+   réservées aux ennemis ?
+Q3 Filière divine : mêmes seuils que l'arcanique (table S), ou seuils propres
+   fondés sur FM et CD ?
+Q4 Druidisme et alchimie magique : dans cette extension, ou plus tard ?
+Q5 Les niveaux du jeu : supprimés au profit de la carrière et du degré, ou
+   gardés ? Tant qu'ils existent, un personnage progresse deux fois.
+Q6 Voie clandestine : permise jusqu'au degré 4, ou plafonnée au degré 3 ?
+
+FIN DU CAHIER MAGIE
