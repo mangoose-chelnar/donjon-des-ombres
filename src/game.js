@@ -17,6 +17,7 @@ import { economieEtapes, economieReport, economieState, offreRation, acheterRati
 import { initPopulations, resetPopulations, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
 import { VueTactique } from './vue-tactique.js';
+import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
 import { slotsEngagement, mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
@@ -183,6 +184,7 @@ export const api = {
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
+  lieuxRemarquables: () => ({total:LIEUX.length,connus:lieuxConnus(G.flags).length,etudies:lieuxConnus(G.flags).filter(s=>G.flags.lieuxRemarquables[s.id].etudie).length}),
   tactique: () => ({ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
   convois: () => bilanConvoisVisibles(G.zone), // convois économiques chargés à proximité
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
@@ -202,6 +204,14 @@ function roam(dt) {
   for (const s of z.stream.takeSites?.() || []) { const old = z.interactables.findIndex((it) => it.site === s.id); if (old >= 0) z.interactables.splice(old, 1);
     z.interactables.push({ kind: 'camp', site: s.id, faction: s.faction, group: s.kind, ruin: s.ruin, x: s.gx - z.place.gx + 1.2, z: s.gz - z.place.gz + 1.2, r: 4.5, label: s.ruin ? 'Fouiller les restes du campement' : s.kind === 'camp' ? (s.faction === 'empire' ? 'Camp impérial' : 'Incendier le campement') : s.faction === 'empire' ? "Bivouac d'un détachement impérial" : 'Bivouac de la horde' }); }
   roamT += dt; if (roamT < 1) return; roamT = 0;
+  const actifs=z.stream.remarquablesActifs?.()||[];
+  for(let i=z.interactables.length-1;i>=0;i--)if(z.interactables[i].kind==='remarquable')z.interactables.splice(i,1);
+  for(const a of actifs){const s=lieuRemarquable(a.id);if(!s)continue;
+    const d=Math.hypot(s.gx-z.place.gx-G.pos.x,s.gz-z.place.gz-G.pos.z);
+    const known=d<45&&decouvrirLieu(G.flags,s.id,Math.floor(G.time/1440));
+    if(known){log('Lieu découvert : '+s.name,'good');}
+    z.interactables.push({kind:'remarquable',id:s.id,x:a.x,z:a.z,r:4.2,label:G.flags.lieuxRemarquables?.[s.id]?.etudie?'Relire la borne':'Examiner '+infoLieu(s).nom});
+  }
   for (const m of G.monsters) if (m.wild && m.state !== 'chase' && distTo(m) > 340) { scene.remove(m.sprite); m.gone = true; }
   G.monsters = G.monsters.filter((m) => !m.gone);
   const gx = z.place.gx + G.pos.x, gz = z.place.gz + G.pos.z, np = nearestPlace(gx, gz);
@@ -693,6 +703,7 @@ export function interact() {
   const it = G.prompt; if (!it) return;
   const z = G.zone, rm = () => { z.interactables.splice(z.interactables.indexOf(it), 1); };
   switch (it.kind) {
+    case 'remarquable': {const s=lieuRemarquable(it.id);if(!s)break;const def=infoLieu(s),first=examinerLieu(G.flags,s.id,Math.floor(G.time/1440));log(s.name+' : '+def.texte,'info');if(first){giveXp(def.cat==='étrange'?35:15);log('Lieu étudié et inscrit sur la carte.','good');save(true)}it.label='Relire la borne';break;}
     case 'convoi': { const q = convoiVisible(z, it.convoi); if (q) log(`Le marchand transporte ${Math.round(q.qty)} lots de ${GOODS[q.good].nom.toLowerCase()} de ${q.origine} à ${q.destination}. ${q.escort ? q.escort + ' garde(s) de caravane.' : 'Sans escorte.'}${q.blocked ? ' La route est fermée.' : q.arrived ? ' Le convoi est arrivé, en attente de déchargement.' : q.moving ? ' Le convoi est en route.' : ' Le convoi se repose.'}`, 'info'); break; }
     case 'npc': G.ui.dialogue(z.npcs.find((n) => n.id === it.npc)); break;
     case 'camp': { const NAME = { orques: 'orques', gobelins: 'gobelins', brigands: 'brigands', hommes_betes: 'hommes-bêtes', morts_vivants: 'morts-vivants', empire: "l'Empire" }[it.faction] || it.faction;
