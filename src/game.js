@@ -1,6 +1,6 @@
 import { horloge, anDe } from './foyers.js';
 import { detresse } from './foyers-economie.js';
-import { creerDynasties, creerRegistre, doter, relier, jourDuLieu, jourDeRoute, accueillirAttente, moisAgrege, mesures, verifier as verifierDynasties } from './dynasties.js';
+import { reparer, creerDynasties, creerRegistre, doter, relier, jourDuLieu, jourDeRoute, accueillirAttente, moisAgrege, mesures, verifier as verifierDynasties } from './dynasties.js';
 import { stateOf } from './dialogues.js';
 import { appliquerDemographie } from './demographie-province.js';
 import { ecrirePartie, lirePartie, decouper } from './stockage.js';
@@ -414,7 +414,8 @@ function roam(dt) {
 // registre (G.flags.dyn) vit chaque jour — économie, mariages, naissances, décès, héritages, départs — que le joueur y
 // soit ou non. Agrégé : toute la province, une fois par mois — population, part de misère, natalité, mortalité,
 // migrations — d'après les conditions réelles de chaque localité. Rien n'est écrit dans la simulation provinciale.
-const dyn = () => (G.flags.dyn ??= creerDynasties());
+let dynVerifie = null; /* une fois par partie chargée : le registre relu est contrôlé et, au besoin, réparé */
+const dyn = () => { const D = (G.flags.dyn ??= creerDynasties()); if (dynVerifie !== D) { dynVerifie = D; for (const zid in D.lieux) relier(D.lieux[zid]); if (verifierDynasties(D).length) { const n = reparer(D), reste = verifierDynasties(D); console.warn(`Registre des habitants : ${n} correction(s) à la lecture` + (reste.length ? ` ; ${reste.length} incohérence(s) restante(s)` : '')); } } return D; };
 const zidDe = (sid) => { const s = settlement(sid); return s ? zoneOf(s) : 'bourg:' + sid; };
 function conditionsDe(sid) { const e = economieState(), t = e?.settlements.find((q) => q.id === sid); if (!t) return null;
   const voisins = e.settlements.filter((q) => q !== t).map((q) => ({ q, d: Math.hypot(q.x - t.x, q.z - t.z) })).sort((a, b) => a.d - b.d).slice(0, 6).map(({ q, d }) => ({ id: q.id, zid: zidDe(q.id), nom: q.nom, couverture: q.foodCoverage, prixPain: q.prix.pain, km: d / 1000 }));

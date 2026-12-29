@@ -13,7 +13,7 @@ const TERRE = ['Fermier', 'Vigneron', 'Maraîchère', 'Bergère'], ATELIER = ['T
 // Gain d'une journée de travail, en couronnes, aux conditions ordinaires
 const GAIN = { Journalier: 1.0, 'Bûcheron': 1.3, Charbonnier: 1.2, Carrier: 1.3, Mineur: 1.4, Batelier: 1.4, 'Pêcheur': 1.2, Charretier: 1.4, 'Lavandière': 0.9, "Porteuse d'eau": 0.8, Servante: 0.8, Garde: 1.5, Milicien: 1.2, Scribe: 2.6, Palefrenier: 1.1, Postillon: 1.5, Mendiant: 0.3 };
 /* Réglages de l'économie des foyers (modifiables) */
-export const REGLES = { gage: 1.1, rapportEmbauche: 0.45, reserveVille: 30, placesParAtelier: 2, arpentsParValet: 8 };
+export const REGLES = { gage: 1.1, rapportEmbauche: 0.45, reserveVille: 30, placesParAtelier: 2, arpentsParValet: 8, joursAide: 90 }; /* joursAide : l'aide (travaux, aumône) passe un mauvais moment, elle n'entretient pas la misère à vie — au plus tant de jours par an et par maison */
 export const VALEUR = { betail: 15, outils: 10, terres: 40, atelier: 150 }; // prix de vente du patrimoine
 const SEUILS = [8, 95, 420]; // richesse par bouche : misère < 6 ≤ modeste < 70 ≤ aisé < 320 ≤ riche
 
@@ -58,8 +58,9 @@ export function jourDesFoyers(foyers, etats, L, ctx) { const faits = [], an = ct
     const taille = R.total * (F.rang === 'bourgeois' ? 0.1 : F.rang === 'noble' ? 0.04 : 0.06), dime = R.terre * 0.1, impot = taille + dime; if (ctx.caisse) { ctx.caisse.ville += taille; ctx.caisse.temple += dime; } /* la taille va à la ville, la dîme au temple : elles reviennent en travaux et en aumônes */
     const interet = E.de * 0.0009; let reste = E.ep + R.total - impot; E.impots += impot;
     /* aumône du temple et travaux de la ville, pour les maisons qui n'ont plus rien : payés par les caisses, tant qu'il y reste de quoi */
-    if (ctx.caisse && reste < D.vital && !E.betail && !E.terres && !E.atelier && F.rang !== 'noble') { const manque = D.vital - reste;
-      if (E.mis >= 10 && ctx.caisse.ville > manque * 1.2 + REGLES.reserveVille) { const q = manque * 1.2; ctx.caisse.ville -= q; reste += q; E.mis = Math.max(0, E.mis - 2); if (!E.aide || ctx.jour - E.aide > 60) { E.aide = ctx.jour; note(F, E, 'travaux'); } }
+    if (Math.floor(ctx.jour / 400) !== E.aideAn) { E.aideAn = Math.floor(ctx.jour / 400); E.aideJours = 0; }
+    if (ctx.caisse && reste < D.vital && !E.betail && !E.terres && !E.atelier && F.rang !== 'noble' && (E.aideJours || 0) < REGLES.joursAide) { const manque = D.vital - reste; E.aideJours = (E.aideJours || 0) + 1;
+      if (E.mis >= 10 && ctx.caisse.ville > manque * 1.2 + REGLES.reserveVille) { const q = manque * 1.2; ctx.caisse.ville -= q; reste += q; if (!E.aide || ctx.jour - E.aide > 60) { E.aide = ctx.jour; note(F, E, 'travaux'); } }
       else if (ctx.caisse.temple > manque) { ctx.caisse.temple -= manque; reste += manque; if (!E.aide || ctx.jour - E.aide > 60) { E.aide = ctx.jour; note(F, E, 'aumone'); } } }
     // le créancier touche ses intérêts : l'argent passe d'une maison à l'autre
     if (interet > 0) { const C = etats[E.cr]; const paye = Math.min(interet, Math.max(0, reste)); reste -= paye; if (C && !C.parti) C.ep += paye; E.de += interet - paye; }

@@ -262,3 +262,10 @@ aumône, travaux, anoblissement, construction, exode) restent dans son journal :
 les colportent pas encore. Aucun impact dialogue : stockage IndexedDB, laboratoire démographique,
 contrôle syntaxique, renvoi des effectifs agrégés à l'économie provinciale (les sujets « commerce »
 lisent toujours les prix et stocks réels, qui en découlent).
+
+## Clôture du chantier démographique
+
+Aucun impact dialogue : corrections ciblées (mortalité et natalité en temps de disette, colons
+bornés par ce que le lieu peut porter, aide limitée dans l'année, réparation d'un registre abîmé à
+la lecture d'une sauvegarde). Principe retenu : simuler finement ce que le joueur peut observer,
+simplifier ce qui se passe au loin, conserver les conséquences importantes.
