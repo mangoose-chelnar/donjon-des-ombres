@@ -633,6 +633,60 @@ quelques lieux et affiche population, foyers, âges, aisance, nobles, épargne, 
 Sauvegardes : version 4. Un lieu déjà connu entre au registre à la prochaine visite avec les mêmes
 habitants, leur état économique et leur mémoire de dialogue.
 
+### Régulation, mobilité sociale, lien avec la province (V5)
+
+**Régulation par le territoire** (`src/dynasties.js`, `cadre`) — pas de population cible : chaque
+lieu a des logements (`reg.logis`), des emplois hors de la terre (`reg.emplois`) et des terres en
+nombre fini.
+
+- **Ouvrage** : quand les actifs dépassent les emplois, l'ouvrage se partage (`pressionDe`) et les
+  gains baissent pour tous ceux qui ne vivent pas de la terre.
+- **Logement** : un couple qui fonde un foyer a besoin d'un logis libre ; sinon il bâtit (s'il en
+  a les moyens), cohabite un temps, ou attend. Les logis d'un foyer éteint ou parti se libèrent.
+- **Exode** : quand l'ouvrage manque, des jeunes sans établissement partent vers un lieu voisin
+  connu où l'on embauche, sinon « au loin » (leur identité reste aux archives).
+- **Fléaux** : `L.epidemie` (surtout les petits et les vieux) et `L.guerre` (hommes en âge de
+  porter les armes) ajoutent une surmortalité ; la faim l'avançait déjà.
+
+**Sortir de la misère** (`src/foyers-economie.js`) :
+
+- **Embauche réelle** (`embaucher`, chaque mois) : un patron (atelier, grande terre) prend des gens
+  des foyers les plus pauvres et leur verse un gage sur son épargne ; l'ouvrage fait lui rapporte.
+- **Apprentissage et reconversion** : deux ans chez un maître, et l'on sait son métier.
+- **Caisses** : la taille va à la ville, la dîme au temple (`reg.caisse`) ; elles reviennent en
+  **travaux** payés aux maisons sans ressource et en **aumônes**. Le surplus part au prince.
+- **Faillite**, rachat de terres au domaine, remboursement : déjà en place.
+
+**Noblesse** — aucun quota. Le titre (rang), la fortune (aisance), la terre et la famille sont
+quatre choses distinctes.
+
+- mariages nobles à l'échelle de tous les lieux connus ; à défaut, épouse venue d'une autre
+  province avec sa dot ;
+- branches cadettes : sans terres, elles vivent d'une charge (armes, administration, justice) ;
+- anoblissement, en ville seulement : par la fortune tenue des années (le titre se paie) ou par
+  le service (sergent blanchi sous le harnois, scribe du conseil) ; l'anobli garde ses affaires ;
+- une lignée peut s'éteindre ; une maison noble ruinée garde son titre.
+
+**Lien avec la province** (`src/demographie-province.js`) : chaque mois, la population agrégée de
+chaque localité (`moisAgrege`) est renvoyée à la simulation provinciale (`appliquerDemographie`) :
+les habitants comptés par l'économie, donc ce qu'ils consomment, et ses capacités de production,
+qui suivent les bras — les ateliers à proportion, la terre presque pas (elle ne s'étend guère).
+Rien n'est extrapolé des habitants visibles : seuls comptent les effectifs agrégés.
+
+**Stockage** (`src/stockage.js`) : la partie est aussi écrite dans IndexedDB, par morceaux — un
+tronc et un enregistrement par localité, réécrit seulement s'il a changé. Si le stockage local est
+plein, il ne garde que le tronc. « Exporter la partie » (menu) donne le fichier complet. Archives :
+un mort n'est oublié que s'il n'est plus cité par personne, où que ce soit (`elaguer`).
+
+**Laboratoire démographique** : `npm run labo:demographie` (ou `node tools/labo-demographie.mjs
+--scenario=famines --graines=5`) déroule sept scénarios — province prospère, conditions
+ordinaires, famines répétées, guerre prolongée, épidémies, effondrement puis reconstruction,
+province entière (500 ans) — avec plusieurs graines, et écrit pour chacun JSON, CSV et une page de
+graphiques dans `rapports/demographie/`. Le registre est contrôlé à chaque relevé.
+
+**Garde-fous** : `npm run verifier:syntaxe` compile tous les fichiers ; `tools/donnees/sauvegarde-v3.json`
+est une vraie sauvegarde de la version 3, relue par `tools/reprise-sauvegarde.mjs` (navigateur).
+
 ### Allure des habitants
 
 Sous les yeux de la compagnie, chacun marche à son pas. Hors du champ de vue (derrière elle, ou à

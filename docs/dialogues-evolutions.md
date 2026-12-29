@@ -253,3 +253,12 @@ le suit s'il se marie, change de nom, de métier ou de lieu ; celle des habitant
 est rattachée à leur nouvel identifiant à la création du registre. Tests : `tools/test-dynasties.mjs`
 (G15) et `tools/test-foyers.mjs`. Les faits démographiques (mariages, décès, départs) restent dans
 le journal du registre : ils ne sont pas encore des nouvelles que les habitants colportent.
+
+## Régulation, mobilité sociale, lien avec la province (V5)
+
+Impact dialogue limité au sujet « Vos proches » : un parent parti chercher de l'ouvrage au loin est
+nommé comme tel (et non comme un mort). Les faits nouveaux du registre (embauche, apprentissage,
+aumône, travaux, anoblissement, construction, exode) restent dans son journal : les habitants ne
+les colportent pas encore. Aucun impact dialogue : stockage IndexedDB, laboratoire démographique,
+contrôle syntaxique, renvoi des effectifs agrégés à l'économie provinciale (les sujets « commerce »
+lisent toujours les prix et stocks réels, qui en découlent).

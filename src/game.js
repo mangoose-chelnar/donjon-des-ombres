@@ -2,6 +2,8 @@ import { horloge, anDe } from './foyers.js';
 import { detresse } from './foyers-economie.js';
 import { creerDynasties, creerRegistre, doter, relier, jourDuLieu, jourDeRoute, accueillirAttente, moisAgrege, mesures, verifier as verifierDynasties } from './dynasties.js';
 import { stateOf } from './dialogues.js';
+import { appliquerDemographie } from './demographie-province.js';
+import { ecrirePartie, lirePartie, decouper } from './stockage.js';
 import { advanceProvinceNews } from './dialogue-province.js';
 // Cœur du jeu : état, compagnie, combat, monstres, zones, boucle principale, commandes.
 import * as THREE from '../vendor/three.module.min.js';
@@ -260,14 +262,16 @@ function flushDay() { const day = Math.floor(G.time / 1440); let n = 0; while (d
 export function save(silent, quick) {
   if (!G.started) return;
   const partial = quick && !!dayPlan; if (!partial) { flushDay(); saveWanted = false; } // jamais de province à moitié calculée dans une sauvegarde
-  memSave = JSON.stringify(serialize());
-  try { const old = localStorage.getItem(SAVE_KEY); if (old && old !== memSave) localStorage.setItem(SAVE_KEY + '-prec', old); localStorage.setItem(SAVE_KEY, memSave); } catch (e) { /* stockage indisponible */ }
+  const donnees = serialize(); memSave = JSON.stringify(donnees);
+  try { const old = localStorage.getItem(SAVE_KEY); if (old && old !== memSave) localStorage.setItem(SAVE_KEY + '-prec', old); localStorage.setItem(SAVE_KEY, memSave); }
+  catch (e) { /* stockage local plein ou indisponible : on y garde la partie sans les registres des lieux (ils sont dans IndexedDB) */ try { localStorage.removeItem(SAVE_KEY + '-prec'); localStorage.setItem(SAVE_KEY, JSON.stringify(decouper(donnees).partie)); } catch (e2) { /* rien à faire de plus */ } }
+  ecrirePartie(donnees).catch(() => {}); /* la partie entière, par morceaux, dans IndexedDB */
   hasServer().then((ok) => { if (ok) fetch('/__sauvegarde/partie', { method: 'PUT', body: memSave }).catch(() => {}); }); // compagnie et province partent ensemble sur le disque
   if (!partial) savePop();
   if (!silent) log('Partie sauvegardée.', 'good');
 }
 // Version du format de sauvegarde et passages d'une version à la suivante (une sauvegarde plus ancienne est mise à jour au chargement)
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 4; let idbPrime = false;
 const MIGRATIONS = {
   1: (d) => { const OLD = { trait: 1, boule: 2, bouclier: 3, soin: 1, marteau_sigmar: 1, benediction: 3 }; // v1 : les sorts venaient avec le niveau ; on garde ceux que le lanceur avait
     for (const c of d.party || []) if (DB.classSpells[c.cls] && !c.spells) c.spells = [...new Set([...(DB.spellStart[c.cls] || []), ...DB.classSpells[c.cls].filter((id) => OLD[id] && OLD[id] <= c.level)])]; },
@@ -284,10 +288,14 @@ export function migrate(d) { if (!d || !d.party) return null; if ((d.v || 1) < S
 export function readSave() {
   const parse = (s) => { try { return s ? migrate(JSON.parse(s)) : null; } catch (e) { return null; } };
   let a = null, b = null; try { a = localStorage.getItem(SAVE_KEY); b = localStorage.getItem(SAVE_KEY + '-prec'); } catch (e) { /* stockage indisponible */ }
+  if (idbPrime && parse(memSave)) return parse(memSave); /* le stockage local n'a qu'une partie tronquée : celle d'IndexedDB est entière */
   return parse(a) || parse(memSave) || parse(b); // la sauvegarde, sinon la copie de secours
 }
 export function setMemSave(d) { if (d && d.party) memSave = JSON.stringify(d); }
 // Sans sauvegarde dans le navigateur, celle du disque (« node serveur.js ») sert de point de départ
+/* Au démarrage : la partie gardée dans IndexedDB sert si le stockage local n'a rien, ou n'a que la partie sans ses registres */
+export const idbSave = () => lirePartie().then((d) => { if (!d || !d.party) return false; const loc = readSave(), tronquee = loc?.flags?.dyn?.lieuxAilleurs?.length; if (!loc || tronquee) { memSave = JSON.stringify(d); idbPrime = !!tronquee; return true; } return false; }, () => false);
+export function exporterPartie() { if (G.started) save(true); return memSave; } /* le texte complet de la partie, pour l'exporter dans un fichier */
 export const diskSave = () => hasServer().then((ok) => (ok ? fetch('/__sauvegarde/partie').then((r) => (r.ok ? r.json() : null), () => null) : null)).then((d) => { if (d && d.party && !readSave()) { setMemSave(d); return true; } return false; });
 export function loadGame(d) {
   resetPopulations(); popWait = null; popDisk = null; dayPlan = null; updatePopulations.eco0 = false;
@@ -431,7 +439,7 @@ function jourFoyers(jour) { const D = dyn(), e = economieState(); for (const zid
   const cov = (zid) => e?.settlements.find((q) => zidDe(q.id) === zid), peril = e?.edges?.length ? Math.min(1, e.edges.reduce((s, x) => s + x.risk + x.manualRisk, 0) / e.edges.length * 2) : 0;
   for (const f of jourDeRoute(D, jour, anDe(jour), { risque: () => peril, mieux: (v) => { const t = cov(v.vers); if (!t || t.foodCoverage >= 0.9) return null; const C = conditionsDe(t.id), o = C?.voisins.filter((q) => q.couverture >= 0.97).sort((a, b) => a.km - b.km)[0]; return o ? { zid: o.zid, nom: o.nom, km: o.km } : null; } })) (D.nouvelles ??= []).push(f);
   if (D.nouvelles?.length > 40) D.nouvelles.splice(0, D.nouvelles.length - 40);
-  if (e && jour % 30 === 0) moisAgrege(D, e.settlements.map((t) => ({ id: t.id, pop: t.pop, couverture: t.foodCoverage, degats: t.damage, x: t.x, z: t.z, connu: D.lieux[zidDe(t.id)] })), jour); }
+  if (e && jour % 30 === 0) { moisAgrege(D, e.settlements.map((t) => ({ id: t.id, pop: t.pop, couverture: t.foodCoverage, degats: t.damage, x: t.x, z: t.z, connu: D.lieux[zidDe(t.id)] })), jour); appliquerDemographie(e, D.agg); } } /* les effectifs agrégés reviennent à l'économie : bouches et bras réels */
 // À l'entrée dans un lieu : son registre (créé au besoin), les jours manqués (120 au plus, aux conditions du jour), ses habitants
 function preparerFoyers(zid) { const z = resolveZone(zid); if (!z?.npcs) return; const reg = registreDe(zid, z); if (!reg) return; avancerLieu(zid, Math.floor(G.time / 1440), 120); accueillirAttente(dyn(), zid, Math.floor(G.time / 1440)); peuplerDepuisRegistre(z, reg); }
 export function detresseDuLieu(zid = G.zone?.id) { const L = foyersDe(zid).filter((F) => F.eco); return L.length ? detresse(L, Object.fromEntries(L.map((F) => [F.id, F.eco]))) : 0; }

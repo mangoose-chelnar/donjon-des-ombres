@@ -12,6 +12,8 @@ export const BASE = { grain: 2, pain: 5, viande: 7, bois: 3, outils: 14 }; // pr
 const TERRE = ['Fermier', 'Vigneron', 'Maraîchère', 'Bergère'], ATELIER = ['Tisserande', 'Apprenti', 'Cordonnier', 'Tailleur', 'Potier', 'Boulangère'], NEGOCE = ['Marchande', 'Fripier', 'Colporteur'];
 // Gain d'une journée de travail, en couronnes, aux conditions ordinaires
 const GAIN = { Journalier: 1.0, 'Bûcheron': 1.3, Charbonnier: 1.2, Carrier: 1.3, Mineur: 1.4, Batelier: 1.4, 'Pêcheur': 1.2, Charretier: 1.4, 'Lavandière': 0.9, "Porteuse d'eau": 0.8, Servante: 0.8, Garde: 1.5, Milicien: 1.2, Scribe: 2.6, Palefrenier: 1.1, Postillon: 1.5, Mendiant: 0.3 };
+/* Réglages de l'économie des foyers (modifiables) */
+export const REGLES = { gage: 1.1, rapportEmbauche: 0.45, reserveVille: 30, placesParAtelier: 2, arpentsParValet: 8 };
 export const VALEUR = { betail: 15, outils: 10, terres: 40, atelier: 150 }; // prix de vente du patrimoine
 const SEUILS = [8, 95, 420]; // richesse par bouche : misère < 6 ≤ modeste < 70 ≤ aisé < 320 ≤ riche
 
@@ -28,9 +30,9 @@ export const richesse = (E) => E.ep - E.de + E.terres * VALEUR.terres + E.betail
 
 // Revenu d'une journée. L : la localité, lue dans la simulation provinciale { prix, couverture, degats, saison }.
 export function revenuDuJour(F, E, L, an) { const cap = 1 - (L.degats || 0) * 0.7, cov = L.couverture ?? 1, rel = (k) => (L.prix?.[k] ?? BASE[k]) / BASE[k]; let total = 0, terre = 0;
-  const ouvrage = clamp(cap - (1 - cov) * 0.5, 0.25, 1); // l'ouvrage se fait rare quand le lieu est sinistré ou affamé
-  if (F.rang === 'noble') { terre = E.terres * 0.2 * cap * Math.sqrt(rel('grain')); total += terre + (F.membres.some((m) => ['justice', 'commandement', 'administration'].includes(m.charge) && present(m, an)) ? 4 : 0); }
-  for (const m of F.membres) { if (!present(m, an) || F.rang === 'noble') continue; const a = ageDe(m, an), job = m.metier || (m.lien === 'enfant' || m.lien === 'pupille' ? (m.place ? F.metier : 'Journalier') : null); if (!job || a < 13) continue; // un adolescent non placé dans la maison se loue au-dehors
+  const ouvrage = clamp(cap - (1 - cov) * 0.5, 0.25, 1) * (L.pression ?? 1); /* l'ouvrage se fait rare quand le lieu est sinistré, affamé, ou qu'il y a plus de bras que d'emplois */
+  if (F.rang === 'noble') { terre = E.terres * 0.2 * cap * Math.sqrt(rel('grain')); total += terre + (F.membres.some((m) => ['justice', 'commandement', 'administration'].includes(m.charge) && present(m, an)) ? 4 : 0) + E.atelier * 2.4 * ouvrage; } /* un anobli garde ses affaires, tenues par des commis */
+  for (const m of F.membres) { if (!present(m, an) || F.rang === 'noble') continue; const a = ageDe(m, an), job = m.metier || (m.lien === 'enfant' || m.lien === 'pupille' ? (m.place ? F.metier : 'Journalier') : null); if (!job || a < 13 || m.emploi) continue; /* un adolescent non placé dans la maison se loue au-dehors ; l'embauché est payé par son patron (voir jourDesFoyers) */
     const force = a < 18 ? 0.3 : a >= 74 || (a >= 60 && m.sante !== 'robuste') ? 0 : a >= 60 ? 0.6 : 1; if (!force) continue; let g;
     if (TERRE.includes(job)) { const g0 = m.lien === 'chef' || !F.membres.some((o) => o.lien === 'chef' && TERRE.includes(o.metier || '') && present(o, an)) ? (E.terres * 0.42 + E.betail * 0.14) * cap * Math.sqrt(rel('grain')) : 0.5 * ouvrage; terre += g0; g = g0 + (E.terres ? 0 : (g0 ? 0.6 : 1) * ouvrage); } // sans terre : on se loue
     else if (ATELIER.includes(job)) g = 1.7 * ouvrage * (E.outils ? 1 : 0.5) * (E.atelier ? 1.25 : 1);
@@ -49,9 +51,16 @@ export function depenseDuJour(F, E, L, an) { const rel = (k) => (L.prix?.[k] ?? 
 // ctx : { jour, an, voisins: [{ id, nom, couverture, prixPain }] }. Ne modifie que `etats`. Renvoie les faits du jour.
 export function jourDesFoyers(foyers, etats, L, ctx) { const faits = [], an = ctx.an, note = (F, E, type, plus = {}) => { const f = { jour: ctx.jour, type, foyer: F.id, nom: F.nom, ...plus }; E.journal.push(f); if (E.journal.length > 6) E.journal.shift(); faits.push(f); };
   const vivants = foyers.filter((F) => etats[F.id] && !etats[F.id].parti && bouchesDe(F, an).length);
-  for (const F of vivants) { const E = etats[F.id], R = revenuDuJour(F, E, L, an), D = depenseDuJour(F, E, L, an); E.jour = ctx.jour;
-    const impot = R.total * (F.rang === 'bourgeois' ? 0.1 : F.rang === 'noble' ? 0.04 : 0.06) + R.terre * 0.1; // taille et dîme
+  /* Embauche réelle : un patron (atelier, grande terre) paie un gage au membre d'un foyer pauvre ; l'argent passe de l'un à l'autre, et l'ouvrage fait rapporte au patron un peu plus qu'il ne coûte. */
+  const gages = {}, cap0 = 1 - (L.degats || 0) * 0.7, ouv = clamp(cap0 - (1 - (L.couverture ?? 1)) * 0.5, 0.25, 1);
+  for (const F of vivants) for (const m of F.membres) { if (!m.emploi) continue; const P = etats[m.emploi], a = ageDe(m, an); if (!P || P.parti || P.ep < 8 || !present(m, an) || a < 13 || a >= 66) { delete m.emploi; delete m.apprentiDe; continue; } const g = (a < 18 ? 0.45 : REGLES.gage) * ouv; P.ep -= g; gages[m.emploi] = (gages[m.emploi] || 0) + g * REGLES.rapportEmbauche; gages[F.id] = (gages[F.id] || 0) + g; }
+  for (const F of vivants) { const E = etats[F.id], R = revenuDuJour(F, E, L, an), D = depenseDuJour(F, E, L, an); E.jour = ctx.jour; R.total += gages[F.id] || 0;
+    const taille = R.total * (F.rang === 'bourgeois' ? 0.1 : F.rang === 'noble' ? 0.04 : 0.06), dime = R.terre * 0.1, impot = taille + dime; if (ctx.caisse) { ctx.caisse.ville += taille; ctx.caisse.temple += dime; } /* la taille va à la ville, la dîme au temple : elles reviennent en travaux et en aumônes */
     const interet = E.de * 0.0009; let reste = E.ep + R.total - impot; E.impots += impot;
+    /* aumône du temple et travaux de la ville, pour les maisons qui n'ont plus rien : payés par les caisses, tant qu'il y reste de quoi */
+    if (ctx.caisse && reste < D.vital && !E.betail && !E.terres && !E.atelier && F.rang !== 'noble') { const manque = D.vital - reste;
+      if (E.mis >= 10 && ctx.caisse.ville > manque * 1.2 + REGLES.reserveVille) { const q = manque * 1.2; ctx.caisse.ville -= q; reste += q; E.mis = Math.max(0, E.mis - 2); if (!E.aide || ctx.jour - E.aide > 60) { E.aide = ctx.jour; note(F, E, 'travaux'); } }
+      else if (ctx.caisse.temple > manque) { ctx.caisse.temple -= manque; reste += manque; if (!E.aide || ctx.jour - E.aide > 60) { E.aide = ctx.jour; note(F, E, 'aumone'); } } }
     // le créancier touche ses intérêts : l'argent passe d'une maison à l'autre
     if (interet > 0) { const C = etats[E.cr]; const paye = Math.min(interet, Math.max(0, reste)); reste -= paye; if (C && !C.parti) C.ep += paye; E.de += interet - paye; }
     let besoin = D.vital + (reste - D.vital > D.confort * 4 ? D.confort : Math.max(0, Math.min(D.confort, (reste - D.vital) * 0.25)));
@@ -92,3 +101,15 @@ export const masse = (etats) => Object.values(etats).reduce((s, E) => s + E.ep, 
 export function installer(foyers, etats, an = 2522) { const L = { prix: { ...BASE, viande: 7 }, couverture: 1, degats: 0, saison: 'été' };
   for (const F of foyers) etats[F.id] ??= etatInitial(F); for (let d = -240; d < 0; d++) jourDesFoyers(foyers, etats, { ...L, saison: d < -120 ? 'hiver' : 'été' }, { jour: d + 240, an, voisins: [] });
   for (const F of foyers) { const E = etats[F.id]; E.journal = []; E.impots = 0; E.jour = null; E.mob = 0; E.mis = Math.min(E.mis, 20); } return etats; }
+
+/* Embauche (une fois par mois) : chaque patron — un atelier, ou une terre trop grande pour ses bras — prend des gens des
+   foyers les plus pauvres ; les adolescents y entrent en apprentissage et y apprennent le métier. foyers : ceux du lieu. */
+export function embaucher(foyers, etats, an) { const faits = [], actifs = (F) => F.membres.filter((m) => { const a = ageDe(m, an); return present(m, an) && a >= 16 && a < 60 && !m.emploi && m.lien !== 'domestique'; });
+  const pris = {}; for (const F of foyers) for (const m of F.membres) if (m.emploi) pris[m.emploi] = (pris[m.emploi] || 0) + 1;
+  const patrons = foyers.filter((F) => { const E = etats[F.id]; return E && !E.parti && E.ep > 40 && (E.atelier > 0 || E.terres >= REGLES.arpentsParValet); }).map((F) => { const E = etats[F.id]; return { F, places: E.atelier * REGLES.placesParAtelier + Math.max(0, Math.floor(E.terres / REGLES.arpentsParValet) - actifs(F).length) - (pris[F.id] || 0) }; }).filter((p) => p.places > 0).sort((a, b) => etats[b.F.id].ep - etats[a.F.id].ep);
+  const pauvres = foyers.filter((F) => { const E = etats[F.id]; return E && !E.parti && E.ai === 0 && F.rang !== 'noble' && !F.institution; }).sort((a, b) => etats[b.id].mis - etats[a.id].mis || etats[a.id].ep - etats[b.id].ep);
+  for (const p of patrons) for (const F of pauvres) { if (p.places <= 0) break; if (F === p.F) continue; const m = F.membres.filter((o) => { const a = ageDe(o, an); return present(o, an) && a >= 13 && a < 60 && !o.emploi && o.lien !== 'chef' || (o.lien === 'chef' && a < 60 && !o.emploi && (!o.metier || o.metier === 'Mendiant' || o.metier === 'Journalier')); }).sort((a, b) => b.ne - a.ne)[0]; if (!m) continue;
+    m.emploi = p.F.id; m.depuis = an; if (p.F.metier && etats[p.F.id].atelier) m.apprentiDe = p.F.metier; p.places--; faits.push({ type: 'embauche', pid: m.pid, nom: `${m.prenom} ${m.nom}`, chez: p.F.nom, metier: m.apprentiDe || null }); }
+  /* le métier s'apprend : deux ans chez un maître, et l'on sait son métier */
+  for (const F of foyers) for (const m of F.membres) if (m.emploi && m.apprentiDe && an - (m.depuis ?? an) >= 2 && ageDe(m, an) >= 16 && m.metier !== m.apprentiDe) { m.metier = m.apprentiDe; faits.push({ type: 'metier_appris', pid: m.pid, nom: `${m.prenom} ${m.nom}`, metier: m.metier }); }
+  return faits; }

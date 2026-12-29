@@ -3,8 +3,8 @@
 // est la vérité, gardé dans la sauvegarde ; changer le générateur ne change plus les habitants connus. Chaque personne a
 // un identifiant permanent (pid), indépendant de son nom, de son métier et de son domicile ; chaque foyer aussi (id).
 // Les liens de parenté sont des identifiants (pere, mere, conj) : la généalogie survit aux décès et aux déménagements.
-import { ageDe, AN0, PRENOMS_H, PRENOMS_F } from './foyers.js';
-import { richesse, VALEUR, jourDesFoyers, installer as installerEco } from './foyers-economie.js';
+import { ageDe, AN0, PRENOMS_H, PRENOMS_F, NOMS_NOBLES } from './foyers.js';
+import { richesse, VALEUR, jourDesFoyers, embaucher, installer as installerEco } from './foyers-economie.js';
 
 // Seuils et fréquences : tout se règle ici (les taux sont annuels)
 export const REGLAGES = {
@@ -14,9 +14,13 @@ export const REGLAGES = {
   remariage: 0.5, ageRemariageMax: 50,
   fertilite: 0.43, ageFertileMin: 18, ageFertileMax: 43, espacement: 1.6, enfantsMax: 8, mortaliteInfantile: 0.2,
   vieMin: 56, vieEtendue: 30, faimMortalite: 1.2, // années de vie perdues par année passée à avoir faim
+  logisMarge: 1.12, construction: 150, cohabitationMax: 6, caisseVille: 40, caisseTemple: 25, /* (plafond des caisses, par foyer : le surplus part au prince et au culte) */ exode: 0.5, seuilExode: 0.92, colons: 0.5, vacanceColons: 0.15, hateMariage: 1.6, /* colons : familles venues d'ailleurs quand logis et terres sont vacants (par an, à vacance totale) ; hâte : on se marie plus tôt quand il y a de la place */ /* part des jeunes sans établissement qui s'en vont chaque année quand l'ouvrage manque (pression sous le seuil) */ /* logements du lieu au départ (× foyers) ; prix d'une maison neuve ; au-delà, une maison ne peut plus loger un couple de plus */
+  emploisMarge: 1.2, /* emplois hors de la terre au départ (× actifs) : au-delà, l'ouvrage se partage */
+  anoblissement: 0.05, richeDepuis: 6, prixTitre: 300, allianceExterieure: 0.5, dotExterieure: 150, /* par an, pour qui y a droit ; années de fortune requises ; ce que coûte le titre ; épouse venue d'une autre province */
   routeKmJour: 25, perilRoute: 0.02, detoursMax: 2, mortsGardes: 600, journal: 60,
 };
 const hsh = (s, k = 0) => { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return ((h >>> 0) % 100000) / 100000; };
+const NOMS_COLONS = ['Altmann', 'Bauer', 'Decker', 'Engel', 'Frank', 'Gruber', 'Hartmann', 'Jung', 'Kaiser', 'Lindner', 'Maurer', 'Neumann', 'Pfeiffer', 'Roth', 'Sommer', 'Winter'];
 const RANG = { marginal: 0, peuple: 1, bourgeois: 2, noble: 3 }, APPOINT_F = ['Tisserande', 'Lavandière', 'Maraîchère', 'Journalier']; // ce que fait une épouse sans métier appris
 export const creerDynasties = () => ({ v: 1, seq: 0, lieux: {}, route: [], attente: {}, agg: {} });
 const nouveauPid = (D) => 'h' + (++D.seq), nouveauFid = (D) => 'f' + (++D.seq);
@@ -33,7 +37,12 @@ export function creerRegistre(D, zid, generes, an, { etats = {}, pos = () => nul
     if (chef && cj) { chef.conj = cj.pid; cj.conj = chef.pid; if (cj.sexe === 'femme') { cj.nomNaissance = cj.nom; } }
     for (const m of F.membres) { if (m.lien === 'enfant') for (const p of [chef, cj]) if (p) m[p.sexe === 'femme' ? 'mere' : 'pere'] = p.pid; if (m.lien === 'aieul' && chef) chef[m.sexe === 'femme' ? 'mere' : 'pere'] = m.pid; }
     if (F.membres.length) reg.foyers.push(F); }
-  D.lieux[zid] = reg; return lier(reg); }
+  cadre(reg, an); D.lieux[zid] = reg; return lier(reg); }
+/* Le cadre d'un lieu : ses logements, ses emplois hors de la terre, ses caisses (ville, temple). Fixé à la création ; les logements croissent quand on bâtit. */
+export function cadre(reg, an = AN0) { reg.logis ??= { total: Math.max(2, Math.round(reg.foyers.length * REGLAGES.logisMarge)), batis: 0 }; reg.caisse ??= { ville: 0, temple: 0 }; reg.domaine ??= { terres: 0, atelier: 0 };
+  reg.emplois ??= Math.round(4 + REGLAGES.emploisMarge * reg.foyers.reduce((s, F) => s + F.membres.filter((m) => { const a = ageDe(m, an); return a >= 16 && a < 60 && F.rang !== 'noble' && !TERRIENS.includes(m.metier || F.metier || ''); }).length, 0)); return reg; }
+const TERRIENS = ['Fermier', 'Vigneron', 'Maraîchère', 'Bergère'];
+export const pressionDe = (reg, an) => { const n = reg.foyers.reduce((s, F) => s + (F.rang === 'noble' || F.eco?.parti ? 0 : F.membres.filter((m) => { const a = ageDe(m, an); return a >= 16 && a < 60 && !TERRIENS.includes(m.metier || F.metier || ''); }).length), 0), r = n / Math.max(1, reg.emplois); return r <= 1 ? 1 : Math.max(0.45, 1 / Math.pow(r, 1.3)); };
 
 // ---------------------------------------------------------------------------- Généalogie
 export function indexDe(reg) { const I = new Map(); for (const F of reg.foyers) for (const m of F.membres) I.set(m.pid, m); for (const pid in reg.morts) I.set(pid, reg.morts[pid]); return I; }
@@ -60,7 +69,7 @@ export function prochesReg(m, F, reg, an, profil) { const I = indexDe(reg), mais
   for (const o of F.membres) { if (o === m) continue; const f = o.sexe === 'femme', l = lienEntre(m, o, I) || (F.chambree ? 'mon camarade de chambrée' : o.lien === 'domestique' ? (f ? 'notre servante' : 'notre valet') : m.lien === 'domestique' ? (o.lien === 'chef' ? (f ? 'ma maîtresse' : 'mon maître') : f ? 'la ' + (ageDe(o, an) < 16 ? 'petite' : 'dame') + ' de la maison' : 'le ' + (ageDe(o, an) < 16 ? 'petit' : 'monsieur') + ' de la maison') : o.lien === 'pupille' ? (f ? 'notre pupille' : 'notre pupille') : m.lien === 'pupille' ? (f ? 'ma tutrice' : 'mon tuteur') : f ? 'ma parente' : 'mon parent');
     const ans = ageDe(o, an), p = profil(o, F, an); maison.push({ m: o, lien: l, vivant: true, ans, occupation: p.age === 'enfant' ? null : p.title.toLowerCase() }); }
   for (const G of reg.foyers) if (G !== F) for (const o of G.membres) { const l = lienEntre(m, o, I); if (l && !/cousin|oncle|tante|ni[eè]ce|neveu|belle-s|beau-fr/.test(l)) ailleurs.push({ m: o, lien: l, foyer: G.nom, ans: ageDe(o, an) }); }
-  for (const pid in reg.morts) { const o = reg.morts[pid]; if (an - o.mort < 2) { const l = lienEntre(m, o, I) || (o.feuConj === m.pid ? (o.sexe === 'femme' ? 'ma femme' : 'mon mari') : null); if (l) defunts.push({ m: o, lien: l, depuis: an - o.mort }); } }
+  for (const pid in reg.morts) { const o = reg.morts[pid]; if (o.loin) { const l = lienEntre(m, o, I); if (l && /fils|fille|fr[eè]re|s[oœ]ur/.test(l) && an - o.mort < 15) ailleurs.push({ m: o, lien: l, foyer: null, loin: true, ans: ageDe(o, an) }); continue; } if (an - o.mort < 2) { const l = lienEntre(m, o, I) || (o.feuConj === m.pid ? (o.sexe === 'femme' ? 'ma femme' : 'mon mari') : null); if (l) defunts.push({ m: o, lien: l, depuis: an - o.mort }); } }
   return { maison, ailleurs, defunts }; }
 
 // ---------------------------------------------------------------------------- Foyers : liens, succession, héritage
@@ -84,7 +93,7 @@ function dissoudre(D, reg, F, defunt, an, jour) { const I = indexDe(reg), reste 
     if (!G) { G = reg.foyers.filter((H) => H !== F && H.eco && H.eco.ai >= 1 && !H.chambree).sort((a, b) => richesse(b.eco) / b.membres.length - richesse(a.eco) / a.membres.length)[0]; mode = 'tutelle'; }
     if (G) { m.lien = 'pupille'; m.tuteur = G.id; G.membres.push(m); m.fid = G.id; accueil = accueil || G; faits.push(note(reg, jour, 'orphelin', { pid: m.pid, nom: `${m.prenom} ${m.nom}`, chez: G.nom, mode })); } }
   const H = accueil && !accueil.institution ? [accueil] : heritiers();
-  if (F.eco) { if (H.length) { const n = H.length, E = F.eco; for (const G of H) fondre({ eco: { ep: E.ep / n, de: E.de / n, cr: E.cr, terres: Math.floor(E.terres / n), betail: Math.floor(E.betail / n), outils: Math.floor(E.outils / n), atelier: n === 1 ? E.atelier : 0 } }, G); faits.push(note(reg, jour, 'heritage', { de: F.nom, a: H.map((G) => G.nom), valeur: Math.round(richesse(E)) })); }
+  if (F.eco) { if (H.length) { const n = H.length, E = F.eco; for (const G of H) fondre({ eco: { ep: E.ep / n, de: E.de / n, cr: E.cr, terres: Math.floor(E.terres / n), betail: Math.floor(E.betail / n), outils: Math.floor(E.outils / n), atelier: n === 1 ? E.atelier : 0 } }, G); reg.domaine.terres += E.terres - Math.floor(E.terres / n) * n; if (n > 1) reg.domaine.atelier += E.atelier; /* ce qui ne se partage pas revient au domaine : rien ne se perd */ faits.push(note(reg, jour, 'heritage', { de: F.nom, a: H.map((G) => G.nom), valeur: Math.round(richesse(E)) })); }
     else { reg.domaine.terres += F.eco.terres; reg.domaine.atelier += F.eco.atelier; faits.push(note(reg, jour, 'desherence', { de: F.nom, valeur: Math.round(richesse(F.eco)), dettePerdue: Math.round(F.eco.de) })); } }
   for (const G of reg.foyers) if (G.eco?.cr === F.id) { G.eco.cr = H[0]?.id || null; if (!H.length) G.eco.de = 0; } // la créance suit l'héritage ; sans héritier, elle s'éteint
   reg.foyers = reg.foyers.filter((G) => G !== F); if (!F.pos?.chez) reg.libres.push(F.pos); return faits; }
@@ -95,7 +104,7 @@ function nouveauFoyer(D, reg, chef, conjoint, an, pos, eco = {}) { const F = { i
 
 function deces(D, reg, F, m, an, jour) { const faits = [note(reg, jour, 'deces', { pid: m.pid, nom: `${m.prenom} ${m.nom}`, age: ageDe(m, an), foyer: F.nom })]; retirer(F, m);
   const I = indexDe(reg), cj = m.conj && I.get(m.conj); if (cj && !cj.mort) { cj.conj = null; cj.veuf = an; cj.feu = m.pid; }
-  reg.morts[m.pid] = { pid: m.pid, prenom: m.prenom, nom: m.nom, sexe: m.sexe, ne: m.ne, mort: an, pere: m.pere, mere: m.mere, feuConj: m.conj || null, metier: m.metier || F.metier }; const cles = Object.keys(reg.morts); if (cles.length > REGLAGES.mortsGardes) delete reg.morts[cles[0]];
+  reg.morts[m.pid] = { pid: m.pid, prenom: m.prenom, nom: m.nom, sexe: m.sexe, ne: m.ne, mort: an, pere: m.pere, mere: m.mere, feuConj: m.conj || null, metier: m.metier || F.metier }; if (Object.keys(reg.morts).length > REGLAGES.mortsGardes) elaguer(reg, D);
   if (F.institution) return faits;
   if (m.lien === 'chef' || !F.membres.some((o) => o.lien === 'chef')) { // succession : le conjoint, sinon l'aîné des enfants en âge, sinon un adulte de la maison
     const cand = F.membres.filter((o) => o.lien !== 'domestique' && o.lien !== 'pupille' && adulte(o, an)), s = cand.find((o) => o.pid === m.conj || m.conj === o.pid || o.feu === m.pid) || cand.filter((o) => estParent(m, o)).sort((a, b) => a.ne - b.ne)[0] || cand.sort((a, b) => a.ne - b.ne)[0];
@@ -104,6 +113,13 @@ function deces(D, reg, F, m, an, jour) { const faits = [note(reg, jour, 'deces',
     else faits.push(...dissoudre(D, reg, F, m, an, jour)); }
   else if (!F.membres.length) faits.push(...dissoudre(D, reg, F, m, an, jour));
   return faits; }
+
+/* Archives : on n'oublie un mort que s'il n'est plus cité par personne — ni comme père ou mère d'un vivant (ou d'un mort
+   qu'on garde), ni comme défunt conjoint, ni par une dette. Les plus anciens partent d'abord. */
+export function elaguer(reg, D = null) { const cite = new Set(), partout = D ? [...Object.values(D.lieux).flatMap((q) => q.foyers), ...D.route.map((v) => v.F), ...Object.values(D.attente).flat().map((a) => a.F)] : reg.foyers; /* un mort d'ici peut être le père de quelqu'un parti vivre ailleurs */
+  for (const F of partout) { for (const m of F.membres) for (const p of [m.pere, m.mere, m.feu]) if (p) cite.add(p); if (F.eco?.cr) cite.add(F.eco.cr); }
+  for (let tour = 0; tour < 2; tour++) for (const pid of [...cite]) { const o = reg.morts[pid]; if (o) for (const p of [o.pere, o.mere]) if (p) cite.add(p); } /* grands-parents : la parenté se lit sur deux générations */
+  const anciens = Object.values(reg.morts).filter((o) => !cite.has(o.pid)).sort((a, b) => a.mort - b.mort), trop = Object.keys(reg.morts).length - Math.round(REGLAGES.mortsGardes * 0.8); for (const o of anciens.slice(0, Math.max(0, trop))) delete reg.morts[o.pid]; return reg; }
 
 // ---------------------------------------------------------------------------- Mariages et naissances
 const libre = (m, an) => !m.conj && !m.celib && m.lien !== 'pupille' && (m.veuf ? ageDe(m, an) < REGLAGES.ageRemariageMax : ageDe(m, an) < REGLAGES.ageMariageMax) && ageDe(m, an) >= (m.sexe === 'femme' ? REGLAGES.ageMariageF : REGLAGES.ageMariageH);
@@ -117,15 +133,21 @@ function marier(D, reg, h, Fh, f, Ff, an, jour, dehors = false) { const faits = 
   else if (heritier(h, Fh, an)) { const q = Ff !== Fh ? dotDe(Ff) : 0; venir(f, Ff, Fh); if (Fh.eco) Fh.eco.ep += q; f.nom = h.nom; f.lien = 'parent'; reliens(Fh, reg); ou = Fh; }
   else if (heritier(f, Ff, an)) { const q = dotDe(Fh); venir(h, Fh, Ff); if (Ff.eco) Ff.eco.ep += q; h.lien = 'parent'; reliens(Ff, reg); ou = Ff; } // il entre gendre dans la maison de sa femme ; la maison garde son nom
   else { const terre = (G) => { if (G.eco && G.eco.terres >= 6) { G.eco.terres--; return 1; } return 0; }, q = dotDe(Fh) + dotDe(Ff), t = terre(Fh) + terre(Ff), pos = Fh.pos; retirer(Fh, h); retirer(Ff, f); f.nom = h.nom; h.metier = h.metier || Fh.metier; f.metier = f.metier || APPOINT_F[Math.floor(hsh(f.pid, 11) * APPOINT_F.length)];
-    ou = nouveauFoyer(D, reg, h, f, an, pos, { ep: q, terres: t, ai: Math.max(0, Math.min(Fh.eco?.ai ?? 1, Ff.eco?.ai ?? 1, 2)) }); ou.rang = Fh.rang; ou.metier = h.metier; h.rang = f.rang = ou.rang; if (Fh.rang === 'noble') { ou.metier = null; h.charge = h.charge || 'terres'; f.charge = 'maison'; } reliens(Fh, reg); reliens(Ff, reg); }
+    ou = nouveauFoyer(D, reg, h, f, an, pos, { ep: q, terres: t, ai: Math.max(0, Math.min(Fh.eco?.ai ?? 1, Ff.eco?.ai ?? 1, 2)) }); ou.rang = Fh.rang; ou.metier = h.metier; h.rang = f.rang = ou.rang; if (Fh.rang === 'noble') { ou.metier = null; h.charge = ['commandement', 'administration', 'justice'].includes(h.charge) ? h.charge : ['commandement', 'administration', 'justice'][Math.floor(hsh(h.pid, 12) * 3)]; f.charge = 'maison'; ou.cadette = Fh.nom; } /* branche cadette : sans terres, elle vit d'une charge */ reliens(Fh, reg); reliens(Ff, reg); }
   faits.unshift(note(reg, jour, 'mariage', { epoux: `${h.prenom} ${h.nom}`, epouse: `${f.prenom} ${f.nomNaissance}`, pids: [h.pid, f.pid], foyer: ou.nom, nouveau: ou.cree === an })); return faits; }
 function mariages(D, reg, an, jour, dt, voisins = []) { const faits = [], I = indexDe(reg), tous = reg.foyers.filter((F) => !F.institution && !F.eco?.parti).flatMap((F) => F.membres.map((m) => [m, F])), femmes = tous.filter(([m]) => m.sexe === 'femme' && libre(m, an));
   // filles à marier des lieux voisins : on va chercher femme au-dehors quand le lieu n'en offre pas (elle quitte alors les siens)
   const dehors = voisins.flatMap((v) => v.foyers.filter((F) => !F.institution && !F.eco?.parti && !F.chambree).flatMap((F) => F.membres.filter((m) => m.sexe === 'femme' && m.lien === 'enfant' && libre(m, an) && F.membres.some((o) => o.lien === 'chef')).map((m) => [m, F, v])));
-  for (const [h, Fh0] of tous.filter(([m]) => m.sexe === 'homme' && libre(m, an))) { if (hsh(h.pid, 40 + jour) >= REGLAGES.tauxMariage * dt * (h.veuf ? REGLAGES.remariage : 1) * 2.2) continue; if (h.conj) continue; const Fh = reg.foyers.find((F) => F.membres.includes(h)); if (!Fh) continue;
-    if (!heritier(h, Fh, an) && (Fh.eco?.ep ?? 0) < REGLAGES.installation) continue; // pas de quoi s'installer : on attend
-    let best = null; for (const [f, Fx, autre] of [...femmes, ...dehors]) { if (f.conj) continue; const Ff = autre ? (Fx.membres.includes(f) ? Fx : null) : reg.foyers.find((F) => F.membres.includes(f)); if (!Ff || Ff === Fh && !Fh.chambree && lienEntre(h, f, I)) continue; if (Math.abs(RANG[Fh.rang] - RANG[Ff.rang]) > REGLAGES.ecartRangMax || lienEntre(h, f, I)) continue;
+  const province = (D.lieux ? Object.values(D.lieux) : []).filter((v) => v !== reg && !voisins.includes(v)).flatMap((v) => v.foyers.filter((F) => F.rang === 'noble' && !F.eco?.parti).flatMap((F) => F.membres.filter((m) => m.sexe === 'femme' && m.lien === 'enfant' && libre(m, an) && F.membres.some((o) => o.lien === 'chef')).map((m) => [m, F, v]))); /* la noblesse se marie à l'échelle de la province */
+  for (const [h, Fh0] of tous.filter(([m]) => m.sexe === 'homme' && libre(m, an))) { if (hsh(h.pid, 40 + jour) >= REGLAGES.tauxMariage * dt * (h.veuf ? REGLAGES.remariage : 1) * 2.2 * (reg.logis && reg.foyers.length < reg.logis.total * 0.9 ? REGLAGES.hateMariage : 1)) continue; if (h.conj) continue; const Fh = reg.foyers.find((F) => F.membres.includes(h)); if (!Fh) continue;
+    if (!heritier(h, Fh, an) && (Fh.eco?.ep ?? 0) < REGLAGES.installation) continue; /* pas de quoi s'installer : on attend */
+    const plein = reg.logis && reg.foyers.length >= reg.logis.total, batir = plein && (Fh.eco?.ep ?? 0) >= REGLAGES.construction * 1.5; /* plus de logis libre : il faut pouvoir bâtir, ou attendre */
+    let best = null; for (const [f, Fx, autre] of [...femmes, ...dehors, ...(Fh.rang === 'noble' ? province : [])]) { if (f.conj) continue; const Ff = autre ? (Fx.membres.includes(f) ? Fx : null) : reg.foyers.find((F) => F.membres.includes(f)); if (!Ff || Ff === Fh && !Fh.chambree && lienEntre(h, f, I)) continue; if (Math.abs(RANG[Fh.rang] - RANG[Ff.rang]) > REGLAGES.ecartRangMax || lienEntre(h, f, I)) continue;
       const ecart = ageDe(h, an) - ageDe(f, an), s = 1 - Math.abs(RANG[Fh.rang] - RANG[Ff.rang]) * 0.3 - Math.abs((Fh.eco?.ai ?? 1) - (Ff.eco?.ai ?? 1)) * 0.12 - Math.abs(ecart - 3) * 0.025 - (f.veuf && !h.veuf ? 0.15 : 0) - (autre ? 0.2 : 0) - 0.45 + hsh(h.pid + f.pid, 3) * 0.6; if (s > REGLAGES.seuilAffinite - 0.45 + 0.03 && (!best || s > best.s)) best = { f, Ff, s, autre }; }
+    if (!best && Fh.rang === 'noble' && heritier(h, Fh, an) && hsh(h.pid, 95 + jour) < REGLAGES.allianceExterieure * dt * 6) { /* nul parti dans la province : une épouse vient d'une autre province, avec sa dot */
+      const pid = nouveauPid(D), f = { pid, cle: pid, fid: Fh.id, lien: 'parent', sexe: 'femme', prenom: PRENOMS_F[Math.floor(hsh(pid, 2) * PRENOMS_F.length)], nom: NOMS_NOBLES[Math.floor(hsh(pid, 3) * NOMS_NOBLES.length)], ne: an - 17 - Math.floor(hsh(pid, 4) * 8), terme: 0, sante: 'robuste', metier: null, pere: null, mere: null, conj: null, rang: 'noble', celib: false, voeu: 2 + Math.floor(hsh(pid, 8) * 5), origine: 'hors province', charge: 'maison' }; f.terme = f.ne + REGLAGES.vieMin + REGLAGES.vieEtendue * hsh(pid, 5); f.nomNaissance = f.nom;
+      Fh.membres.push(f); if (Fh.eco) Fh.eco.ep += REGLAGES.dotExterieure; h.conj = pid; f.conj = h.pid; delete h.veuf; f.nom = h.nom; reliens(Fh, reg); faits.push(note(reg, jour, 'mariage', { epoux: `${h.prenom} ${h.nom}`, epouse: `${f.prenom} ${f.nomNaissance}`, pids: [h.pid, pid], foyer: Fh.nom, alliance: 'hors province' })); continue; }
+    const neuf = best && !heritier(h, Fh, an) && !heritier(best.f, best.Ff, an); if (neuf && plein && !batir && Fh.membres.length >= REGLAGES.cohabitationMax) continue; if (neuf && plein && !batir) { if (hsh(h.pid, 90 + jour) < 0.75) continue; } else if (neuf && plein && batir) { Fh.eco.ep -= REGLAGES.construction; reg.logis.total++; reg.logis.batis++; note(reg, jour, 'construction', { pour: h.nom }); }
     if (best && best.s >= REGLAGES.seuilAffinite - 0.3) { if (best.autre) { best.f.origine = best.autre.zid; note(best.autre, jour, 'mariage_au_loin', { nom: `${best.f.prenom} ${best.f.nom}`, pid: best.f.pid, vers: reg.zid }); } faits.push(...marier(D, reg, h, Fh, best.f, best.Ff, an, jour, !!best.autre)); } }
   return faits; }
 function naissances(D, reg, an, jour, dt) { const faits = [];
@@ -136,13 +158,40 @@ function naissances(D, reg, an, jour, dt) { const faits = [];
       F.membres.push(e); w.dernier = an; w.nes = (w.nes || 0) + 1; faits.push(note(reg, jour, 'naissance', { pid, nom: `${prenom} ${p.nom}`, foyer: F.nom })); } }
   return faits; }
 
+/* Anoblissement : pas de quota. Un titre s'acquiert là où il y a des institutions (une ville) : par la fortune tenue des
+   années (on paie le titre à la ville), ou par le service — sergent blanchi sous le harnois, scribe au service du conseil.
+   Le titre, la fortune et la terre restent trois choses : l'anobli garde ses affaires ; le noble ruiné garde son titre. */
+function anoblir(reg, an, jour, dt) { const faits = [];
+  for (const F of reg.foyers) { const E = F.eco; if (!E || F.institution) continue; E.richeDepuis = E.ai >= 3 ? (E.richeDepuis ?? an) : undefined; if (!F.ville || F.rang === 'noble' || F.rang === 'marginal' || E.parti) continue; const chef = F.membres.find((m) => m.lien === 'chef'); if (!chef) continue; const a = ageDe(chef, an);
+    const fortune = F.rang === 'bourgeois' && E.richeDepuis !== undefined && an - E.richeDepuis >= REGLAGES.richeDepuis && E.ep > REGLAGES.prixTitre * 2, service = (chef.sergent && a >= 45) || (chef.metier === 'Scribe' && E.ai >= 2 && a >= 48); if (!fortune && !service) continue;
+    if (hsh(F.id, 950 + jour) >= REGLAGES.anoblissement * dt * (service && !fortune ? 0.5 : 1)) continue; if (fortune) { E.ep -= REGLAGES.prixTitre; if (reg.caisse) reg.caisse.ville += REGLAGES.prixTitre; }
+    F.rang = 'noble'; F.anobli = an; F.ancienMetier = F.metier; for (const m of F.membres) { if (m.lien !== 'domestique') m.rang = 'noble'; } chef.charge = chef.sergent ? 'commandement' : chef.metier === 'Scribe' ? 'administration' : 'administration'; const cj = F.membres.find((m) => m.pid === chef.conj); if (cj) cj.charge = 'maison';
+    faits.push(note(reg, jour, 'anoblissement', { foyer: F.nom, id: F.id, voie: fortune ? 'fortune' : 'service' })); }
+  return faits; }
+
 // Un pas démographique d'un lieu (tous les REGLAGES.etape jours) : la faim use, les morts, les naissances, les mariages.
-export function pasDemographique(D, reg, jour, an, voisins = []) { const dt = REGLAGES.etape / 400, faits = [];
+export function pasDemographique(D, reg, jour, an, voisins = [], fleaux = {}) { const dt = REGLAGES.etape / 400, faits = [], epi = fleaux.epidemie || 0, guerre = fleaux.guerre || 0; cadre(reg, an);
   for (const F of reg.foyers.slice()) { if (F.eco?.parti) continue; const faim = F.eco?.faim ?? 0;
-    for (const m of F.membres.slice()) { if (faim > 0.5) m.terme -= REGLAGES.faimMortalite * dt * (ageDe(m, an) < 6 || ageDe(m, an) >= 60 ? 2 : 1); if (an >= m.terme && reg.foyers.includes(F) && F.membres.includes(m)) faits.push(...deces(D, reg, F, m, an, jour)); }
+    for (const m of F.membres.slice()) { const ag = ageDe(m, an); /* épidémie : surtout les petits et les vieux ; guerre : les hommes en âge de porter les armes */
+      if ((epi || guerre) && hsh(m.pid, 900 + jour) < dt * (epi * (ag < 6 || ag >= 60 ? 2 : 1) + (m.sexe === 'homme' && ag >= 16 && ag < 46 ? guerre : 0))) { m.terme = an; m.causeMort = guerre && m.sexe === 'homme' && ag >= 16 && ag < 46 && hsh(m.pid, 901 + jour) < guerre / (guerre + epi + 1e-9) ? 'guerre' : 'épidémie'; }
+      if (faim > 0.5) m.terme -= REGLAGES.faimMortalite * dt * (ageDe(m, an) < 6 || ageDe(m, an) >= 60 ? 2 : 1); if (an >= m.terme && reg.foyers.includes(F) && F.membres.includes(m)) faits.push(...deces(D, reg, F, m, an, jour)); }
     // un enfant devenu adulte quitte la tutelle ; un adolescent placé apprend le métier de la maison
     for (const m of F.membres) { if (m.lien === 'pupille' && ageDe(m, an) >= 16) { m.lien = F.institution ? 'pupille' : 'parent'; if (F.institution && reg.foyers.includes(F)) { retirer(F, m); const N = nouveauFoyer(D, reg, m, null, an, F.pos, { ep: 3 }); N.metier = m.metier = 'Journalier'; } } if (!m.metier && m.lien === 'enfant' && ageDe(m, an) >= 18 && F.metier) m.metier = F.metier; } }
-  faits.push(...naissances(D, reg, an, jour, dt), ...mariages(D, reg, an, jour, dt, voisins));
+  faits.push(...naissances(D, reg, an, jour, dt), ...mariages(D, reg, an, jour, dt, voisins), ...anoblir(reg, an, jour, dt));
+  /* Trop de bras pour l'ouvrage du lieu : des jeunes sans établissement s'en vont — vers un lieu voisin connu où l'on embauche, sinon au loin. Leur identité est gardée. */
+  if ((reg.pression ?? 1) < REGLAGES.seuilExode) for (const F of reg.foyers.slice()) { if (F.institution || F.eco?.parti || F.rang === 'noble') continue; for (const m of F.membres.slice()) { const a = ageDe(m, an); if (m.conj || m.lien === 'chef' || m.lien === 'domestique' || a < 17 || a > 30 || heritier(m, F, an)) continue;
+      if (hsh(m.pid, 960 + jour) >= REGLAGES.exode * dt * (1 - reg.pression) * 6) continue; retirer(F, m); delete m.emploi; const v = voisins.filter((q) => (q.pression ?? 1) >= 0.97)[0];
+      if (v) { const N = nouveauFoyer(D, reg, m, null, an, F.pos, { ep: 4 }); N.metier = m.metier = m.metier || 'Journalier'; reg.foyers = reg.foyers.filter((G) => G !== N); if (!N.pos?.chez) reg.libres.push(N.pos); D.route.push({ F: N, de: reg.zid, vers: v.zid, nomVers: v.zid, depart: jour, arrivee: jour + 2, detours: 0 }); faits.push(note(reg, jour, 'exode', { pid: m.pid, nom: `${m.prenom} ${m.nom}`, vers: v.zid })); }
+      else { reg.morts[m.pid] = { pid: m.pid, prenom: m.prenom, nom: m.nom, sexe: m.sexe, ne: m.ne, mort: an, loin: true, pere: m.pere, mere: m.mere, metier: m.metier || F.metier }; reg.partis = (reg.partis || 0) + 1; faits.push(note(reg, jour, 'exode', { pid: m.pid, nom: `${m.prenom} ${m.nom}`, vers: 'au loin' })); } } }
+  /* Un lieu dépeuplé attire : des logis vides, de l'ouvrage pour tous, des terres sans maître — une famille vient s'y établir. */
+  { const vides = reg.logis.total - reg.foyers.length, part = vides / Math.max(1, reg.logis.total); if (part > REGLAGES.vacanceColons && (reg.pression ?? 1) >= 0.99 && !epi && !guerre && hsh(reg.zid, 970 + jour) < REGLAGES.colons * dt * part * 4) {
+      const nom = NOMS_COLONS[Math.floor(hsh(reg.zid, 971 + jour) * NOMS_COLONS.length)], pers = (sexe, age, k) => { const pid = nouveauPid(D), L = sexe === 'femme' ? PRENOMS_F : PRENOMS_H; return { pid, cle: pid, lien: 'parent', sexe, prenom: L[Math.floor(hsh(pid, 2) * L.length)], nom, ne: an - age - hsh(pid, 3), terme: an + Math.max(8, REGLAGES.vieMin + REGLAGES.vieEtendue * hsh(pid, 5) - age), sante: hsh(pid, 6) < 0.6 ? 'robuste' : 'fragile', metier: null, pere: null, mere: null, conj: null, rang: 'peuple', celib: false, voeu: 2 + Math.floor(hsh(pid, 8) * 5), origine: 'ailleurs', place: true }; };
+      const h = pers('homme', 22 + Math.floor(hsh(reg.zid, 972 + jour) * 10)), f = pers('femme', 19 + Math.floor(hsh(reg.zid, 973 + jour) * 9)), terre = Math.min(3, reg.domaine.terres); h.conj = f.pid; f.conj = h.pid; f.nomNaissance = NOMS_COLONS[Math.floor(hsh(f.pid, 9) * NOMS_COLONS.length)];
+      h.metier = terre >= 2 ? 'Fermier' : 'Journalier'; f.metier = APPOINT_F[Math.floor(hsh(f.pid, 11) * APPOINT_F.length)]; reg.domaine.terres -= terre; const N = nouveauFoyer(D, reg, h, f, an, reg.foyers[0]?.pos, { ep: 20, terres: terre, betail: terre ? 1 : 0 }); N.metier = h.metier; N.origine = 'ailleurs';
+      for (let k = 0, n = Math.floor(hsh(N.id, 4) * 3); k < n; k++) { const e = pers(hsh(N.id, 20 + k) < 0.5 ? 'homme' : 'femme', 1 + k * 2 + Math.floor(hsh(N.id, 30 + k) * 2)); e.pere = h.pid; e.mere = f.pid; e.lien = 'enfant'; e.fid = N.id; N.membres.push(e); f.nes = (f.nes || 0) + 1; } reliens(N, reg);
+      faits.push(note(reg, jour, 'colons', { foyer: N.nom, id: N.id, membres: N.membres.length, terres: terre })); } }
+  if (reg.caisse) { const n = reg.foyers.length; reg.caisse.ville = Math.min(reg.caisse.ville, REGLAGES.caisseVille * n); reg.caisse.temple = Math.min(reg.caisse.temple, REGLAGES.caisseTemple * n); }
+  if (Math.floor(jour / 30) !== Math.floor((jour - REGLAGES.etape) / 30)) { const L = reg.foyers.filter((F) => F.eco && !F.institution); for (const f of embaucher(L, Object.fromEntries(L.map((F) => [F.id, F.eco])), an)) faits.push(note(reg, jour, f.type, f)); } /* une fois par mois : les patrons embauchent */
   reg.foyers = reg.foyers.filter((F) => F.membres.length || F.institution); reg.jourDemo = jour; return faits; }
 
 // ---------------------------------------------------------------------------- Migrations : le foyer voyage vraiment
@@ -170,7 +219,7 @@ export function accueillirAttente(D, zid, jour) { const reg = D.lieux[zid], L = 
 export function mesures(reg, an) { const P = reg.foyers.flatMap((F) => F.membres), cl = [0, 0, 0, 0], rg = { marginal: 0, peuple: 0, bourgeois: 0, noble: 0 }; let ep = 0, de = 0, terres = 0, betail = 0, ateliers = 0;
   for (const F of reg.foyers) { rg[F.rang] += F.membres.length; if (F.eco) { cl[F.eco.ai] += F.membres.length; ep += F.eco.ep; de += F.eco.de; terres += F.eco.terres; betail += F.eco.betail; ateliers += F.eco.atelier; } } terres += reg.domaine?.terres || 0;
   const ages = [0, 0, 0, 0]; for (const m of P) { const a = ageDe(m, an); ages[a < 13 ? 0 : a < 18 ? 1 : a < 60 ? 2 : 3]++; }
-  return { personnes: P.length, foyers: reg.foyers.length, taille: +(P.length / Math.max(1, reg.foyers.length)).toFixed(2), ages, aisance: cl, rangs: rg, maries: P.filter((m) => m.conj).length, veufs: P.filter((m) => m.veuf && !m.conj).length, epargne: Math.round(ep), dettes: Math.round(de), terres, betail, ateliers }; }
+  return { nobles: reg.foyers.filter((F) => F.rang === 'noble').length, anoblis: reg.foyers.filter((F) => F.anobli).length, logis: reg.logis?.total ?? 0, emplois: reg.emplois ?? 0, pression: +(reg.pression ?? 1).toFixed(2), caisses: Math.round((reg.caisse?.ville || 0) + (reg.caisse?.temple || 0)), embauches: P.filter((m) => m.emploi).length, personnes: P.length, foyers: reg.foyers.length, taille: +(P.length / Math.max(1, reg.foyers.length)).toFixed(2), ages, aisance: cl, rangs: rg, maries: P.filter((m) => m.conj).length, veufs: P.filter((m) => m.veuf && !m.conj).length, epargne: Math.round(ep), dettes: Math.round(de), terres, betail, ateliers }; }
 // Contrôle de cohérence : chaque personne dans un seul foyer, conjoints réciproques, un chef par foyer, pas de doublon
 export function verifier(D) { const err = [], vus = new Set(); const voir = (F, ou) => { if (!F.institution && F.membres.length && F.membres.filter((m) => m.lien === 'chef').length !== 1) err.push(`${ou} ${F.id} : ${F.membres.filter((m) => m.lien === 'chef').length} chef(s)`); for (const m of F.membres) { if (vus.has(m.pid)) err.push('doublon ' + m.pid); vus.add(m.pid); if (m.fid !== F.id) err.push(`${m.pid} : fid ${m.fid} ≠ ${F.id}`); } };
   for (const zid in D.lieux) { const reg = D.lieux[zid], I = indexDe(reg); for (const F of reg.foyers) voir(F, zid); for (const F of reg.foyers) for (const m of F.membres) if (m.conj) { const c = I.get(m.conj); if (!c || c.mort || c.conj !== m.pid) err.push(`${m.pid} : conjoint ${m.conj} non réciproque`); } }
@@ -179,10 +228,11 @@ export function verifier(D) { const err = [], vus = new Set(); const voir = (F, 
 // ---------------------------------------------------------------------------- Le jour d'un lieu connu
 // Économie des foyers, départs réels, puis (tous les REGLAGES.etape jours) démographie. L : la localité lue dans la
 // simulation provinciale ; voisins : [{ id, zid, nom, couverture, prixPain, km }]. Renvoie les faits du jour.
-export function jourDuLieu(D, reg, jour, an, L, voisins = []) { const Fs = reg.foyers.filter((F) => F.eco), etats = Object.fromEntries(Fs.map((F) => [F.id, F.eco]));
-  const faits = jourDesFoyers(Fs, etats, L, { jour, an, voisins, domaine: (reg.domaine ??= { terres: 0, atelier: 0 }) });
+export function jourDuLieu(D, reg, jour, an, L, voisins = []) { cadre(reg, an); const Fs = reg.foyers.filter((F) => F.eco), etats = Object.fromEntries(Fs.map((F) => [F.id, F.eco]));
+  if (reg.pressionJour == null || jour - reg.pressionJour >= REGLAGES.etape) { reg.pression = pressionDe(reg, an); reg.pressionJour = jour; }
+  const faits = jourDesFoyers(Fs, etats, { ...L, pression: (L.pression ?? 1) * (reg.pression ?? 1) }, { jour, an, voisins, domaine: reg.domaine, caisse: reg.caisse });
   for (const F of Fs) if (F.eco.parti) { const v = voisins.find((q) => q.id === F.eco.parti.vers); if (v && F.membres.length) partir(D, reg, F, jour, { zid: v.zid, nom: v.nom }, v.km ?? 20); else F.eco.parti = null; }
-  if (reg.jourDemo == null || jour - reg.jourDemo >= REGLAGES.etape) faits.push(...pasDemographique(D, reg, jour, an, voisins.map((v) => D.lieux[v.zid]).filter((r) => r && r !== reg)));
+  if (reg.jourDemo == null || jour - reg.jourDemo >= REGLAGES.etape) faits.push(...pasDemographique(D, reg, jour, an, voisins.map((v) => D.lieux[v.zid]).filter((r) => r && r !== reg), { epidemie: L.epidemie, guerre: L.guerre }));
   reg.jour = jour; return faits; }
 // Donne un état économique aux foyers qui n'en ont pas (création du registre) : installation à l'équilibre
 export function doter(reg, an) { const L = reg.foyers.filter((F) => !F.eco && !F.institution); if (!L.length) return; const etats = {}; installerEco(L, etats, an); for (const F of L) F.eco = etats[F.id]; }

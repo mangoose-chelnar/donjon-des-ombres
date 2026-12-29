@@ -129,4 +129,4 @@ export const horloge = { an: AN0 };
 export function appliquer(n, an = horloge.an) { const m = n.membre, F = n.foyer; if (!m || !F) return n; const p = profilDe(m, F, an);
   Object.assign(n, { name: p.name, title: p.title, age: p.age, ans: p.ans, sexe: p.sexe, rang: p.rang, aisance: p.aisance, job: p.job, grade: p.grade, metier: p.metier, h: p.h, art: p.art, absent: !present(m, an) || !!F.eco?.parti }); return n; } // (foyer parti chercher fortune ailleurs : absent)
 
-export { PH as PRENOMS_H, PF as PRENOMS_F };
+export { PH as PRENOMS_H, PF as PRENOMS_F, NOMS_NOBLES };

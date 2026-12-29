@@ -135,7 +135,7 @@ export function answer(state,npc,ctx,input){
   if(!proches)return {topic,action:'prudent',text:quote('J’ai '+m.family+'. Les temps sont durs pour tout le monde.')};
   // Le foyer réel : ceux qui vivent sous le même toit, un deuil récent, et l'état de la maison (son aisance, pas son rang).
   const F=npc.foyer,deuil=PR?PR.defunts[0]:prochesDe(npc.membre,F,an).find(p=>!p.vivant&&p.mortDepuis<2),petits=proches.filter(p=>p.ans<4).length;
-  const loin=PR?.ailleurs.slice(0,2).map(p=>p.lien.charAt(0).toUpperCase()+p.lien.slice(1)+' '+p.m.prenom+' vit chez les '+p.foyer+'.').join(' ')||'',venu=F.origine&&ctx.placeId&&!String(F.origine).endsWith(ctx.placeId)?' Nous ne sommes pas d’ici : la faim nous a chassés de chez nous.':'';
+  const loin=PR?.ailleurs.slice(0,2).map(p=>p.lien.charAt(0).toUpperCase()+p.lien.slice(1)+' '+p.m.prenom+(p.loin?' est parti'+(p.m.sexe==='femme'?'e':'')+' chercher de l’ouvrage au loin.':' vit chez les '+p.foyer+'.')).join(' ')||'',venu=F.origine&&ctx.placeId&&!String(F.origine).endsWith(ctx.placeId)?' Nous ne sommes pas d’ici : la faim nous a chassés de chez nous.':'';
   const liste=proches.length?(F.chambree?'Je loge au corps de garde avec ':'Je vis avec ')+proches.map(p=>p.lien+' '+p.m.prenom+(p.ans<13?(p.ans<4?'':', '+ansDits(p.ans)):', '+p.occupation)).join(' ; ')+'.':'Je vis seul'+(npc.sexe==='femme'?'e':'')+'.';
   // L'état de la maison vient de son économie réelle (épargne, dettes, ventes, faim) ; les dettes ne se disent qu'en confiance.
   const E=F.eco,ai=E?.ai??F.aisance,recent=(E?.journal||[]).filter(j=>ctx.day-j.jour<60),vente=recent.findLast?.(j=>j.type==='vente'),confie=m.affinity>=.25||m.personality.honesty>.6;

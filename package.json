@@ -26,7 +26,11 @@
     "test:foyers": "node tools/test-foyers.mjs",
     "test:foyers-economie": "node tools/test-foyers-economie.mjs",
     "test:dynasties": "node tools/test-dynasties.mjs",
-    "simuler:demographie": "node tools/simuler-demographie.mjs"
+    "simuler:demographie": "node tools/simuler-demographie.mjs",
+    "test:demographie-province": "node tools/test-demographie-province.mjs",
+    "verifier:syntaxe": "node tools/verifier-syntaxe.mjs",
+    "labo:demographie": "node tools/labo-demographie.mjs",
+    "test:stockage": "node tools/test-stockage.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

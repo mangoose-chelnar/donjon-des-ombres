@@ -26,6 +26,7 @@ async function main() {
   // Conserve la partie quand la page est republiée (hébergement en artefact) ; facultatif.
   const hot = window.claude?.hot;
   try { hot?.snapshot?.(() => (Game.G.started ? Game.serialize() : {})); Game.setMemSave(hot?.data); } catch (e) { /* facultatif */ }
+  await Promise.race([Game.idbSave(), new Promise((r) => setTimeout(r, 1500))]).catch(() => {}); /* partie gardée dans IndexedDB, si le stockage local n'a rien ou n'a qu'une partie tronquée */
   await Promise.race([Game.diskSave(), new Promise((r) => setTimeout(r, 1500))]).catch(() => {}); // partie gardée sur disque par « node serveur.js », si le navigateur n'en a pas
   initUI();
   requestAnimationFrame(Game.frame);

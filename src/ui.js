@@ -72,6 +72,7 @@ const ACTIONS = {
   buy: (v) => { const it = DB.items[v]; if (api.pay(api.prixAchat(it.price))) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
   sell: (v) => { const id = G.bag[+v], it = DB.items[id]; G.bag.splice(+v, 1); G.gold += Math.floor(it.price / 2); Game.sfx('coin'); render(); },
   save: () => { Game.save(); close(); },
+  exporter: () => { const t = Game.exporterPartie(); if (t) { const lien = document.createElement('a'); lien.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); lien.download = 'donjon-des-ombres-partie.json'; document.body.appendChild(lien); lien.click(); lien.remove(); setTimeout(() => URL.revokeObjectURL(lien.href), 5000); } close(); },
   travel: (v) => { close(); if (Game.travelTo(v)) mapSel = null; },
   asknew: () => { confirmNew = true; render(); },
   restart: () => { close(); showCreation(); },
@@ -249,7 +250,7 @@ function mapPanel() {
 
 function menuPanel() {
   const ext = DB.extensions.map((e) => `${esc(e.name)} ${esc(e.version)}`).join(' · ');
-  return `${head('Menu')}<div class="menu"><button data-a="close">Reprendre</button><button data-a="save">Sauvegarder</button>${confirmNew ? '<button data-a="restart" class="danger">Confirmer : tout recommencer</button>' : '<button data-a="asknew">Nouvelle partie</button>'}</div>
+  return `${head('Menu')}<div class="menu"><button data-a="close">Reprendre</button><button data-a="save">Sauvegarder</button><button data-a="exporter">Exporter la partie</button>${confirmNew ? '<button data-a="restart" class="danger">Confirmer : tout recommencer</button>' : '<button data-a="asknew">Nouvelle partie</button>'}</div>
   <h3>Commandes</h3>${controls()}<p class="hint">Contenu chargé : ${ext}${DB.errors.length ? `<br>Extensions en erreur : ${esc(DB.errors.join(' ; '))}` : ''}</p>`;
 }
 const controls = () => `<dl class="keys"><dt>ZQSD / WASD, flèches</dt><dd>se déplacer, tourner</dd><dt>Souris</dt><dd>regarder ; clic : attaquer la cible</dd><dt>Espace</dt><dd>attaquer (ou agir si une action est proposée)</dd><dt>E</dt><dd>parler, ouvrir, entrer</dd><dt>F</dt><dd>sort rapide</dd><dt>1 à 4</dt><dd>choisir un compagnon</dd><dt>I · J · M</dt><dd>fiche et sac · journal · carte</dd><dt>R</dt><dd>se reposer</dd><dt>Échap</dt><dd>menu, fermer</dd></dl>`;
