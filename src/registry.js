@@ -27,6 +27,8 @@ export function registerExtension(ext) {
   for (const k of MERGED) if (ext[k]) merge(DB[k], ext[k]);
   if (ext.heroes) DB.heroes = ext.heroes;
   if (ext.loot) DB.loot.push(...ext.loot);
+  if (ext.localites) DB.localites.push(...ext.localites); // localités et rivières d'une extension de province
+  if (ext.rivieres) DB.rivieres.push(...ext.rivieres);
   if (ext.hooks) DB.hooks.push(ext.hooks);
   if (ext.startZone) DB.startZone = ext.startZone;
   DB.extensions.push({ id: ext.id, name: ext.name || ext.id, version: ext.version || '' });

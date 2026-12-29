@@ -19,7 +19,7 @@ const root = process.env.DDO_DOSSIER || dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const port = Number(args.find((a) => /^\d+$/.test(a))) || 8000;
 // Dépôt et branche suivis. Réglables dans package.json (« donjon »), avec ces valeurs par défaut.
-const conf = { depot: 'mangoose-chelnar/donjon-des-ombres', branche: 'claude/peaceful-einstein-qx8r1k' };
+const conf = { depot: 'mangoose-chelnar/donjon-des-ombres', branche: 'main' };
 try { Object.assign(conf, JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).donjon); } catch (e) { /* pas de package.json : valeurs par défaut */ }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.glb': 'model/gltf-binary' };
 
@@ -104,9 +104,10 @@ createServer(async (req, res) => {
     if (sv) { const dest = join(root, 'sauvegardes', sv[1] + '.json');
       if (req.method === 'PUT' || req.method === 'POST') { const parts = []; let size = 0; for await (const c of req) { size += c.length; if (size > 16 * 1024 * 1024) { res.writeHead(413).end(); return; } parts.push(c); }
         const body = Buffer.concat(parts); JSON.parse(body.toString('utf8')); // refuse ce qui n'est pas du JSON
-        await mkdir(join(root, 'sauvegardes'), { recursive: true }); await writeFile(dest + '.tmp', body); await rename(dest + '.tmp', dest); // écriture atomique : jamais de fichier à moitié écrit
+        await mkdir(join(root, 'sauvegardes'), { recursive: true }); await writeFile(dest + '.tmp', body); await rename(dest, dest.replace(/\.json$/, '.prec.json')).catch(() => {}); await rename(dest + '.tmp', dest); /* la sauvegarde d'avant est gardée en secours (.prec.json) */ // écriture atomique : jamais de fichier à moitié écrit
         res.writeHead(204, { 'Cache-Control': 'no-store' }).end(); return; }
-      const data = await readFile(dest); res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(data); return; }
+      let data = await readFile(dest).catch(() => null); try { JSON.parse(data.toString('utf8')); } catch (e) { data = await readFile(dest.replace(/\.json$/, '.prec.json')); } // fichier absent ou abîmé : la copie de secours
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(data); return; }
     const file = normalize(join(root, path === '/' ? 'index.html' : path));
     if (!file.startsWith(root + sep)) { res.writeHead(403).end(); return; } // rien hors du dossier du jeu
     const data = await readFile(file); // lire avant de répondre : un fichier absent doit donner 404, pas une réponse à moitié écrite

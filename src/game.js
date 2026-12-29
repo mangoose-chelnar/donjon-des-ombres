@@ -120,7 +120,7 @@ export function newGame() {
   log('Entrez dans les bâtiments et parlez aux habitants : approchez-vous et appuyez sur E.');
 }
 export function serialize() {
-  return { v: 1, party: G.party, bag: G.bag, gold: G.gold, food: G.food, time: G.time, sel: G.sel, quests: G.quests, flags: G.flags, buffs: G.buffs, zone: G.zone?.id, pos: G.pos, yaw: G.yaw };
+  return { v: SAVE_VERSION, jour: populationsReady() ? provinceReport().jour : null, party: G.party, bag: G.bag, gold: G.gold, food: G.food, time: G.time, sel: G.sel, quests: G.quests, flags: G.flags, buffs: G.buffs, zone: G.zone?.id, pos: G.pos, yaw: G.yaw };
 }
 let memSave = null;
 // Populations de la province : gardées à part (l'état pèse plus d'un mégaoctet), sans les tampons d'apprentissage
@@ -172,25 +172,49 @@ function updatePopulations(dt) {
   if (!dayPlan) { const a = daySteps(day, gx, gz, G.time); if (a.length) { const b = economieEtapes(); dayPlan = { steps: [a[0], b[0], ...a.slice(1), ...b.slice(1)], i: 0, nNews: a.length, news: [], eco: null }; } /* le pas des convois suit aussitôt le changement de jour : leur position à l'écran en dépend */ else if (!updatePopulations.eco0) { updatePopulations.eco0 = true; for (const s of economieEtapes()) s(); } } // (première fois : l'économie s'installe)
   if (!dayPlan) return;
   const frac = (G.time % 1440) / 1440, due = dayPlan.i < 2 ? 0 : 0.02 + 0.88 * dayPlan.i / dayPlan.steps.length, rush = populationsLate(day) && dayPlan.i > 0 || populationsLate(day - 1);
-  if (!rush && frac < due) { popTick = 1; return; }
+  if (!rush && !saveWanted && frac < due) { popTick = 1; return; }
+  planStep(day, rush || saveWanted);
+}
+// Une étape du calcul de la journée ; à la dernière, les nouvelles tombent et la province est sauvegardée.
+function planStep(day, rush) {
   try { const r = dayPlan.steps[dayPlan.i](); if (dayPlan.i === dayPlan.nNews && Array.isArray(r)) dayPlan.news = r; else if (r && r.settlements) dayPlan.eco = r; } catch (err) { if (!updatePopulations.ecoError) { updatePopulations.ecoError = true; console.warn('Province :', err); } }
   dayPlan.i++; popTick = rush ? 0.03 : 0.25;
   if (dayPlan.i < dayPlan.steps.length) return;
   const news = dayPlan.news, e = dayPlan.eco; dayPlan = null; for (const n of news) log('Nouvelles : ' + n, 'info');
-  const market = e?.settlements.find((t) => t.id === G.zone.place.id); if (market && market.shortageDays && (market.shortageDays === 1 || market.shortageDays % 14 === 0)) log('Nouvelles : les vivres manquent à ' + market.nom + '.', 'info');
-  if (!populationsLate(day) && updatePopulations.saved !== day) { updatePopulations.saved = day; savePop(); }
+  const market = e?.settlements.find((t) => t.id === G.zone.place?.id); if (market && market.shortageDays && (market.shortageDays === 1 || market.shortageDays % 14 === 0)) log('Nouvelles : les vivres manquent à ' + market.nom + '.', 'info');
+  if (saveWanted) { saveWanted = false; save(true); } else if (!populationsLate(day) && updatePopulations.saved !== day) { updatePopulations.saved = day; savePop(); }
 }
-export function save(silent) {
+// Sauvegarder au milieu d'une journée en cours de calcul écrirait une province à moitié calculée (le jour compté, le reste
+// non fait). Une sauvegarde demandée par le joueur termine donc d'abord la journée ; la sauvegarde automatique, elle,
+// presse le calcul (une étape par image) et s'écrit à son terme.
+let saveWanted = false;
+function flushDay() { const day = Math.floor(G.time / 1440); let n = 0; while (dayPlan && n++ < 400) planStep(day, true); }
+// quick (fermeture de la page) : pas le temps de finir une journée en cours de calcul ; on écrit la compagnie seule, et la
+// province reste à sa dernière sauvegarde complète (elle rattrapera la journée au chargement).
+export function save(silent, quick) {
   if (!G.started) return;
+  const partial = quick && !!dayPlan; if (!partial) { flushDay(); saveWanted = false; } // jamais de province à moitié calculée dans une sauvegarde
   memSave = JSON.stringify(serialize());
-  try { localStorage.setItem(SAVE_KEY, memSave); } catch (e) { /* stockage indisponible */ }
-  savePop();
+  try { const old = localStorage.getItem(SAVE_KEY); if (old && old !== memSave) localStorage.setItem(SAVE_KEY + '-prec', old); localStorage.setItem(SAVE_KEY, memSave); } catch (e) { /* stockage indisponible */ }
+  hasServer().then((ok) => { if (ok) fetch('/__sauvegarde/partie', { method: 'PUT', body: memSave }).catch(() => {}); }); // compagnie et province partent ensemble sur le disque
+  if (!partial) savePop();
   if (!silent) log('Partie sauvegardée.', 'good');
 }
+// Version du format de sauvegarde et passages d'une version à la suivante (une sauvegarde plus ancienne est mise à jour au chargement)
+const SAVE_VERSION = 2;
+const MIGRATIONS = {
+  1: (d) => { const OLD = { trait: 1, boule: 2, bouclier: 3, soin: 1, marteau_sigmar: 1, benediction: 3 }; // v1 : les sorts venaient avec le niveau ; on garde ceux que le lanceur avait
+    for (const c of d.party || []) if (DB.classSpells[c.cls] && !c.spells) c.spells = [...new Set([...(DB.spellStart[c.cls] || []), ...DB.classSpells[c.cls].filter((id) => OLD[id] && OLD[id] <= c.level)])]; },
+};
+export function migrate(d) { if (!d || !d.party) return null; for (let v = d.v || 1; v < SAVE_VERSION; v++) MIGRATIONS[v]?.(d); d.v = SAVE_VERSION; return d; }
 export function readSave() {
-  try { const s = localStorage.getItem(SAVE_KEY) || memSave; return s ? JSON.parse(s) : null; } catch (e) { return memSave ? JSON.parse(memSave) : null; }
+  const parse = (s) => { try { return s ? migrate(JSON.parse(s)) : null; } catch (e) { return null; } };
+  let a = null, b = null; try { a = localStorage.getItem(SAVE_KEY); b = localStorage.getItem(SAVE_KEY + '-prec'); } catch (e) { /* stockage indisponible */ }
+  return parse(a) || parse(memSave) || parse(b); // la sauvegarde, sinon la copie de secours
 }
 export function setMemSave(d) { if (d && d.party) memSave = JSON.stringify(d); }
+// Sans sauvegarde dans le navigateur, celle du disque (« node serveur.js ») sert de point de départ
+export const diskSave = () => hasServer().then((ok) => (ok ? fetch('/__sauvegarde/partie').then((r) => (r.ok ? r.json() : null), () => null) : null)).then((d) => { if (d && d.party && !readSave()) { setMemSave(d); return true; } return false; });
 export function loadGame(d) {
   resetPopulations(); popWait = null; popDisk = null; dayPlan = null; updatePopulations.eco0 = false;
   const ok = (id) => !id || DB.items[id];
@@ -239,6 +263,7 @@ export const api = {
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
+  journee: () => (dayPlan ? [dayPlan.i, dayPlan.steps.length] : null), // calcul de la journée en cours : étape, nombre d'étapes
   lieuxRemarquables: () => ({total:LIEUX.length,connus:lieuxConnus(G.flags).length,etudies:lieuxConnus(G.flags).filter(s=>G.flags.lieuxRemarquables[s.id].etudie).length}),
   tactique: () => ({ordre:TH?.last??null,heros:TH?TH.units.map(u=>({nom:G.party[u.i].name,x:+u.x.toFixed(1),z:+u.z.toFixed(1),choisi:TH.sel.has(u.i),cible:u.target?.def?.name||null,pv:G.party[u.i].hp})):null,ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
   convois: () => bilanConvoisVisibles(G.zone), // convois économiques chargés à proximité
@@ -656,7 +681,8 @@ function fire(o) {
   s.scale.set(o.size, o.size, 1);
   let x, y, z, tx, ty, tz;
   if (o.from === 'party') { x = o.x ?? G.pos.x; z = o.z ?? G.pos.z; y = o.y ?? camera.position.y - 0.3; tx = o.target.x; tz = o.target.z; ty = o.target.sprite.position.y + o.target.def.h * 0.55; }
-  else { x = o.m.x; z = o.m.z; y = o.m.sprite.position.y + o.m.def.h * 0.7; tx = G.pos.x; tz = G.pos.z; ty = camera.position.y - 0.3; }
+  else { x = o.m.x; z = o.m.z; y = o.m.sprite.position.y + o.m.def.h * 0.7; const u = TH && o.m.tacHero && heroLive(o.m.tacHero) ? o.m.tacHero : null; /* en vue tactique : le héros visé, pas le centre de la compagnie */
+    if (u) { tx = u.x; tz = u.z; ty = G.zone.heightAt(u.x, u.z) + 1.1; o.hero = u; } else { tx = G.pos.x; tz = G.pos.z; ty = camera.position.y - 0.3; } }
   const d = Math.hypot(tx - x, ty - y, tz - z) || 1;
   s.position.set(x, y, z); scene.add(s);
   G.projectiles.push({ ...o, sprite: s, vx: (tx - x) / d * o.speed, vy: (ty - y) / d * o.speed, vz: (tz - z) / d * o.speed, life: 4 });
@@ -678,7 +704,8 @@ function updateProjectiles(dt) {
           else if (hit) { p.hit(hit); boom(s.x, s.y, s.z, p.color, 1.6); }
           p.life = 0;
         }
-      } else if (Math.hypot(G.pos.x - s.x, G.pos.z - s.z) < 0.7 && Math.abs(s.y - camera.position.y) < 1.6) { monsterStrike(p.m); p.life = 0; }
+      } else if (TH) { const u = TH.units.find((q) => heroLive(q) && Math.hypot(q.x - s.x, q.z - s.z) < 0.6 && Math.abs(s.y - G.zone.heightAt(q.x, q.z) - 1) < 1.4); if (u) { monsterStrike(p.m, G.party[u.i]); p.life = 0; } else if (end) p.life = 0; } // le trait touche le héros qu'il rencontre
+      else if (Math.hypot(G.pos.x - s.x, G.pos.z - s.z) < 0.7 && Math.abs(s.y - camera.position.y) < 1.6) { monsterStrike(p.m); p.life = 0; }
       else if (end) p.life = 0;
     }
     p.life -= dt;
@@ -1117,7 +1144,7 @@ export function frame(now) {
     if (G.zone.indoor) torch.intensity = (G.zone.ambient > 0.5 ? 6 : 20) + Math.sin(t * 9) * 1.5 + Math.sin(t * 23) * 0.8;
     G.prompt = nearestInteractable();
     G.targetT -= dt; if (G.targetT <= 0) G.target = null;
-    autosave += dt; if (autosave > 45) { autosave = 0; save(true); }
+    autosave += dt; if (autosave > 45) { autosave = 0; if (dayPlan) saveWanted = true; else save(true); }
   }
   if(tactical.active)tactical.update(G.zone,G.pos,G.y??G.zone.heightAt(G.pos.x,G.pos.z));
   // Vue tactique : la caméra est à une centaine de mètres au-dessus du sol ; la brume du monde, réglée pour une vue à

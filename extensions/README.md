@@ -317,6 +317,22 @@ sur dix graines identiques et cinq ans, poids figés ; six critères par faction
 des décisions, adaptation au milieu, réaction, ressources, équilibre ; le candidat est accepté s'il
 ne fait pas pire sur aucun ; `--adopter` remplace alors les poids et garde les précédents).
 
+### Sauvegardes
+
+- **Jamais de journée à moitié calculée** : le calcul d'une journée (populations, économie) est
+  étalé sur la journée de jeu. Une sauvegarde demandée (menu, repos) termine d'abord ce calcul ; la
+  sauvegarde automatique le presse (une étape par image) et s'écrit à son terme ; à la fermeture de
+  la page, seule la compagnie est écrite et la province garde sa dernière sauvegarde complète, puis
+  rattrape la journée au chargement ;
+- **Ensemble** : compagnie et province sont écrites dans le même geste, dans le navigateur et, avec
+  `node serveur.js`, dans `sauvegardes/partie.json` et `sauvegardes/populations.json` ;
+- **Copie de secours** : la sauvegarde d'avant est gardée (`*.prec.json` sur disque, clé `-prec`
+  dans le navigateur) et sert si la dernière est absente ou abîmée ;
+- **Versions** : `SAVE_VERSION` et `MIGRATIONS` dans `src/game.js` ; une sauvegarde plus ancienne est
+  mise à jour au chargement (v1 → v2 : les lanceurs gardent les sorts qu'ils avaient).
+
+Un seul emplacement de sauvegarde pour l'instant.
+
 ### Magie : puissante et rare
 
 Cinq cercles : la magie mineure, puis les cercles 1 à 4 (`SPELLS`, `MAGIE`, `SPELL_START` dans
