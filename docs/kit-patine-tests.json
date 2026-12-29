@@ -1,0 +1,22 @@
+{
+  "sites": 300,
+  "modules": 12,
+  "decorsClimatHumide": 11378,
+  "decorsClimatSec": 3584,
+  "occurrences": {
+    "herbe": 1806,
+    "bois_mort": 600,
+    "fougere": 2414,
+    "champignons": 295,
+    "racine": 90,
+    "humidite": 1144,
+    "lierre": 1034,
+    "fissure": 839,
+    "lichen": 1136,
+    "inscription": 124,
+    "mousse": 1137,
+    "gravats": 759
+  },
+  "positionsReproductibles": true,
+  "collisionInchangee": 14
+}
