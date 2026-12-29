@@ -144,3 +144,10 @@ fait de la simulation. Test : `node tools/test-recrues.mjs`.
   images, test de couloir, rôles, cibles, moral, tirs et séparation ;
   `npm run test:dialogues-extensibles`. Pas d'apprentissage en jeu,
   de munitions limitées ou d'ordres collectifs complexes à ce stade.
+
+## Vocations, professions et arbres (première étape)
+
+Catalogue, moteur de progression et fenêtre « Carrière ». Aucun impact dialogue à cette étape : les
+mentors des épreuves d'admission ne sont pas encore des personnages (l'épreuve passe par la scène de
+secours du moteur), et aucun habitant ne parle des professions. À relier quand les mentors seront
+placés dans le monde : sujet « métier » des habitants et dialogues des mentors.

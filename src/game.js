@@ -12,6 +12,8 @@ import { weatherAt, createWeather, seasonOf, moons, createSky } from './weather.
 import { updatePeople, updateTravellers, dayName, festival, nextFestival } from './people.js';
 import { prop } from './models.js';
 import { COMMERCES } from './province.js';
+import { reposLong as reposLongCarriere } from './carrieres/moteur.js';
+import { progressionDe, bonusStat, bonusPv, gagner, jalon, effet, effetCompagnie } from './carrieres/jeu.js';
 import { explorer, voirEnseignes } from './carte.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
@@ -66,11 +68,11 @@ function hitMods(o, t, ranged) { const z = G.zone, dy = z.heightAt(o.x, o.z) - z
   if (ranged) { const d = Math.hypot(o.x - t.x, o.z - t.z) || 1, ux = (o.x - t.x) / d, uz = (o.z - t.z) / d; for (const s of [0.9, 1.5]) if (z.solidAt(t.x + ux * s - uz * 0.7, t.z + uz * s + ux * 0.7) || z.solidAt(t.x + ux * s + uz * 0.7, t.z + uz * s - ux * 0.7)) { b -= 20; break; } }
   return b; }
 function strikeMelee(ch, t, o) { const w = item(ch.equip.weapon) || { name: 'poings', dmg: [1, 3], speed: 1 }; sfx('swing');
-  const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def + hitMods(o, t, false), 15, 96);
-  if (rand(1, 100) <= chance) { let dmg = rand(w.dmg[0], w.dmg[1]) + Math.floor(stat(ch, 'F') / 10) - t.def.armor; if (w.holy && t.def.undead) dmg *= 2; hurtMonster(t, Math.max(1, dmg), ch); } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
+  const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def + hitMods(o, t, false) + effet(ch, 'toucherMelee'), 15, 96);
+  if (rand(1, 100) <= chance) { let dmg = Math.round((rand(w.dmg[0], w.dmg[1]) + Math.floor(stat(ch, 'F') / 10)) * (1 + effet(ch, 'degatsMelee') / 100)) - t.def.armor; if (w.holy && t.def.undead) dmg *= 2; hurtMonster(t, Math.max(1, dmg), ch); } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
   ch.rec = w.speed * (1.2 - stat(ch, 'Ag') / 200); }
 function strikeRanged(ch, t, o, from) { const rw = item(ch.equip.ranged), mod = hitMods(o, t, true); sfx('shot');
-  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod, 15, 96)) hurtMonster(m, Math.max(1, rand(rw.dmg[0], rw.dmg[1]) - m.def.armor), ch); else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
+  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod + effet(ch, 'toucherTir'), 15, 96)) hurtMonster(m, Math.max(1, rand(rw.dmg[0], rw.dmg[1]) - m.def.armor), ch); else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
   ch.rec = rw.speed * (1.2 - stat(ch, 'Ag') / 200); }
 // Le sort mineur qu'un lanceur sans arme de tir emploie de loin (magie mineure : un point de magie)
 const minorBolt = (ch) => spellsOf(ch).find((id) => DB.spells[id].kind === 'bolt' && DB.spells[id].cercle === 0 && ch.mp >= DB.spells[id].cost);
@@ -130,8 +132,8 @@ const log = (m, c) => G.ui.log?.(m, c);
 
 // --------------------------------------------------------------------------- Compagnie
 export const item = (id) => DB.items[id];
-export function stat(ch, k) { const t = item(ch.equip.trinket); return ch.stats[k] + (t?.bonus?.[k] || 0); }
-export function maxHp(ch) { return 10 + DB.classes[ch.cls].hpL * ch.level + Math.floor(stat(ch, 'E') / 5); }
+export function stat(ch, k) { const t = item(ch.equip.trinket); return ch.stats[k] + (t?.bonus?.[k] || 0) + bonusStat(ch, k); } // + les gains achetés dans la carrière
+export function maxHp(ch) { return 10 + DB.classes[ch.cls].hpL * ch.level + Math.floor(stat(ch, 'E') / 5) + bonusPv(ch); }
 export function maxMp(ch) { const c = DB.classes[ch.cls]; return c.mpL ? 4 + c.mpL * ch.level + Math.floor((stat(ch, 'Int') + stat(ch, 'FM')) / 10) : 0; }
 export function armorOf(ch) { return (item(ch.equip.armor)?.def || 0) + (item(ch.equip.trinket)?.def || 0) + (G.buffs.shield > 0 ? 3 : 0); }
 // Magie. Cercle du lanceur (0 à 4) selon son niveau ; sorts appris (au départ deux, les autres dans des grimoires) ;
@@ -155,7 +157,7 @@ const hourOf = () => (G.time / 60) % 24;
 export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.time % 60); const w = weatherNow(), mo = h >= 20 || h < 6 ? moons(G.time, fearMoons()) : null, fe = festNow(); return `${fe && !['hexenstag', 'mitterfruhl', 'sonnstill', 'geheimnistag', 'mittherbst', 'mondstille'].includes(fe.id) ? fe.name + ' · ' : ''}${dayName(G.time)}, ${h}h${String(m).padStart(2, '0')} · ${w ? w.season : seasonOf(G.time)}${w ? ', ' + w.label : ''}${mo && w ? ' · ' + mo.mann.label + (mo.morr.label ? ', ' + mo.morr.label : '') : ''}`; };
 
 // Un compagnon tout neuf, tiré d'un des héros du jeu
-function recruitOf(h, name) { const ch = { ...JSON.parse(JSON.stringify(h)), level: 1, xp: 0, rec: 0 }; if (name) ch.name = name; ch.hp = maxHp(ch); ch.mp = maxMp(ch); ch.quick = spellsOf(ch)[0] || null; return ch; }
+function recruitOf(h, name) { const ch = { ...JSON.parse(JSON.stringify(h)), level: 1, xp: 0, rec: 0 }; if (name) ch.name = name; progressionDe(ch); ch.hp = maxHp(ch); ch.mp = maxMp(ch); ch.quick = spellsOf(ch)[0] || null; return ch; }
 // Nouvelle partie. On commence seul : `hero` est l'indice du personnage choisi parmi DB.heroes, `name` son nom. Les autres
 // héros attendent dans la province, et se recrutent (voir recruit). Sans argument : l'ancienne compagnie de quatre (essais).
 export function newGame(hero, name) {
@@ -267,7 +269,7 @@ export function loadGame(d) {
   resetPopulations(); popWait = null; popDisk = null; dayPlan = null; updatePopulations.eco0 = false;
   const ok = (id) => !id || DB.items[id];
   G.party = d.party.filter((c) => DB.classes[c.cls]);
-  for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; }
+  for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; progressionDe(c); } // (ancienne partie : la carrière est créée à partir de la classe, sans rien retirer)
   Object.assign(G, { bag: d.bag.filter(ok), gold: d.gold, food: d.food, time: d.time, sel: d.sel || 0, quests: d.quests || {}, buffs: d.buffs || { bless: 0, shield: 0 } });
   G.flags = Object.assign({ dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {} }, d.flags);
   if (d.zone?.startsWith('abri:')) { G.flags.abris = d.flags?.abris || {}; ouvrirAbri(d.zone); }
@@ -283,7 +285,8 @@ export const api = {
   G, DB,
   log: (m, c) => log(m, c),
   quest: (id) => G.quests[id],
-  setQuest: (id, v) => { G.quests[id] = v; },
+  setQuest: (id, v) => { G.quests[id] = v; if (v?.s === 'done') for (const c of G.party) if (alive(c)) jalon(c, 'quete:' + id); }, // une quête accomplie est un jalon de carrière, une seule fois
+  prixAchat: (prix) => Math.max(1, Math.round(prix * (1 + effetCompagnie(G.party, 'prixAchat') / 100))), // le marchandage du meilleur négociateur de la compagnie
   has: (id) => G.bag.includes(id),
   give: (id) => { G.bag.push(id); log(`Vous recevez : ${item(id).name}.`, 'good'); },
   take: (id) => { const i = G.bag.indexOf(id); if (i >= 0) G.bag.splice(i, 1); return i >= 0; },
@@ -460,7 +463,7 @@ function restore(k) { for (const c of G.party) { c.hp = Math.max(c.hp, Math.ceil
 export function giveXp(n) {
   for (const c of G.party) {
     if (!alive(c)) continue;
-    c.xp += n;
+    c.xp += n; gagner(c, n); // l'expérience nourrit aussi la carrière (XP et points de spécialisation)
     while (c.xp >= xpForLevel(c.level)) {
       c.level++;
       for (const k of DB.classes[c.cls].grow) c.stats[k] += 3;
@@ -747,9 +750,9 @@ function kill(m) {
 function monsterStrike(m, who) {
   const liv = G.party.filter(alive); if (!liv.length) return;
   const ch = who && alive(who) ? who : liv[rand(0, liv.length - 1)]; // en vue tactique : le héros visé
-  if (rand(1, 100) > clamp(m.def.acc - stat(ch, 'Ag') / 3 - statusPower(m,'blind'), 20, 92)) return log(`${m.def.name} manque ${ch.name}.`, 'dim');
+  if (rand(1, 100) > clamp(m.def.acc - stat(ch, 'Ag') / 3 - statusPower(m,'blind') - effet(ch, 'defense'), 20, 92)) return log(`${m.def.name} manque ${ch.name}.`, 'dim');
   if (G.buffs.ward > 0) return log(`Le rempart de foi arrête le coup de ${m.def.name}.`, 'dim');
-  const dmg = Math.max(1, Math.round(rand(m.def.dmg[0], m.def.dmg[1])*(1-statusPower(m,'weaken'))) - armorOf(ch));
+  const dmg = Math.max(1, Math.round((Math.round(rand(m.def.dmg[0], m.def.dmg[1])*(1-statusPower(m,'weaken'))) - armorOf(ch)) * (1 - effet(ch, 'reduction') / 100)));
   const inc = G.casting?.find((c) => G.party[c.ci] === ch); if (inc && rand(1, 100) <= 50) { G.casting.splice(G.casting.indexOf(inc), 1); log(`L'incantation de ${ch.name} est rompue !`, 'bad'); } // un coup peut rompre une incantation
   ch.hp = Math.max(0, ch.hp - dmg); sfx('hurt');
   G.ui.hurt?.(G.party.indexOf(ch));
@@ -960,7 +963,7 @@ export function rest() {
   if (G.monsters.some((m) => !m.dying && (m.state === 'chase' || distTo(m) < 24))) return log('Impossible de se reposer : des ennemis rôdent.', 'bad');
   if (G.food > 0) { G.food--; restore(1); log('La compagnie monte le camp et se repose huit heures (1 ration).', 'good'); }
   else { restore(0.5); log('Sans vivres, le repos est médiocre.', 'bad'); }
-  G.time += 480; save(true);
+  G.time += 480; for (const c of G.party) if (c.prog) reposLongCarriere(c.prog); /* un repos long permet de retenter une épreuve d'admission */ save(true);
 }
 
 // --------------------------------------------------------------------------- Commandes

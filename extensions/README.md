@@ -377,6 +377,33 @@ Le tirage est stable : la même maison reste brûlée tant que les dégâts ne s
 réparations consomment bois et outils, chaque semaine). À l'arrivée, le journal résume l'état du
 lieu. `api.etat(id)` le donne ; `api.raid(id, gravité)` frappe une localité pour essai.
 
+### Vocations, professions et arbres
+
+Cahier des charges : `docs/systeme-vocations-professions.txt`. Ses lignes « machine » sont importées
+sans ressaisie par `node tools/importer-carrieres.mjs` vers `src/carrieres/catalogue.js` (fichier
+généré : 4 vocations, 24 branches, 240 talents, 35 professions, 129 débouchés directs, 489
+reconversions, 35 épreuves d'admission).
+
+- `src/carrieres/moteur.js` — moteur pur : prix d'un rang selon l'affinité de la profession,
+  plafonds, achat de rangs (PS) et de caractéristiques (XP), changement de profession par route
+  directe ou reconversion, épreuves d'admission, historique des coûts réellement payés,
+  transactions rejouables sans double débit. Une vérification qui échoue ne modifie rien ;
+- `src/carrieres/jeu.js` — raccord au jeu : chaque compagnon porte sa progression (`ch.prog`), créée
+  à la demande à partir de sa classe (soldat → Mercenaire, brise-fer → Garde, prêtresse → Novice,
+  sorcier → Apprenti occultiste). Les gains achetés s'ajoutent aux caractéristiques du jeu ; les
+  talents listés dans `EFFETS` agissent en combat et chez les marchands ;
+- `src/carrieres/interface.js` — fenêtre « Carrière » (touche K, ou bouton de la fiche) :
+  caractéristiques, arbres des quatre vocations, professions et conditions, acquis et historique.
+
+Ce que rapporte le jeu : chaque point d'expérience donne 1 XP et 1 PS de carrière ; une quête
+accomplie donne 100 XP, 100 PS et un jalon, une seule fois.
+
+**Ce qui n'est pas encore relié.** Six talents sur 240 agissent dans le jeu (Maniement, Coup
+puissant, Visée, Garde, Garde renforcée, Marchandage) ; les autres s'apprennent et se gardent, et
+la fenêtre les marque « effet à relier ». Les savoir-faire, les sorts de secours, les mentors en
+tant que personnages, les techniques actives et la création par profession restent à faire. Les
+niveaux du jeu existent toujours à côté de la carrière. Tests : `node tools/test-carrieres.mjs`.
+
 ### Départ seul et recrutement
 
 Une nouvelle partie commence par la création du personnage : on choisit sa vocation parmi les

@@ -2,6 +2,7 @@
 import { DB } from './registry.js';
 import { topicsFor, topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, taskAction, tasks as dialogueTasks } from './dialogues.js';
 import { makeDialogueContext } from './dialogue-province.js';
+import { carrierePanel, action as carriereAction, ACTIONS as CAR_ACTIONS } from './carrieres/interface.js';
 import { carte, lieuConnu, positionConnue, noterIndication, indications, commercesConnus, dessinerAlentours, ECHELLES, COULEUR } from './carte.js';
 import { compass, drawProvince } from './carte-style.js';
 import { portrait } from './art.js';
@@ -16,7 +17,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let panel = null; // nom du panneau ouvert
 let provinceView={zoom:1,dx:0,dz:0};const mapLayers={relief:true,roads:true,water:true,towns:true,sites:true,transport:true};let miniZoom=1;
-let mapMode = 'alentours', mapZoom = 1, mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
+let carTx = 0, mapMode = 'alentours', mapZoom = 1, mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
 
 export function initUI() {
   Object.assign(G.ui, { party: buildParty, log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close() });
@@ -42,6 +43,8 @@ const ACTIONS = {
   attack: () => Game.attack(), cast: () => Game.quickCast(), use: () => Game.interact(), rest: () => Game.rest(),
   open: (v) => open(v), close: () => close(),
   tab: (v) => { tab = +v; render(); },
+  open: (v) => open(v),
+  ...Object.fromEntries(CAR_ACTIONS.map((a) => [a, (v) => { const m = carriereAction(G, tab, a, v, 'tx' + Date.now() + ':' + (carTx++), 1 + Math.floor(Math.random() * 100)); if (m) { log(m[0], m[1]); if (m[1] === 'good') { Game.sfx('level'); Game.save(true); } } const c = G.party[tab]; c.hp = Math.min(c.hp, Game.maxHp(c)); render(); }])),
   item: (v) => { Game.useItem(+v, tab); render(); },
   unequip: (v) => { Game.unequip(tab, v); render(); },
   quick: (v) => { G.party[tab].quick = v; render(); },
@@ -62,7 +65,7 @@ const ACTIONS = {
     if(panel!=='dialogue'||!dlg)return;
     dlg.node = r && typeof r === 'object' ? r : talkNode(dlg.npc); render();
   },
-  buy: (v) => { const it = DB.items[v]; if (api.pay(it.price)) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
+  buy: (v) => { const it = DB.items[v]; if (api.pay(api.prixAchat(it.price))) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
   sell: (v) => { const id = G.bag[+v], it = DB.items[id]; G.bag.splice(+v, 1); G.gold += Math.floor(it.price / 2); Game.sfx('coin'); render(); },
   save: () => { Game.save(); close(); },
   travel: (v) => { close(); if (Game.travelTo(v)) mapSel = null; },
@@ -84,8 +87,8 @@ function key(k, e) {
   if (!G.started) return false;
   if (k === 'escape') { panel ? close() : open('menu'); return true; }
   if (panel === 'death') return true;
-  const map = { i: 'char', tab: 'char', j: 'journal', m: 'map', ',': 'map' };
-  if (map[k] && (!panel || ['char', 'journal', 'map'].includes(panel))) { open(map[k]); return true; }
+  const map = { i: 'char', tab: 'char', j: 'journal', m: 'map', ',': 'map', k: 'carriere' };
+  if (map[k] && (!panel || ['char', 'journal', 'map', 'carriere'].includes(panel))) { open(map[k]); return true; }
   return !!panel;
 }
 
@@ -172,7 +175,7 @@ function minimap() {
 
 // --------------------------------------------------------------------------- Panneaux
 function render() {
-  const R = { char: charPanel, journal: journalPanel, map: mapPanel, menu: menuPanel, dialogue: dialoguePanel, shop: shopPanel, death: deathPanel }[panel];
+  const R = { carriere: () => carrierePanel(G, tab, esc, head), char: charPanel, journal: journalPanel, map: mapPanel, menu: menuPanel, dialogue: dialoguePanel, shop: shopPanel, death: deathPanel }[panel];
   if (!R) return;
   $('panel').innerHTML = `<div class="sheet ${panel}">${R()}</div>`;
   if (panel === 'map') { if (mapMode === 'pays') drawMap($('worldmap')); else { const cv = $('worldmap'); dessinerAlentours(cv, G, mapZoom, { lieux: lieuxConnus(G.flags) }); cv.onclick = null; cv.onwheel = (e) => { e.preventDefault(); mapZoom = Math.max(0, Math.min(ECHELLES.length - 1, mapZoom + (e.deltaY > 0 ? 1 : -1))); render(); }; } }
@@ -194,7 +197,7 @@ function charPanel() {
   const spells = cercle >= 0 ? `<h3>Sorts <small>· ${CERCLE[cercle]}</small></h3>${studyPanel}<ul class="spells">${all.map((id) => { const s = DB.spells[id], ok = known.includes(id); return `<li class="${ok ? '' : 'locked'}"><b>${esc(s.name)}</b> <small>${Game.spellTradition(id)?esc(Game.spellTradition(id))+' · ':''}${CERCLE[s.cercle]} · ${s.cost} PM${s.channel ? ` · incantation ${String(s.channel).replace('.', ',')} s` : ''}${ok ? '' : ' · cercle pas encore ouvert'}</small><p>${esc(s.desc)}</p>${ok ? `<button data-a="castnow" data-v="${id}">Lancer</button> <button data-a="quick" data-v="${id}" class="${ch.quick === id ? 'on' : ''}">${ch.quick === id ? 'Sort rapide ✓' : 'Sort rapide'}</button>` : ''}</li>`; }).join('')}</ul><p class="hint">Les autres sorts s'apprennent dans des grimoires, rares.</p>` : '';
   const bag = G.bag.length ? G.bag.map((id, i) => { const it = DB.items[id]; const can = it.type === 'potion' || (it.type === 'grimoire' ? Game.allowedSpells(ch).includes(it.spell) && !Game.knownSpells(ch).includes(it.spell) : it.type !== 'quest' && Game.canUse(ch, it)); return `<li><button data-a="item" data-v="${i}" ${can ? '' : 'disabled'}>${esc(it.name)} <small>${itemDesc(it)}</small></button></li>`; }).join('') : '<li><em>Le sac est vide.</em></li>';
   return `${head('Compagnie')}<nav>${tabs}</nav><div class="cols"><section>
-    <div class="who"><div id="bigface"></div><div><b>${esc(ch.name)}</b><br>${esc(ch.race)}, ${esc(cls.name)}<br>Niveau ${ch.level} · ${ch.xp}/${xpForLevel(ch.level)} XP<br>PV ${ch.hp}/${Game.maxHp(ch)}${Game.maxMp(ch) ? ` · PM ${ch.mp}/${Game.maxMp(ch)}` : ''} · Armure ${Game.armorOf(ch)}</div></div>
+    <div class="who"><div id="bigface"></div><div><b>${esc(ch.name)}</b><br>${esc(ch.race)}, ${esc(cls.name)}<br>Niveau ${ch.level} · ${ch.xp}/${xpForLevel(ch.level)} XP <button data-a="open" data-v="carriere">Carrière</button><br>PV ${ch.hp}/${Game.maxHp(ch)}${Game.maxMp(ch) ? ` · PM ${ch.mp}/${Game.maxMp(ch)}` : ''} · Armure ${Game.armorOf(ch)}</div></div>
     <table class="stats"><tbody>${stats}</tbody></table><h3>Équipement</h3><ul class="eq">${eq}</ul>${spells}</section>
     <section><h3>Sac commun <small>${G.gold} co · ${G.food} rations</small></h3><p class="hint">Cliquez un objet pour que ${esc(ch.name)} l'utilise ou s'en équipe.</p><ul class="bag">${bag}</ul></section></div>`;
 }
@@ -281,7 +284,7 @@ function dialoguePanel() {
 
 function shop(id, title) { shopId = id; shopTitle = title; panel = null; open('shop'); }
 function shopPanel() {
-  const buy = Game.magicShopStock(DB.shops[shopId] || [],shopId).filter((id) => DB.items[id]).map((id) => { const it = DB.items[id]; return `<li><button data-a="buy" data-v="${id}" ${G.gold < it.price ? 'disabled' : ''}>${esc(it.name)} <small>${itemDesc(it)}</small><span>${it.price} co</span></button></li>`; }).join('');
+  const buy = Game.magicShopStock(DB.shops[shopId] || [],shopId).filter((id) => DB.items[id]).map((id) => { const it = DB.items[id]; return `<li><button data-a="buy" data-v="${id}" ${G.gold < api.prixAchat(it.price) ? 'disabled' : ''}>${esc(it.name)} <small>${itemDesc(it)}</small><span>${api.prixAchat(it.price)} co</span></button></li>`; }).join('');
   const sell = G.bag.map((id, i) => { const it = DB.items[id]; return it.type === 'quest' ? '' : `<li><button data-a="sell" data-v="${i}">${esc(it.name)}<span>${Math.floor(it.price / 2)} co</span></button></li>`; }).join('');
   return `${head(shopTitle || 'Boutique')}<p class="hint">Votre bourse : ${G.gold} couronnes.</p><div class="cols"><section><h3>Acheter</h3><ul class="bag">${buy}</ul></section><section><h3>Vendre</h3><ul class="bag">${sell || '<li><em>Rien à vendre.</em></li>'}</ul></section></div>`;
 }
