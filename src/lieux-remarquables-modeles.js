@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { alea } from './lieux-remarquables-types.js';
 import { moduleGeometrie, modulePourPiece } from './lieux-remarquables-kit.js';
+import { geometriePatine, planPatine, patinerSurface, PATINES } from './lieux-remarquables-vieillissement.js';
 // Modèles low-poly originaux, générés depuis des formes simples. x,z sont relatifs au lieu.
 export function piecesDuLieu(s){
  const R=alea(s.variant), out=[],rot=R()*Math.PI*2;
@@ -69,19 +70,25 @@ export function piecesDuLieu(s){
  return {pieces:out,point:pos};
 }
 const material=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,flatShading:true});
-export function modeleDuLieu(s,x,z,H){
+export function modeleDuLieu(s,x,z,H,biome=null){
  const {pieces,point}=piecesDuLieu(s),lists={},blocks=[];
+ const patine=biome===false?null:planPatine(s,pieces,biome);
  for(const [i,p] of pieces.entries()){
-   const g=moduleGeometrie(modulePourPiece(s,p),{w:p.w,h:p.h,d:p.d,mat:p.mat,variant:(s.variant+i*7919)>>>0});g.rotateY(p.a);
+   const g=moduleGeometrie(modulePourPiece(s,p),{w:p.w,h:p.h,d:p.d,mat:p.mat,variant:(s.variant+i*7919)>>>0});patinerSurface(g,p,patine?.profile,(s.variant+i*7919)>>>0);g.rotateY(p.a);
    let localX=x+p.x,localZ=z+p.z;g.translate(localX,H(localX,localZ)+p.h/2+p.y-.08,localZ);
    (lists[p.mat]??=[]).push(g);
    if(p.solid){const r=Math.max(.15,Math.min(p.w,p.d)*.48),long=Math.max(p.w,p.d),n=Math.max(1,Math.ceil(long/(r*1.3))),ux=p.w>=p.d?Math.cos(p.a):Math.sin(p.a),uz=p.w>=p.d?-Math.sin(p.a):Math.cos(p.a);for(let i=0;i<n;i++){const o=n===1?0:(i/(n-1)-.5)*Math.max(0,long-2*r);blocks.push({x:localX+ux*o,z:localZ+uz*o,r,remarkable:true,los:p.h>1.3})}}
  }
+ // Même relief de référence que la pièce porteuse : les décors de mur ne flottent pas sur une pente.
+ for(const p of patine?.decorations||[]){const geo=geometriePatine(p.id,p);geo.rotateY(p.a);
+   const lx=x+p.x,lz=z+p.z,base=p.base?H(x+p.base.x,z+p.base.z):H(lx,lz);
+   const centreY=base+p.y+(PATINES[p.id].surface==='sol'?p.h/2:0);
+   geo.translate(lx,centreY,lz);(lists.patine??=[]).push(geo);}
  // Borne discrète, servant de point d'interaction et laissée traversable.
  const gx=x+point.x,gz=z+point.z,g=moduleGeometrie('stele',{w:.42,h:.85,d:.34,variant:s.variant});g.translate(gx,H(gx,gz)+.35,gz);(lists.pale??=[]).push(g);
  const objects=[];for(const [mat,geoms] of Object.entries(lists)){// indexed vs non-indexed : normaliser avant fusion
   const parts=geoms.map(g=>g.index?g.toNonIndexed():g);const geo=mergeGeometries(parts);for(const q of parts)q.dispose();for(const q of geoms)if(q.index)q.dispose();
   const mesh=new THREE.Mesh(geo,material);mesh.castShadow=true;mesh.receiveShadow=true;objects.push(mesh);
  }
- return {objects,blocks,point:{x:gx,z:gz}};
+ return {objects,blocks,point:{x:gx,z:gz},patine:patine?.profile,decorations:patine?.decorations.length??0};
 }
