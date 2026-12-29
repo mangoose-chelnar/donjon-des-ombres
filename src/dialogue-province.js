@@ -2,7 +2,11 @@
 import { populationsState, sectorAt, threatAt } from './populations.js';
 import { economieState } from './economie-province.js';
 import { lieuxProches } from './lieux-remarquables.js';
-import { nearest, stateOf } from './province.js';
+import { nearest, stateOf, zoneOf } from './province.js';
+import { DB } from './registry.js';
+import { advanceNews, localNews } from './dialogue-nouvelles.js';
+import { socialFacts, seedLocalConversations } from './dialogue-social.js';
+import { stateOf as dialogueState, skillFor } from './dialogues.js';
 import { collectDialogueFacts } from './dialogue-registre.js';
 import './dialogue-contenu.js';
 const FACTION={orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
@@ -39,6 +43,24 @@ export function eventFacts(state,sector,day){
  }
  return out.sort((a,b)=>b.day-a.day).slice(0,12);
 }
+export function advanceProvinceNews(flags){
+ const sim=populationsState();if(!sim||!sim.economie||sim.day0===undefined)return null;
+ const places=DB.province.list.filter(p=>!p.gate).map(p=>({id:p.id,name:p.name,pop:p.pop,sector:sectorAt(p.gx,p.gz)?.id}));
+ const previous=sim.dialogueNews?.day, now=sim.day0+sim.day,news=advanceNews(sim,now,places);
+ if(flags&&news&&previous!==news.day){
+  const state=dialogueState(flags);
+  // Seuls les bourgs visités et déjà générés participent au réseau individuel.
+  // Le reste de la province conserve le modèle agrégé des porteurs.
+  const inhabited=DB.province.list.filter(p=>flags.visited?.[p.id]&&(DB.zones[zoneOf(p)]?.npcs?.length||0)>=2);
+  const offset=inhabited.length>100?((now%inhabited.length)+inhabited.length)%inhabited.length:0;
+  for(const p of [...inhabited.slice(offset),...inhabited.slice(0,offset)].slice(0,100)){
+   const roster=DB.zones[zoneOf(p)]?.npcs||[];
+   if(roster.length<2)continue;
+   seedLocalConversations(state,{placeId:p.id,day:now,roster},localNews(sim,p.id,now,places),skillFor);
+  }
+ }
+ return news;
+}
 export function makeDialogueContext(G,api,npc,requested=null){
  const here=api.here?.(),day=Math.floor(G.time/1440),hour=(G.time%1440)/60,placeId=here?.id||G.zone?.id||'inconnu',placeName=here?.name||G.zone?.cfg?.name||'les environs';
  let sector=null,sim=null,sites=[];
@@ -60,7 +82,8 @@ export function makeDialogueContext(G,api,npc,requested=null){
   if(edges.length)add('routes','etat:'+day,'Les chemins de '+placeName+' : '+edges.map(e=>(e.a.id===here.id?e.b.name:e.a.name)+' — '+stateOf(e)).join(' ; ')+'.','L’état des chemins dépend du tronçon.',{ttl:3});
   const h=sector=sectorAt(here.gx,here.gz),s=sim=populationsState(),th=threatAt(here.gx,here.gz);
   if(th?.faction&&th.level>.25)add('securite','menace:'+day,'Des signes de présence de '+(FACTION[th.faction]||'bandes armées')+' ont été relevés dans le canton.','La garde signale des mouvements inquiétants.',{quality:.7,source:'signalements locaux',news:true,urgency:th.level,ttl:4});
-  facts.push(...eventFacts(s,h,day));
+  // Pas de téléportation par distance : seuls les courriers arrivés sont visibles.
+  if(s?.dialogueNews)facts.push(...localNews(s,here.id,day,api.DB?.province?.list||DB.province.list));
   if(s&&h){
    const species={cerf:'cerfs',biche:'biches',chevreuil:'chevreuils',daim:'daims',sanglier:'sangliers',lievre:'lièvres',lapin:'lapins',bouquetin:'bouquetins',chamois:'chamois',loup:'loups',ours:'ours',lynx:'lynx'};
    const present=[...new Set(s.spots.filter(p=>p.kind==='faune'&&p.pop>0&&p.sector===h.id).map(p=>species[p.species]).filter(Boolean))].slice(0,5);
@@ -76,8 +99,14 @@ export function makeDialogueContext(G,api,npc,requested=null){
  const season=api.seasonDialogue?.();
  if(season)add('nature','saison:'+day,'Nous sommes en '+season+'. Les travaux suivent la saison.','Le temps des travaux change avec la saison.',{ttl:4});
  if(npc.state)add('routes','voyage:'+day,'Sur le chemin que je viens de prendre, l’état de la route était : '+npc.state+'.','J’ai parcouru les chemins des environs.',{quality:.98,ttl:2});
- const ctx={day,hour,placeId,placeName,shortage,weather:api.weatherDialogue?.(),festival:f?.name,season};
- const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,sites,npc},requested);
+ // On consulte uniquement les habitants déjà matérialisés : pas de génération
+ // de tout le Stirland pour une conversation. Les voyageurs éphémères sont exclus.
+ const roster=here?(api.DB?.zones?.[zoneOf(here)]?.npcs||[]):[];
+ const ctx={day,hour,placeId,placeName,shortage,roster,weather:api.weatherDialogue?.(),festival:f?.name,season};
+ const social=socialFacts(G.flags?.dialogues,npc,ctx);
+ const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,sites,npc,social},requested);
+ // Les nouvelles de voisinage conservent leur identifiant original et leur date.
+ facts.push(...social.filter(f=>f.news));
  // Les anciennes sources restent compatibles. Les packs nouveaux ne lisent
  // que leur domaine quand un sujet particulier est demandé.
  return {...ctx,facts:[...facts,...all]};

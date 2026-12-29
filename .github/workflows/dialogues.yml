@@ -16,6 +16,7 @@ jobs:
           node-version: '22'
       - run: npm run test:dialogues
       - run: npm run test:dialogues-extensibles
+      - run: npm run test:dialogues-sociaux
       - run: npm run test:magie
       - run: npm run test:dialogues-province
       - run: npm run verifier:dialogues -- --base "${{ github.event.pull_request.base.sha }}"

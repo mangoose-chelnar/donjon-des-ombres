@@ -15,6 +15,7 @@ des factions, des lieux, des objets, des quêtes ou de leurs services :
    `docs/dialogues-evolutions.md`. Si l'évolution n'a réellement aucun effet sur
    les conversations, ajouter une ligne motivée « Aucun impact dialogue : … ».
 5. Exécuter `npm run test:dialogues`, `npm run test:dialogues-extensibles`,
+   `npm run test:dialogues-sociaux`,
    `npm run verifier:dialogues` et, pour les sources provinciales,
    `npm run test:dialogues-province`. Le contrôle de diff s'exécute avec
    `npm run verifier:dialogues -- --base <commit-de-base>`.

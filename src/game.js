@@ -1,3 +1,4 @@
+import { advanceProvinceNews } from './dialogue-province.js';
 // Cœur du jeu : état, compagnie, combat, monstres, zones, boucle principale, commandes.
 import * as THREE from '../vendor/three.module.min.js';
 import { DB } from './registry.js';
@@ -212,7 +213,7 @@ function updatePopulations(dt) {
   // La journée de la province se calcule par étapes, étalées entre 2 % et 90 % de la journée de jeu : aucune image ne
   // porte plus d'une étape, et le changement de jour ne fait pas d'à-coup. En retard de plus d'un jour (voyage, repos),
   // les étapes s'enchaînent, toujours une par image.
-  if (!dayPlan) { const a = daySteps(day, gx, gz, G.time); if (a.length) { const b = economieEtapes(); dayPlan = { steps: [a[0], b[0], ...a.slice(1), ...b.slice(1)], i: 0, nNews: a.length, news: [], eco: null }; } /* le pas des convois suit aussitôt le changement de jour : leur position à l'écran en dépend */ else if (!updatePopulations.eco0) { updatePopulations.eco0 = true; for (const s of economieEtapes()) s(); } } // (première fois : l'économie s'installe)
+  if (!dayPlan) { const a = daySteps(day, gx, gz, G.time); if (a.length) { const b = economieEtapes(); dayPlan = { steps: [a[0], b[0], ...a.slice(1), ...b.slice(1), () => { advanceProvinceNews(G.flags); }], i: 0, nNews: a.length, news: [], eco: null }; } /* le pas des convois suit aussitôt le changement de jour : leur position à l'écran en dépend */ else if (!updatePopulations.eco0) { updatePopulations.eco0 = true; for (const s of economieEtapes()) s(); advanceProvinceNews(G.flags); } } // (première fois : l'économie s'installe)
   if (!dayPlan) return;
   const frac = (G.time % 1440) / 1440, due = dayPlan.i < 2 ? 0 : 0.02 + 0.88 * dayPlan.i / dayPlan.steps.length, rush = populationsLate(day) && dayPlan.i > 0 || populationsLate(day - 1);
   if (!rush && !saveWanted && frac < due) { popTick = 1; return; }

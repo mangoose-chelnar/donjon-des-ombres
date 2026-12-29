@@ -1,3 +1,4 @@
+import { recordAid, recordConversation } from './dialogue-social.js';
 import { decide } from './dialogue-reseau.js';
 import { TOPICS, profileOverrides, profileMatchers } from './dialogue-registre.js';
 export { TOPICS };
@@ -70,7 +71,7 @@ export function getMemory(state,npc,ctx){
  }
  // Le même jour, rouvrir le dialogue ne crée pas indéfiniment de confiance.
  if(ctx.day>m.last){m.asked={};m.last=ctx.day;}
- m.knowledge=m.knowledge.filter(f=>ctx.day-f.learned<=f.ttl&&ctx.day-f.day<=f.ttl*2);
+ m.knowledge=m.knowledge.filter(f=>f.learned<=ctx.day&&f.day<=ctx.day&&ctx.day-f.learned<=f.ttl&&ctx.day-f.day<=f.ttl);
  return {id,m};
 }
 export function begin(state,npc,ctx){
@@ -87,17 +88,17 @@ export function begin(state,npc,ctx){
 }
 function learn(m,f,ctx){
  const old=m.knowledge.find(k=>k.id===f.id);
- if(old){Object.assign(old,{...f,learned:ctx.day});return old;}
+ if(old){if(f.quality>old.quality||f.day>old.day)Object.assign(old,{...f,learned:ctx.day});return old;}
  const entry={...f,learned:ctx.day};m.knowledge.push(entry);
  if(m.knowledge.length>12)m.knowledge.shift();
  return entry;
 }
 export function availableFact(m,npc,ctx,topic){
- const facts=ctx.facts.filter(f=>topic==='rumeurs'?f.news:f.topic===topic).sort((a,b)=>a.day-b.day||a.quality-b.quality).slice(-8);
+ const facts=ctx.facts.filter(f=>f.day<=ctx.day&&ctx.day-f.day<=f.ttl&&(topic==='rumeurs'?f.news:f.topic===topic)).sort((a,b)=>a.day-b.day||a.quality-b.quality).slice(-8);
  for(const f of facts){
   const score=skillFor(npc,f.topic),quality=clamp(f.quality* (.45+.55*score));
   // Compétence, distance et ancienneté déterminent l'accès, jamais le réseau.
-  if(score<.28||hash(m.name+'|'+f.id) > clamp(score+.25-(f.hops||0)*.20))continue;
+  if(score<.28||(!f.socialRelay&&hash(m.name+'|'+f.id) > clamp(score+.25-(f.hops||0)*.20)))continue;
   learn(m,{...f,quality},ctx);
  }
  return m.knowledge.filter(f=>topic==='rumeurs'?f.news:f.topic===topic).sort((a,b)=>b.day-a.day||b.quality-a.quality)[0]||null;
@@ -128,7 +129,8 @@ export function answer(state,npc,ctx,input){
  const lower=fact.short.charAt(0).toLowerCase()+fact.short.slice(1),relay=/^[aeiouéèêh]/i.test(lower)?'On m’a dit qu’':'On m’a dit que ';
  const phrase={franc:fact.detail,prudent:fact.short,rumeur:relay+lower+' Je n’en suis pas certain.',deforme:fact.distorted||'Certains en font toute une histoire. '+fact.short+' Ne me demandez pas de confirmer.',refus:'Je préfère ne pas en parler.'}[action];
  if(action!=='refus'&&fact.news){
-  const known=state.heard.findIndex(r=>r.id===fact.id&&r.from===npc.name);if(known>=0)state.heard.splice(known,1);state.heard.push({id:fact.id,from:npc.name,day:ctx.day,topic:fact.topic,text:phrase,action});
+  recordConversation(state,npc,ctx,fact);
+  const known=state.heard.findIndex(r=>r.id===fact.id&&r.from===npc.name);if(known>=0)state.heard.splice(known,1);state.heard.push({id:fact.id,from:npc.name,day:ctx.day,topic:fact.topic,text:phrase,action,source:action==='deforme'?null:fact.source,eventDay:fact.day,hops:fact.hops||0});
   if(state.heard.length>40)state.heard.shift();
  }
  return {topic,action,text:quote(phrase),fact:action==='refus'?null:{id:fact.id,source:fact.source,day:fact.day,hops:fact.hops||0,quality}};
@@ -153,6 +155,7 @@ export function taskAction(state,npc,ctx,action,inventory){
  if(action==='deliver'&&t.status==='active'){
   if(inventory.food<1)return {text:quote('Vous n’avez pas de ration à me donner.'),task:'deliver'};
   inventory.food--;t.status='done';m.affinity=clamp(m.affinity+.35);
+  recordAid(state,npc,ctx);
   return {text:quote('Merci. Je n’oublierai pas votre aide.'),done:true};
  }
  return {text:quote('Nous avons déjà réglé cette affaire.')};
