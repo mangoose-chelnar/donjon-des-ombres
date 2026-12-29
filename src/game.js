@@ -97,7 +97,11 @@ export function stat(ch, k) { const t = item(ch.equip.trinket); return ch.stats[
 export function maxHp(ch) { return 10 + DB.classes[ch.cls].hpL * ch.level + Math.floor(stat(ch, 'E') / 5); }
 export function maxMp(ch) { const c = DB.classes[ch.cls]; return c.mpL ? 4 + c.mpL * ch.level + Math.floor((stat(ch, 'Int') + stat(ch, 'FM')) / 10) : 0; }
 export function armorOf(ch) { return (item(ch.equip.armor)?.def || 0) + (item(ch.equip.trinket)?.def || 0) + (G.buffs.shield > 0 ? 3 : 0); }
-export function spellsOf(ch) { return (DB.classSpells[ch.cls] || []).filter((id) => DB.spells[id].lvl <= ch.level); }
+// Magie. Cercle du lanceur (0 à 4) selon son niveau ; sorts appris (au départ deux, les autres dans des grimoires) ;
+// sorts utilisables : ceux qu'il a appris et dont le cercle lui est ouvert.
+export function magicCircle(ch) { const t = DB.magie[ch.cls]; return t ? t.filter((l) => ch.level >= l).length : -1; }
+export function knownSpells(ch) { if (!ch.spells) ch.spells = [...(DB.spellStart[ch.cls] || [])]; return ch.spells.filter((id) => DB.spells[id]); }
+export function spellsOf(ch) { const c = magicCircle(ch); return knownSpells(ch).filter((id) => DB.spells[id].cercle <= c); }
 export const alive = (ch) => ch.hp > 0;
 export const canUse = (ch, it) => !it.who || it.who.includes(ch.cls);
 const hourOf = () => (G.time / 60) % 24;
@@ -382,6 +386,11 @@ export function useItem(idx, ci) {
     if (it.heal) ch.hp = Math.min(maxHp(ch), ch.hp + it.heal);
     if (it.mana) ch.mp = Math.min(maxMp(ch), ch.mp + it.mana);
     G.bag.splice(idx, 1); log(`${ch.name} boit : ${it.name}.`); sfx('spell');
+  } else if (it.type === 'grimoire') { const sp = DB.spells[it.spell];
+    if (!sp || !(DB.classSpells[ch.cls] || []).includes(it.spell)) return log(`${ch.name} ne sait pas lire ce grimoire.`, 'bad');
+    if (knownSpells(ch).includes(it.spell)) return log(`${ch.name} connaît déjà ${sp.name}.`, 'dim');
+    ch.spells.push(it.spell); G.bag.splice(idx, 1); sfx('level');
+    log(magicCircle(ch) >= sp.cercle ? `${ch.name} apprend ${sp.name}.` : `${ch.name} recopie ${sp.name} (cercle ${sp.cercle}) : il lui faudra plus d'expérience pour le lancer.`, 'good');
   } else if (['weapon', 'ranged', 'armor', 'trinket'].includes(it.type)) {
     if (!canUse(ch, it)) return log(`${ch.name} ne peut pas utiliser : ${it.name}.`, 'bad');
     G.bag.splice(idx, 1);
@@ -546,24 +555,41 @@ export function cast(ci, sid) {
   if (!ch || !sp || !alive(ch)) return false;
   if (ch.rec > 0) { log(`${ch.name} n'est pas encore prêt.`, 'dim'); return false; }
   if (ch.mp < sp.cost) { log(`${ch.name} n'a plus assez de magie pour ${sp.name}.`, 'bad'); return false; }
-  const bonus = Math.floor(stat(ch, sp.stat) / 10);
-  if (sp.kind === 'bolt') {
-    const t = pickTarget(); if (!t) { log('Aucune cible en vue.', 'dim'); return false; }
-    setTarget(t);
-    fire({ from: 'party', color: sp.color, size: sp.radius ? 1.3 : 0.8, speed: 28, target: t, radius: sp.radius, hit: (m) => {
-      let dmg = rand(sp.dmg[0], sp.dmg[1]) + bonus;
-      if (sp.holy && m.def.undead) dmg *= 2;
-      hurtMonster(m, dmg, ch, sp.name);
-    } });
-  } else if (sp.kind === 'heal') {
-    const t = G.party.filter(alive).sort((a, b) => a.hp / maxHp(a) - b.hp / maxHp(b))[0];
-    const n = rand(sp.heal[0], sp.heal[1]) + bonus; t.hp = Math.min(maxHp(t), t.hp + n);
-    log(`${ch.name} soigne ${t.name} (+${n}).`, 'good');
-  } else if (sp.kind === 'buff') { G.buffs[sp.buff] = sp.dur; log(`${ch.name} lance ${sp.name}.`, 'good'); }
-  ch.mp -= sp.cost; ch.rec = 1.5 * (1.2 - stat(ch, 'Ag') / 200); sfx('spell');
-  G.sel = ci; advanceSel();
+  if (!spellsOf(ch).includes(sid)) { log(`${ch.name} ne peut pas lancer ${sp.name}.`, 'dim'); return false; }
+  const needsTarget = sp.kind === 'bolt' || sp.kind === 'storm', t = needsTarget ? pickTarget() : null;
+  if (needsTarget && !t) { log('Aucune cible en vue.', 'dim'); return false; }
+  if (t) setTarget(t);
+  ch.mp -= sp.cost; sfx('spell'); G.sel = ci;
+  if (sp.channel) { // incantation : le sort part à son terme, sauf si un coup la rompt
+    G.casting = (G.casting || []).filter((c) => c.ci !== ci); G.casting.push({ ci, sid, t: sp.channel, target: t });
+    ch.rec = sp.channel + 2.2 * (1.2 - stat(ch, 'Ag') / 200); log(`${ch.name} entame l'incantation : ${sp.name}…`, 'info');
+  } else { applySpell(ch, sp, t); ch.rec = (1.5 + sp.cercle * 0.4) * (1.2 - stat(ch, 'Ag') / 200); }
+  advanceSel();
   return true;
 }
+// L'effet d'un sort. origin : d'où il part (le héros en vue tactique, sinon la compagnie)
+function applySpell(ch, sp, t) {
+  const bonus = Math.floor(stat(ch, sp.stat) / 10), u = TH?.units.find((q) => G.party[q.i] === ch), ox = u ? u.x : G.pos.x, oz = u ? u.z : G.pos.z, from = u ? { x: u.x, z: u.z, y: G.zone.heightAt(u.x, u.z) + 1.4 } : {};
+  if (sp.risk && rand(1, 100) <= sp.risk) { const dmg = Math.ceil(sp.cost / 2); ch.hp = Math.max(1, ch.hp - dmg); G.ui.hurt?.(G.party.indexOf(ch)); return log(`Le sort échappe à ${ch.name} : ${sp.name} se retourne contre lui (${dmg}).`, 'bad'); }
+  const strike = (m, k = 1) => { let dmg = Math.round((rand(sp.dmg[0], sp.dmg[1]) + bonus) * k); if (sp.holy && (m.def.undead || m.def.demon)) dmg *= sp.kind === 'wrath' ? 3 : 2; hurtMonster(m, dmg, ch, sp.name); if (sp.rout && !m.dying && !m.def.boss && !(sp.holy && m.def.undead)) m.rout = sp.rout; };
+  if (sp.kind === 'bolt') {
+    if (!t || t.dying || t.gone) return;
+    fire({ from: 'party', ...from, color: sp.color, size: sp.radius ? 1.3 : 0.8, speed: 28, target: t, radius: sp.radius, hit: (m) => strike(m) });
+  } else if (sp.kind === 'storm' || sp.kind === 'wrath') {
+    const cx = sp.kind === 'storm' && t && !t.gone ? t.x : ox, cz = sp.kind === 'storm' && t && !t.gone ? t.z : oz, y = G.zone.heightAt(cx, cz); let n = 0;
+    for (const m of [...G.monsters]) { if (m.dying || m.gone || m.def.prey) continue; const d = Math.hypot(m.x - cx, m.z - cz); if (d < sp.radius) { strike(m, 1 - 0.35 * d / sp.radius); n++; } } // moins fort au bord
+    for (let k = 0; k < 6 + sp.radius; k++) { const a = k * 2.4, r = sp.radius * Math.sqrt((k + 0.5) / (6 + sp.radius)); boom(cx + Math.cos(a) * r, y + 1, cz + Math.sin(a) * r, sp.color, 2.5 + sp.radius * 0.2); }
+    sfx('hurt'); log(`${sp.name} : ${n ? n + ' ennemi' + (n > 1 ? 's' : '') + ' frappé' + (n > 1 ? 's' : '') : 'personne à portée'}.`, 'good');
+    if (sp.heal) for (const c of G.party) if (alive(c)) c.hp = Math.min(maxHp(c), c.hp + rand(sp.heal[0], sp.heal[1]));
+  } else if (sp.kind === 'heal') {
+    const w = G.party.filter(alive).sort((a, b) => a.hp / maxHp(a) - b.hp / maxHp(b))[0];
+    const n = rand(sp.heal[0], sp.heal[1]) + bonus; w.hp = Math.min(maxHp(w), w.hp + n);
+    log(`${ch.name} soigne ${w.name} (+${n}).`, 'good');
+  } else if (sp.kind === 'healall') { for (const c of G.party) if (alive(c)) c.hp = Math.min(maxHp(c), c.hp + rand(sp.heal[0], sp.heal[1]) + bonus); log(`${ch.name} lance ${sp.name}.`, 'good'); }
+  else if (sp.kind === 'buff') { G.buffs[sp.buff] = sp.dur; log(`${ch.name} lance ${sp.name}.`, 'good'); }
+}
+// Incantations en cours : elles aboutissent à leur terme
+function updateCasting(dt) { if (!G.casting?.length) return; for (const c of [...G.casting]) { c.t -= dt; const ch = G.party[c.ci]; if (!alive(ch)) { G.casting.splice(G.casting.indexOf(c), 1); continue; } if (c.t <= 0) { G.casting.splice(G.casting.indexOf(c), 1); applySpell(ch, DB.spells[c.sid], c.target); } } }
 export function quickCast() {
   if (G.paused||tactical.paused) return;
   const hurt = G.party.some((c) => alive(c) && c.hp < maxHp(c) * 0.75);
@@ -597,6 +623,7 @@ function kill(m) {
   if (m.wild && G.zone.place && populationsReady()) { const r = m.spot ? playerKillSpot(m.spot) : playerKill(m.type, G.zone.place.gx + m.x, G.zone.place.gz + m.z);
     if (r && r.reste === 0) log(r.espece ? `C'était le dernier ${m.def.name.toLowerCase()} de ce canton.` : `La bande est anéantie.`, 'info'); }
   giveXp(m.def.xp);
+  if (m.def.boss) { const r = Math.random(), cer = r < 0.12 ? 4 : r < 0.47 ? 3 : 0; if (cer) { const pool = Object.keys(DB.items).filter((k) => DB.items[k].type === 'grimoire' && DB.items[k].cercle === cer), gid = pool[rand(0, pool.length - 1)]; if (gid) { G.bag.push(gid); log(`Butin rare : ${item(gid).name}.`, 'good'); } } } // les grands cercles ne se trouvent que là
   hook('kill', m);
 }
 
@@ -604,7 +631,9 @@ function monsterStrike(m, who) {
   const liv = G.party.filter(alive); if (!liv.length) return;
   const ch = who && alive(who) ? who : liv[rand(0, liv.length - 1)]; // en vue tactique : le héros visé
   if (rand(1, 100) > clamp(m.def.acc - stat(ch, 'Ag') / 3, 20, 92)) return log(`${m.def.name} manque ${ch.name}.`, 'dim');
+  if (G.buffs.ward > 0) return log(`Le rempart de foi arrête le coup de ${m.def.name}.`, 'dim');
   const dmg = Math.max(1, rand(m.def.dmg[0], m.def.dmg[1]) - armorOf(ch));
+  const inc = G.casting?.find((c) => G.party[c.ci] === ch); if (inc && rand(1, 100) <= 50) { G.casting.splice(G.casting.indexOf(inc), 1); log(`L'incantation de ${ch.name} est rompue !`, 'bad'); } // un coup peut rompre une incantation
   ch.hp = Math.max(0, ch.hp - dmg); sfx('hurt');
   G.ui.hurt?.(G.party.indexOf(ch));
   log(`${m.def.name} blesse ${ch.name} (${dmg}).`, 'bad');
@@ -697,6 +726,8 @@ function updateMonsters(dt, t, light) {
         const wd = Math.hypot(m.wx - m.x, m.wz - m.z); if (wd > 0.6) { move(m, (m.wx - m.x) / wd * m.def.speed * 0.16 * dt, (m.wz - m.z) / wd * m.def.speed * 0.16 * dt); m.yaw = Math.atan2(m.wx - m.x, m.wz - m.z); m.actor.pose('walk'); } else m.actor.pose('idle'); }
       m.hurt -= dt; m.actor.face(m.yaw); m.sprite.position.set(m.x, z.heightAt(m.x, m.z), m.z); m.actor.update(dt, light, m.hurt > 0); continue;
     }
+    if (m.rout > 0) { m.rout -= dt; m.state = 'chase'; const ax = (m.x - tp.x) / (d || 1), az = (m.z - tp.z) / (d || 1); move(m, ax * m.def.speed * dt, az * m.def.speed * dt); m.yaw = Math.atan2(ax, az); m.actor.pose('run'); // en déroute : il fuit, puis se reprend
+      m.hurt -= dt; m.actor.face(m.yaw); m.sprite.position.set(m.x, z.heightAt(m.x, m.z), m.z); m.actor.update(dt, light, m.hurt > 0); if (m.rout <= 0 && d > 60) m.state = 'idle'; continue; }
     if (m.state === 'idle') {
       m.wt -= dt;
       if (m.wt <= 0) { m.wt = 2 + Math.random() * 4; m.wx = m.hx + (Math.random() - 0.5) * 8; m.wz = m.hz + (Math.random() - 0.5) * 8; }
@@ -768,7 +799,8 @@ export function interact() {
       if (it.faction === 'empire') { log(`Un détachement de ${s.pop} hommes de l'Empire bivouaque ici.`); break; }
       if (G.monsters.some((m) => !m.dying && m.spot === it.site && Math.hypot(m.x - it.x, m.z - it.z) < 60)) { log(`Il reste des défenseurs : le campement de ${NAME} tient encore (${s.pop} en tout).`, 'bad'); break; }
       if (it.group !== 'camp') { log(`Le bivouac est vide pour l'heure ; la horde compte encore ${s.pop} ${NAME}.`); break; }
-      if (destroyCamp(it.site)) { const gold = 20 + Math.round(s.pop * 1.5); G.gold += gold; giveXp(60 + s.pop * 2); it.ruin = true; it.label = 'Fouiller les restes du campement'; savePop();
+      if (destroyCamp(it.site)) { if (Math.random() < 0.08) { const pool = Object.keys(DB.items).filter((k) => DB.items[k].type === 'grimoire' && DB.items[k].cercle === (Math.random() < 0.3 ? 3 : 2)), gid = pool[rand(0, pool.length - 1)]; if (gid) { G.bag.push(gid); log(`Dans les décombres : ${item(gid).name}.`, 'good'); } }
+        const gold = 20 + Math.round(s.pop * 1.5); G.gold += gold; giveXp(60 + s.pop * 2); it.ruin = true; it.label = 'Fouiller les restes du campement'; savePop();
         log(`Vous mettez le feu aux tentes : le campement de ${NAME} est détruit, les ${s.pop} survivants se dispersent. Butin : ${gold} co.`, 'good'); }
       break; }
     case 'enter': enterZone(it.to, it.at); break;
@@ -1060,6 +1092,7 @@ export function frame(now) {
   if (!G.paused&&!tactical.paused) {
     G.time += dt * (G.flags.clock || CLOCK);
     for (const c of G.party) c.rec = Math.max(0, c.rec - dt);
+    updateCasting(dt);
     for (const b in G.buffs) G.buffs[b] = Math.max(0, G.buffs[b] - dt);
     if (!alive(G.party[G.sel]) || G.party[G.sel].rec > 0) advanceSel();
     updatePlayer(dt);

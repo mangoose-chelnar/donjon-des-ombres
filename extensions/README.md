@@ -317,6 +317,32 @@ sur dix graines identiques et cinq ans, poids figés ; six critères par faction
 des décisions, adaptation au milieu, réaction, ressources, équilibre ; le candidat est accepté s'il
 ne fait pas pire sur aucun ; `--adopter` remplace alors les poids et garde les précédents).
 
+### Magie : puissante et rare
+
+Cinq cercles : la magie mineure, puis les cercles 1 à 4 (`SPELLS`, `MAGIE`, `SPELL_START` dans
+`src/data.js`).
+
+- **Accès** : un cercle s'ouvre à un certain niveau. Sorcier : niveaux 1, 5, 9 et 14 ; prêtresse :
+  1, 6, 11 et 16 ;
+- **Sorts appris** : un lanceur ne connaît que deux sorts au départ. Les autres s'apprennent dans des
+  grimoires (`grimoire_<sort>`), une fois, par qui peut les lire. On peut recopier un sort d'un
+  cercle pas encore ouvert : il attend ;
+- **Rareté** : premier et deuxième cercles chez les marchands, à prix fort, et de loin en loin dans
+  le butin ; troisième cercle sur les chefs (35 %) et parfois dans les décombres d'un campement
+  incendié ; quatrième cercle sur les chefs seulement (12 %) ;
+- **Puissance** : boule de feu sur six mètres ; colonne de flammes sur neuf ; tempête de braises
+  sur vingt-deux mètres, qui met en déroute ce qu'elle n'a pas tué ; rempart de foi (douze secondes
+  sans blessure) ; colère de Sigmar sur trente mètres, qui foudroie morts-vivants et démons, met
+  les autres en déroute et soigne la compagnie ;
+- **Incantation et risque** : les sorts des troisième et quatrième cercles demandent 1,5 et 3,5
+  secondes d'incantation ; un coup reçu a une chance sur deux de la rompre (la magie est perdue) ;
+  le sort se retourne contre le lanceur dans 5 % et 8 % des cas ;
+- la magie ne revient qu'au repos ou par un élixir.
+
+Ajouter un sort : une entrée dans `spells` (`cercle`, `cost`, `kind` : bolt, heal, healall, buff,
+storm, wrath) et son nom dans `classSpells+` ; son grimoire est créé pour les sorts du jeu de base
+(pour une extension, déclarer l'objet `grimoire_<sort>` de type `grimoire`).
+
 ### Lieux remarquables (prototype)
 
 Trois cents sites à découvrir hors des localités (arbres vénérables, chapelles ruinées, dolmens,

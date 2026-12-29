@@ -1,9 +1,9 @@
 // Registre du contenu. Tout le contenu du jeu (y compris le jeu de base) passe par registerExtension().
-import { ITEMS, SPELLS, CLASS_SPELLS, MONSTERS, HEROES, CLASSES, LOOT_TABLE } from './data.js';
+import { ITEMS, SPELLS, CLASS_SPELLS, SPELL_START, MAGIE, MONSTERS, HEROES, CLASSES, LOOT_TABLE } from './data.js';
 import { RECIPES } from './interiors.js';
 
 export const DB = {
-  items: ITEMS, spells: SPELLS, classSpells: CLASS_SPELLS, monsters: MONSTERS, classes: CLASSES,
+  items: ITEMS, spells: SPELLS, classSpells: CLASS_SPELLS, spellStart: SPELL_START, magie: MAGIE, monsters: MONSTERS, classes: CLASSES,
   heroes: HEROES, loot: LOOT_TABLE,
   zones: {}, npcs: {}, quests: {}, shops: {}, roles: {}, interiors: RECIPES, province: { list: [], byId: {} }, localites: [], rivieres: [], // localites, rivieres : apportées par des extensions de province
   map: { outline: [], rivers: [], forests: [], hills: [], borders: [], roads: [], places: {} },

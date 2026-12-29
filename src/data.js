@@ -43,19 +43,37 @@ export const ITEMS = {
   relique: { name: 'Marteau de saint Ottokar', type: 'quest', price: 0 },
 };
 
+// Magie : puissante et rare. Cinq cercles : la magie mineure (0), puis les cercles 1 à 4. Un lanceur n'accède à un cercle
+// qu'à un certain niveau (MAGIE), et il ne connaît que les sorts qu'il a appris : deux au départ, les autres dans des
+// grimoires, rares. Les sorts des cercles 3 et 4 demandent une incantation (channel, en secondes) pendant laquelle un
+// coup reçu peut la rompre, et ils peuvent se retourner contre le lanceur (risk, en %). Un sort du quatrième cercle
+// change le cours d'un combat ; on n'en trouve presque jamais.
+//   kind : bolt (projectile, radius = explosion) · heal · healall · buff · storm (zone autour de la cible, met en déroute)
+//          · wrath (zone autour du lanceur)
 export const SPELLS = {
-  trait: { name: 'Trait de feu', cost: 4, dmg: [6, 13], kind: 'bolt', color: '#ff8a2a', stat: 'Int', lvl: 1, desc: 'Un dard de flammes frappe une cible.' },
-  boule: { name: 'Boule de feu', cost: 11, dmg: [10, 22], kind: 'bolt', radius: 5, color: '#ff5a10', stat: 'Int', lvl: 2, desc: 'Explose et brûle tout ce qui se trouve autour du point d\'impact.' },
-  bouclier: { name: "Bouclier d'Aqshy", cost: 9, kind: 'buff', buff: 'shield', dur: 120, stat: 'Int', lvl: 3, desc: 'Un voile ardent protège la compagnie (+3 armure).' },
-  soin: { name: 'Soin', cost: 5, heal: [14, 24], kind: 'heal', stat: 'FM', lvl: 1, desc: 'Referme les plaies du compagnon le plus blessé.' },
-  marteau_sigmar: { name: 'Marteau de Sigmar', cost: 7, dmg: [7, 15], kind: 'bolt', color: '#ffe9a0', stat: 'FM', holy: true, lvl: 1, desc: 'Un marteau de lumière. Dégâts doublés contre les morts-vivants.' },
-  benediction: { name: 'Bénédiction', cost: 9, kind: 'buff', buff: 'bless', dur: 120, stat: 'FM', lvl: 3, desc: 'Sigmar guide vos bras (+15 au toucher).' },
+  etincelle: { name: 'Étincelle', cercle: 0, cost: 1, dmg: [3, 6], kind: 'bolt', color: '#ffb060', stat: 'Int', desc: 'Magie mineure : une braise vive piquée sur une cible.' },
+  trait: { name: 'Trait de feu', cercle: 1, cost: 4, dmg: [10, 18], kind: 'bolt', color: '#ff8a2a', stat: 'Int', desc: 'Un dard de flammes frappe une cible.' },
+  boule: { name: 'Boule de feu', cercle: 2, cost: 9, dmg: [18, 32], kind: 'bolt', radius: 6, color: '#ff5a10', stat: 'Int', desc: "Explose et brûle tout ce qui se trouve à six mètres du point d'impact." },
+  bouclier: { name: "Bouclier d'Aqshy", cercle: 2, cost: 8, kind: 'buff', buff: 'shield', dur: 120, stat: 'Int', desc: 'Un voile ardent protège la compagnie (+3 armure).' },
+  colonne: { name: 'Colonne de flammes', cercle: 3, cost: 16, dmg: [34, 58], kind: 'storm', radius: 9, channel: 1.5, risk: 5, color: '#ff4a08', stat: 'Int', desc: 'Après une courte incantation, le feu jaillit du sol sur neuf mètres autour de la cible.' },
+  tempete: { name: 'Tempête de braises', cercle: 4, cost: 30, dmg: [70, 120], kind: 'storm', radius: 22, rout: 14, channel: 3.5, risk: 8, color: '#ff3000', stat: 'Int', desc: 'Le ciel prend feu sur vingt-deux mètres. Ce qui survit prend la fuite. Longue incantation.' },
+  reconfort: { name: 'Réconfort', cercle: 0, cost: 1, heal: [4, 8], kind: 'heal', stat: 'FM', desc: 'Magie mineure : une prière qui apaise une blessure.' },
+  soin: { name: 'Soin', cercle: 1, cost: 4, heal: [16, 26], kind: 'heal', stat: 'FM', desc: 'Referme les plaies du compagnon le plus blessé.' },
+  marteau_sigmar: { name: 'Marteau de Sigmar', cercle: 1, cost: 5, dmg: [10, 18], kind: 'bolt', color: '#ffe9a0', stat: 'FM', holy: true, desc: 'Un marteau de lumière. Dégâts doublés contre les morts-vivants.' },
+  benediction: { name: 'Bénédiction', cercle: 2, cost: 8, kind: 'buff', buff: 'bless', dur: 120, stat: 'FM', desc: 'Sigmar guide vos bras (+15 au toucher).' },
+  guerison: { name: 'Guérison des fidèles', cercle: 2, cost: 10, heal: [14, 24], kind: 'healall', stat: 'FM', desc: 'Soigne toute la compagnie.' },
+  rempart: { name: 'Rempart de foi', cercle: 3, cost: 16, kind: 'buff', buff: 'ward', dur: 12, channel: 1.5, risk: 5, stat: 'FM', desc: 'Pendant douze secondes, aucun coup ne blesse la compagnie.' },
+  colere: { name: 'Colère de Sigmar', cercle: 4, cost: 30, dmg: [40, 70], kind: 'wrath', radius: 30, rout: 16, heal: [18, 26], channel: 3.5, risk: 8, color: '#fff2b0', stat: 'FM', holy: true, desc: 'Une lumière terrible sur trente mètres : morts-vivants et démons sont foudroyés, les autres frappés et mis en déroute, la compagnie soignée. Longue incantation.' },
 };
-
+// Sorts qu'une classe peut apprendre ; START : ceux qu'elle connaît au départ ; MAGIE : niveaux où s'ouvrent les cercles 1 à 4
 export const CLASS_SPELLS = {
-  sorcier: ['trait', 'boule', 'bouclier'],
-  pretresse: ['soin', 'marteau_sigmar', 'benediction'],
+  sorcier: ['etincelle', 'trait', 'boule', 'bouclier', 'colonne', 'tempete'],
+  pretresse: ['reconfort', 'soin', 'marteau_sigmar', 'benediction', 'guerison', 'rempart', 'colere'],
 };
+export const SPELL_START = { sorcier: ['etincelle', 'trait'], pretresse: ['reconfort', 'soin'] };
+export const MAGIE = { sorcier: [1, 5, 9, 14], pretresse: [1, 6, 11, 16] };
+// Grimoires : un par sort des cercles 1 à 4. On y apprend le sort, une fois, si la classe le permet.
+for (const [id, s] of Object.entries(SPELLS)) if (s.cercle >= 1) ITEMS['grimoire_' + id] = { name: 'Grimoire : ' + s.name, type: 'grimoire', spell: id, cercle: s.cercle, price: [0, 140, 450, 1500, 6000][s.cercle] };
 
 // art : paramètres passés à art.js
 export const MONSTERS = {
@@ -128,9 +146,9 @@ export const HEROES = [
   { name: 'Aldric', cls: 'sorcier', race: 'Humain', stats: { CC: 25, CT: 30, F: 25, E: 25, Ag: 35, Int: 45, FM: 40 }, equip: { weapon: 'baton', ranged: null, armor: 'robe', trinket: null }, face: { skin: '#e4b898', hair: '#d04010', beard: '#d04010', hat: 'hood', hatColor: '#b83010', body: '#b83010' } },
 ];
 
-export const SHOP_STOCK = ['potion_soin', 'potion_magie', 'dague', 'arc', 'arbalete', 'pistolet', 'hallebarde', 'epee_reik', 'hache_runique', 'marteau_beni', 'mailles', 'plaques', 'anneau', 'amulette'];
+export const SHOP_STOCK = ['potion_soin', 'potion_magie', 'dague', 'arc', 'arbalete', 'pistolet', 'hallebarde', 'epee_reik', 'hache_runique', 'marteau_beni', 'mailles', 'plaques', 'anneau', 'amulette', 'grimoire_marteau_sigmar', 'grimoire_boule', 'grimoire_benediction'];
 
-export const LOOT_TABLE = ['potion_soin', 'potion_soin', 'potion_magie', 'dague', 'arc', 'anneau'];
+export const LOOT_TABLE = ['potion_soin', 'potion_soin', 'potion_magie', 'dague', 'arc', 'anneau', 'potion_soin', 'potion_magie', 'grimoire_marteau_sigmar', 'grimoire_trait']; // un grimoire du premier cercle de loin en loin
 
 export const xpForLevel = (lvl) => 80 * lvl * lvl; // XP totale requise pour passer au niveau lvl+1
 export const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
