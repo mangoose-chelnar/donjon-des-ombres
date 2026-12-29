@@ -531,6 +531,21 @@ export const ROLES = {
 const face = (R) => ({ skin: pick(R, ['#e0b090', '#d8a888', '#ecc4a4']), hair: pick(R, ['#3a2a1a', '#8a4a20', '#b0b0b0', '#d8c070']), body: pick(R, ['#6a5a3a', '#7a3a3a', '#3a5a7a', '#5a6a40']) });
 
 // Services d'un bourg selon sa population (à l'échelle du jeu)
+// Commerces. Chacun paraît à partir d'une certaine population (min), puis un de plus par tranche (each) ; `lieu` dit où il
+// s'installe : 'place' (au cœur, autour de la place), 'rue' (sur les rues, un peu plus loin), 'porte' (vers les sorties :
+// ce qui fait du bruit, du feu, ou sert les voyageurs). `stock` : ce qu'il vend (DB.shops) ; `vivres` : il vend des rations.
+export const COMMERCES = [
+  { id: 'general', nom: 'Épicerie', min: 150, each: 2500, lieu: 'place', stock: 'general', dit: "« Tout ce qu'il faut pour la route, et le reste se commande à Wurtbad. »" },
+  { id: 'boulanger', nom: 'Boulangerie', min: 300, each: 1500, lieu: 'place', vivres: 3, dit: '« Le pain sort du four avant le jour. Prenez-le tant qu\'il est chaud. »' },
+  { id: 'boucher', nom: 'Boucherie', min: 600, each: 3000, lieu: 'rue', vivres: 4, dit: '« Lard, saucisses et viande salée : de quoi tenir la route. »' },
+  { id: 'tailleur', nom: 'Tailleur', min: 900, each: 5000, lieu: 'rue', stock: 'tailleur', dit: '« Du drap solide et du cuir bien cousu. Je ne fais pas dans la dentelle. »' },
+  { id: 'apothicaire', nom: 'Apothicaire', min: 1500, each: 6000, lieu: 'place', stock: 'apothicaire', dit: '« Simples, onguents et élixirs. Dites-moi où vous avez mal. »' },
+  { id: 'armurier', nom: 'Armurerie', min: 2500, each: 7000, lieu: 'porte', stock: 'forge', dit: '« Des lames éprouvées et des mailles sans défaut. Le prix est celui du travail. »' },
+  { id: 'libraire', nom: 'Librairie', min: 4000, each: 9000, lieu: 'place', stock: 'libraire', dit: '« Almanachs, traités, et quelques ouvrages que je ne montre pas à tout le monde. »' },
+];
+const LIEU = { tavern: 'place', temple: 'place', forge: 'porte', stable: 'porte', craft: 'rue' };
+// Les commerces d'un lieu, dans l'ordre où ils s'ouvrent quand il grandit
+function commerces(pop, n) { const out = []; for (let tour = 0; out.length < n && tour < 8; tour++) for (const c of COMMERCES) if (out.length < n && pop >= c.min + tour * c.each) out.push(c); while (out.length < n) out.push(COMMERCES[0]); return out; }
 function services(pop) {
   const u = [], add = (use, n) => { for (let i = 0; i < n; i++) u.push(use); };
   add('tavern', pop >= 40 ? Math.max(1, Math.round(pop / 600)) : 0);
@@ -938,7 +953,17 @@ function populate(zid, cfg, s) {
     if (cfg.forme === 'groupee') have.add('temple');
     const extra = s.type || authored.length ? [] : eco.role === 'carrefour' ? (pop >= 60 ? ['tavern', 'stable'] : ['tavern']) : eco.role === 'artisan' ? [...Array(1 + Math.round(want / 25)).fill('craft'), ...(eco.res === 'minerai' ? ['forge'] : [])] : eco.role === 'agricole' && want >= 15 ? ['craft'] : [];
     if (s.relay && !s.type) { const sv = services(pop); if (!sv.includes('tavern')) extra.push('tavern'); if (!sv.includes('stable')) extra.push('stable'); } // relais de diligence : de quoi dormir, et une écurie pour changer les chevaux
-    const uses = (s.type ? [] : [...services(pop), ...extra]).filter((u) => { if (have.has(u)) { have.delete(u); return false; } return true; }); // les services écrits à la main comptent
+    const uses0 = (s.type ? [] : [...services(pop), ...extra]).filter((u) => { if (have.has(u)) { have.delete(u); return false; } return true; }); // les services écrits à la main comptent
+    // Répartition : la taverne, la chapelle et les commerces de bouche sur la place ; les autres boutiques et les artisans
+    // sur les rues ; la forge, l'écurie et l'armurier vers les sorties (le feu, le bruit et les chevaux loin du cœur).
+    const shopList = commerces(pop, uses0.filter((u) => u === 'shop').length), uses = [], trades = [], N = chosen.length; let si = 0;
+    const items = uses0.map((u) => { const c = u === 'shop' ? shopList[si++] : null; return { u, c, lieu: c ? c.lieu : LIEU[u] || 'place' }; });
+    const put = (it, k) => { uses[k] = it.u; trades[k] = it.c; };
+    { let k = 0; for (const it of items.filter((q) => q.lieu === 'place')) { while (uses[k]) k++; if (k < N) put(it, k); }
+      if (s.relay) { const st = items.find((q) => q.u === 'stable' && !q.done); if (st) { let j = 0; while (uses[j]) j++; if (j < N) { put(st, j); st.done = true; } } } // l'écurie du relais tient à l'auberge
+      const rue = items.filter((q) => q.lieu === 'rue'), porte = items.filter((q) => q.lieu === 'porte' && !q.done);
+      rue.forEach((it, i) => { let j = Math.min(N - 1, Math.round(N * (0.2 + 0.3 * (i + 0.5) / rue.length))); while (j < N && uses[j]) j++; if (j >= N) { j = 0; while (uses[j]) j++; } if (j < N) put(it, j); });
+      porte.forEach((it, i) => { let j = Math.min(N - 1, Math.round(N * (0.6 + 0.35 * (i + 0.5) / porte.length))); while (j < N && uses[j]) j++; if (j >= N) { j = N - 1; while (j >= 0 && uses[j]) j--; } if (j >= 0 && j < N) put(it, j); }); }
     const innNames = [...INNS].sort(() => R() - 0.5);
     const millAt = !s.type && !town && pop >= 80 && chosen.length > 6 ? chosen.length - 1 : -1; // le moulin à l'écart, en bout de village
     const jobList = jobsFor(town, eco.role, eco.res); let relayNamed = false; // les métiers du lieu
@@ -961,8 +986,9 @@ function populate(zid, cfg, s) {
         b.floors = use === 'temple' ? 0 : l.wealth === 'poor' ? 2 + (R() < 0.5 ? 1 : 0) : l.wealth === 'mid' ? 1 + (R() < 0.5 ? 1 : 0) : 2;
       } else { b.wealth = R() < 0.3 ? 'poor' : 'mid'; if (use === 'house' && ['ouest', 'est'].includes(cfg.arch) && R() < 0.5) b.floors = Math.max(b.floors, 1); } // maisons hautes à l'ouest et à l'est
       if (big) {
-        b.sign = use === 'tavern' ? (s.relay && !relayNamed ? (relayNamed = true, `Relais de poste « ${innNames[k % innNames.length]} »`) : innNames[k % innNames.length]) : use === 'temple' ? 'Chapelle de Sigmar' : use === 'shop' ? `${craft ? pick(R, CRAFTS[eco.res]) : 'Échoppe'} ${pick(R, LAST)}` : use === 'forge' ? `Forge ${pick(R, LAST)}` : use === 'mill' ? `Moulin ${pick(R, LAST)}` : town ? 'Relais de diligence' : 'Écurie';
+        b.sign = use === 'tavern' ? (s.relay && !relayNamed ? (relayNamed = true, `Relais de poste « ${innNames[k % innNames.length]} »`) : innNames[k % innNames.length]) : use === 'temple' ? 'Chapelle de Sigmar' : use === 'shop' ? `${craft ? pick(R, CRAFTS[eco.res]) : trades[k]?.nom || 'Échoppe'} ${pick(R, LAST)}` : use === 'forge' ? `Forge ${pick(R, LAST)}` : use === 'mill' ? `Moulin ${pick(R, LAST)}` : town ? 'Relais de diligence' : 'Écurie';
         b.keeper = keeperOf(cfg, zid, k, use, R);
+        if (use === 'shop' && !craft && trades[k]) { b.trade = trades[k].id; const kn = cfg.npcs[cfg.npcs.length - 1]; kn.trade = trades[k].id; kn.title = trades[k].nom === 'Tailleur' ? 'Tailleur' : trades[k].nom.replace(/erie$/, 'er').replace('Épicer', 'Épicier').replace('Librair', 'Libraire').replace('Armurer', 'Armurier'); }
       }
       cfg.buildings.push(b);
     });

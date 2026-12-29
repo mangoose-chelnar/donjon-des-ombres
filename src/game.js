@@ -10,6 +10,8 @@ import { rand, clamp, xpForLevel } from './data.js';
 import { weatherAt, createWeather, seasonOf, moons, createSky } from './weather.js';
 import { updatePeople, updateTravellers, dayName, festival, nextFestival } from './people.js';
 import { prop } from './models.js';
+import { COMMERCES } from './province.js';
+import { explorer, voirEnseignes } from './carte.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
 import { vegSeason } from './calendar.js';
@@ -283,6 +285,7 @@ export const api = {
   gold: (n) => { G.gold += n; log(n >= 0 ? `Vous recevez ${n} couronnes.` : `Vous payez ${-n} couronnes.`, n >= 0 ? 'good' : ''); sfx('coin'); },
   xp: (n) => giveXp(n),
   pay(cost) { if (G.gold < cost) { log("Vous n'avez pas assez de couronnes.", 'bad'); return false; } G.gold -= cost; sfx('coin'); return true; },
+  commerce: (id) => COMMERCES.find((c) => c.id === id) || null, // ce que vend une boutique, selon son métier
   foodOffer(cost) { const offer = offreRation(currentSettlement()?.id, cost); return offer ? (offer.good ? `Acheter une ration (${offer.price} co)` : 'Rations indisponibles') : `Acheter une ration (${cost} co)`; },
   buyFood(cost) { const id = currentSettlement()?.id, offer = offreRation(id, cost); if (offer && !offer.good) { log('Il ne reste plus de vivres à vendre.', 'bad'); return; }
     const prix = offer?.price ?? cost; if (api.pay(prix)) { if (offer && !acheterRation(id, prix)) { G.gold += prix; log('Rations indisponibles.', 'bad'); return; } G.food++; log(`Ration achetée (${G.food} en réserve).`); } },
@@ -331,6 +334,7 @@ function roam(dt) {
   for (const s of z.stream.takeSites?.() || []) { const old = z.interactables.findIndex((it) => it.site === s.id); if (old >= 0) z.interactables.splice(old, 1);
     z.interactables.push({ kind: 'camp', site: s.id, faction: s.faction, group: s.kind, ruin: s.ruin, x: s.gx - z.place.gx + 1.2, z: s.gz - z.place.gz + 1.2, r: 4.5, label: s.ruin ? 'Fouiller les restes du campement' : s.kind === 'camp' ? (s.faction === 'empire' ? 'Camp impérial' : 'Incendier le campement') : s.faction === 'empire' ? "Bivouac d'un détachement impérial" : 'Bivouac de la horde' }); }
   roamT += dt; if (roamT < 1) return; roamT = 0;
+  if (z.place) { explorer(G.flags, z.place.gx + G.pos.x, z.place.gz + G.pos.z); voirEnseignes(G.flags, z.place, G.pos.x, G.pos.z); } // le terrain parcouru se dévoile ; une enseigne vue de près est notée
   const actifs=z.stream.remarquablesActifs?.()||[];
   for(let i=z.interactables.length-1;i>=0;i--)if(z.interactables[i].kind==='remarquable'||z.interactables[i].kind==='descente'||z.interactables[i].grange)z.interactables.splice(i,1);
   for (const b of z.stream.grangesActives?.() || []) z.interactables.push({ kind: 'abri', grange: true, type: b.open ? 'abri' : 'grange', key: b.gx + ':' + b.gz, w: b.open ? 3 : 4, d: b.open ? 2 : 3, x: b.x, z: b.z, r: 2.6, label: b.open ? "Entrer dans l'abri" : 'Entrer dans la grange' }); // granges et abris des champs : on y entre

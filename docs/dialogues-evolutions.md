@@ -41,3 +41,11 @@ et un intérieur. Aucun impact dialogue : ces lieux n'ont pas d'occupant qui par
 
 Hors du champ de vue, un habitant en retard sur son emploi du temps presse le pas (jusqu'à ×3).
 Aucun impact dialogue : ni son activité annoncée ni ce qu'il sait ne changent.
+
+## Commerces par métier, cartes et indications des habitants
+
+Les boutiques ont un métier (épicerie, boulangerie, boucherie, tailleur, apothicaire, armurerie,
+librairie) et une place logique dans le bourg. Impact dialogue : interroger un habitant sur
+« Commerce et vivres » lui fait indiquer les enseignes de son bourg, et sur « Routes et voyages »
+les localités voisines ; les deux sont notés sur la carte (`indications` dans `src/carte.js`,
+branché dans `askDialogue`). L'habitant ne livre que ce qui touche son bourg et ses routes.

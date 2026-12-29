@@ -377,6 +377,39 @@ Le tirage est stable : la même maison reste brûlée tant que les dégâts ne s
 réparations consomment bois et outils, chaque semaine). À l'arrivée, le journal résume l'état du
 lieu. `api.etat(id)` le donne ; `api.raid(id, gravité)` frappe une localité pour essai.
 
+### Commerces : lesquels, et où
+
+`COMMERCES` (`src/province.js`) donne les boutiques, le seuil de population où chacune paraît, et
+l'endroit où elle s'installe :
+
+| Commerce | À partir de | Où | Vend |
+| --- | --- | --- | --- |
+| Épicerie | 150 hab. | place | articles courants |
+| Boulangerie | 300 | place | rations |
+| Boucherie | 600 | rues | rations |
+| Tailleur | 900 | rues | cuir, robes |
+| Apothicaire | 1 500 | place | potions, grimoires de soin |
+| Armurerie | 2 500 | vers les portes | armes et armures |
+| Librairie | 4 000 | place | grimoires des deux premiers cercles |
+
+S'y ajoutent les services déjà présents : auberge et chapelle sur la place, artisans du lieu sur
+les rues, forge et écurie vers les sorties (le feu, le bruit et les chevaux loin du cœur), moulin
+à l'écart. L'écurie d'un relais de poste reste contre son auberge. Les remises n'ont plus d'enseigne.
+
+### Cartes et brume
+
+`src/carte.js` tient ce que la compagnie sait du pays (`G.flags.carte`) :
+
+- **en y allant** : le terrain parcouru se dévoile par cases de 250 m ; un lieu à moins de 1,5 km est repéré ;
+- **en voyant** : une enseigne approchée à moins de 28 m est notée ;
+- **par ouï-dire** : un habitant interrogé sur le commerce indique les enseignes de son bourg ; sur
+  les routes, les localités voisines. Les villes de 2 500 habitants et plus sont connues de tous.
+
+Trois cartes : la mini-carte (toujours visible, avec les enseignes connues en couleur), la carte des
+**alentours** (touche M, quatre échelles de 800 m à 24 km, molette ou boutons) et la carte de la
+**province**. Les deux dernières sont sous la brume hors de ce qui est connu ; un lieu connu par
+ouï-dire est en italique, cerclé de pointillés.
+
 ### Allure des habitants
 
 Sous les yeux de la compagnie, chacun marche à son pas. Hors du champ de vue (derrière elle, ou à

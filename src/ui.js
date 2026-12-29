@@ -2,6 +2,7 @@
 import { DB } from './registry.js';
 import { topicsFor, topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, taskAction, tasks as dialogueTasks } from './dialogues.js';
 import { makeDialogueContext } from './dialogue-province.js';
+import { carte, lieuConnu, indications, commercesConnus, dessinerAlentours, ECHELLES, COULEUR } from './carte.js';
 import { portrait } from './art.js';
 import { STAT_NAMES, xpForLevel } from './data.js';
 import * as Game from './game.js';
@@ -13,7 +14,7 @@ const { G, api } = Game;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let panel = null; // nom du panneau ouvert
-let mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
+let mapMode = 'alentours', mapZoom = 1, mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
 
 export function initUI() {
   Object.assign(G.ui, { log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close() });
@@ -41,6 +42,8 @@ const ACTIONS = {
   magicstudy: (v) => { if(Game.chooseMagicStudy(tab,v))render(); },
   castnow: (v) => { Game.cast(tab, v); render(); },
   dialogueTopic: (v) => askDialogue(v),
+  mapMode: (v) => { mapMode = v; render(); },
+  mapZoom: (v) => { mapZoom = Math.max(0, Math.min(ECHELLES.length - 1, mapZoom + +v)); render(); },
   dialogueReturn: () => { if(!dlg)return;dlg.node=dlg.npc.role==='villager'&&!DB.npcs[dlg.npc.id]?{text:'Que voulez-vous savoir ?',options:[]}:talkNode(dlg.npc);dlg.response=null;render(); },
   dialogueTask: (v) => {if(!dlg||panel!=='dialogue')return;dlg.response=taskAction(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,'aide'),v,G);if(dlg.response.done)log('Service rendu à '+dlg.npc.name+'.','good');render();},
   opt: (v) => {
@@ -142,6 +145,7 @@ function minimap() {
     g.fillStyle = '#7a4a30';
     for (const o of z.obbs || []) { if (Math.abs(X(o.x) - S / 2) > S || Math.abs(Y(o.z) - S / 2) > S) continue; g.save(); g.translate(X(o.x), Y(o.z)); g.rotate(-(o.rot || 0)); g.fillStyle = o.wall ? '#4a443c' : '#7a4a30'; g.fillRect(-o.hw * sc, -o.hd * sc, o.hw * 2 * sc, o.hd * 2 * sc); g.restore(); }
     g.fillStyle = '#ffe060'; for (const n of z.npcs) g.fillRect(X(n.x) - 1.5, Y(n.z) - 1.5, 3, 3);
+    if (z.place) for (const b of commercesConnus(G.flags, z.place)) { const x = X(b.x), y = Y(b.z); if (Math.abs(x - S / 2) > S / 2 || Math.abs(y - S / 2) > S / 2) continue; g.fillStyle = COULEUR[b.use] || '#888'; g.strokeStyle = '#000'; g.lineWidth = 1; g.fillRect(x - 3.5, y - 3.5, 7, 7); g.strokeRect(x - 3.5, y - 3.5, 7, 7); } // enseignes connues
   }
   g.fillStyle = '#fff'; for (const it of z.interactables) if (['enter', 'exit', 'sign', 'link'].includes(it.kind)) g.fillRect(X(it.x) - 2, Y(it.z) - 2, 4, 4);
   g.fillStyle = '#ff4030';
@@ -156,7 +160,7 @@ function render() {
   const R = { char: charPanel, journal: journalPanel, map: mapPanel, menu: menuPanel, dialogue: dialoguePanel, shop: shopPanel, death: deathPanel }[panel];
   if (!R) return;
   $('panel').innerHTML = `<div class="sheet ${panel}">${R()}</div>`;
-  if (panel === 'map') drawMap($('worldmap'));
+  if (panel === 'map') { if (mapMode === 'pays') drawMap($('worldmap')); else { const cv = $('worldmap'); dessinerAlentours(cv, G, mapZoom, { lieux: lieuxConnus(G.flags) }); cv.onclick = null; cv.onwheel = (e) => { e.preventDefault(); mapZoom = Math.max(0, Math.min(ECHELLES.length - 1, mapZoom + (e.deltaY > 0 ? 1 : -1))); render(); }; } }
   if (panel === 'char') $('bigface').appendChild(portrait({ ...G.party[tab].face, cls: G.party[tab].cls }));
   if (panel === 'dialogue' && (dlg.npc.face || dlg.npc.art)) $('npcface').appendChild(portrait(dlg.npc.face || dlg.npc.art));
 }
@@ -209,7 +213,11 @@ function mapPanel() {
   const origine=sel&&G.flags.visited?.[sel.id]?sel:here, indice=origine&&LIEUX.filter(s=>!G.flags.lieuxRemarquables?.[s.id]).map(s=>({s,d:Math.hypot(s.gx-origine.gx,s.gz-origine.gz)})).filter(a=>a.d<12000).sort((a,b)=>a.d-b.d)[0];
   const direction=indice?['est','sud-est','sud','sud-ouest','ouest','nord-ouest','nord','nord-est'][(Math.round(Math.atan2(indice.s.gz-origine.gz,indice.s.gx-origine.gx)*4/Math.PI)+8)%8]:'';
   const rumeur=indice?`<p class="hint">Rumeur à ${esc(origine.name)} : ${esc(infoLieu(indice.s).nom.toLowerCase())}, à environ ${Math.max(1,Math.round(indice.d/1000))} km vers le ${direction}. À vérifier sur le terrain.</p>`:'';
-  return `${head('Le Stirland')}<canvas id="worldmap" width="900" height="560"></canvas><p class="hint" id="mapinfo">${info}</p><p class="hint">Échelle 1/2. ${DB.province.list.length} lieux, dont ${DB.province.list.filter((s) => s.type).length} fermes, hameaux, moulins et monastères. Trait épais : grande route, desservie par la diligence.</p><p class="hint">Losange violet : lieu remarquable découvert (${remarquables.length}/${LIEUX.length}). Les sites ne permettent pas le voyage rapide.</p>${rumeur}`;
+  const onglets = `<p class="tabs"><button data-a="mapMode" data-v="alentours" class="${mapMode === 'alentours' ? 'on' : ''}">Alentours</button> <button data-a="mapMode" data-v="pays" class="${mapMode === 'pays' ? 'on' : ''}">Province</button>${mapMode === 'alentours' ? ` <button data-a="mapZoom" data-v="-1">Zoom +</button> <button data-a="mapZoom" data-v="1">Zoom −</button> <small>largeur ${ECHELLES[mapZoom] * 2 >= 1000 ? (ECHELLES[mapZoom] * 2 / 1000).toString().replace('.', ',') + ' km' : ECHELLES[mapZoom] * 2 + ' m'}</small>` : ''}</p>`;
+  if (mapMode === 'alentours') { const ici = Game.currentSettlement(), cs = ici ? commercesConnus(G.flags, ici) : [];
+    const liste = cs.length ? `<p class="hint"><b>${esc(ici.name)}</b> — ce que vous y connaissez : ${cs.map((b) => `<span style="color:${COULEUR[b.use]}">■</span> ${esc(b.nom)}`).join(' · ')}</p>` : ici ? `<p class="hint">Vous ne connaissez encore aucune enseigne de ${esc(ici.name)}. Passez devant, ou demandez aux habitants (sujet « Commerce et vivres »).</p>` : '';
+    return `${head('Les alentours')}${onglets}<canvas id="worldmap" width="900" height="560"></canvas>${liste}<p class="hint">La brume couvre ce que vous n'avez pas parcouru. Un nom en italique, cerclé de pointillés : un lieu dont on vous a parlé. Molette ou boutons : changer d'échelle.</p>`; }
+  return `${head('Le Stirland')}${onglets}<canvas id="worldmap" width="900" height="560"></canvas><p class="hint" id="mapinfo">${info}</p><p class="hint">La brume couvre les terres inconnues ; les villes de renom sont connues de tous. Échelle 1/2. ${DB.province.list.length} lieux, dont ${DB.province.list.filter((s) => s.type).length} fermes, hameaux, moulins et monastères. Trait épais : grande route, desservie par la diligence.</p><p class="hint">Losange violet : lieu remarquable découvert (${remarquables.length}/${LIEUX.length}). Les sites ne permettent pas le voyage rapide.</p>${rumeur}`;
 }
 
 function menuPanel() {
@@ -230,7 +238,11 @@ function dialogue(npc) {
 }
 function askDialogue(topic) {
   if(!dlg||panel!=='dialogue')return;
-  dlg.response=dialogueAnswer(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,topicOf(topic)||'quotidien'),topic);render();
+  dlg.response=dialogueAnswer(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,topicOf(topic)||'quotidien'),topic);
+  // Les habitants indiquent : les commerces de leur bourg, ou les localités voisines. C'est noté sur la carte.
+  const ici=Game.currentSettlement(),ind=ici&&dlg.npc.role==='villager'?indications(G.flags,ici,topicOf(topic)||topic):null;
+  if(ind){const noms=ind.noms.slice(0,6).join(', ')+(ind.noms.length>6?'…':'');log(ind.quoi==='commerces'?`${dlg.npc.name} vous indique : ${noms}. Noté sur la carte.`:`${dlg.npc.name} vous parle de : ${noms}. Noté sur la carte.`,'good');}
+  render();
 }
 function dialoguePanel() {
   const n=dlg.node, res=dlg.response, opts=!res?(n.options||[]).map((o,i)=>`<button data-a="opt" data-v="${i}">${esc(o.label)}</button>`).join(''):'';
@@ -262,20 +274,22 @@ function drawMap(cv) {
   const x0 = Math.min(...L.map(px)), x1 = Math.max(...L.map(px)), y0 = Math.min(...L.map(py)), y1 = Math.max(...L.map(py));
   const sc = Math.min((W - 110) / (x1 - x0), (H - 90) / (y1 - y0)), ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
   const X = (s) => ox + (px(s) - x0) * sc, Y = (s) => oy + (py(s) - y0) * sc;
-  g.fillStyle = '#d9c391'; g.fillRect(0, 0, W, H);
-  // Les terres habitées : une tache autour de chaque localité dessine la forme réelle de la province
-  g.fillStyle = '#8fa565'; for (const s of L) { g.beginPath(); g.arc(X(s), Y(s), 26, 0, 7); g.fill(); }
-  g.fillStyle = '#9db374'; for (const s of L) { g.beginPath(); g.arc(X(s), Y(s), 15, 0, 7); g.fill(); }
+  // Brume : on ne dessine que ce que la compagnie connaît (lieux visités ou aperçus, et ceux dont on lui a parlé)
+  const K = new Map(L.map((s) => [s, lieuConnu(G.flags, s)])), KL = L.filter((s) => K.get(s)), pres = (x, y, d) => KL.some((s) => Math.abs(X(s) - x) < d && Math.abs(Y(s) - y) < d);
+  g.fillStyle = '#a3936c'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#d9c391'; for (const s of KL) { g.beginPath(); g.arc(X(s), Y(s), K.get(s) === 1 ? 44 : 30, 0, 7); g.fill(); }
+  g.fillStyle = '#8fa565'; for (const s of KL) { g.beginPath(); g.arc(X(s), Y(s), K.get(s) === 1 ? 26 : 16, 0, 7); g.fill(); }
+  g.fillStyle = '#9db374'; for (const s of KL) if (K.get(s) === 1) { g.beginPath(); g.arc(X(s), Y(s), 15, 0, 7); g.fill(); }
   g.textAlign = 'center'; g.font = 'italic 14px Georgia'; g.fillStyle = 'rgba(70,50,20,.6)';
   const lab = (t, lon, lat) => g.fillText(t, X({ lon, lat }), Y({ lon, lat }));
   lab('Talabecland', 4.2, 51.25); lab('Reikland', 0.75, 49.4); lab('Averland', 3.6, 46.9); lab('Le Moot', 7.0, 47.3); lab('Sylvanie', 10.3, 49.3); lab('Ostermark', 8.6, 51.15);
   // rivières
   g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#4a7aa8';
-  for (const r of Rivers.RIVERS) { g.lineWidth = r.tier <= 0 ? 3 : r.tier === 1 ? 2.2 : r.tier === 2 ? 1.3 : 0.7; g.beginPath(); r.pts.forEach((q, i) => { const [lon, lat] = Rivers.toLonLat(q[0], q[1]), x = X({ lon }), y = Y({ lat }); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
+  for (const r of Rivers.RIVERS) { g.lineWidth = r.tier <= 0 ? 3 : r.tier === 1 ? 2.2 : r.tier === 2 ? 1.3 : 0.7; g.beginPath(); let on = false; r.pts.forEach((q) => { const [lon, lat] = Rivers.toLonLat(q[0], q[1]), x = X({ lon }), y = Y({ lat }); if (pres(x, y, 34)) { on ? g.lineTo(x, y) : g.moveTo(x, y); on = true; } else on = false; }); g.stroke(); }
   // routes
-  for (const e of DB.province.edges) { g.strokeStyle = e.cls === 'grande' ? '#6a4a24' : 'rgba(106,74,36,.55)'; g.lineWidth = e.cls === 'grande' ? 2.4 : e.cls === 'route' ? 1.1 : 0.6; g.beginPath(); g.moveTo(X(e.a), Y(e.a)); g.lineTo(X(e.b), Y(e.b)); g.stroke(); }
+  for (const e of DB.province.edges) { if (!K.get(e.a) || !K.get(e.b)) continue; g.strokeStyle = e.cls === 'grande' ? '#6a4a24' : 'rgba(106,74,36,.55)'; g.lineWidth = e.cls === 'grande' ? 2.4 : e.cls === 'route' ? 1.1 : 0.6; g.beginPath(); g.moveTo(X(e.a), Y(e.a)); g.lineTo(X(e.b), Y(e.b)); g.stroke(); }
   const here = Game.currentSettlement();
-  mapPts = L.map((s) => ({ s, x: X(s), y: Y(s) }));
+  mapPts = KL.map((s) => ({ s, x: X(s), y: Y(s) }));
   for (const { s, x, y } of mapPts) {
     const pop = Prov.gamePop(s), known = G.flags.visited?.[s.id], show = s === here || s.id === mapSel;
     g.fillStyle = s === here ? '#a02c20' : known ? '#f4ecd0' : s.type ? '#7a6a48' : '#4a3a24'; g.strokeStyle = '#2a1c0c'; g.lineWidth = 1;
@@ -283,7 +297,7 @@ function drawMap(cv) {
     if (s.type === 'monastery') { g.rect(x - 1, y - 4, 2, 8); g.rect(x - 3, y - 2, 6, 2); } // croix
     else if (s.type) g.rect(x - 1.3, y - 1.3, 2.6, 2.6);
     else g.arc(x, y, pop >= 5000 ? 6 : pop >= 1000 ? 4.5 : pop >= 250 ? 3 : 2, 0, 7);
-    g.fill(); if (known || s === here) g.stroke();
+    if (K.get(s) === 2 && !known) { g.fillStyle = 'rgba(244,236,208,.35)'; g.setLineDash([2, 2]); g.fill(); g.stroke(); g.setLineDash([]); } else { g.fill(); if (known || s === here) g.stroke(); } // ouï-dire : en pointillé
     if (show) { g.strokeStyle = s === here ? '#e8b820' : '#a02c20'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 10, 0, 7); g.stroke(); }
     if (pop >= 1000 || show) { g.font = `${pop >= 1000 ? 'bold ' : ''}12px Georgia`; g.fillStyle = '#1a1008'; g.textAlign = 'center'; g.fillText(s.name, x, y - 8); }
   }

@@ -213,7 +213,9 @@ const roles = {
       { label: 'Où mènent les routes ?', go: () => ({ text: near.length ? '« ' + near.map((n) => `${n.s.name} est à ${Math.round(n.km)} km`).join(', ') + '. Regardez votre carte avant de partir, et emportez des vivres. »' : '« Nulle part où j\'irais. »' }) },
     ] };
   } },
-  merchant: { talk: (api, npc) => ({ text: '« Tout ce qu\'il faut pour la route, et le reste se commande à Wurtbad. »', options: [{ label: 'Voir les marchandises', go: () => api.shop('general', npc.name) }] }) },
+  merchant: { talk: (api, npc) => { const c = api.commerce?.(npc.trade); // boutique selon le métier : ce qu'elle vend et ce qu'on y dit
+    if (!c) return { text: '« Tout ce qu\'il faut pour la route, et le reste se commande à Wurtbad. »', options: [{ label: 'Voir les marchandises', go: () => api.shop('general', npc.name) }] };
+    return { text: c.dit, options: [...(c.stock ? [{ label: 'Voir les marchandises', go: () => api.shop(c.stock, npc.name) }] : []), ...(c.vivres ? [{ label: api.foodOffer?.(c.vivres) ?? `Acheter une ration (${c.vivres} co)`, go: () => api.buyFood(c.vivres) }] : [])] }; } },
   smith: { talk: (api, npc) => ({ text: '« Lames, fers et clous. Si c\'est en métal, je le fais ou je le répare. »', options: [{ label: 'Voir les armes et armures', go: () => api.shop('forge', npc.name) }] }) },
   groom: { talk: (api) => {
     const lines = api.coach.lines();
@@ -264,7 +266,7 @@ export default {
   zones: ZONES,
   npcs, quests,
   roles,
-  shops: { general: SHOP_STOCK, greta: SHOP_STOCK, forge: ['epee_reik', 'hallebarde', 'hache_runique', 'marteau', 'marteau_beni', 'dague', 'cuir', 'mailles', 'plaques'] },
+  shops: { general: SHOP_STOCK, greta: SHOP_STOCK, tailleur: ['cuir', 'robe'], apothicaire: ['potion_soin', 'potion_magie', 'grimoire_soin', 'grimoire_marteau_sigmar'], libraire: ['grimoire_trait', 'grimoire_soin', 'grimoire_marteau_sigmar', 'grimoire_boule', 'grimoire_bouclier', 'grimoire_benediction', 'grimoire_guerison'], forge: ['epee_reik', 'hallebarde', 'hache_runique', 'marteau', 'marteau_beni', 'dague', 'cuir', 'mailles', 'plaques'] },
   hooks: {
     kill(api, m) {
       const q = api.quest('patrouille');

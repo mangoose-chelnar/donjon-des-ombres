@@ -241,7 +241,7 @@ export function buildBuilding(env, b) {
       surfs.push({ x: sx, z: (zLow + zTop) / 2, hw: 0.55, hd: (zTop - zLow) / 2, y0: 0, y1: y + 0.06 }, { x: v0.x - 0.5, z: zc, hw: gw / 2 + 0.55, hd: 0.82, y0: y + 0.06, y1: y + 0.06 });
       stairAt = { x: v0.x, z: zc, y: y + 0.06 }; } // la porte de l'étage s'ouvre sur la galerie
   }
-  sign(g, use, b.sign, door, R);
+  sign(g, b.dep ? 'house' : use, b.sign, door, R); // une remise n'a pas d'enseigne
   if (lift) { // pilotis sous chaque angle, et quelques marches devant la porte
     for (const v of V) for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, T(), 0.26, lift + 0.1, 0.26, v.x + sx * (v.w / 2 - 0.25), -lift / 2, v.z + sz * (v.d / 2 - 0.25));
     for (let k = 0; k < 4; k++) box(g, T(), door.w + 0.5, 0.14, 0.42, door.x, -lift + 0.14 + k * 0.27, door.z + 1.95 - k * 0.42);
