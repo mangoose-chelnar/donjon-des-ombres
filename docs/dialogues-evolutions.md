@@ -241,3 +241,15 @@ une bête »), faim, mendicité ; la dette et le nom du créancier ne se disent 
 comme enfant). Personne ne connaît les comptes d'un autre foyer. Test : `tools/test-foyers-economie.mjs`
 (E12). Sauvegardes : nouvel état `flags.foyersEco`, absent des anciennes parties et créé à la
 première visite d'un lieu.
+
+## Dynasties (V4) : identités permanentes, mariages, héritages, migrations
+
+Ce que les habitants savent : leur parenté réelle. Sujet « Vos proches » : ceux de la maison nommés
+par leur lien généalogique (y compris gendre, bru, pupille), les proches établis dans d'autres
+maisons du lieu (« Ma fille Anna vit chez les Weber »), un mort récent nommé par son lien, et le
+fait d'être venu d'ailleurs pour un foyer migrant. Nul ne connaît la parenté ni les comptes d'une
+autre famille. L'identifiant d'un habitant est désormais permanent (`pid`) : sa mémoire de dialogue
+le suit s'il se marie, change de nom, de métier ou de lieu ; celle des habitants déjà rencontrés
+est rattachée à leur nouvel identifiant à la création du registre. Tests : `tools/test-dynasties.mjs`
+(G15) et `tools/test-foyers.mjs`. Les faits démographiques (mariages, décès, départs) restent dans
+le journal du registre : ils ne sont pas encore des nouvelles que les habitants colportent.

@@ -580,6 +580,59 @@ dans l'état des foyers (`G.flags.foyersEco`) ; elle ne crée ni ne détruit auc
 
 Pas encore : mariages, héritages, embauche entre foyers, effet de la détresse sur la sécurité.
 
+### Dynasties : identités permanentes, mariages, héritages, migrations (V4)
+
+`src/dynasties.js` (module pur, `npm run test:dynasties`). Le générateur de foyers ne sert plus
+qu'**une fois par lieu** : à la création de son registre (`creerRegistre`). Ensuite le registre
+(`G.flags.dyn`, dans la sauvegarde) fait foi ; modifier le générateur ne change plus les habitants
+connus.
+
+- **Identité** : chaque personne a un `pid` permanent (`h123`), indépendant de son nom, de son
+  métier et de son domicile ; chaque foyer un `id`. La parenté est faite d'identifiants (`pere`,
+  `mere`, `conj`) : elle survit aux décès, aux mariages et aux déménagements. L'identifiant du
+  personnage en jeu est ce `pid` ; la mémoire des conversations y est attachée.
+- **Mariage** (`mariages`, `marier`) : âge, célibat définitif pour certains, écart de rang, écart
+  d'aisance, écart d'âge, affinité ; jamais entre parents par le sang ; il faut de quoi
+  s'installer. L'héritier reste dans la maison et son conjoint l'y rejoint ; sinon nouveau foyer,
+  doté par les deux familles. On va chercher femme dans les lieux voisins connus si le lieu
+  n'en offre pas.
+- **Naissances** : couples mariés, selon l'âge de la mère, l'espacement, le nombre d'enfants
+  souhaité, la faim ; mortalité des premières années.
+- **Décès** : au terme de la vie ; la faim durable l'avance.
+- **Succession** : le conjoint, sinon l'aîné des enfants en âge, qui reprend le métier et, chez
+  les nobles, la charge.
+- **Héritage** (`dissoudre`) : à l'extinction d'un foyer, argent, biens et dettes vont aux enfants
+  établis ailleurs, sinon aux frères et sœurs ; sans héritier, déshérence : terres et atelier vont
+  au domaine du lieu (`reg.domaine`), où d'autres les rachètent. La terre ne disparaît jamais.
+- **Veuvage** : remariage possible jusqu'à un âge donné ; les jeunes enfants suivent.
+- **Orphelins** : la parenté d'abord, puis le temple, puis une maison qui peut les nourrir ; leurs
+  biens les suivent en tutelle ; à seize ans ils s'établissent.
+- **Migration** (`partir`, `jourDeRoute`, `installerArrivant`) : le foyer quitte le registre de
+  son lieu avec ses membres, son argent, ses bêtes, ses outils et ses dettes ; terres et atelier
+  restent au pays, vendus à moitié prix. Il voyage (25 km par jour), peut être pillé, perdre l'un
+  des siens, changer de destination ; à l'arrivée il entre dans le registre du lieu, ou attend que
+  ce lieu soit connu (`D.attente`).
+- **Généalogie** : `lienEntre` (père, tante, cousin, gendre…), `prochesReg`, `descendants`.
+- **Réglages** : `REGLAGES` (âges, taux, dot, fertilité, mortalité, route) et `AGREGE`.
+
+Trois niveaux de simulation (`src/game.js`) :
+
+1. **individuel** — le lieu où l'on est : journées, déplacements, dialogues ;
+2. **foyers** — tous les lieux connus (déjà visités), chaque jour, que le joueur y soit ou non :
+   `jourDuLieu` (économie, départs, démographie tous les dix jours) ;
+3. **agrégé** — toute la province, une fois par mois : `moisAgrege` tient pour chaque localité sa
+   population, sa part de misère, ses naissances, décès, départs et arrivées, d'après la couverture
+   alimentaire et les dégâts réels. Un lieu connu tire sa part de misère de ses foyers, qui sont
+   un échantillon de sa population. Un lieu qui souffrait avant la première visite fait vivre
+   cette disette à ses foyers à la création du registre.
+
+Simulateur hors jeu : `node tools/simuler-demographie.mjs 100 --crises` déroule 1 à 100 ans sur
+quelques lieux et affiche population, foyers, âges, aisance, nobles, épargne, dettes, terres,
+événements et lignées, puis contrôle la cohérence du registre (`verifier`).
+
+Sauvegardes : version 4. Un lieu déjà connu entre au registre à la prochaine visite avec les mêmes
+habitants, leur état économique et leur mémoire de dialogue.
+
 ### Allure des habitants
 
 Sous les yeux de la compagnie, chacun marche à son pas. Hors du champ de vue (derrière elle, ou à

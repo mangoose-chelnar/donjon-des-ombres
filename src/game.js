@@ -1,5 +1,7 @@
 import { horloge, anDe } from './foyers.js';
-import { installer, jourDesFoyers, detresse } from './foyers-economie.js';
+import { detresse } from './foyers-economie.js';
+import { creerDynasties, creerRegistre, doter, relier, jourDuLieu, jourDeRoute, accueillirAttente, moisAgrege, mesures, verifier as verifierDynasties } from './dynasties.js';
+import { stateOf } from './dialogues.js';
 import { advanceProvinceNews } from './dialogue-province.js';
 // Cœur du jeu : état, compagnie, combat, monstres, zones, boucle principale, commandes.
 import * as THREE from '../vendor/three.module.min.js';
@@ -19,6 +21,7 @@ import { creerPersonnage } from './carrieres/jeu.js';
 import { progressionDe, bonusStat, blessuresMax, cercleDe, RESERVE, gagner, jalon, effet, effetCompagnie } from './carrieres/jeu.js';
 import { deDegats, debordement, degats, profilMonstre, toucherMonstre, gravite, enB, ECHELLE, indice } from './combat-regles.js';
 import { explorer, voirEnseignes } from './carte.js';
+import { faceDe } from './province.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
 import { vegSeason } from './calendar.js';
@@ -264,7 +267,7 @@ export function save(silent, quick) {
   if (!silent) log('Partie sauvegardée.', 'good');
 }
 // Version du format de sauvegarde et passages d'une version à la suivante (une sauvegarde plus ancienne est mise à jour au chargement)
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 const MIGRATIONS = {
   1: (d) => { const OLD = { trait: 1, boule: 2, bouclier: 3, soin: 1, marteau_sigmar: 1, benediction: 3 }; // v1 : les sorts venaient avec le niveau ; on garde ceux que le lanceur avait
     for (const c of d.party || []) if (DB.classSpells[c.cls] && !c.spells) c.spells = [...new Set([...(DB.spellStart[c.cls] || []), ...DB.classSpells[c.cls].filter((id) => OLD[id] && OLD[id] <= c.level)])]; },
@@ -272,6 +275,10 @@ const MIGRATIONS = {
     // gagnées restent ; un peu de Blessures en plus (au plus trois) ; le cercle de magie déjà ouvert reste ouvert.
     for (const c of d.party || []) { const lv = c.level || 1, seuils = DB.magie[c.cls]; if (seuils) c.degreAcquis = Math.max(c.degreAcquis ?? 0, seuils.filter((l) => lv >= l).length);
       const p = progressionDe(c); p.bonusB = Math.max(p.bonusB || 0, Math.min(3, Math.floor((lv - 1) / 2))); c.niveauAncien = lv; c.blessures = c.blessures || []; c.hp = Math.min(Math.max(1, c.hp > 0 ? Math.ceil(blessuresMax(c) * Math.min(1, c.hp / (10 + (DB.classes[c.cls]?.hpL || 6) * lv))) : 0), blessuresMax(c)); c.mp = Math.min(c.mp || 0, RESERVE[Math.max(0, cercleDe(c))] || 0); } },
+  3: (d) => { // v3 : les habitants étaient régénérés à chaque visite. Le registre des dynasties (flags.dyn) naît vide ; chaque lieu
+    // déjà connu y entre à la prochaine visite, avec les mêmes habitants, leur état économique (flags.foyersEco) et leur
+    // mémoire de dialogue, rattachés à leur identité permanente.
+    d.flags ??= {}; d.flags.dyn ??= creerDynasties(); },
 };
 export function migrate(d) { if (!d || !d.party) return null; if ((d.v || 1) < SAVE_VERSION) { try { const k = SAVE_KEY + '-avant-v' + SAVE_VERSION; if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(d)); } catch (e) { /* stockage indisponible */ } } /* l'ancienne partie est gardée telle quelle, une fois */ for (let v = d.v || 1; v < SAVE_VERSION; v++) MIGRATIONS[v]?.(d); d.v = SAVE_VERSION; return d; }
 export function readSave() {
@@ -350,7 +357,8 @@ export const api = {
   lieuxRemarquables: () => ({total:LIEUX.length,connus:lieuxConnus(G.flags).length,etudies:lieuxConnus(G.flags).filter(s=>G.flags.lieuxRemarquables[s.id].etudie).length}),
   tactique: () => ({ennemis:G.monsters.filter(m=>m.combatIntent&&!m.dying).map(m=>({id:m.id,nom:m.def.name,posture:m.combatIntent,role:tacSlots.get(m.id)?.role,commandement:tacSlots.get(m.id)?.command,but:tacSlots.get(m.id)?.but,moral:tacSlots.get(m.id)?.morale,rapport:tacSlots.get(m.id)?.ratio,x:m.x,z:m.z})),ordre:TH?.last??null,heros:TH?TH.units.map(u=>({nom:G.party[u.i].name,x:+u.x.toFixed(1),z:+u.z.toFixed(1),choisi:TH.sel.has(u.i),cible:u.target?.def?.name||null,pv:G.party[u.i].hp})):null,ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
   convois: () => bilanConvoisVisibles(G.zone), // convois économiques chargés à proximité
-  foyers: (zid = G.zone?.id) => { const S = G.flags.foyersEco?.[zid]; return S ? { jour: S.jour, detresse: detresseDuLieu(zid), foyers: foyersDe(zid).map((F) => ({ id: F.id, nom: F.nom, rang: F.rang, metier: F.metier, ...S.f[F.id] })) } : null; }, // économie des foyers du lieu
+  foyers: (zid = G.zone?.id) => { const reg = dyn().lieux[zid]; return reg ? { jour: reg.jour, detresse: detresseDuLieu(zid), mesures: mesures(reg, anDe(G.time / 1440)), journal: reg.journal, domaine: reg.domaine, foyers: reg.foyers.map((F) => ({ id: F.id, nom: F.nom, rang: F.rang, metier: F.metier, membres: F.membres.map((m) => ({ pid: m.pid, prenom: m.prenom, nom: m.nom, sexe: m.sexe, age: Math.floor(anDe(G.time / 1440) - m.ne), lien: m.lien, conj: m.conj, pere: m.pere, mere: m.mere })), ...(F.eco || {}) })) } : null; }, // foyers du lieu : familles, économie, journal
+  dynasties: () => { const D = dyn(); return { lieux: Object.keys(D.lieux), enRoute: D.route.map((v) => ({ foyer: v.F.nom, de: v.de, vers: v.vers, arrivee: v.arrivee, membres: v.F.membres.length })), attente: Object.fromEntries(Object.entries(D.attente).map(([k, v]) => [k, v.length])), agrege: D.agg, erreurs: verifierDynasties(D) }; },
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
   mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
@@ -393,20 +401,40 @@ function roam(dt) {
   }
 }
 // La localité où se trouve la compagnie (y compris dans un intérieur ou un donjon qui en dépend)
-// --------------------------------------------------------------------------- Économie des foyers
-// Les foyers des lieux déjà visités vivent chaque jour aux conditions réelles de leur localité (prix, couverture,
-// dégâts), lues dans la simulation provinciale ; rien n'y est écrit. L'état est gardé dans G.flags.foyersEco.
-const foyersDe = (zid) => [...new Set((DB.zones[zid]?.npcs || []).filter((n) => n.foyer).map((n) => n.foyer))];
+// --------------------------------------------------------------------------- Foyers, dynasties, démographie
+// Trois niveaux. Individuel : les habitants du lieu où l'on est (journées, dialogues). Foyers : les lieux connus, dont le
+// registre (G.flags.dyn) vit chaque jour — économie, mariages, naissances, décès, héritages, départs — que le joueur y
+// soit ou non. Agrégé : toute la province, une fois par mois — population, part de misère, natalité, mortalité,
+// migrations — d'après les conditions réelles de chaque localité. Rien n'est écrit dans la simulation provinciale.
+const dyn = () => (G.flags.dyn ??= creerDynasties());
+const zidDe = (sid) => { const s = settlement(sid); return s ? zoneOf(s) : 'bourg:' + sid; };
 function conditionsDe(sid) { const e = economieState(), t = e?.settlements.find((q) => q.id === sid); if (!t) return null;
-  const voisins = e.settlements.filter((q) => q !== t).map((q) => ({ q, d: Math.hypot(q.x - t.x, q.z - t.z) })).sort((a, b) => a.d - b.d).slice(0, 6).map(({ q }) => ({ id: q.id, nom: q.nom, couverture: q.foodCoverage, prixPain: q.prix.pain }));
-  return { L: { prix: t.prix, couverture: t.foodCoverage, degats: t.damage, saison: seasonOf(G.time) }, voisins }; }
-function lierFoyers(zid) { const S = ((G.flags.foyersEco ??= {})[zid] ??= { jour: null, f: {} }), L = foyersDe(zid); if (L.some((F) => !S.f[F.id])) installer(L, S.f); for (const F of L) F.eco = S.f[F.id]; return { S, L }; }
-function avancerFoyers(zid, jour, max = 1) { const sid = DB.zones[zid]?.settlement || DB.zones[zid]?.place, C = conditionsDe(sid); if (!C) return; const { S, L } = lierFoyers(zid); if (!L.length) return;
-  const d0 = S.jour == null ? jour - 1 : S.jour, n = Math.min(max, jour - d0); for (let k = 1; k <= n; k++) { const j = jour - n + k; jourDesFoyers(L, S.f, C.L, { jour: j, an: anDe(j), voisins: C.voisins }); } S.jour = jour; }
-function jourFoyers(jour) { for (const zid of Object.keys(G.flags.foyersEco || {})) if (DB.zones[zid]?.npcs) avancerFoyers(zid, jour, 3); }
-// À l'entrée dans un lieu : ses foyers sont liés à leur état, et rattrapent les jours manqués (aux conditions du jour, 120 au plus)
-function preparerFoyers(zid) { const z = resolveZone(zid); if (!z?.npcs?.some((n) => n.foyer)) return; avancerFoyers(zid, Math.floor(G.time / 1440), 120); }
-export function detresseDuLieu(zid = G.zone?.id) { const S = G.flags.foyersEco?.[zid]; return S ? detresse(foyersDe(zid), S.f) : 0; }
+  const voisins = e.settlements.filter((q) => q !== t).map((q) => ({ q, d: Math.hypot(q.x - t.x, q.z - t.z) })).sort((a, b) => a.d - b.d).slice(0, 6).map(({ q, d }) => ({ id: q.id, zid: zidDe(q.id), nom: q.nom, couverture: q.foodCoverage, prixPain: q.prix.pain, km: d / 1000 }));
+  return { t, L: { prix: t.prix, couverture: t.foodCoverage, degats: t.damage, saison: seasonOf(G.time) }, voisins }; }
+const foyersDe = (zid) => dyn().lieux[zid]?.foyers || [];
+// Le registre d'un lieu : créé une seule fois, à partir des foyers générés ; ensuite c'est lui qui fait foi.
+function registreDe(zid, z) { const D = dyn(); let reg = D.lieux[zid]; if (reg) return reg; const base = z.npcsGeneres || z.npcs.filter((n) => n.membre && !n.dyn); if (!base.length) return null;
+  z.npcsGeneres = base; const gen = [...new Set(base.map((n) => n.foyer))], an = anDe(G.time / 1440), jour = Math.floor(G.time / 1440), posDe = new Map(); for (const n of base) if (!posDe.has(n.foyer)) posDe.set(n.foyer, { x: n.x, z: n.z });
+  for (const F of gen) delete F.eco; reg = creerRegistre(D, zid, gen, an, { etats: G.flags.foyersEco?.[zid]?.f || {}, pos: (F) => posDe.get(F) }); reg.sid = z.settlement || z.place; doter(reg, an); if (G.flags.foyersEco) delete G.flags.foyersEco[zid];
+  // ce qui existait déjà pour ces habitants les suit sous leur identité permanente : la mémoire des conversations
+  const mem = stateOf(G.flags).npcs, parCle = new Map(reg.foyers.flatMap((F) => F.membres.map((m) => [m.cle, m]))); for (const n of base) { const m = parCle.get(n.membre.cle); if (m && mem['p:' + n.id]) { mem['p:' + m.pid] = mem['p:' + n.id]; delete mem['p:' + n.id]; } }
+  // un lieu qui souffrait avant qu'on y vienne : ses foyers ont vécu cette disette (au plus 120 jours, aux conditions du jour)
+  const C = conditionsDe(reg.sid), dur = Math.min(120, C?.t.shortageDays || 0); if (C) for (let k = dur; k > 0; k--) jourDuLieu(D, reg, jour - k, anDe(jour - k), C.L, []);
+  reg.jour = jour; accueillirAttente(D, zid, jour); return reg; }
+// Les habitants du lieu, tels que le registre les donne aujourd'hui (les autres personnages du lieu sont gardés)
+function peuplerDepuisRegistre(z, reg) { relier(reg); const out = z.npcs.filter((n) => !n.membre);
+  for (const F of reg.foyers) F.membres.forEach((m, i) => { const d = (i - (F.membres.length - 1) / 2) * 1.1, p = F.pos || { x: 0, z: 6 }; out.push({ id: m.pid, role: 'villager', home: true, dyn: true, x: p.x + d, z: p.z + (p.chez ? 2.2 : 0), face: faceDe(m.pid), membre: m, foyer: F }); });
+  z.npcs = out; }
+function avancerLieu(zid, jour, max) { const D = dyn(), reg = D.lieux[zid], C = reg && conditionsDe(reg.sid); if (!C) return; relier(reg); const d0 = reg.jour == null ? jour - 1 : reg.jour, n = Math.min(max, jour - d0);
+  for (let k = 1; k <= n; k++) { const j = jour - n + k; jourDuLieu(D, reg, j, anDe(j), C.L, C.voisins); } reg.jour = jour; }
+function jourFoyers(jour) { const D = dyn(), e = economieState(); for (const zid of Object.keys(D.lieux)) avancerLieu(zid, jour, 3);
+  const cov = (zid) => e?.settlements.find((q) => zidDe(q.id) === zid), peril = e?.edges?.length ? Math.min(1, e.edges.reduce((s, x) => s + x.risk + x.manualRisk, 0) / e.edges.length * 2) : 0;
+  for (const f of jourDeRoute(D, jour, anDe(jour), { risque: () => peril, mieux: (v) => { const t = cov(v.vers); if (!t || t.foodCoverage >= 0.9) return null; const C = conditionsDe(t.id), o = C?.voisins.filter((q) => q.couverture >= 0.97).sort((a, b) => a.km - b.km)[0]; return o ? { zid: o.zid, nom: o.nom, km: o.km } : null; } })) (D.nouvelles ??= []).push(f);
+  if (D.nouvelles?.length > 40) D.nouvelles.splice(0, D.nouvelles.length - 40);
+  if (e && jour % 30 === 0) moisAgrege(D, e.settlements.map((t) => ({ id: t.id, pop: t.pop, couverture: t.foodCoverage, degats: t.damage, x: t.x, z: t.z, connu: D.lieux[zidDe(t.id)] })), jour); }
+// À l'entrée dans un lieu : son registre (créé au besoin), les jours manqués (120 au plus, aux conditions du jour), ses habitants
+function preparerFoyers(zid) { const z = resolveZone(zid); if (!z?.npcs) return; const reg = registreDe(zid, z); if (!reg) return; avancerLieu(zid, Math.floor(G.time / 1440), 120); accueillirAttente(dyn(), zid, Math.floor(G.time / 1440)); peuplerDepuisRegistre(z, reg); }
+export function detresseDuLieu(zid = G.zone?.id) { const L = foyersDe(zid).filter((F) => F.eco); return L.length ? detresse(L, Object.fromEntries(L.map((F) => [F.id, F.eco]))) : 0; }
 
 export function currentSettlement() {
   const cfg = G.zone && (DB.zones[G.zone.id.split('~')[0]] || G.zone.cfg);

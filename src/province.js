@@ -529,6 +529,7 @@ export const ROLES = {
   keep: { role: 'steward', title: 'Intendant', art: { kind: 'model', model: 'knight', hold: [], tint: '#c8c0b0' } },
   abbey: { role: 'abbot', title: 'Père abbé', art: { kind: 'model', model: 'mage', hold: ['2H_Staff'], tint: '#b0a898' } },
 };
+export const faceDe = (cle) => { let s = 7; for (const c of String(cle)) s = (s * 31 + c.charCodeAt(0)) % 2147483647; return face(() => (s = (s * 16807) % 2147483647) / 2147483647); }; // visage stable d'un habitant, d'après son identité
 const face = (R) => ({ skin: pick(R, ['#e0b090', '#d8a888', '#ecc4a4']), hair: pick(R, ['#3a2a1a', '#8a4a20', '#b0b0b0', '#d8c070']), body: pick(R, ['#6a5a3a', '#7a3a3a', '#3a5a7a', '#5a6a40']) });
 
 // Services d'un bourg selon sa population (à l'échelle du jeu)

@@ -1,5 +1,6 @@
 import { hardiesse } from './dialogue-horizon.js';
-import { anDe, prochesDe, ansDits, vivant } from './foyers.js';
+import { anDe, prochesDe, ansDits, vivant, profilDe } from './foyers.js';
+import { prochesReg } from './dynasties.js';
 import { recordAid, recordConversation } from './dialogue-social.js';
 import { decide } from './dialogue-reseau.js';
 import { TOPICS, profileOverrides, profileMatchers } from './dialogue-registre.js';
@@ -112,7 +113,8 @@ export function answer(state,npc,ctx,input){
  if(!topic)return {text:quote('Je ne comprends pas ce que vous cherchez. Parlez-moi de mon métier, des routes ou des nouvelles.'),action:'inconnu'};
  const repeat=m.asked[topic]||0; m.asked[topic]=Math.min(20,repeat+1);
  // Qui parle : un enfant ne sait que sa maison et ses jeux, et le dit avec ses mots ; il renvoie aux siens pour le reste.
- const an=anDe(ctx.day||0),proches=npc.membre&&npc.foyer?prochesDe(npc.membre,npc.foyer,an).filter(p=>p.vivant&&p.ans>=0):null,pick=(l,k='')=>l[Math.floor(hash(m.name+k+Math.floor(ctx.day))*l.length)];
+ // Les proches : d'après le registre des dynasties quand le lieu en a un (parenté réelle, y compris hors de la maison et défunts), sinon d'après le foyer généré.
+ const an=anDe(ctx.day||0),PR=npc.membre&&npc.foyer?.reg?prochesReg(npc.membre,npc.foyer,npc.foyer.reg,an,profilDe):null,proches=PR?PR.maison.map(p=>({...p,occupation:p.occupation??ansDits(p.ans)})):npc.membre&&npc.foyer?prochesDe(npc.membre,npc.foyer,an).filter(p=>p.vivant&&p.ans>=0):null,pick=(l,k='')=>l[Math.floor(hash(m.name+k+Math.floor(ctx.day))*l.length)];
  if(npc.age==='enfant'){
   const parent=proches?.find(p=>/p[èe]re|m[èe]re/.test(p.lien)&&!/grand/.test(p.lien)),grand=parent?(/m[èe]re/.test(parent.lien)?'ma mère':'mon père')+' '+parent.m.prenom:'aux grands',ans=npc.ans??8;
   if(topic==='quotidien'&&npc.foyer?.eco?.faim>.3)return {topic,action:'franc',text:quote('J’ai faim. Y a plus grand-chose dans la marmite, à la maison.')};
@@ -132,7 +134,8 @@ export function answer(state,npc,ctx,input){
   if(m.affinity<.25&&m.personality.caution>.55)return {topic,action:'prudent',text:quote('Je préfère garder ces choses-là pour moi.')};
   if(!proches)return {topic,action:'prudent',text:quote('J’ai '+m.family+'. Les temps sont durs pour tout le monde.')};
   // Le foyer réel : ceux qui vivent sous le même toit, un deuil récent, et l'état de la maison (son aisance, pas son rang).
-  const F=npc.foyer,deuil=prochesDe(npc.membre,F,an).find(p=>!p.vivant&&p.mortDepuis<2),petits=proches.filter(p=>p.ans<4).length;
+  const F=npc.foyer,deuil=PR?PR.defunts[0]:prochesDe(npc.membre,F,an).find(p=>!p.vivant&&p.mortDepuis<2),petits=proches.filter(p=>p.ans<4).length;
+  const loin=PR?.ailleurs.slice(0,2).map(p=>p.lien.charAt(0).toUpperCase()+p.lien.slice(1)+' '+p.m.prenom+' vit chez les '+p.foyer+'.').join(' ')||'',venu=F.origine&&ctx.placeId&&!String(F.origine).endsWith(ctx.placeId)?' Nous ne sommes pas d’ici : la faim nous a chassés de chez nous.':'';
   const liste=proches.length?(F.chambree?'Je loge au corps de garde avec ':'Je vis avec ')+proches.map(p=>p.lien+' '+p.m.prenom+(p.ans<13?(p.ans<4?'':', '+ansDits(p.ans)):', '+p.occupation)).join(' ; ')+'.':'Je vis seul'+(npc.sexe==='femme'?'e':'')+'.';
   // L'état de la maison vient de son économie réelle (épargne, dettes, ventes, faim) ; les dettes ne se disent qu'en confiance.
   const E=F.eco,ai=E?.ai??F.aisance,recent=(E?.journal||[]).filter(j=>ctx.day-j.jour<60),vente=recent.findLast?.(j=>j.type==='vente'),confie=m.affinity>=.25||m.personality.honesty>.6;
@@ -144,7 +147,7 @@ export function answer(state,npc,ctx,input){
    else if(recent.some(j=>j.type==='essor'))etat+=' Les affaires vont mieux ces temps-ci.';
    if(E.mis>=20&&F.metier!=='Mendiant')etat+=' Il n’y a plus d’ouvrage ; on vit de la charité.';
   }
-  return {topic,action:'franc',text:quote(liste+(petits?' Le petit dernier ne marche pas encore.':'')+(deuil?' Nous avons perdu '+deuil.m.prenom+' il y a peu.':'')+etat)};
+  return {topic,action:'franc',text:quote(liste+(petits?' Le petit dernier ne marche pas encore.':'')+(deuil?' Nous avons perdu '+(deuil.lien?deuil.lien+' ':'')+deuil.m.prenom+' il y a peu.':'')+(loin?' '+loin:'')+venu+etat)};
  }
  if(topic==='relation')return {topic,action:'franc',text:quote(m.visits>1||m.affinity>0?'Je me souviens de vous. '+(m.affinity>0?'J’ai apprécié votre aide.':'Nous nous sommes déjà parlé.'):'Nous venons à peine de faire connaissance.')};
  if(topic==='aide')return help(m,npc,ctx);
