@@ -15,7 +15,8 @@
     "test:dialogues-sociaux": "node tools/test-dialogues-sociaux.mjs",
     "test:cartographie": "node tools/test-cartographie.mjs",
     "test:combat-ia": "node tools/test-combat-ia.mjs",
-    "test:recrues": "node tools/test-recrues.mjs"
+    "test:recrues": "node tools/test-recrues.mjs",
+    "test:combat-commandement": "node tools/test-combat-commandement.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

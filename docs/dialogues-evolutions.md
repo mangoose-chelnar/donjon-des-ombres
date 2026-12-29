@@ -144,3 +144,24 @@ fait de la simulation. Test : `node tools/test-recrues.mjs`.
   images, test de couloir, rôles, cibles, moral, tirs et séparation ;
   `npm run test:dialogues-extensibles`. Pas d'apprentissage en jeu,
   de munitions limitées ou d'ordres collectifs complexes à ce stade.
+
+## Combat V2 : commandement collectif
+- Le meneur est choisi parmi les membres vivants et disponibles selon leur
+  puissance et discipline, puis conservé tant qu'il peut tenir ce rôle.
+  La perte du chef peut provoquer un rassemblement bref ; les morts-vivants
+  ne subissent pas de déroute ordinaire. Les conditions de rupture dépendent
+  de la santé, du rapport de force, des pertes et du but.
+- Les escortes protègent les tireurs en se plaçant côté adversaire, à un
+  emplacement distinct. Le front défensif tient un point commun ; les bandes
+  opportunistes peuvent attendre à couvert hors vue, harceler ou se replier
+  ensemble. Les renforts sont les membres alliés déjà présents à proximité,
+  jamais des créatures créées pour le combat. Les positions sont réservées.
+- Les informations relatives aux chefs et regroupements enrichissent le sujet
+  « Comportement des ennemis », uniquement pour les factions déjà signalées
+  dans le canton, avec filtrage normal des métiers et de la connaissance.
+- Tests : `npm run test:combat-commandement`, ajouté au workflow. La suite
+  inclut succession, deux escortes, discipline, embuscade locale, défense
+  ancrée, renforts, absence de chevauchement en simulation.
+- Limites : commandement local sans état persistant, ordres calculés et non
+  transmis par messagers, pas de perception du bruit ni d'animation dédiée ;
+  le modèle neuronal n'est pas entraîné ni utilisé pour ces décisions.

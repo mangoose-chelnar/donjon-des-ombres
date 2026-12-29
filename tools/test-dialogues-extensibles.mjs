@@ -14,6 +14,7 @@ assert.ok(skillFor({title:'Batelier'},'navigation')>skillFor({title:'Fermier'},'
 assert.equal(topicOf('comment combattent les ennemis'),'tactiques');
 assert.ok(skillFor({title:'Garde'},'tactiques')>skillFor({title:'Fermier'},'tactiques'));
 assert.equal(collectDialogueFacts({day:3,placeId:'x',threat:{faction:'gobelins',level:.8}},'tactiques').length,1);
+assert.match(collectDialogueFacts({day:3,placeId:'x',threat:{faction:'gobelins',level:.8}},'tactiques')[0].detail,/chef/);
 assert.equal(collectDialogueFacts({day:3,placeId:'x',threat:{faction:'gobelins',level:.1}},'tactiques').length,0);
 const stranger={id:'a',title:'Garde',name:'A'},expert={id:'b',title:'Maître verrier',role:'verrier',name:'B'};
 let calls=0;
