@@ -654,9 +654,9 @@ function buildDungeon(id, cfg, flags) {
   const mesh = (v, uv, mat) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.computeVertexNormals(); group.add(new THREE.Mesh(g, mat));
+    g.computeVertexNormals(); const o = new THREE.Mesh(g, mat); group.add(o); return o;
   };
-  mesh(fl, fuv, M.floor); mesh(ce, cuv, M.ceil); mesh(wa, wuv, M.wall);
+  mesh(fl, fuv, M.floor); const ceiling = mesh(ce, cuv, M.ceil); mesh(wa, wuv, M.wall);
 
   // Cloisons minces, portes de cloison, mobilier et occupants (intérieurs générés) : coordonnées en cases
   const segs = (cfg.walls || []).map((s) => s.map((v) => v * CS)), thin = {}, circles = [], npcs = [];
@@ -698,7 +698,7 @@ function buildDungeon(id, cfg, flags) {
     return false;
   };
   const zone = {
-    group, indoor: true, surfaces, cs: CS, ambient: cfg.ambient || 0, linkPos, heightAt: () => 0, solidAt, spawns, npcs, interactables, segs, thin,
+    group, indoor: true, ceiling, surfaces, cs: CS, ambient: cfg.ambient || 0, linkPos, heightAt: () => 0, solidAt, spawns, npcs, interactables, segs, thin,
     roomAt: (x, z) => rooms.find((r) => x >= r.box[0] && x < r.box[2] && z >= r.box[1] && z < r.box[3])?.name, start, lights, grid, W, H: Hh,
     openDoor(key) {
       if (thin[key]) { group.remove(thin[key].mesh); delete thin[key]; return; }

@@ -40,45 +40,71 @@ let TH = null;
 function heroesStart() { const z = G.zone, fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw), units = [];
   G.party.forEach((c, i) => { if (!alive(c)) return; const [art, h] = HERO_ART[c.cls] || HERO_ART.soldat, actor = createActor(art, h, 'heros:' + i), o = FORMATION[units.length % 4];
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.68, 20), new THREE.MeshBasicMaterial({ color: 0xe9d699, side: THREE.DoubleSide, depthTest: false, transparent: true })); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 9;
-    const u = { i, x: G.pos.x + o[0] * fz + o[1] * fx, z: G.pos.z - o[0] * fx + o[1] * fz, path: [], target: null, order: false, actor, ring, yaw: G.yaw + Math.PI, replan: 0, moving: false }; const y0 = z.heightAt(u.x, u.z); actor.obj.position.set(u.x, y0, u.z); actor.face(u.yaw); ring.position.set(u.x, y0 + 0.14, u.z); z.group.add(actor.obj); z.group.add(ring); units.push(u); }); // (placés tout de suite : la vue s'ouvre en pause)
+    const u = { i, x: G.pos.x + o[0] * fz + o[1] * fx, z: G.pos.z - o[0] * fx + o[1] * fz, path: [], target: null, order: false, actor, ring, yaw: G.yaw + Math.PI, replan: 0, moving: false }; for (let k = 0; k < 10 && blocked(u.x, u.z, 0.5); k++) { u.x += (G.pos.x - u.x) * 0.3; u.z += (G.pos.z - u.z) * 0.3; } /* jamais dans un mur : on le ramène vers la compagnie */ const y0 = z.heightAt(u.x, u.z); actor.obj.position.set(u.x, y0, u.z); actor.face(u.yaw); ring.position.set(u.x, y0 + 0.14, u.z); z.group.add(actor.obj); z.group.add(ring); units.push(u); }); // (placés tout de suite : la vue s'ouvre en pause)
   TH = { units, sel: new Set(units.map((u) => u.i)), zone: z }; if (tactical.marker) tactical.marker.visible = false; }
 function heroesStop() { if (!TH) return; const lead = heroLead(); if (lead) { G.pos.x = lead.x; G.pos.z = lead.z; } for (const u of TH.units) { TH.zone.group.remove(u.actor.obj); TH.zone.group.remove(u.ring); u.ring.geometry.dispose(); u.ring.material.dispose(); } TH = null; }
 const heroLive = (u) => alive(G.party[u.i]);
 function heroLead() { return TH.units.find((u) => TH.sel.has(u.i) && heroLive(u)) || TH.units.find(heroLive) || TH.units[0]; }
 // Le héros que vise un monstre : le plus proche encore debout
 function heroFor(m) { let best = null, bd = 1e9; for (const u of TH.units) { if (!heroLive(u)) continue; const d = Math.hypot(u.x - m.x, u.z - m.z); if (d < bd) { bd = d; best = u; } } return best || heroLead(); }
-function heroStrike(u, t) { const ch = G.party[u.i], d = Math.hypot(t.x - u.x, t.z - u.z), melee = d <= 3.0 + t.def.h * 0.4, w = item(ch.equip.weapon) || { name: 'poings', dmg: [1, 3], speed: 1 }, rw = item(ch.equip.ranged);
+// --- Résolution commune des coups (vue subjective et vue tactique) -------------------------------------------------
+// o : d'où part le coup { x, z } (un héros en vue tactique, sinon la compagnie). Modificateurs au toucher :
+//   hauteur : +10 si l'attaquant domine la cible de plus de 1,2 m, −10 s'il est en contrebas ;
+//   encerclement : +8 par autre héros au contact de la cible (au plus +16), en vue tactique ;
+//   couvert (tir) : −20 si un obstacle borde la cible du côté du tireur.
+function hitMods(o, t, ranged) { const z = G.zone, dy = z.heightAt(o.x, o.z) - z.heightAt(t.x, t.z); let b = dy > 1.2 ? 10 : dy < -1.2 ? -10 : 0;
+  if (!ranged && TH) { let n = 0; for (const u of TH.units) if (u !== o && heroLive(u) && Math.hypot(u.x - t.x, u.z - t.z) < 3.0 + t.def.h * 0.4) n++; b += Math.min(16, n * 8); }
+  if (ranged) { const d = Math.hypot(o.x - t.x, o.z - t.z) || 1, ux = (o.x - t.x) / d, uz = (o.z - t.z) / d; for (const s of [0.9, 1.5]) if (z.solidAt(t.x + ux * s - uz * 0.7, t.z + uz * s + ux * 0.7) || z.solidAt(t.x + ux * s + uz * 0.7, t.z + uz * s - ux * 0.7)) { b -= 20; break; } }
+  return b; }
+function strikeMelee(ch, t, o) { const w = item(ch.equip.weapon) || { name: 'poings', dmg: [1, 3], speed: 1 }; sfx('swing');
+  const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def + hitMods(o, t, false), 15, 96);
+  if (rand(1, 100) <= chance) { let dmg = rand(w.dmg[0], w.dmg[1]) + Math.floor(stat(ch, 'F') / 10) - t.def.armor; if (w.holy && t.def.undead) dmg *= 2; hurtMonster(t, Math.max(1, dmg), ch); } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
+  ch.rec = w.speed * (1.2 - stat(ch, 'Ag') / 200); }
+function strikeRanged(ch, t, o, from) { const rw = item(ch.equip.ranged), mod = hitMods(o, t, true); sfx('shot');
+  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod, 15, 96)) hurtMonster(m, Math.max(1, rand(rw.dmg[0], rw.dmg[1]) - m.def.armor), ch); else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
+  ch.rec = rw.speed * (1.2 - stat(ch, 'Ag') / 200); }
+// Le sort mineur qu'un lanceur sans arme de tir emploie de loin (magie mineure : un point de magie)
+const minorBolt = (ch) => spellsOf(ch).find((id) => DB.spells[id].kind === 'bolt' && DB.spells[id].cercle === 0 && ch.mp >= DB.spells[id].cost);
+function heroStrike(u, t) { const ch = G.party[u.i], d = Math.hypot(t.x - u.x, t.z - u.z), melee = d <= 3.0 + t.def.h * 0.4;
   u.yaw = Math.atan2(t.x - u.x, t.z - u.z); u.actor.pose('attack');
-  if (melee) { sfx('swing'); const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def, 15, 96);
-    if (rand(1, 100) <= chance) { let dmg = rand(w.dmg[0], w.dmg[1]) + Math.floor(stat(ch, 'F') / 10) - t.def.armor; if (w.holy && t.def.undead) dmg *= 2; hurtMonster(t, Math.max(1, dmg), ch); } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
-    ch.rec = w.speed * (1.2 - stat(ch, 'Ag') / 200); }
-  else if (rw) { sfx('shot'); fire({ from: 'party', x: u.x, z: u.z, y: G.zone.heightAt(u.x, u.z) + 1.3, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def, 15, 96)) hurtMonster(m, Math.max(1, rand(rw.dmg[0], rw.dmg[1]) - m.def.armor), ch); else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } }); ch.rec = rw.speed * (1.2 - stat(ch, 'Ag') / 200); } }
+  if (melee) strikeMelee(ch, t, u);
+  else if (ch.equip.ranged) strikeRanged(ch, t, u, { x: u.x, z: u.z, y: G.zone.heightAt(u.x, u.z) + 1.3 });
+  else { const sid = minorBolt(ch); if (sid) cast(u.i, sid, t); } }
+// Moral. Quand un des leurs tombe, les ennemis proches doutent ; blessés ou débordés, ils peuvent fuir (m.rout, en secondes).
+// Morts-vivants et chefs ne fuient jamais ; gobelins et snotlings lâchent vite, orques et trolls tiennent, brigands et
+// bêtes décrochent quand ils sont blessés. Vaut dans les deux vues.
+const NERVE = { gobelin: 1.8, snotling: 2.4, gobelin_archer: 1.8, hobgobelin: 1.2, orque: 0.5, orque_pillard: 0.45, orque_noir: 0.3, troll: 0.25, brigand: 1.3, loup: 1.2 };
+function shaken(dead) { for (const m of G.monsters) { if (m === dead || m.dying || m.gone || m.rout > 0 || m.def.boss || m.def.undead || m.def.prey || m.state !== 'chase') continue; if (Math.hypot(m.x - dead.x, m.z - dead.z) > 14) continue;
+    m.fear = (m.fear || 0) + 1; const allies = G.monsters.filter((o) => o !== m && !o.dying && !o.gone && !(o.rout > 0) && o.state === 'chase' && Math.hypot(o.x - m.x, o.z - m.z) < 14).length, foes = G.party.filter(alive).length;
+    const p = (0.1 * m.fear + (m.hp < m.def.hp * 0.4 ? 0.3 : 0) + (allies + 1 < foes ? 0.25 : 0) - (dead.def.hp < m.def.hp * 0.5 ? 0.08 : 0) + (dead.def.hp > m.def.hp * 1.6 ? 0.25 : 0)) * (NERVE[m.type] ?? 1);
+    if (Math.random() < p) { m.rout = 9 + Math.random() * 6; if (!shaken.said || performance.now() - shaken.said > 2500) { shaken.said = performance.now(); log(`${m.def.name} prend la fuite !`, 'good'); } } } }
 function updateHeroes(dt, light) { const z = G.zone, grid = tactical.grid;
   for (const u of TH.units) { const ch = G.party[u.i];
     if (!alive(ch)) { if (!u.down) { u.down = true; u.actor.die(); u.ring.visible = false; TH.sel.delete(u.i); } u.actor.update(dt, light, false, 0); continue; }
     let t = u.target && !u.target.dying && !u.target.gone ? u.target : (u.target = null);
     if (!t && !u.path.length) { let bd = 4.2; for (const m of G.monsters) { if (m.dying || m.gone || m.def.prey || m.state !== 'chase') continue; const d = Math.hypot(m.x - u.x, m.z - u.z); if (d < bd) { bd = d; t = m; } } if (t) u.target = t; } // sans ordre : il se défend
+    if (!t && !u.path.length && u.queue?.length) { const q = u.queue.shift(); if (q.target) { if (!q.target.dying && !q.target.gone) { u.target = t = q.target; u.replan = 0; } } else if (grid?.ready) { u.path = chemin(grid, u, q.to, { radius: 0.4 }) || []; } } // ordre suivant de la file
     u.moving = false; let goal = null;
-    if (t) { const d = Math.hypot(t.x - u.x, t.z - u.z), reach = 3.0 + t.def.h * 0.4, far = ch.equip.ranged && d <= 32 && los(u.x, u.z, t.x, t.z);
+    if (t) { const d = Math.hypot(t.x - u.x, t.z - u.z), reach = 3.0 + t.def.h * 0.4, far = (ch.equip.ranged || minorBolt(ch)) && d <= 32 && los(u.x, u.z, t.x, t.z);
       if (d <= reach || far) { u.path = []; u.yaw = Math.atan2(t.x - u.x, t.z - u.z); if (ch.rec <= 0) heroStrike(u, t); }
       else { u.replan -= dt; if (u.replan <= 0 && grid?.ready) { u.replan = 0.6; u.path = chemin(grid, u, t, { radius: 0.4, maxNodes: 4000 }) || []; } } }
     if (u.path.length) { const p = u.path[0], dx = p.x - u.x, dz = p.z - u.z, d = Math.hypot(dx, dz); if (d < 0.2) u.path.shift(); else { const st = Math.min(d, 5 * dt), nx = u.x + dx / d * st, nz = u.z + dz / d * st;
         const hit = G.monsters.some((m) => !m.dying && !m.gone && !m.def.prey && Math.hypot(nx - m.x, nz - m.z) < rayonUnite(m) + 0.42);
-        if (!hit && !blocked(nx, nz, 0.4)) { u.x = nx; u.z = nz; u.yaw = Math.atan2(dx, dz); u.moving = true; } else if (!t) { u.wait = (u.wait || 0) + dt; if (u.wait > 1.2) { u.path = []; u.wait = 0; } } } }
+        if (!hit && !blocked(nx, nz, 0.4)) { u.x = nx; u.z = nz; u.yaw = Math.atan2(dx, dz); u.moving = true; } else if (!t) { u.wait = (u.wait || 0) + dt; if (u.wait > 1.2) { const end = u.path[u.path.length - 1]; u.wait = 0; u.tries = (u.tries || 0) + 1; u.path = u.tries < 4 && grid?.ready ? chemin(grid, u, end, { radius: 0.4 }) || [] : []; if (!u.path.length) u.tries = 0; } } } } // gêné : il cherche un autre passage, trois fois
     if (!u.moving) for (const o of TH.units) { if (o === u || !heroLive(o)) continue; const dx = u.x - o.x, dz = u.z - o.z, d = Math.hypot(dx, dz); if (d < 0.75) { const k = (0.75 - d) * 2 * dt / (d || 1), nx = u.x + (d ? dx : 0.01) * k, nz = u.z + dz * k; if (!blocked(nx, nz, 0.4)) { u.x = nx; u.z = nz; } } } // deux héros à l'arrêt ne restent pas l'un dans l'autre
     const y = z.heightAt(u.x, u.z); u.actor.pose(u.moving ? 'run' : 'idle'); u.actor.face(u.yaw); u.actor.obj.position.set(u.x, y, u.z); u.actor.update(dt, light, false);
     u.ring.position.set(u.x, y + 0.14, u.z); u.ring.material.color.setHex(TH.sel.has(u.i) ? 0xf3d267 : 0x6f8fa8); u.ring.material.opacity = TH.sel.has(u.i) ? 1 : 0.6; }
   const lead = heroLead(); if (lead) { G.pos.x = lead.x; G.pos.z = lead.z; G.sel = lead.i; tactical.path = lead.path; } }
 // Ordres : clic au sol (déplacement en formation des héros choisis), clic sur un ennemi (cible), clic sur un héros (choix)
-function heroesOrder(nx, ny, button) { const cv = renderer.domElement, pick = (x, y, zz) => { const v = new THREE.Vector3(x, y, zz).project(tactical.camera); return Math.hypot((v.x - nx) * cv.clientWidth / 2, (v.y - ny) * cv.clientHeight / 2); };
+function heroesOrder(nx, ny, button, queue) { const cv = renderer.domElement, pick = (x, y, zz) => { const v = new THREE.Vector3(x, y, zz).project(tactical.camera); return Math.hypot((v.x - nx) * cv.clientWidth / 2, (v.y - ny) * cv.clientHeight / 2); };
   if (button === 0) { const h = TH.units.filter(heroLive).map((u) => [pick(u.x, G.zone.heightAt(u.x, u.z) + 0.9, u.z), u]).sort((a, b) => a[0] - b[0])[0]; const m = tactical.pick(nx, ny, G.monsters);
-    if (m) { for (const u of TH.units) if (TH.sel.has(u.i) && heroLive(u)) { u.target = m; u.path = []; u.replan = 0; } tactical.target = m.id; setTarget(m); return; }
+    if (m) { for (const u of TH.units) if (TH.sel.has(u.i) && heroLive(u)) { if (queue && (u.target || u.path.length || u.queue?.length)) (u.queue = u.queue || []).push({ target: m }); else { u.target = m; u.path = []; u.replan = 0; u.queue = []; } } tactical.target = m.id; setTarget(m); return; }
     if (h && h[0] < 22) { TH.sel = new Set([h[1].i]); return; } }
   const p = tactical.rayGround(nx, ny); TH.last = { sol: p ? [+p.x.toFixed(1), +p.z.toFixed(1)] : null, chemins: 0 }; if (!p) return; const sel = TH.units.filter((u) => TH.sel.has(u.i) && heroLive(u)); if (!sel.length) return; tactical.grid.refresh?.(p.x, p.z, 3);
   const lead = sel[0], dx = p.x - lead.x, dz = p.z - lead.z, l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l; let ok = false;
-  sel.forEach((u, k) => { const o = FORMATION[k % 4], to = { x: p.x + o[0] * fz + o[1] * fx, z: p.z - o[0] * fx + o[1] * fz }, path = chemin(tactical.grid, u, to, { radius: 0.4 }) || (k ? chemin(tactical.grid, u, p, { radius: 0.4 }) : null); if (path) { u.path = path; u.target = null; u.wait = 0; ok = true; TH.last.chemins++; } });
+  sel.forEach((u, k) => { const o = FORMATION[k % 4], to = { x: p.x + o[0] * fz + o[1] * fx, z: p.z - o[0] * fx + o[1] * fz }; if (blocked(to.x, to.z, 0.45)) { to.x = p.x; to.z = p.z; } /* place de formation dans un mur : au point visé */ const busy = queue && (u.target || u.path.length || u.queue?.length); if (busy) { (u.queue = u.queue || []).push({ to }); ok = true; return; } const path = chemin(tactical.grid, u, to, { radius: 0.4 }) || (k ? chemin(tactical.grid, u, p, { radius: 0.4 }) : null); if (path) { u.path = path; u.target = null; u.queue = []; u.wait = 0; ok = true; TH.last.chemins++; } });
   if (!ok) log('Passage inaccessible ou grille en construction.', 'dim'); else tactical.drawPath(); }
-export function toggleTactical(){if(!G.started||!G.zone||G.ride||G.paused)return false;if(!tactical.active&&G.zone.indoor){log('Vue tactique : prototype réservé aux zones extérieures.', 'dim');return false}releasePointer();look.dx=look.dy=0;const on=tactical.toggle(G.zone,G.pos);tacSlots=new Map();tacSlotTimer=0;tacAttackTimer=0;for(const m of G.monsters){m.tacPath=[];m.tacGoal=null;m.tacReplan=0}if(on)heroesStart();else heroesStop();return on}
+export function toggleTactical(){if(!G.started||!G.zone||G.ride||G.paused)return false;releasePointer();look.dx=look.dy=0;const on=tactical.toggle(G.zone,G.pos);tacSlots=new Map();tacSlotTimer=0;tacAttackTimer=0;for(const m of G.monsters){m.tacPath=[];m.tacGoal=null;m.tacReplan=0}if(G.zone.ceiling)G.zone.ceiling.visible=!on;/* sous terre et dans les maisons : le plafond s'efface */if(on)heroesStart();else heroesStop();return on}
 
 export const G = {
   started: false, paused: true, zone: null,
@@ -553,43 +579,29 @@ export function attack(nx = 0, ny = 0) {
   const k = readyChar((c) => melee || c.equip.ranged);
   setTarget(t);
   if (k < 0) { if (G.targetT < 5.5 || G.target !== t) log('La cible est hors de portée.', 'dim'); return; }
-  const ch = G.party[k], w = item(ch.equip.weapon) || { name: 'poings', dmg: [1, 3], speed: 1 }, rw = item(ch.equip.ranged);
-  if (melee) {
-    sfx('swing');
-    const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def, 15, 96);
-    if (rand(1, 100) <= chance) {
-      let dmg = rand(w.dmg[0], w.dmg[1]) + Math.floor(stat(ch, 'F') / 10) - t.def.armor;
-      if (w.holy && t.def.undead) dmg *= 2;
-      hurtMonster(t, Math.max(1, dmg), ch);
-    } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
-    ch.rec = w.speed * (1.2 - stat(ch, 'Ag') / 200);
-  } else {
-    sfx('shot');
-    fire({ from: 'party', color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => {
-      if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def, 15, 96)) hurtMonster(m, Math.max(1, rand(rw.dmg[0], rw.dmg[1]) - m.def.armor), ch);
-      else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim');
-    } });
-    ch.rec = rw.speed * (1.2 - stat(ch, 'Ag') / 200);
+  const ch = G.party[k];
+  if (melee) strikeMelee(ch, t, G.pos); else { strikeRanged(ch, t, G.pos, {});
   }
   G.sel = k; advanceSel();
 }
 
-export function cast(ci, sid) {
+export function cast(ci, sid, forced) {
   if (tactical.paused||(G.paused && !G.ui.isOpen?.())) return false;
   const ch = G.party[ci], sp = DB.spells[sid];
   if (!ch || !sp || !alive(ch)) return false;
   if (ch.rec > 0) { log(`${ch.name} n'est pas encore prêt.`, 'dim'); return false; }
   if (ch.mp < sp.cost) { log(`${ch.name} n'a plus assez de magie pour ${sp.name}.`, 'bad'); return false; }
   if (!spellsOf(ch).includes(sid)) { log(`${ch.name} ne peut pas lancer ${sp.name}.`, 'dim'); return false; }
-  const needsTarget = sp.kind === 'bolt' || sp.kind === 'storm', t = needsTarget ? pickTarget() : null;
+  const hu = TH?.units.find((q) => q.i === ci), ht = forced || (hu?.target && !hu.target.dying && !hu.target.gone ? hu.target : null); // en vue tactique : la cible du héros lui-même
+  const needsTarget = sp.kind === 'bolt' || sp.kind === 'storm', t = needsTarget ? ht || pickTarget() : null;
   if (needsTarget && !t) { log('Aucune cible en vue.', 'dim'); return false; }
   if (t) setTarget(t);
-  ch.mp -= sp.cost; sfx('spell'); G.sel = ci;
+  ch.mp -= sp.cost; sfx('spell'); if (!TH) G.sel = ci; else hu?.actor.pose('attack');
   if (sp.channel) { // incantation : le sort part à son terme, sauf si un coup la rompt
     G.casting = (G.casting || []).filter((c) => c.ci !== ci); G.casting.push({ ci, sid, t: sp.channel, target: t });
     ch.rec = sp.channel + 2.2 * (1.2 - stat(ch, 'Ag') / 200); log(`${ch.name} entame l'incantation : ${sp.name}…`, 'info');
   } else { applySpell(ch, sp, t); ch.rec = (1.5 + sp.cercle * 0.4) * (1.2 - stat(ch, 'Ag') / 200); }
-  advanceSel();
+  if (!TH) advanceSel();
   return true;
 }
 // L'effet d'un sort. origin : d'où il part (le héros en vue tactique, sinon la compagnie)
@@ -617,6 +629,7 @@ function applySpell(ch, sp, t) {
 function updateCasting(dt) { if (!G.casting?.length) return; for (const c of [...G.casting]) { c.t -= dt; const ch = G.party[c.ci]; if (!alive(ch)) { G.casting.splice(G.casting.indexOf(c), 1); continue; } if (c.t <= 0) { G.casting.splice(G.casting.indexOf(c), 1); applySpell(ch, DB.spells[c.sid], c.target); } } }
 export function quickCast() {
   if (G.paused||tactical.paused) return;
+  if (TH) { for (const u of TH.units) { const c = G.party[u.i], sp = DB.spells[c.quick]; if (!TH.sel.has(u.i) || !heroLive(u) || !sp || c.rec > 0 || !spellsOf(c).includes(c.quick) || c.mp < sp.cost) continue; cast(u.i, c.quick); } return; } // vue tactique : chaque lanceur choisi lance son sort rapide sur sa cible
   const hurt = G.party.some((c) => alive(c) && c.hp < maxHp(c) * 0.75);
   // Le premier lanceur prêt dont le sort rapide est utile maintenant.
   const k = readyChar((c) => {
@@ -637,7 +650,7 @@ function hurtMonster(m, dmg, ch, how) {
   if (m.hp <= 0) kill(m);
 }
 function kill(m) {
-  m.dying = m.actor.deathTime; m.actor.die(); G.flags.dead[m.id] = 1;
+  m.dying = m.actor.deathTime; m.actor.die(); G.flags.dead[m.id] = 1; shaken(m);
   const gold = rand(m.def.gold[0], m.def.gold[1]);
   let msg = `${m.def.name} est terrassé`;
   if (gold) { G.gold += gold; msg += ` (${gold} co)`; }
@@ -901,7 +914,7 @@ export function initInput(canvas) {
   canvas.addEventListener('mousedown', (e) => {
     if(tactical.active&&!G.paused&&(e.button===0||e.button===2)){
       e.preventDefault();const r=canvas.getBoundingClientRect(),nx=(e.clientX-r.left)/r.width*2-1,ny=1-(e.clientY-r.top)/r.height*2;
-      if(TH){if(!tactical.paused||true)heroesOrder(nx,ny,e.button);return}
+      if(TH){heroesOrder(nx,ny,e.button,e.shiftKey);return}
       const m=e.button===0?tactical.pick(nx,ny,G.monsters):null;if(m){tactical.path=[];tactical.drawPath();tactical.target=m.id;setTarget(m)}
       else{const p=tactical.rayGround(nx,ny);if(p&&!tactical.setPath(G.pos,p))log('Passage inaccessible ou grille en construction.','dim')}
       return;
@@ -1150,7 +1163,8 @@ export function frame(now) {
   // Vue tactique : la caméra est à une centaine de mètres au-dessus du sol ; la brume du monde, réglée pour une vue à
   // hauteur d'homme, blanchirait tout. On l'écarte le temps du rendu, puis on la remet.
   const fn = scene.fog.near, ff = scene.fog.far; if (tactical.active) { scene.fog.near = 400; scene.fog.far = 2000; }
+  const hi = hemi.intensity; if (tactical.active && G.zone.indoor) hemi.intensity = Math.max(hi, 0.85); // sous terre, vue de haut : assez de jour pour lire les lieux
   try { renderer.render(scene, tactical.active?tactical.camera:camera); } catch (e) { window.bootError?.(e.message); }
-  scene.fog.near = fn; scene.fog.far = ff;
+  scene.fog.near = fn; scene.fog.far = ff; hemi.intensity = hi;
   hudT += dt; if (hudT > 0.08) { hudT = 0; G.ui.refresh?.(); }
 }

@@ -377,6 +377,22 @@ la compagnie au lieu de s'empiler. Voir `docs/combat-tactique.md` (`src/terrain-
 `src/vue-tactique.js`, tests : `node tools/tactique.mjs`). La brume du monde est écartée pendant le
 rendu de cette vue. `api.tactique()` donne l'état.
 
+**Un seul moteur pour les deux vues.** Les coups se résolvent au même endroit (`strikeMelee`,
+`strikeRanged`, `hitMods` dans `src/game.js`), que l'on se batte en vue subjective ou tactique :
+
+- hauteur : +10 au toucher si l'attaquant domine la cible de plus de 1,2 m, −10 en contrebas ;
+- encerclement : +8 par autre héros au contact de la cible (au plus +16) ;
+- couvert : −20 au tir si un obstacle borde la cible du côté du tireur ;
+- moral (`shaken`, `NERVE`) : quand un des leurs tombe, les ennemis proches peuvent fuir, surtout
+  blessés ou débordés. Gobelins et snotlings lâchent vite, orques et trolls tiennent, morts-vivants
+  et chefs ne fuient jamais.
+
+En vue tactique s'ajoutent : la file d'ordres (Maj + clic ajoute un déplacement ou une cible à la
+suite, y compris pendant la pause) ; les sorts par héros (F : chaque lanceur choisi lance son sort
+rapide sur sa propre cible, depuis sa place) ; un lanceur sans arme de tir emploie de loin sa magie
+mineure au lieu de courir au contact ; la vue fonctionne sous terre et dans les maisons (le plafond
+s'efface).
+
 **Quatre héros.** En vue tactique, chaque compagnon vivant a son pion (son modèle animé), sa
 position, son chemin, sa cible et son propre rythme d'attaque. Touches 1 à 4 : choisir un héros ;
 Tab : tous ; clic sur un héros : le choisir. Clic au sol : les héros choisis s'y rendent en
