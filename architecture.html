@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier d'architecture · Donjon des Ombres</title>
+<style>
+:root{color-scheme:dark;font:16px Georgia,serif;background:#161c20;color:#e9dfc9}
+*{box-sizing:border-box}body{margin:0}main{max-width:1180px;margin:auto;padding:28px 20px}
+header{margin-bottom:20px}a{color:#d9bd8b}h1{font-size:clamp(28px,4vw,42px);font-weight:normal;margin:12px 0 0}
+.workspace{display:grid;grid-template-columns:270px 1fr;gap:14px}
+aside,.viewer{background:#242b2e;border:1px solid #48433a;border-radius:8px;overflow:hidden}
+aside{padding:18px}label{display:block;color:#cebea3;margin:16px 0 6px;font-size:14px}label:first-child{margin-top:0}
+select,button{width:100%;padding:10px;background:#303638;border:1px solid #696153;border-radius:4px;color:#fff4d8;font:inherit}
+button{cursor:pointer;margin-top:8px}button:hover,select:hover{border-color:#d6b57a}button:disabled{opacity:.5;cursor:default}
+#infos{font-size:14px;line-height:1.55;color:#d9cdb6;white-space:pre-line;margin-top:17px}
+#view{display:block;width:100%;height:520px;touch-action:none;cursor:grab}#view:active{cursor:grabbing}
+.toolbar{display:flex;gap:7px;padding:10px;border-top:1px solid #48433a}.toolbar button{margin:0}
+#status{padding:0 12px 12px;color:#d3c5a6;font-size:14px}
+@media(max-width:720px){main{padding:16px 10px}.workspace{grid-template-columns:1fr}#view{height:400px}aside{display:grid;grid-template-columns:1fr 1fr;gap:8px}label, label:first-child{margin-top:0}#infos{grid-column:1/-1;margin:4px}}
+</style>
+</head>
+<body><main>
+<header><a href="index.html">Retour au jeu</a><h1>Atelier d'architecture</h1></header>
+<div class="workspace">
+<aside>
+<div><label for="region">Pays architectural</label><select id="region"></select></div>
+<div><label for="form">Type de bâtiment</label><select id="form"><option value="l">Logis en L</option><option value="t">Logis en T</option><option value="u">Logis en U</option><option value="grange">Grange</option><option value="entrepot">Entrepôt</option><option value="hip">Toit à croupes</option></select></div>
+<button id="variant">Autre variante</button><button id="export">Exporter le plan JSON</button>
+<div id="infos"></div>
+</aside>
+<section class="viewer">
+<canvas id="view" aria-label="Modèle 3D du bâtiment"></canvas>
+<div class="toolbar"><button id="front">Façade</button><button id="back">Arrière</button><button id="top">Plan</button></div>
+<div id="status" role="status">Glisser pour tourner · molette pour zoomer</div>
+</section>
+</div></main>
+<script type="module" src="src/architecture-preview.js"></script>
+</body></html>

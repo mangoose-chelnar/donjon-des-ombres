@@ -275,3 +275,7 @@ simplifier ce qui se passe au loin, conserver les conséquences importantes.
 Impact dialogue : le portrait affiché pendant la conversation est tiré de l'apparence réelle de
 l'habitant ou du voyageur (peau, cheveux, barbe, coiffe, couleur de l'habit). Aucun changement de
 contenu ni d'accès aux sujets.
+
+## Architecture V2 — volumes de maisons et toitures
+
+Aucun impact dialogue : les formes, pignons et détails de granges sont uniquement visuels ; aucun métier, service, lieu, événement, propriétaire ni secret nouveau. Les accès et identités demeurent ceux du plan existant ; les sujets locaux, de production et de reconstruction gardent leurs sources.

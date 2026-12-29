@@ -31,7 +31,8 @@
     "verifier:syntaxe": "node tools/verifier-syntaxe.mjs",
     "labo:demographie": "node tools/labo-demographie.mjs",
     "test:stockage": "node tools/test-stockage.mjs",
-    "test:apparence": "node tools/test-apparence.mjs"
+    "test:apparence": "node tools/test-apparence.mjs",
+    "test:architecture": "node tools/test-architecture.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",
