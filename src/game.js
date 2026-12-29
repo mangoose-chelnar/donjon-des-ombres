@@ -16,12 +16,17 @@ import { updateConvois, retirerConvois, convoiVisible, bilanConvoisVisibles } fr
 import { economieEtapes, economieReport, economieState, offreRation, acheterRation, GOODS } from './economie-province.js';
 import { initPopulations, resetPopulations, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
+import { VueTactique } from './vue-tactique.js';
+import { slotsEngagement, mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
 // (une heure de jeu = 5 minutes). Une extension ou la console peut le changer : __game.G.flags.clock = 1 (journée de 24 min).
 export const CLOCK = 0.2;
 const SAVE_KEY = 'donjon-des-ombres-save-v1';
 const EYE = 1.7;
+const tactical = new VueTactique();
+let tacSlots=new Map(),tacSlotTimer=0,tacAttackTimer=0;
+export function toggleTactical(){if(!G.started||!G.zone||G.ride||G.paused)return false;if(!tactical.active&&G.zone.indoor){log('Vue tactique : prototype réservé aux zones extérieures.', 'dim');return false}releasePointer();look.dx=look.dy=0;const on=tactical.toggle(G.zone,G.pos);tacSlots=new Map();tacSlotTimer=0;tacAttackTimer=0;for(const m of G.monsters){m.tacPath=[];m.tacGoal=null;m.tacReplan=0}return on}
 
 export const G = {
   started: false, paused: true, zone: null,
@@ -178,6 +183,7 @@ export const api = {
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
+  tactique: () => ({active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
   convois: () => bilanConvoisVisibles(G.zone), // convois économiques chargés à proximité
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
@@ -357,11 +363,12 @@ export function initRenderer(canvas) {
   weather = createWeather(scene); sky = createSky(scene);
   const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   window.addEventListener('resize', resize); resize();
-  G.camera = camera;
+  G.camera = camera; tactical.bind(canvas);
 }
 
 export function enterZone(id, at, quiet) {
   if (!resolveZone(id)) return log("Cette route n'est pas encore ouverte.", 'bad');
+  if(tactical.active)tactical.close();
   if (G.zone) { retirerConvois(G.zone); scene.remove(G.zone.group); }
   for (const m of G.monsters) scene.remove(m.sprite);
   for (const p of G.projectiles) scene.remove(p.sprite);
@@ -419,6 +426,7 @@ function readyChar(pred = () => true) {
 function advanceSel() { const k = readyChar(); if (k >= 0) G.sel = k; }
 
 function pickTarget(nx = 0, ny = 0) {
+  if(tactical.active){const m=G.monsters.find(m=>m.id===tactical.target&&!m.dying&&!m.gone);if(m&&distTo(m)<=70&&los(G.pos.x,G.pos.z,m.x,m.z))return m;return null}
   const v = new THREE.Vector3(), tf = Math.tan(camera.fov * Math.PI / 360);
   let best = null, bd = 1e9;
   for (const m of G.monsters) {
@@ -441,7 +449,7 @@ function pickTarget(nx = 0, ny = 0) {
 }
 
 export function attack(nx = 0, ny = 0) {
-  if (G.paused) return;
+  if (G.paused||tactical.paused) return;
   const t = pickTarget(nx, ny);
   if (!t) return;
   const d = distTo(t), melee = d <= 3.4 + t.def.h * 0.4;
@@ -472,7 +480,7 @@ export function attack(nx = 0, ny = 0) {
 }
 
 export function cast(ci, sid) {
-  if (G.paused && !G.ui.isOpen?.()) return false;
+  if (tactical.paused||(G.paused && !G.ui.isOpen?.())) return false;
   const ch = G.party[ci], sp = DB.spells[sid];
   if (!ch || !sp || !alive(ch)) return false;
   if (ch.rec > 0) { log(`${ch.name} n'est pas encore prêt.`, 'dim'); return false; }
@@ -496,7 +504,7 @@ export function cast(ci, sid) {
   return true;
 }
 export function quickCast() {
-  if (G.paused) return;
+  if (G.paused||tactical.paused) return;
   const hurt = G.party.some((c) => alive(c) && c.hp < maxHp(c) * 0.75);
   // Le premier lanceur prêt dont le sort rapide est utile maintenant.
   const k = readyChar((c) => {
@@ -593,7 +601,12 @@ function updateProjectiles(dt) {
 
 function updateMonsters(dt, t, light) {
   const z = G.zone;
+  const tacBlocked=(x,z,r)=>blocked(x,z,r)||!!(tactical.grid?.ready&&(tactical.grid.flags[tactical.grid.index(x,z)]&2));
+  tacSlotTimer-=dt;
+  if(tactical.active&&tacSlotTimer<=0){tacSlotTimer=.45;tacSlots=slotsEngagement(G.monsters,G.pos,tacBlocked)}
+  let planBudget=1;
   const move = (m, dx, dz) => {
+    if(tactical.active)return mouvementSepare(m,dx,dz,G.monsters,G.pos,tacBlocked);
     if (!blocked(m.x + dx, m.z + dz, 0.45)) { m.x += dx; m.z += dz; }
     else if (!blocked(m.x + dx, m.z, 0.45)) m.x += dx;
     else if (!blocked(m.x, m.z + dz, 0.45)) m.z += dz;
@@ -603,6 +616,11 @@ function updateMonsters(dt, t, light) {
       m.dying -= dt; m.actor.update(dt, light, false, Math.max(0, m.dying));
       if (m.dying <= 0) { scene.remove(m.sprite); m.gone = true; if (G.target === m) G.target = null; }
       continue;
+    }
+    if(tactical.active){
+      // Dissoudre aussi les superpositions héritées d'une apparition ou du mode subjectif.
+      const o=G.monsters.find(o=>o!==m&&!o.dying&&!o.gone&&Math.hypot(m.x-o.x,m.z-o.z)<rayonUnite(m)+rayonUnite(o)+.07);
+      if(o){let dx=m.x-o.x,dz=m.z-o.z,l=Math.hypot(dx,dz);if(l<.0001){const a=G.monsters.indexOf(m)*2.399963;dx=Math.cos(a);dz=Math.sin(a);l=1}move(m,dx/l*dt*2,dz/l*dt*2)}
     }
     const d = distTo(m), reach = 2.6 + m.def.h * 0.4;
     let moving = false;
@@ -627,10 +645,21 @@ function updateMonsters(dt, t, light) {
       if (d > 75) m.state = 'idle';
       const see = m.def.ranged && d < m.def.ranged && d > 3.5 && los(m.x, m.z, G.pos.x, G.pos.z);
       if (see) { m.cd -= dt; if (m.cd <= 0) { m.cd = 2.4 + Math.random(); m.actor.pose('attack'); sfx('shot'); fire({ from: 'monster', m, color: '#c8e080', size: 0.4, speed: 22 }); } }
+      else if(tactical.active){
+        const q=tacSlots.get(m.id),dist=q?Math.hypot(q.x-m.x,q.z-m.z):Infinity;
+        if(q?.attack&&d<=reach&&dist<.85&&los(m.x,m.z,G.pos.x,G.pos.z)){m.cd-=dt;if(m.cd<=0){m.cd=1.5+Math.random()*.6;m.actor.pose('attack');monsterStrike(m)}}
+        else if(q&&dist>.25){
+          const step=Math.min(dist,m.def.speed*dt),sign=(x,z)=>{let l=Math.hypot(x-m.x,z-m.z)||1;return move(m,(x-m.x)/l*Math.min(l,step),(z-m.z)/l*Math.min(l,step))};
+          m.tacReplan=(m.tacReplan??0)-dt;if(!m.tacGoal||Math.hypot(q.x-m.tacGoal.x,q.z-m.tacGoal.z)>1.2){m.tacPath=[];m.tacGoal=q;m.tacReplan=0}
+          if(m.tacPath?.length){let a=m.tacPath[0];if(Math.hypot(a.x-m.x,a.z-m.z)<.35)m.tacPath.shift();if(m.tacPath.length)moving=!!sign(m.tacPath[0].x,m.tacPath[0].z)}
+          if(!moving)moving=!!sign(q.x,q.z);
+          if(!moving&&planBudget>0&&m.tacReplan<=0&&tactical.grid?.ready){planBudget--;m.tacReplan=.85;m.tacPath=chemin(tactical.grid,m,q,{radius:rayonUnite(m),maxNodes:2200})||[]}
+        }
+      }
       else if (d > reach) { move(m, (G.pos.x - m.x) / d * m.def.speed * dt, (G.pos.z - m.z) / d * m.def.speed * dt); moving = true; }
       else { m.cd -= dt; if (m.cd <= 0) { m.cd = 1.5 + Math.random() * 0.6; m.actor.pose('attack'); monsterStrike(m); } }
     }
-    for (const o of G.monsters) { // séparation
+    if(!tactical.active)for (const o of G.monsters) { // séparation
       if (o === m || o.dying) continue;
       const dx = m.x - o.x, dz = m.z - o.z, dd = Math.hypot(dx, dz);
       if (dd < 1 && dd > 0.001) move(m, dx / dd * dt * 2, dz / dd * dt * 2);
@@ -659,7 +688,7 @@ function nearestInteractable() {
   return best;
 }
 export function interact() {
-  if (G.paused) return;
+  if (G.paused||tactical.paused) return;
   if (G.ride) { if (G.ride.pause > 0 && G.ride.at) { const p = G.ride.at; endRide(); enterZone(zoneOf(p)); log(`Vous descendez au relais de ${p.name}.`); } return; } // au relais, on peut descendre
   const it = G.prompt; if (!it) return;
   const z = G.zone, rm = () => { z.interactables.splice(z.interactables.indexOf(it), 1); };
@@ -704,7 +733,7 @@ export function interact() {
   }
 }
 export function rest() {
-  if (G.paused) return;
+  if (G.paused||tactical.paused) return;
   if (G.monsters.some((m) => !m.dying && (m.state === 'chase' || distTo(m) < 24))) return log('Impossible de se reposer : des ennemis rôdent.', 'bad');
   if (G.food > 0) { G.food--; restore(1); log('La compagnie monte le camp et se repose huit heures (1 ration).', 'good'); }
   else { restore(0.5); log('Sans vivres, le repos est médiocre.', 'bad'); }
@@ -720,6 +749,13 @@ export function initInput(canvas) {
     const k = e.key.toLowerCase();
     if (G.ui.key?.(k, e)) { e.preventDefault(); return; }
     if (!G.started || G.paused) return;
+    if(k==='t'&&!e.repeat){toggleTactical();e.preventDefault();return}
+    if(tactical.active){
+      if(e.code==='Space'){if(!e.repeat)tactical.paused=!tactical.paused;e.preventDefault();return}
+      if(k==='g'){tactical.gridOn=!tactical.gridOn;return}
+      if(k==='['||k===']'){tactical.angle+=(k==='['?-1:1)*Math.PI/4;return}
+      if(tactical.paused)return;
+    }
     keys.add(e.code);
     if (e.code === 'Space') { e.preventDefault(); G.prompt ? interact() : attack(); }
     else if (k === 'e') interact();
@@ -733,11 +769,20 @@ export function initInput(canvas) {
   const locked = () => document.pointerLockElement === canvas;
   let down = null;
   canvas.addEventListener('mousedown', (e) => {
+    if(tactical.active&&!G.paused&&(e.button===0||e.button===2)){
+      e.preventDefault();const r=canvas.getBoundingClientRect(),nx=(e.clientX-r.left)/r.width*2-1,ny=1-(e.clientY-r.top)/r.height*2;
+      const m=e.button===0?tactical.pick(nx,ny,G.monsters):null;if(m){tactical.path=[];tactical.drawPath();tactical.target=m.id;setTarget(m)}
+      else{const p=tactical.rayGround(nx,ny);if(p&&!tactical.setPath(G.pos,p))log('Passage inaccessible ou grille en construction.','dim')}
+      return;
+    }
     if (e.button !== 0 || G.paused) return;
     down = { x: e.clientX, y: e.clientY, moved: false, locked: locked() };
     if (!down.locked) { try { const p = canvas.requestPointerLock(); p?.catch?.(() => {}); } catch (err) { /* glisser pour regarder */ } }
   });
+  canvas.addEventListener('contextmenu',e=>{if(tactical.active)e.preventDefault()});
+  canvas.addEventListener('wheel',e=>{if(tactical.active){tactical.zoomBy(e.deltaY);e.preventDefault()}},{passive:false});
   addEventListener('mousemove', (e) => {
+    if(tactical.active)return;
     if (locked()) { look.dx += e.movementX; look.dy += e.movementY; }
     else if (down) { look.dx += e.movementX * 1.6; look.dy += e.movementY * 1.6; if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true; }
   });
@@ -751,6 +796,7 @@ export function initInput(canvas) {
   const touches = {};
   canvas.addEventListener('touchstart', (e) => {
     e.preventDefault();
+    if(tactical.active)return;
     for (const t of e.changedTouches) touches[t.identifier] = { sx: t.clientX, sy: t.clientY, x: t.clientX, y: t.clientY, t: performance.now(), left: t.clientX < innerWidth * 0.4, moved: false };
   }, { passive: false });
   canvas.addEventListener('touchmove', (e) => {
@@ -790,6 +836,17 @@ export function floorAt(x, z, y) {
   return best;
 }
 function updatePlayer(dt) {
+  if(tactical.active){
+    look.dx=look.dy=0;stick.x=stick.y=0;
+    const p=tactical.path[0];
+    if(p){const dx=p.x-G.pos.x,dz=p.z-G.pos.z,d=Math.hypot(dx,dz),step=Math.min(d,6*dt);
+      if(d<.13){tactical.path.shift();if(!tactical.path.length)tactical.drawPath()}
+      else {const x=G.pos.x+dx/d*step,z=G.pos.z+dz/d*step;const mob=G.monsters.some(m=>!m.dying&&!m.gone&&Math.hypot(x-m.x,z-m.z)<rayonUnite(m)+.48);if(!mob&&!blocked(x,z,.48)){G.pos.x=x;G.pos.z=z;G.yaw=Math.atan2(-dx,-dz)}else {tactical.path=[];tactical.drawPath();log('Le passage est bloqué.','dim')}}
+    }
+    tacAttackTimer-=dt;if(tacAttackTimer<=0&&tactical.target){tacAttackTimer=.22;const m=G.monsters.find(m=>m.id===tactical.target&&!m.dying&&!m.gone);if(!m)tactical.target=null;else if(los(G.pos.x,G.pos.z,m.x,m.z)&&(distTo(m)<=3.4+m.def.h*.4||distTo(m)<=45&&G.party.some(c=>alive(c)&&c.equip.ranged)))attack()}
+    // La caméra subjective reste le point de référence des projectiles et de la météo.
+    G.y=floorAt(G.pos.x,G.pos.z,G.y??G.zone.heightAt(G.pos.x,G.pos.z));camera.position.set(G.pos.x,G.y+EYE,G.pos.z);camera.rotation.set(0,G.yaw,0);torch.position.copy(camera.position);return
+  }
   G.yaw -= look.dx * 0.0024; G.pitch = clamp(G.pitch - look.dy * 0.0024, -1.2, 1.2); look.dx = look.dy = 0;
   if (keys.has('ArrowLeft')) G.yaw += 2.3 * dt;
   if (keys.has('ArrowRight')) G.yaw -= 2.3 * dt;
@@ -927,7 +984,7 @@ export function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
   if (!G.started || !G.zone) return;
   const t = now / 1000;
-  if (!G.paused) {
+  if (!G.paused&&!tactical.paused) {
     G.time += dt * (G.flags.clock || CLOCK);
     for (const c of G.party) c.rec = Math.max(0, c.rec - dt);
     for (const b in G.buffs) G.buffs[b] = Math.max(0, G.buffs[b] - dt);
@@ -956,6 +1013,7 @@ export function frame(now) {
     G.targetT -= dt; if (G.targetT <= 0) G.target = null;
     autosave += dt; if (autosave > 45) { autosave = 0; save(true); }
   }
-  try { renderer.render(scene, camera); } catch (e) { window.bootError?.(e.message); }
+  if(tactical.active)tactical.update(G.zone,G.pos,G.y??G.zone.heightAt(G.pos.x,G.pos.z));
+  try { renderer.render(scene, tactical.active?tactical.camera:camera); } catch (e) { window.bootError?.(e.message); }
   hudT += dt; if (hudT > 0.08) { hudT = 0; G.ui.refresh?.(); }
 }
