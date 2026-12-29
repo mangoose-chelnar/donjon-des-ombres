@@ -3,6 +3,8 @@ import { populationsState, sectorAt, threatAt } from './populations.js';
 import { economieState } from './economie-province.js';
 import { lieuxProches } from './lieux-remarquables.js';
 import { nearest, stateOf } from './province.js';
+import { collectDialogueFacts } from './dialogue-registre.js';
+import './dialogue-contenu.js';
 const FACTION={orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
 const EVENT={
  raid_reussi:'un raid a ravagé les environs',
@@ -37,8 +39,9 @@ export function eventFacts(state,sector,day){
  }
  return out.sort((a,b)=>b.day-a.day).slice(0,12);
 }
-export function makeDialogueContext(G,api,npc){
+export function makeDialogueContext(G,api,npc,requested=null){
  const here=api.here?.(),day=Math.floor(G.time/1440),hour=(G.time%1440)/60,placeId=here?.id||G.zone?.id||'inconnu',placeName=here?.name||G.zone?.cfg?.name||'les environs';
+ let sector=null,sim=null,sites=[];
  const facts=[],add=(topic,id,detail,short,opts={})=>facts.push({id:topic+':'+placeId+':'+id,topic,day,detail,short:short||detail,quality:.94,ttl:7,source:'observation locale',hops:0,...opts});
  const economy=economieState(),market=here&&economy?.settlements?.find(t=>t.id===here.id);
  const shortage=!!market&&(market.shortageDays>0||market.foodCoverage<.85);
@@ -55,7 +58,7 @@ export function makeDialogueContext(G,api,npc){
   if(near.length)add('routes','voisins','Les localités proches sont '+near.map(n=>n.s.name+' (environ '+Math.round(n.km)+' km)').join(', ')+'.','On trouve '+near[0].s.name+' dans les environs.',{ttl:60,source:'connaissance des environs'});
   const edges=(api.DB?.province?.edges||[]).filter(e=>e.a.id===here.id||e.b.id===here.id).slice(0,3);
   if(edges.length)add('routes','etat:'+day,'Les chemins de '+placeName+' : '+edges.map(e=>(e.a.id===here.id?e.b.name:e.a.name)+' — '+stateOf(e)).join(' ; ')+'.','L’état des chemins dépend du tronçon.',{ttl:3});
-  const h=sectorAt(here.gx,here.gz),s=populationsState(),th=threatAt(here.gx,here.gz);
+  const h=sector=sectorAt(here.gx,here.gz),s=sim=populationsState(),th=threatAt(here.gx,here.gz);
   if(th?.faction&&th.level>.25)add('securite','menace:'+day,'Des signes de présence de '+(FACTION[th.faction]||'bandes armées')+' ont été relevés dans le canton.','La garde signale des mouvements inquiétants.',{quality:.7,source:'signalements locaux',news:true,urgency:th.level,ttl:4});
   facts.push(...eventFacts(s,h,day));
   if(s&&h){
@@ -63,7 +66,7 @@ export function makeDialogueContext(G,api,npc){
    const present=[...new Set(s.spots.filter(p=>p.kind==='faune'&&p.pop>0&&p.sector===h.id).map(p=>species[p.species]).filter(Boolean))].slice(0,5);
    if(present.length)add('nature','faune:'+day,'On signale des traces de '+present.join(', ')+' dans le canton.','Il reste des animaux dans le canton.',{quality:.82,ttl:3,source:'indices de présence locale'});
   }
-  const sites=lieuxProches(here.gx,here.gz,6000);
+  sites=lieuxProches(here.gx,here.gz,6000).sort((a,b)=>Math.hypot(a.gx-here.gx,a.gz-here.gz)-Math.hypot(b.gx-here.gx,b.gz-here.gz));
   if(sites.length){const site=sites.sort((a,b)=>Math.hypot(a.gx-here.gx,a.gz-here.gz)-Math.hypot(b.gx-here.gx,b.gz-here.gz))[0];add('magie','site:'+site.id,'On connaît un lieu appelé '+site.name+' dans les environs. Je ne peux pas dire ce qu’on y trouvera.','Il existe un lieu ancien dans les environs.',{quality:.78,news:true,ttl:60,source:'tradition locale'});}
  }
  // Le calendrier et l'occupation du PNJ sont visibles même sans simulateur chargé.
@@ -73,5 +76,9 @@ export function makeDialogueContext(G,api,npc){
  const season=api.seasonDialogue?.();
  if(season)add('nature','saison:'+day,'Nous sommes en '+season+'. Les travaux suivent la saison.','Le temps des travaux change avec la saison.',{ttl:4});
  if(npc.state)add('routes','voyage:'+day,'Sur le chemin que je viens de prendre, l’état de la route était : '+npc.state+'.','J’ai parcouru les chemins des environs.',{quality:.98,ttl:2});
- return {day,hour,placeId,placeName,shortage,facts,weather:api.weatherDialogue?.(),festival:f?.name};
+ const ctx={day,hour,placeId,placeName,shortage,weather:api.weatherDialogue?.(),festival:f?.name,season};
+ const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,sites,npc},requested);
+ // Les anciennes sources restent compatibles. Les packs nouveaux ne lisent
+ // que leur domaine quand un sujet particulier est demandé.
+ return {...ctx,facts:[...facts,...all]};
 }

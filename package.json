@@ -9,7 +9,9 @@
     "fichier-unique": "node tools/build-standalone.mjs",
     "test:magie": "node tools/test-magie.mjs",
     "test:dialogues": "node tools/test-dialogues.mjs",
-    "test:dialogues-province": "node tools/test-dialogues-province.mjs"
+    "test:dialogues-province": "node tools/test-dialogues-province.mjs",
+    "test:dialogues-extensibles": "node tools/test-dialogues-extensibles.mjs",
+    "verifier:dialogues": "node tools/verifier-dialogues.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

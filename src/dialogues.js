@@ -1,28 +1,19 @@
 import { decide } from './dialogue-reseau.js';
-export const TOPICS={
- quotidien:{label:'Le quotidien',words:'quotidien travail journee vie occupation nouvelles personnelles'},
- metier:{label:'Votre métier',words:'metier profession travail atelier savoir faire'},
- famille:{label:'Vos proches',words:'famille enfants proches parents foyer maison'},
- commerce:{label:'Commerce et vivres',words:'commerce prix pain famine vivres nourriture ration argent marche farine'},
- routes:{label:'Routes et voyages',words:'route chemin voyage diligence bateau gué trajet carrefour ville transport'},
- securite:{label:'Sécurité et factions',words:'securite garde soldats armee orques gobelins brigands danger patrouille hordes raids morts vivants'},
- nature:{label:'Nature et saison',words:'nature foret chasse animal faune gibier recolte champ saison meteo'},
- rumeurs:{label:'Les rumeurs',words:'rumeur rumeurs nouvelle nouvelles entendu raconte'},
- religion:{label:'Religion et traditions',words:'religion foi dieu temple fete festival tradition culte sigmar'},
- magie:{label:'Magie et lieux étranges',words:'magie sorcier sort demon mystere lieu remarquable ruine tumulus etrange'},
- aide:{label:'Besoin d’aide ?',words:'aide aider service quete mission probleme besoin'},
- relation:{label:'Vous souvenez-vous de nous ?',words:'souvenir souvenez souviens confiance reputation connaitre rencontre'}
-};
+import { TOPICS, profileOverrides, profileMatchers } from './dialogue-registre.js';
+export { TOPICS };
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export function hash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return(h>>>0)/4294967296;}
 export function topicOf(input){
- const q=norm(input);if(TOPICS[q])return q;if(!q)return null;
+ const q=norm(input);if(Object.hasOwn(TOPICS,q))return q;if(!q)return null;
  let best=null,score=0;
  for(const [id,t] of Object.entries(TOPICS)){
-  if(q===norm(t.label))return id;
+  if(q===norm(t.label)||q===norm(id))return id;
+  const aliases=(t.aliases||[]).map(norm);
+  if(aliases.includes(q))return id;
   const words=norm(t.words).split(' '),n=q.split(' ').filter(w=>w.length>=3&&words.some(k=>k===w||k===w.replace(/s$/,'')||k.replace(/s$/,'')===w)).length;
-  if(n>score){best=id;score=n;}
+  const phrases=aliases.filter(a=>a.length>2&&(' '+q+' ').includes(' '+a+' ')).reduce((v,a)=>Math.max(v,a.split(' ').length*2),0);
+  if(n+phrases>score){best=id;score=n+phrases;}
  }
  return best;
 }
@@ -43,6 +34,7 @@ const PROFILES={
 };
 export function profession(npc){
  const s=norm(npc.title+' '+npc.role+' '+npc.id);
+ for(const p of profileMatchers())if(p.match.some(w=>s.split(' ').includes(norm(w))||norm(npc.title)===norm(w)||norm(npc.role)===norm(w)))return p.id;
  for(const [id,re] of Object.entries({
   aubergiste:/auberg|innkeeper|otto/,marchand:/marchand|merchant|colporteur|fripier|greta/,
   garde:/garde|milicien|milice|capitaine|officier|brandt|soldat/,
@@ -55,7 +47,13 @@ export function profession(npc){
  }))if(re.test(s))return id;
  return 'habitant';
 }
-export const skillFor=(npc,topic)=>PROFILES[profession(npc)][topic]??.5;
+export function skillFor(npc,topic){
+ const role=profession(npc),meta=Object.hasOwn(TOPICS,topic)?TOPICS[topic]:null,override=profileOverrides(role);
+ return override?.[topic]??meta?.skills?.[role]??PROFILES[role]?.[meta?.knowledge||topic]??override?.[meta?.knowledge]??PROFILES.habitant[meta?.knowledge||topic]??.35;
+}
+export function topicsFor(npc,memory){
+ return Object.entries(TOPICS).filter(([id,t])=>!t.pack||skillFor(npc,id)>=.5||memory?.knowledge?.some(f=>f.topic===id));
+}
 export function npcKey(npc,place,day){
  return 'p:'+((npc.role==='traveller')?place+':'+npc.id+':'+npc.name+':'+day:npc.id||place+':'+npc.name+':'+npc.title);
 }
@@ -95,7 +93,7 @@ function learn(m,f,ctx){
  return entry;
 }
 export function availableFact(m,npc,ctx,topic){
- const facts=ctx.facts.filter(f=>topic==='rumeurs'?f.news:f.topic===topic).sort((a,b)=>a.day-b.day).slice(-8);
+ const facts=ctx.facts.filter(f=>topic==='rumeurs'?f.news:f.topic===topic).sort((a,b)=>a.day-b.day||a.quality-b.quality).slice(-8);
  for(const f of facts){
   const score=skillFor(npc,f.topic),quality=clamp(f.quality* (.45+.55*score));
   // Compétence, distance et ancienneté déterminent l'accès, jamais le réseau.
@@ -127,7 +125,8 @@ export function answer(state,npc,ctx,input){
  // Les secrets et les témoignages de seconde main ne deviennent jamais certains.
  if((fact.secret||0)>.7&&trust<.5)action='refus';
  if(action==='franc'&&((fact.hops||0)>0||quality<.72))action='rumeur';
- const phrase={franc:fact.detail,prudent:fact.short,rumeur:'On m’a dit que '+fact.short.charAt(0).toLowerCase()+fact.short.slice(1)+' Je n’en suis pas certain.',deforme:fact.distorted||'Certains en font toute une histoire. '+fact.short+' Ne me demandez pas de confirmer.',refus:'Je préfère ne pas en parler.'}[action];
+ const lower=fact.short.charAt(0).toLowerCase()+fact.short.slice(1),relay=/^[aeiouéèêh]/i.test(lower)?'On m’a dit qu’':'On m’a dit que ';
+ const phrase={franc:fact.detail,prudent:fact.short,rumeur:relay+lower+' Je n’en suis pas certain.',deforme:fact.distorted||'Certains en font toute une histoire. '+fact.short+' Ne me demandez pas de confirmer.',refus:'Je préfère ne pas en parler.'}[action];
  if(action!=='refus'&&fact.news){
   const known=state.heard.findIndex(r=>r.id===fact.id&&r.from===npc.name);if(known>=0)state.heard.splice(known,1);state.heard.push({id:fact.id,from:npc.name,day:ctx.day,topic:fact.topic,text:phrase,action});
   if(state.heard.length>40)state.heard.shift();

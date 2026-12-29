@@ -840,3 +840,55 @@ d'une case, et `links` relie des niveaux entre eux : `links: { '+': { to: 'autre
 ainsi que `api.G` (état de la partie) et `api.DB` (tout le contenu enregistré).
 
 Voir `route-de-swartzhafen/extension.js` pour un exemple complet.
+
+
+## Dialogue adaptatif : relier une extension au monde social
+
+Chaque évolution du jeu doit examiner son impact sur les dialogues (voir
+`AGENTS.md` et `docs/dialogues-evolutions.md`). Exemple de déclaration
+pour un atelier de verrerie hypothétique, **sans** modifier le moteur :
+
+```js
+export default {
+  id: 'verrerie',
+  name: 'Verrerie',
+  dialogue: {
+    topics: {
+      verrerie: {
+        label: 'Le travail du verre', words: 'verre verrier verrerie',
+        aliases: ['fabrique de verre'], knowledge: 'commerce',
+        skills: { artisan: .85, marchand: .7 }
+      }
+    },
+    profiles: [
+      { id: 'verrier', match: ['verrier', 'maître verrier'],
+        skills: { verrerie: .99, commerce: .7 } }
+    ],
+    providers: [{
+      id: 'stocks', topics: ['verrerie'],
+      read(ctx) {
+        const stock = ctx.market?.stock?.verre;
+        if (!Number.isFinite(stock)) return []; // cette ressource doit exister
+        return [{ key: 'stock:' + ctx.day, topic: 'verrerie',
+          detail: 'Il reste ' + Math.floor(stock) + ' lots de verre.',
+          short: 'Le verre est encore disponible.',
+          source: 'inventaire de l’atelier', quality: .9, ttl: 2 }];
+      }
+    }]
+  }
+};
+```
+
+Le nom du pack est l'identifiant de l'extension. Les identifiants de sujets
+et de profils doivent être uniques. Un fournisseur reçoit le contexte
+de lecture (`day`, `hour`, `here`, `market`, `economy`, `sector`, `sim`,
+`sites`, `npc`). Il renvoie au plus 16 faits utiles ; `day`, `quality`,
+`ttl`, `hops`, `secret`, `urgency`, `news`, `distorted` sont optionnels.
+Déclarer `news: true` sur le fournisseur pour qu'il soit interrogé sur les
+rumeurs, et sur les faits réellement nouveaux pour qu'ils soient proposés.
+Les faits d'un pack sont identifiés et datés pour la mémoire du personnage.
+Les fournisseurs ne doivent pas modifier la simulation. Les extensions restent
+du JavaScript de confiance, non isolé dans un bac à sable de sécurité.
+
+Un métier déclaré ici est reconnu dans les conversations mais doit encore
+être ajouté au générateur d'habitants si on souhaite le faire apparaître.

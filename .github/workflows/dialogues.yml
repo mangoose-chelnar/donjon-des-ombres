@@ -1,0 +1,21 @@
+name: Dialogues et évolution du monde
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  dialogue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run test:dialogues
+      - run: npm run test:dialogues-extensibles
+      - run: npm run test:magie
+      - run: npm run test:dialogues-province
+      - run: npm run verifier:dialogues -- --base "${{ github.event.pull_request.base.sha }}"

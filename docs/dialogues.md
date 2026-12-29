@@ -73,3 +73,27 @@ Pas de test graphique complet dans cette livraison. Pas de génération de
 dialogue libre ni d'apprentissage en jeu. La mémoire sociale est centrée sur
 le joueur ; généalogie, relations entre habitants, échanges physiques de
 rumeurs, quêtes multi-étapes et résolution autonome des besoins restent à faire.
+
+## V2 — enrichissement continu
+
+Les 12 sujets initiaux et le réseau neuronal restent compatibles. Cinq packs
+fournissent 13 sujets supplémentaires, soit 25, et trois profils supplémentaires,
+soit 16. Le choix « Connaissances et spécialités » expose les spécialités pertinentes ; les
+mots-clés permettent aussi de demander un sujet moins familier au personnage.
+
+Un pack enregistre ses sujets, alias, compétences et fournisseurs de faits
+dans `src/dialogue-registre.js`. Les sources des cinq packs de base sont dans
+`src/dialogue-contenu.js`. Une extension peut déclarer une clé `dialogue`
+dans son objet exporté ; voir `extensions/README.md`. Le moteur neuronal
+n'a pas besoin d'être réentraîné pour recevoir un nouveau sujet.
+
+Les fournisseurs sont bornés, leurs données validées, leurs erreurs isolées ;
+les fournisseurs nouveaux hors sujet ne sont pas appelés sur une question
+ciblée. Les faits contiennent source, qualité, date, durée de validité,
+niveau de secret et description courte/détaillée. La mémoire et les règles
+de connaissance restent communes aux packs.
+
+Le contrat `AGENTS.md` et le journal `docs/dialogues-evolutions.md` imposent
+d'examiner l'impact dialogue à chaque évolution. Le contrôle est automatisable
+via `npm run verifier:dialogues -- --base <commit>`. Il vérifie la présence
+d'une adaptation ou d'une justification, pas la qualité littéraire.

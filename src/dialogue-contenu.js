@@ -1,0 +1,111 @@
+// Bibliothèque livrée avec le jeu. Un pack par système ; ajout sans modifier dialogues.js.
+import { registerDialoguePack } from './dialogue-registre.js';
+import { etatLocalite } from './consequences.js';
+import { donjonDuLieu } from './donjons.js';
+import { TRADITIONS, ARCANA } from './magie-catalogue.js';
+import { boatLines, coachLines, produceOf, gamePop } from './province.js';
+import { riverNear } from './rivers.js';
+import { mountainFeatures } from './terrain.js';
+const f=(topic,key,detail,short,opts={})=>({topic,key,detail,short,...opts});
+const noun={grain:'céréales',farine:'farine',pain:'pain',viande:'viande',bois:'bois',minerai:'minerai',outils:'outils'};
+const formatTime=h=>Math.floor(h)+' h '+String(Math.min(59,Math.round((h%1)*60))).padStart(2,'0');
+registerDialoguePack({id:'economie',description:'Marchés, productions, artisanat et convois',
+ topics:{
+  production:{label:'Productions locales',words:'production produits fabrique culture agriculture recoltes',aliases:['que produit on','récolte locale'],knowledge:'commerce',skills:{paysan:.95,artisan:.9,forestier:.78,batelier:.68}},
+  artisanat:{label:'Matériaux et artisanat',words:'artisanat fer minerai outils forge bois materiaux',aliases:['prix des outils','matériaux de construction'],knowledge:'commerce',skills:{artisan:.99,forestier:.85,paysan:.55}},
+  convois:{label:'Arrivages et convois',words:'convoi convois livraison arrivage charrette cargaison escorte',aliases:['arrivages du marché'],knowledge:'commerce',skills:{marchand:.98,aubergiste:.78,garde:.75,voyageur:.8}}
+ },
+ providers:[
+  {id:'production',topics:['production'],read:c=>c.here?[f('production','principale','Le pays produit surtout '+produceOf(c.here)+'.','Les produits dépendent du terroir.',{ttl:30,source:'activité locale'})]:[]},
+  {id:'matieres',topics:['artisanat'],read:c=>{
+   const t=c.market;if(!t?.stock||!t.prix)return [];
+   const goods=['bois','minerai','outils'].filter(k=>Number.isFinite(t.stock[k])&&Number.isFinite(t.prix[k]));
+   return goods.length?[f('artisanat','stocks:'+c.day,'Chez les marchands : '+goods.map(k=>noun[k]+' — '+Math.floor(t.stock[k])+' lots à '+t.prix[k].toFixed(1)+' co').join(' ; ')+'.','Les stocks de bois, de minerai et d’outils varient.',{ttl:2,source:'étals et ateliers'})]:[];
+  }},
+  {id:'livraisons',topics:['convois'],news:true,read:c=>{
+   if(!c.here||!c.economy)return [];
+   const all=c.economy.convoys.filter(q=>q.to===c.here.id&&q.status==='route'),late=all.filter(q=>q.wait>0);
+   if(!all.length)return [f('convois','arrivees:'+c.day,'Aucun arrivage en route n’est enregistré pour aujourd’hui.','Aucun nouvel arrivage signalé.',{ttl:2,source:'marchands'})];
+   const categories=[...new Set(all.map(q=>noun[q.good]||q.good))].slice(0,4);
+   return [f('convois','arrivees:'+c.day,all.length+' convoi(s) sont attendus, notamment : '+categories.join(', ')+'. '+(late.length?late.length+' sont retardés.':'Aucun retard signalé.'),late.length?'Des livraisons sont retardées.':'Des marchandises sont attendues.',{news:late.length>0,ttl:2,source:'commandes commerciales',secret:.3,urgency:late.length?.75:.2})];
+  }}
+ ]});
+registerDialoguePack({id:'transports',description:'Diligences, bateaux, horaires et destinations',
+ topics:{
+  diligence:{label:'Diligences et relais',words:'diligence relais cheval voiture postillon horaire depart',aliases:['prochaine diligence','maître de relais'],knowledge:'routes',skills:{voyageur:.99,aubergiste:.86,marchand:.85}},
+  navigation:{label:'Navigation fluviale',words:'bateau batelier barque fleuve riviere port quai amont aval',aliases:['passage en bateau','horaires du bateau'],knowledge:'routes',skills:{batelier:.99,marchand:.72,forestier:.5,paysan:.4}}
+ },
+ providers:[
+  {id:'diligences',topics:['diligence'],read:c=>{
+   if(!c.here)return [];const lines=coachLines(c.here).slice(0,4);
+   if(!lines.length)return [f('diligence','absence','Aucune ligne de diligence ne dessert ce lieu.','Il n’y a pas de diligence ici.',{ttl:10,source:'relais locaux'})];
+   return [f('diligence','horaires:'+c.day,'Destinations : '+lines.map(l=>l.to.name+' ('+Math.round(l.km)+' km, '+l.price+' co, '+(l.departs.filter(h=>h>=c.hour).map(formatTime).join(' / ')||'plus de départ prévu aujourd’hui')+')').join(' ; ')+'.','Des diligences desservent '+lines.map(l=>l.to.name).join(', ')+'.',{ttl:1,source:'horaires du relais'})];
+  }},
+  {id:'navigation',topics:['navigation'],read:c=>{
+   if(!c.here)return [];const lines=boatLines(c.here).slice(0,4);
+   if(!lines.length)return [f('navigation','absence','Aucune liaison fluviale régulière ne part de ce lieu.','Pas de bateau régulier ici.',{ttl:10,source:'usages locaux'})];
+   return [f('navigation','lignes','Sur '+lines[0].river+', on peut rejoindre '+lines.map(l=>l.to.name+' ('+(l.down?'aval':'amont')+', '+l.price+' co)').join(', ')+'.','Des bateliers desservent '+lines.map(l=>l.to.name).join(', ')+'.',{ttl:10,source:'bateliers'})];
+  }}
+ ]});
+registerDialoguePack({id:'consequences',description:'Dégâts et reconstruction, réfugiés et accueil',
+ topics:{
+  reconstruction:{label:'Travaux et reconstruction',words:'reconstruction travaux degats maison incendie ruines chantier barricade',aliases:['maisons brûlées','réparations du village'],knowledge:'commerce',skills:{artisan:.99,paysan:.83,garde:.8,notable:.92,habitant:.78}},
+  refugies:{label:'Réfugiés et blessés',words:'refugies refugie blesses blesse deplaces sinistres asile accueil',aliases:['gens déplacés','familles déplacées'],knowledge:'rumeurs',skills:{aubergiste:.97,pretre:.94,garde:.85,mendiant:.9,habitant:.75}}
+ },
+ providers:[
+  {id:'reconstruction',topics:['reconstruction','refugies'],news:true,read:c=>{
+   if(!c.here)return [];const e=etatLocalite(c.here.id);if(!e)return [];
+   const damaged=e.degats>.02,ref=e.refugies>0;
+   return [
+    f('reconstruction','etat:'+c.day,damaged?'Des bâtiments sont endommagés. '+(e.chantiers>0?'Des réparations sont en cours. ':'')+(e.barricades?'Des barricades ont été dressées.':''):'Aucun dégât important n’est signalé dans le bourg.',damaged?'On s’emploie à réparer les dégâts.':'Le bourg n’a pas de dégâts notables.',{news:damaged,ttl:3,source:'état visible de la localité'}),
+    f('refugies','accueil:'+c.day,ref?'Des réfugiés sont accueillis'+(e.origine?' ; plusieurs viennent de '+e.origine:'')+'. '+(e.blesses?'Des blessés nécessitent aussi des soins.':''):e.blesses?'Des soldats blessés ont besoin de soins.':'Aucun afflux de réfugiés n’est signalé actuellement.',ref?'Des familles sinistrées ont trouvé refuge ici.':e.blesses?'Il y a des blessés.':'Aucun afflux de réfugiés signalé.',{news:ref||e.blesses>0,ttl:3,source:'accueil local',urgency:.7})
+   ];
+  }}
+ ]});
+registerDialoguePack({id:'exploration',description:'Lieux remarquables, géographie, souterrains',
+ topics:{
+  lieux:{label:'Curiosités et lieux anciens',words:'curiosite curiosites curiosite locale monument dolmen menhir tour chapelle lieu site',aliases:['lieux remarquables','endroits à visiter'],knowledge:'nature',skills:{forestier:.94,erudit:.92,pretre:.8,aubergiste:.8,voyageur:.76}},
+  souterrains:{label:'Souterrains et légendes',words:'souterrain souterrains donjon crypte tunnel cave caverne mine egout sanctuaire',aliases:['entrées souterraines','ancienne mine'],knowledge:'magie',skills:{erudit:.92,pretre:.82,forestier:.62,artisan:.62,garde:.55}},
+  relief:{label:'Relief, cols et rivières',words:'relief montagne col pic sommet passage rocher ruisseau affluent',aliases:['col de montagne','cours d’eau'],knowledge:'nature',skills:{forestier:.97,batelier:.9,paysan:.78,voyageur:.84}}
+ },
+ providers:[
+  {id:'curiosites',topics:['lieux'],read:c=>{
+   if(!c.here||!c.sites.length)return [];
+   const s=c.sites[0],km=Math.round(Math.hypot(s.gx-c.here.gx,s.gz-c.here.gz)/1000);
+   return [f('lieux','site:'+s.id,'On connaît '+s.name+', à environ '+km+' km à vol d’oiseau.','On parle de '+s.name+' dans les environs.',{ttl:60,quality:.84,source:'mémoire locale'})];
+  }},
+  {id:'souterrains',topics:['souterrains'],news:true,read:c=>{
+   if(!c.here)return [];const s=c.sites.find(p=>donjonDuLieu(p));if(!s)return [];
+   // Indice uniquement : ni carte du donjon, ni coordonnées d'entrée, ni monstres ou butin.
+   return [f('souterrains','indice:'+s.id,'Des passages anciens pourraient subsister sous '+s.name+'. Je n’ai pas vérifié ce qu’il en reste.','Il se murmure que des galeries anciennes subsistent près d’ici.',{ttl:60,quality:.65,secret:.72,news:true,source:'tradition orale',hops:1})];
+  }},
+  {id:'relief',topics:['relief'],read:c=>{
+   if(!c.here)return [];const v=c.here,r=riverNear(v.gx,v.gz),mounts=mountainFeatures(v.gx,v.gz,10000).slice(0,3),out=[];
+   if(mounts.length)out.push(f('relief','sommets','Les reliefs proches comprennent '+mounts.map(m=>m.name||m.nom||'un sommet').join(', ')+'.','Les cols et les pentes demandent de la prudence.',{ttl:90,source:'terrain connu'}));
+   if(r&&r.d<10000)out.push(f('relief','riviere','Un cours d’eau passe à environ '+Math.round(r.d/100)/10+' km du bourg.','Il y a un cours d’eau non loin.',{ttl:90,source:'terrain connu'}));
+   return out;
+  }}
+ ]});
+registerDialoguePack({id:'institutions',description:'Garnisons, population civile et traditions de magie',
+ topics:{
+  garnison:{label:'Garnison et défense',words:'garnison defense fortification caserne recrutement milice soldats armee rempart',aliases:['effectif de la garde','défense du bourg'],knowledge:'securite',skills:{garde:.99,notable:.89,pretre:.54,habitant:.42}},
+  localite:{label:'Le bourg et ses habitants',words:'bourg village habitants population hameau ville quartier',aliases:['combien d’habitants','vie du village'],knowledge:'rumeurs',skills:{habitant:.9,paysan:.9,aubergiste:.97,notable:.98}},
+  traditions:{label:'Études et traditions magiques',words:'tradition traditions magique grimoire college sorcellerie cercle arcane',aliases:['collège de magie','apprendre la magie'],knowledge:'magie',skills:{erudit:.99,pretre:.78,aubergiste:.25,garde:.18}}
+ },
+ profiles:[
+  {id:'herboriste',match:['herboriste','apothicaire'],skills:{nature:.96,commerce:.75,production:.85,magie:.7,traditions:.72}},
+  {id:'cartographe',match:['cartographe','arpenteur'],skills:{routes:.98,lieux:.94,relief:.99,navigation:.8,diligence:.8}},
+  {id:'chirurgien',match:['chirurgien','médecin','guérisseur'],skills:{refugies:.95,religion:.65,nature:.68,magie:.55,commerce:.4}}
+ ],
+ providers:[
+  {id:'garnison',topics:['garnison'],read:c=>{
+   const q=c.sector;if(!q)return [];
+   return [f('garnison','defense:'+c.day,q.garrison>0?'Une garnison est en place dans le canton'+(q.alert>15?' et la vigilance est renforcée.':'.'):'Aucune garnison active n’est signalée dans ce canton.',q.alert>15?'Les soldats surveillent de près les environs.':'La défense relève des autorités du canton.',{quality:.82,secret:.35,ttl:3,source:'observation et nouvelles de la garde'})];
+  }},
+  {id:'habitants',topics:['localite'],read:c=>c.here?[f('localite','population','Le bourg compte environ '+gamePop(c.here)+' habitants.','C’est un lieu où vivent des familles et des gens de métier.',{ttl:30,source:'connaissance locale'})]:[]},
+  {id:'magie',topics:['traditions'],read:c=>{
+   const names=Object.entries(TRADITIONS).filter(([id,t])=>['common','study'].includes(t.access)&&Object.values(ARCANA).some(s=>s.tradition===id)).map(([,t])=>t.name);
+   if(!names.length)return [];
+   return [f('traditions','etudes','Parmi les études connues : '+names.slice(0,6).join(', ')+'. Leur maîtrise exige de l’étude.','Il existe plusieurs traditions savantes, chacune avec ses disciplines.',{ttl:60,quality:.92,source:'savoirs savants',secret:.3})];
+  }}
+ ]});

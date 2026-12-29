@@ -1,6 +1,6 @@
 // Interface : HUD, panneaux (fiche, sac, sorts, dialogue, boutique, journal, carte, menu), écran titre.
 import { DB } from './registry.js';
-import { TOPICS, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, taskAction, tasks as dialogueTasks } from './dialogues.js';
+import { topicsFor, topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, taskAction, tasks as dialogueTasks } from './dialogues.js';
 import { makeDialogueContext } from './dialogue-province.js';
 import { portrait } from './art.js';
 import { STAT_NAMES, xpForLevel } from './data.js';
@@ -42,7 +42,7 @@ const ACTIONS = {
   castnow: (v) => { Game.cast(tab, v); render(); },
   dialogueTopic: (v) => askDialogue(v),
   dialogueReturn: () => { if(!dlg)return;dlg.node=dlg.npc.role==='villager'&&!DB.npcs[dlg.npc.id]?{text:'Que voulez-vous savoir ?',options:[]}:talkNode(dlg.npc);dlg.response=null;render(); },
-  dialogueTask: (v) => {if(!dlg||panel!=='dialogue')return;dlg.response=taskAction(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc),v,G);if(dlg.response.done)log('Service rendu à '+dlg.npc.name+'.','good');render();},
+  dialogueTask: (v) => {if(!dlg||panel!=='dialogue')return;dlg.response=taskAction(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,'aide'),v,G);if(dlg.response.done)log('Service rendu à '+dlg.npc.name+'.','good');render();},
   opt: (v) => {
     const o = dlg?.node?.options?.[+v]; if(!o)return; const r = o.go ? o.go() : null;
     if (r === 'keep') return;
@@ -222,23 +222,25 @@ const controls = () => `<dl class="keys"><dt>ZQSD / WASD, flèches</dt><dd>se d�
 function talkNode(npc) { const d = DB.npcs[npc.id] || DB.roles[npc.role]; return (d?.talk ? d.talk(api, npc) : null) || { text: '« Bien le bonjour. »' }; }
 function dialogue(npc) {
   if(!npc)return;
-  const ctx=makeDialogueContext(G,api,npc),session=dialogueBegin(dialogueState(G.flags),npc,ctx);
+  const ctx=makeDialogueContext(G,api,npc,'quotidien'),session=dialogueBegin(dialogueState(G.flags),npc,ctx);
   const original=talkNode(npc);
   // Les dialogues scénarisés et leurs services restent intacts.
   const node=npc.role==='villager'&&!DB.npcs[npc.id]?{text:session.text,options:[]}:original;
-  dlg={npc,node,response:null};panel=null;open('dialogue');
+  dlg={npc,node,response:null,memory:session.m};panel=null;open('dialogue');
 }
 function askDialogue(topic) {
   if(!dlg||panel!=='dialogue')return;
-  dlg.response=dialogueAnswer(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc),topic);render();
+  dlg.response=dialogueAnswer(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,topicOf(topic)||'quotidien'),topic);render();
 }
 function dialoguePanel() {
   const n=dlg.node, res=dlg.response, opts=!res?(n.options||[]).map((o,i)=>`<button data-a="opt" data-v="${i}">${esc(o.label)}</button>`).join(''):'';
-  const topics=Object.entries(TOPICS).map(([id,t])=>`<button data-a="dialogueTopic" data-v="${id}">${esc(t.label)}</button>`).join('');
+  const all=topicsFor(dlg.npc,dlg.memory),button=([id,t])=>`<button data-a="dialogueTopic" data-v="${esc(id)}">${esc(t.label)}</button>`;
+  const topics=all.filter(([,t])=>!t.pack).map(button).join('');
+  const special=all.filter(([,t])=>t.pack).map(button).join('');
   const task=res?.task?`<button data-a="dialogueTask" data-v="${res.task}">${res.task==='accept'?'Accepter le service':'Donner une ration'}</button>`:'';
   return `${head(dlg.npc.name)}<div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title||'')}${dlg.npc.doing?' · '+esc(dlg.npc.doing):''}</em><p class="say">${esc(res?.text||n.text)}</p></div></div>
     <div class="opts">${opts}${task}${res?'<button data-a="dialogueReturn">Revenir à la conversation</button>':''}</div>
-    <h3>Parler de…</h3><div class="opts">${topics}</div>
+    <h3>Parler de…</h3><div class="opts">${topics}</div>${special?'<details open><summary>Connaissances et spécialités</summary><div class="opts">'+special+'</div></details>':''}
     <form id="dialogue-keyword" class="opts"><label for="dialogue-mot">Mot-clé</label><input id="dialogue-mot" name="mot" type="text" maxlength="120" placeholder="pain, route, forêt…" autocomplete="off"><button type="submit">Demander</button></form>
     <div class="opts"><button data-a="close">Au revoir</button></div>`;
 }

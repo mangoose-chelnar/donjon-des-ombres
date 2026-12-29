@@ -1,6 +1,7 @@
 // Registre du contenu. Tout le contenu du jeu (y compris le jeu de base) passe par registerExtension().
 import { ITEMS, SPELLS, CLASS_SPELLS, SPELL_START, MAGIE, MONSTERS, HEROES, CLASSES, LOOT_TABLE } from './data.js';
 import { RECIPES } from './interiors.js';
+import { registerDialoguePack } from './dialogue-registre.js';
 
 export const DB = {
   items: ITEMS, spells: SPELLS, classSpells: CLASS_SPELLS, spellStart: SPELL_START, magie: MAGIE, monsters: MONSTERS, classes: CLASSES,
@@ -24,6 +25,7 @@ export function merge(dst, src) {
 
 const MERGED = ['items', 'spells', 'classSpells', 'monsters', 'classes', 'zones', 'npcs', 'quests', 'shops', 'map', 'interiors', 'roles'];
 export function registerExtension(ext) {
+  if(ext.dialogue)registerDialoguePack({...ext.dialogue,id:ext.dialogue.id||ext.id});
   for (const k of MERGED) if (ext[k]) merge(DB[k], ext[k]);
   if (ext.heroes) DB.heroes = ext.heroes;
   if (ext.loot) DB.loot.push(...ext.loot);
@@ -46,3 +48,4 @@ export async function loadContent() {
     catch (e) { console.error('Extension en échec :', path, e); DB.errors.push(`${path} : ${e.message}`); }
   }
 }
+
