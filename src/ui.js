@@ -18,6 +18,7 @@ export function initUI() {
   $('buttons').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('title').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('party').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) { const i = +c.dataset.i; if (Game.alive(G.party[i])) G.sel = i; } });
+  const tactique=document.createElement('button');tactique.dataset.a='tactical';tactique.textContent='Tactique (T)';$('buttons').append(tactique);
   showTitle();
 }
 initUI.title = () => showTitle();
@@ -26,6 +27,7 @@ initUI.title = () => showTitle();
 const ACTIONS = {
   new: () => { $('title').hidden = true; Game.newGame(); buildParty(); },
   continue: () => { const s = Game.readSave(); if (s) { $('title').hidden = true; Game.loadGame(s); buildParty(); } },
+  tactical: () => Game.toggleTactical(),
   attack: () => Game.attack(), cast: () => Game.quickCast(), use: () => Game.interact(), rest: () => Game.rest(),
   open: (v) => open(v), close: () => close(),
   tab: (v) => { tab = +v; render(); },
