@@ -1,0 +1,75 @@
+# Dialogue et mémoire des habitants — v1
+
+## Utilisation
+
+Approcher un PNJ et appuyer sur E comme auparavant. Les services existants
+(commerce, auberge, soins, transports et quêtes scénarisées) restent accessibles.
+Les boutons de conversation et le champ de mot-clé sont complémentaires ;
+le champ reconnaît des synonymes français, pas des questions libres au sens d'un LLM.
+Les 12 sujets : quotidien, métier, proches, commerce, routes, sécurité,
+nature, rumeurs, religion, magie, aide et relation.
+
+Les PNJ parlent de leur activité, de leur métier, de la météo et des fêtes.
+Leur compétence varie selon 13 profils professionnels. Les proches, la sociabilité,
+l'honnêteté et la prudence sont générés de façon stable à partir de leur identité.
+Cela ne constitue pas encore une simulation de généalogie.
+
+## Connaissances
+
+L'adaptateur consulte la vraie économie, les routes, les fêtes, le calendrier,
+les lieux remarquables proches, la faune et les événements militaires.
+Il ne donne pas les faits provinciaux indiscriminément : compétence,
+localisation, ancienneté, fiabilité et délai de transmission limitent l'accès.
+
+Les événements circulent de manière analytique le long du graphe des cantons
+reliés par route, jusqu'à trois relais. Deux jours simulés par relais ;
+la qualité initiale .98 diminue de .19 par relais. Ce n'est pas encore une
+transmission par chaque voyageur ou convoi physiquement modélisé.
+L'information peut être omise, déformée ou rapportée comme incertaine ;
+l'absence d'information engendre une réponse d'ignorance.
+Les sources ne sont pas toutes des témoignages oculaires.
+
+## Réseau neuronal
+
+Le MLP partagé 8–12–5 (tanh/softmax, 173 paramètres) choisit entre parler
+franchement, rester prudent, rapporter une rumeur, refuser ou déformer.
+Les entrées normalisées : qualité, sociabilité, confiance, fatigue,
+secret, honnêteté, répétition et urgence. Les secrets et les témoignages
+indirects sont aussi protégés par des règles du moteur.
+Le réseau n'invente pas les événements ni le texte : les réponses sont
+assemblées à partir des informations accessibles et des formulations prévues.
+
+Entraînement reproductible hors jeu : node tools/apprendre-dialogue.mjs
+95 000 exemples synthétiques, 4 000 de validation distincts : 90,25 % de
+concordance avec le comportement cible. Ce score ne mesure pas une qualité
+de dialogue humaine. Les poids sont figés, sans API externe.
+
+## Persistance
+
+G.flags.dialogues contient les identités rencontrées, traits, visites par jour,
+confiance, demandes, savoirs appris et dernières rumeurs entendues.
+Le format accompagne la sauvegarde existante, initialisation paresseuse
+pour les anciennes parties. Mémoire bornée à 1 200 PNJ rencontrés, 12 faits
+par PNJ, 40 nouvelles dans le journal ; anciennes entrées évincées si nécessaire.
+Les voyageurs éphémères sont distingués par lieu, jour, nom et identifiant.
+La confiance ne progresse pas en rouvrant incessamment un dialogue.
+
+Une première demande personnelle teste le système : en période de pénurie,
+certains habitants demandent une ration pour leur foyer. La demande expire
+après trois jours, le don consomme réellement une ration et améliore la relation
+avec cet habitant ; pas de récompense répétable. Le journal affiche les services
+acceptés et les nouvelles entendues. Aucun PNJ n'est converti en distributeur
+de quêtes systématique.
+
+## Tests
+
+- npm run test:dialogues : réseau, professions, mots-clés, mémoire, sérialisation,
+  oubli, propagation, ignorance, demande personnelle et absence de double don.
+- npm run test:dialogues-province : données réelles de la province, avec une
+  pénurie et un raid injectés dans une simulation isolée pour vérifier le lien.
+- npm run test:magie : non-régression du moteur de magie.
+
+Pas de test graphique complet dans cette livraison. Pas de génération de
+dialogue libre ni d'apprentissage en jeu. La mémoire sociale est centrée sur
+le joueur ; généalogie, relations entre habitants, échanges physiques de
+rumeurs, quêtes multi-étapes et résolution autonome des besoins restent à faire.

@@ -1,5 +1,7 @@
 // Interface : HUD, panneaux (fiche, sac, sorts, dialogue, boutique, journal, carte, menu), écran titre.
 import { DB } from './registry.js';
+import { TOPICS, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, taskAction, tasks as dialogueTasks } from './dialogues.js';
+import { makeDialogueContext } from './dialogue-province.js';
 import { portrait } from './art.js';
 import { STAT_NAMES, xpForLevel } from './data.js';
 import * as Game from './game.js';
@@ -16,6 +18,7 @@ let mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath =
 export function initUI() {
   Object.assign(G.ui, { log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close() });
   $('panel').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
+  $('panel').addEventListener('submit',e=>{if(e.target.id!=='dialogue-keyword')return;e.preventDefault();const input=e.target.elements.mot; if(input?.value.trim())askDialogue(input.value.slice(0,120));});
   $('buttons').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('title').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('party').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) { const i = +c.dataset.i; if (Game.alive(G.party[i])) G.sel = i; } });
@@ -37,10 +40,14 @@ const ACTIONS = {
   quick: (v) => { G.party[tab].quick = v; render(); },
   magicstudy: (v) => { if(Game.chooseMagicStudy(tab,v))render(); },
   castnow: (v) => { Game.cast(tab, v); render(); },
+  dialogueTopic: (v) => askDialogue(v),
+  dialogueReturn: () => { if(!dlg)return;dlg.node=dlg.npc.role==='villager'&&!DB.npcs[dlg.npc.id]?{text:'Que voulez-vous savoir ?',options:[]}:talkNode(dlg.npc);dlg.response=null;render(); },
+  dialogueTask: (v) => {if(!dlg||panel!=='dialogue')return;dlg.response=taskAction(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc),v,G);if(dlg.response.done)log('Service rendu à '+dlg.npc.name+'.','good');render();},
   opt: (v) => {
-    const o = dlg.node.options[+v], r = o.go ? o.go() : null;
+    const o = dlg?.node?.options?.[+v]; if(!o)return; const r = o.go ? o.go() : null;
     if (r === 'keep') return;
     if (r === 'close' || !panel) return close();
+    if(panel!=='dialogue'||!dlg)return;
     dlg.node = r && typeof r === 'object' ? r : talkNode(dlg.npc); render();
   },
   buy: (v) => { const it = DB.items[v]; if (api.pay(it.price)) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
@@ -172,11 +179,19 @@ function charPanel() {
     <table class="stats"><tbody>${stats}</tbody></table><h3>Équipement</h3><ul class="eq">${eq}</ul>${spells}</section>
     <section><h3>Sac commun <small>${G.gold} co · ${G.food} rations</small></h3><p class="hint">Cliquez un objet pour que ${esc(ch.name)} l'utilise ou s'en équipe.</p><ul class="bag">${bag}</ul></section></div>`;
 }
+function rumoursPanel() {
+  const list=(G.flags.dialogues?.heard||[]).slice(-8).reverse();
+  return list.length?'<h3>Nouvelles entendues</h3><ul class="quests">'+list.map(r=>'<li><b>'+esc(r.from)+'</b><p>'+esc(r.text)+'</p><small>Information rapportée · il y a '+Math.max(0,Math.floor(G.time/1440)-r.day)+' jour(s)</small></li>').join('')+'</ul>':'';
+}
+function personalTasksPanel(){
+  const list=G.flags.dialogues?dialogueTasks(dialogueState(G.flags),Math.floor(G.time/1440)):[];
+  return list.length?'<h3>Services personnels</h3><ul class="quests">'+list.map(t=>'<li><b>'+esc(t.name)+' · '+esc(t.place)+'</b><p>'+esc(t.text)+' — reste '+Math.max(0,t.until-Math.floor(G.time/1440))+' jour(s).</p></li>').join('')+'</ul>':'';
+}
 function journalPanel() {
   const qs = Object.keys(G.quests).filter((id) => DB.quests[id]).map((id) => { const q = G.quests[id], d = DB.quests[id]; return `<li class="${q.s === 'done' ? 'done' : ''}"><b>${esc(d.name)}</b>${q.s === 'done' ? ' <small>terminée</small>' : ''}<p>${esc(d.text(q, api))}</p></li>`; }).join('');
   const e = api.economie?.(), t = e?.local, labels = {grain:'Céréales',farine:'Farine',pain:'Pain',viande:'Viande',bois:'Bois',minerai:'Minerai',outils:'Outils'};
   const marche = t ? `<section><h3>Marché de ${esc(t.nom)}</h3><p>${Math.round(t.couverture * 100)} % des besoins alimentaires couverts · ${e.convois} convois en province · ${Math.round(t.degats*100)} % dégâts économiques</p><dl class="keys">${Object.entries(t.prix).map(([k,v]) => `<dt>${esc(labels[k] || k)}</dt><dd>${v.toFixed(1)} co/lot · ${Math.floor(t.stocks[k])} lots</dd>`).join('')}</dl></section>` : '';
-  return `${head('Journal de quêtes')}<ul class="quests">${qs || '<li><em>Aucune quête pour le moment. Parlez aux habitants de Leicheberg.</em></li>'}</ul>${marche}`;
+  return `${head('Journal de quêtes')}<ul class="quests">${qs || '<li><em>Aucune quête pour le moment. Parlez aux habitants de Leicheberg.</em></li>'}</ul>${marche}${personalTasksPanel()}${rumoursPanel()}`;
 }
 function mapPanel() {
   const here = Game.currentSettlement(), sel = Prov.settlement(mapSel);
@@ -205,11 +220,29 @@ function menuPanel() {
 const controls = () => `<dl class="keys"><dt>ZQSD / WASD, flèches</dt><dd>se déplacer, tourner</dd><dt>Souris</dt><dd>regarder ; clic : attaquer la cible</dd><dt>Espace</dt><dd>attaquer (ou agir si une action est proposée)</dd><dt>E</dt><dd>parler, ouvrir, entrer</dd><dt>F</dt><dd>sort rapide</dd><dt>1 à 4</dt><dd>choisir un compagnon</dd><dt>I · J · M</dt><dd>fiche et sac · journal · carte</dd><dt>R</dt><dd>se reposer</dd><dt>Échap</dt><dd>menu, fermer</dd></dl>`;
 
 function talkNode(npc) { const d = DB.npcs[npc.id] || DB.roles[npc.role]; return (d?.talk ? d.talk(api, npc) : null) || { text: '« Bien le bonjour. »' }; }
-function dialogue(npc) { if (!npc) return; dlg = { npc, node: talkNode(npc) }; panel = null; open('dialogue'); }
-function dialoguePanel() {
-  const n = dlg.node, opts = (n.options || []).map((o, i) => `<button data-a="opt" data-v="${i}">${esc(o.label)}</button>`).join('');
-  return `${head(dlg.npc.name)}<div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title || '')}</em><p class="say">${esc(n.text)}</p></div></div><div class="opts">${opts}<button data-a="close">Au revoir</button></div>`;
+function dialogue(npc) {
+  if(!npc)return;
+  const ctx=makeDialogueContext(G,api,npc),session=dialogueBegin(dialogueState(G.flags),npc,ctx);
+  const original=talkNode(npc);
+  // Les dialogues scénarisés et leurs services restent intacts.
+  const node=npc.role==='villager'&&!DB.npcs[npc.id]?{text:session.text,options:[]}:original;
+  dlg={npc,node,response:null};panel=null;open('dialogue');
 }
+function askDialogue(topic) {
+  if(!dlg||panel!=='dialogue')return;
+  dlg.response=dialogueAnswer(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc),topic);render();
+}
+function dialoguePanel() {
+  const n=dlg.node, res=dlg.response, opts=!res?(n.options||[]).map((o,i)=>`<button data-a="opt" data-v="${i}">${esc(o.label)}</button>`).join(''):'';
+  const topics=Object.entries(TOPICS).map(([id,t])=>`<button data-a="dialogueTopic" data-v="${id}">${esc(t.label)}</button>`).join('');
+  const task=res?.task?`<button data-a="dialogueTask" data-v="${res.task}">${res.task==='accept'?'Accepter le service':'Donner une ration'}</button>`:'';
+  return `${head(dlg.npc.name)}<div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title||'')}${dlg.npc.doing?' · '+esc(dlg.npc.doing):''}</em><p class="say">${esc(res?.text||n.text)}</p></div></div>
+    <div class="opts">${opts}${task}${res?'<button data-a="dialogueReturn">Revenir à la conversation</button>':''}</div>
+    <h3>Parler de…</h3><div class="opts">${topics}</div>
+    <form id="dialogue-keyword" class="opts"><label for="dialogue-mot">Mot-clé</label><input id="dialogue-mot" name="mot" type="text" maxlength="120" placeholder="pain, route, forêt…" autocomplete="off"><button type="submit">Demander</button></form>
+    <div class="opts"><button data-a="close">Au revoir</button></div>`;
+}
+
 function shop(id, title) { shopId = id; shopTitle = title; panel = null; open('shop'); }
 function shopPanel() {
   const buy = Game.magicShopStock(DB.shops[shopId] || [],shopId).filter((id) => DB.items[id]).map((id) => { const it = DB.items[id]; return `<li><button data-a="buy" data-v="${id}" ${G.gold < it.price ? 'disabled' : ''}>${esc(it.name)} <small>${itemDesc(it)}</small><span>${it.price} co</span></button></li>`; }).join('');
@@ -269,4 +302,5 @@ function showTitle() {
   <p class="legal">Projet de fan non officiel et non commercial. Warhammer et son univers appartiennent à Games Workshop. Textures : ambientCG (CC0). Modèles : KayKit, Kay Lousberg (CC0).</p></div>`;
   $('title').hidden = false;
 }
+
 

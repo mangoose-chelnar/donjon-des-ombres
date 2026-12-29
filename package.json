@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node serveur.js",
     "fichier-unique": "node tools/build-standalone.mjs",
-    "test:magie": "node tools/test-magie.mjs"
+    "test:magie": "node tools/test-magie.mjs",
+    "test:dialogues": "node tools/test-dialogues.mjs",
+    "test:dialogues-province": "node tools/test-dialogues-province.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

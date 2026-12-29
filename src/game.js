@@ -315,6 +315,8 @@ export const api = {
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
   mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
   here: () => currentSettlement(),
+  seasonDialogue: () => seasonOf(G.time),
+  weatherDialogue: () => weatherNow()?.label || null,
   boat: { lines: () => (currentSettlement() ? boatLines(currentSettlement()) : []), take: (id) => (boatTo(id) ? 'close' : undefined) }, produce: (s) => produceOf(s),
   coach: { lines: () => (currentSettlement() ? coachLines(currentSettlement()) : []), take: (id) => (coachTo(id) ? 'close' : undefined) },
   province: { nearest, gamePop, distKm, journey, settlement },
@@ -1231,4 +1233,5 @@ export function frame(now) {
   scene.fog.near = fn; scene.fog.far = ff; hemi.intensity = hi;
   hudT += dt; if (hudT > 0.08) { hudT = 0; G.ui.refresh?.(); }
 }
+
 

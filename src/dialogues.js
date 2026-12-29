@@ -1,0 +1,163 @@
+import { decide } from './dialogue-reseau.js';
+export const TOPICS={
+ quotidien:{label:'Le quotidien',words:'quotidien travail journee vie occupation nouvelles personnelles'},
+ metier:{label:'Votre métier',words:'metier profession travail atelier savoir faire'},
+ famille:{label:'Vos proches',words:'famille enfants proches parents foyer maison'},
+ commerce:{label:'Commerce et vivres',words:'commerce prix pain famine vivres nourriture ration argent marche farine'},
+ routes:{label:'Routes et voyages',words:'route chemin voyage diligence bateau gué trajet carrefour ville transport'},
+ securite:{label:'Sécurité et factions',words:'securite garde soldats armee orques gobelins brigands danger patrouille hordes raids morts vivants'},
+ nature:{label:'Nature et saison',words:'nature foret chasse animal faune gibier recolte champ saison meteo'},
+ rumeurs:{label:'Les rumeurs',words:'rumeur rumeurs nouvelle nouvelles entendu raconte'},
+ religion:{label:'Religion et traditions',words:'religion foi dieu temple fete festival tradition culte sigmar'},
+ magie:{label:'Magie et lieux étranges',words:'magie sorcier sort demon mystere lieu remarquable ruine tumulus etrange'},
+ aide:{label:'Besoin d’aide ?',words:'aide aider service quete mission probleme besoin'},
+ relation:{label:'Vous souvenez-vous de nous ?',words:'souvenir souvenez souviens confiance reputation connaitre rencontre'}
+};
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+export function hash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return(h>>>0)/4294967296;}
+export function topicOf(input){
+ const q=norm(input);if(TOPICS[q])return q;if(!q)return null;
+ let best=null,score=0;
+ for(const [id,t] of Object.entries(TOPICS)){
+  if(q===norm(t.label))return id;
+  const words=norm(t.words).split(' '),n=q.split(' ').filter(w=>w.length>=3&&words.some(k=>k===w||k===w.replace(/s$/,'')||k.replace(/s$/,'')===w)).length;
+  if(n>score){best=id;score=n;}
+ }
+ return best;
+}
+const PROFILES={
+ aubergiste:{commerce:.88,routes:.78,securite:.65,rumeurs:.97,religion:.42,magie:.26,nature:.37},
+ marchand:{commerce:.97,routes:.89,securite:.6,rumeurs:.8,religion:.25,magie:.23,nature:.34},
+ paysan:{commerce:.65,routes:.35,securite:.38,rumeurs:.48,religion:.58,magie:.16,nature:.98},
+ forestier:{commerce:.27,routes:.73,securite:.72,rumeurs:.35,religion:.27,magie:.3,nature:.98},
+ artisan:{commerce:.82,routes:.38,securite:.4,rumeurs:.55,religion:.39,magie:.17,nature:.3},
+ garde:{commerce:.31,routes:.86,securite:.99,rumeurs:.62,religion:.4,magie:.35,nature:.38},
+ pretre:{commerce:.34,routes:.38,securite:.58,rumeurs:.67,religion:.99,magie:.78,nature:.32},
+ batelier:{commerce:.85,routes:.99,securite:.62,rumeurs:.67,religion:.26,magie:.16,nature:.8},
+ voyageur:{commerce:.65,routes:.96,securite:.68,rumeurs:.84,religion:.35,magie:.2,nature:.61},
+ notable:{commerce:.86,routes:.78,securite:.81,rumeurs:.8,religion:.65,magie:.48,nature:.24},
+ erudit:{commerce:.42,routes:.58,securite:.43,rumeurs:.51,religion:.78,magie:.98,nature:.53},
+ mendiant:{commerce:.45,routes:.35,securite:.68,rumeurs:.94,religion:.46,magie:.18,nature:.28},
+ habitant:{commerce:.46,routes:.41,securite:.39,rumeurs:.53,religion:.5,magie:.18,nature:.43}
+};
+export function profession(npc){
+ const s=norm(npc.title+' '+npc.role+' '+npc.id);
+ for(const [id,re] of Object.entries({
+  aubergiste:/auberg|innkeeper|otto/,marchand:/marchand|merchant|colporteur|fripier|greta/,
+  garde:/garde|milicien|milice|capitaine|officier|brandt|soldat/,
+  pretre:/pretre|moine|abbot|abb[ée]|odric|priest/,
+  batelier:/batelier|boatman|pecheur/,notable:/intendant|steward|noble/,
+  erudit:/scribe|sorcier|erudit|alchimiste/,forestier:/chasseur|bucheron|charbonnier|forestier/,
+  paysan:/fermier|farmer|paysan|berger|bergere|journalier|vigneron|maraicher|meunier|miller/,
+  artisan:/forgeron|smith|tisser|cordonnier|tailleur|potier|boulanger|carrier|mineur|apprenti/,
+  mendiant:/mendiant/,voyageur:/voyageur|traveller|charretier|postillon|palefrenier|relais|groom/
+ }))if(re.test(s))return id;
+ return 'habitant';
+}
+export const skillFor=(npc,topic)=>PROFILES[profession(npc)][topic]??.5;
+export function npcKey(npc,place,day){
+ return 'p:'+((npc.role==='traveller')?place+':'+npc.id+':'+npc.name+':'+day:npc.id||place+':'+npc.name+':'+npc.title);
+}
+export function stateOf(flags){
+ if(!flags.dialogues||flags.dialogues.v!==1)flags.dialogues={v:1,npcs:{},heard:[],serial:0};
+ return flags.dialogues;
+}
+export function getMemory(state,npc,ctx){
+ const id=npcKey(npc,ctx.placeId,ctx.day);
+ let m=state.npcs[id];
+ if(!m){
+  const rnd=k=>hash(id+':'+k);
+  m=state.npcs[id]={name:npc.name,role:profession(npc),place:ctx.placeName,placeId:ctx.placeId,first:ctx.day,last:ctx.day,visits:0,affinity:0,asked:{},knowledge:[],personality:{social:.25+.7*rnd('social'),honesty:.3+.68*rnd('honest'),caution:.15+.8*rnd('caution')},family:rnd('family')>.45?'des proches dans les environs':rnd('family')>.18?'un foyer à tenir':'peu de proches à qui parler'};
+ }
+ // Le même jour, rouvrir le dialogue ne crée pas indéfiniment de confiance.
+ if(ctx.day>m.last){m.asked={};m.last=ctx.day;}
+ m.knowledge=m.knowledge.filter(f=>ctx.day-f.learned<=f.ttl&&ctx.day-f.day<=f.ttl*2);
+ return {id,m};
+}
+export function begin(state,npc,ctx){
+ const {id,m}=getMemory(state,npc,ctx);
+ if(m.visits===0||m.visitDay!==ctx.day){m.visits++;m.visitDay=ctx.day;}
+ m.last=ctx.day;m.seq=++state.serial;
+ // Borne stricte ; on garde les interactions récentes et les demandes actives.
+ if(Object.keys(state.npcs).length>1200){
+  const old=Object.entries(state.npcs).filter(([k,v])=>k!==id&&v.task?.status!=='active').sort((a,b)=>(a[1].seq||0)-(b[1].seq||0));
+  const excess=Math.min(old.length,Object.keys(state.npcs).length-1200);for(let i=0;i<excess;i++)delete state.npcs[old[i][0]];
+  if(Object.keys(state.npcs).length>1200){const active=Object.entries(state.npcs).filter(([k])=>k!==id).sort((a,b)=>(a[1].seq||0)-(b[1].seq||0));delete state.npcs[active[0][0]];}
+ }
+ return {id,m,text:m.visits>1?'Je vous reconnais. Que cherchez-vous aujourd’hui ?':'Bien le bonjour. Que puis-je pour vous ?'};
+}
+function learn(m,f,ctx){
+ const old=m.knowledge.find(k=>k.id===f.id);
+ if(old){Object.assign(old,{...f,learned:ctx.day});return old;}
+ const entry={...f,learned:ctx.day};m.knowledge.push(entry);
+ if(m.knowledge.length>12)m.knowledge.shift();
+ return entry;
+}
+export function availableFact(m,npc,ctx,topic){
+ const facts=ctx.facts.filter(f=>topic==='rumeurs'?f.news:f.topic===topic).sort((a,b)=>a.day-b.day).slice(-8);
+ for(const f of facts){
+  const score=skillFor(npc,f.topic),quality=clamp(f.quality* (.45+.55*score));
+  // Compétence, distance et ancienneté déterminent l'accès, jamais le réseau.
+  if(score<.28||hash(m.name+'|'+f.id) > clamp(score+.25-(f.hops||0)*.20))continue;
+  learn(m,{...f,quality},ctx);
+ }
+ return m.knowledge.filter(f=>topic==='rumeurs'?f.news:f.topic===topic).sort((a,b)=>b.day-a.day||b.quality-a.quality)[0]||null;
+}
+const quote=s=>'« '+s+' »';
+export function answer(state,npc,ctx,input){
+ const topic=topicOf(input),{m}=getMemory(state,npc,ctx);
+ if(!topic)return {text:quote('Je ne comprends pas ce que vous cherchez. Parlez-moi de mon métier, des routes ou des nouvelles.'),action:'inconnu'};
+ const repeat=m.asked[topic]||0; m.asked[topic]=Math.min(20,repeat+1);
+ if(topic==='quotidien'){
+  const lines=ctx.shortage?['Les repas sont maigres en ce moment.','On regarde à deux fois avant de dépenser sa ration.']:ctx.hour<7?['La journée commence à peine.','Il est tôt, j’ai encore tout mon ouvrage.']:ctx.hour>=20?['Il est temps de rentrer.','J’ai eu ma part de travail pour aujourd’hui.']:['La journée est bien remplie.','On n’arrête pas aujourd’hui.','Il faut bien avancer dans son ouvrage.'];
+  return {topic,action:'franc',text:quote(lines[Math.floor(hash(m.name+ctx.day)*lines.length)]+(ctx.weather?' Le temps : '+ctx.weather+'.':'')+(ctx.festival?' Aujourd’hui, c’est '+ctx.festival+'.':''))};
+ }
+ if(topic==='metier')return {topic,action:'franc',text:quote('Mon métier ? '+(npc.title||'habitant')+'. '+({garde:'Je surveille les passages et je prends mon tour de garde.',paysan:'La terre et les bêtes ne laissent guère de répit.',marchand:'Il faut surveiller les arrivages et les prix.',aubergiste:'Je tiens la salle et j’écoute les gens de passage.',artisan:'Je travaille de mes mains, commande après commande.',pretre:'Je m’occupe des fidèles et des rites.',batelier:'Je connais les traversées et les caprices de l’eau.',forestier:'Je passe mes journées au milieu des bois.',voyageur:'Je gagne ma vie sur les chemins.'}[m.role]||'Chaque jour apporte son ouvrage.'))};
+ if(topic==='famille')return {topic,action:'prudent',text:quote(m.affinity<.25&&m.personality.caution>.55?'Je préfère garder ces choses-là pour moi.':'J’ai '+m.family+'. Les temps sont durs pour tout le monde.')};
+ if(topic==='relation')return {topic,action:'franc',text:quote(m.visits>1||m.affinity>0?'Je me souviens de vous. '+(m.affinity>0?'J’ai apprécié votre aide.':'Nous nous sommes déjà parlé.'):'Nous venons à peine de faire connaissance.')};
+ if(topic==='aide')return help(m,npc,ctx);
+ const fact=availableFact(m,npc,ctx,topic);
+ if(!fact)return {topic,action:'ignorance',text:quote('Je n’en sais rien de sûr. '+(topic==='magie'?'Demandez plutôt à un érudit ou à un prêtre.':topic==='commerce'?'Voyez les marchands.':topic==='securite'?'La garde en saura peut-être davantage.':'Quelqu’un d’autre pourra peut-être vous renseigner.'))};
+ const trust=clamp(.24+m.affinity*.65+Math.min(m.visits,10)*.025);
+ const fatigue=ctx.hour>=21||ctx.hour<6?.8:.25,age=Math.max(0,ctx.day-fact.day);
+ const quality=clamp(fact.quality-age*.018);
+ const x=[quality,m.personality.social,trust,fatigue,fact.secret||.1,m.personality.honesty,clamp(repeat/5),fact.urgency||.4];
+ let action=decide(x,quality<.55?['rumeur','refus','deforme']:['franc','prudent','rumeur','refus','deforme']);
+ // Les secrets et les témoignages de seconde main ne deviennent jamais certains.
+ if((fact.secret||0)>.7&&trust<.5)action='refus';
+ if(action==='franc'&&((fact.hops||0)>0||quality<.72))action='rumeur';
+ const phrase={franc:fact.detail,prudent:fact.short,rumeur:'On m’a dit que '+fact.short.charAt(0).toLowerCase()+fact.short.slice(1)+' Je n’en suis pas certain.',deforme:fact.distorted||'Certains en font toute une histoire. '+fact.short+' Ne me demandez pas de confirmer.',refus:'Je préfère ne pas en parler.'}[action];
+ if(action!=='refus'&&fact.news){
+  const known=state.heard.findIndex(r=>r.id===fact.id&&r.from===npc.name);if(known>=0)state.heard.splice(known,1);state.heard.push({id:fact.id,from:npc.name,day:ctx.day,topic:fact.topic,text:phrase,action});
+  if(state.heard.length>40)state.heard.shift();
+ }
+ return {topic,action,text:quote(phrase),fact:action==='refus'?null:{id:fact.id,source:fact.source,day:fact.day,hops:fact.hops||0,quality}};
+}
+function help(m,npc,ctx){
+ if(npc.role==='traveller')return {topic:'aide',text:quote('Rien pour l’instant, je poursuis ma route.')};
+ const t=m.task;
+ if(t?.status==='active'&&ctx.day>t.until)t.status='expired';
+ if(t?.status==='active')return {topic:'aide',text:quote('Avez-vous trouvé cette ration ?'),task:'deliver'};
+ if(t?.status==='offered'&&ctx.day<=t.until)return {topic:'aide',text:quote('Il me manque une ration pour le foyer. Pourriez-vous m’aider ?'),task:'accept'};
+ if(t&&ctx.day<=t.until+7)return {topic:'aide',text:quote(t.status==='done'?'Grâce à vous, je m’en suis sorti. Merci.':'Non, j’ai dû m’arranger autrement.')};
+ if(ctx.shortage&&ctx.placeId&&['paysan','artisan','habitant','mendiant'].includes(m.role)){
+  m.task={type:'ration',status:'offered',created:ctx.day,until:ctx.day+3};
+  return {topic:'aide',text:quote('Il manque des vivres ici. Une ration pour mon foyer ferait une vraie différence.'),task:'accept'};
+ }
+ return {topic:'aide',text:quote('Pas de service à demander aujourd’hui. Merci d’avoir proposé.')};
+}
+export function taskAction(state,npc,ctx,action,inventory){
+ const {m}=getMemory(state,npc,ctx),t=m.task;
+ if(!t||ctx.day>t.until){if(t&&t.status!=='done')t.status='expired';return {text:quote('Il est trop tard, je me suis arrangé autrement.')};}
+ if(action==='accept'&&t.status==='offered'){t.status='active';return {text:quote('Merci. Rapportez-moi une ration avant trois jours.'),task:'deliver'};}
+ if(action==='deliver'&&t.status==='active'){
+  if(inventory.food<1)return {text:quote('Vous n’avez pas de ration à me donner.'),task:'deliver'};
+  inventory.food--;t.status='done';m.affinity=clamp(m.affinity+.35);
+  return {text:quote('Merci. Je n’oublierai pas votre aide.'),done:true};
+ }
+ return {text:quote('Nous avons déjà réglé cette affaire.')};
+}
+export function tasks(state,day){
+ return Object.entries(state.npcs).filter(([,m])=>m.task?.status==='active'&&day<=m.task.until).map(([id,m])=>({id,name:m.name,place:m.place,until:m.task.until,text:'Apporter une ration'}));
+}

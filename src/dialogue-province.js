@@ -1,0 +1,77 @@
+// Adaptateur du simulateur de province : aucun événement inventé par le réseau.
+import { populationsState, sectorAt, threatAt } from './populations.js';
+import { economieState } from './economie-province.js';
+import { lieuxProches } from './lieux-remarquables.js';
+import { nearest, stateOf } from './province.js';
+const FACTION={orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
+const EVENT={
+ raid_reussi:'un raid a ravagé les environs',
+ raid_repousse:'une attaque a été repoussée',
+ horde_formee:'une bande armée s’est rassemblée',
+ mobilisation_empire:'un détachement impérial a été levé',
+ affrontement:'un affrontement a eu lieu',
+ camp_detruit:'un campement hostile a été détruit',
+ escarmouche:'une patrouille a connu une escarmouche'
+};
+export function roadRelayDistances(sectors,start){
+ const dist=new Map([[start,0]]),queue=[start];
+ for(let i=0;i<queue.length;i++){
+  const id=queue[i],d=dist.get(id);if(d>=3)continue;
+  for(const n of sectors[id]?.roadNeighbors||[]){if(!dist.has(n)){dist.set(n,d+1);queue.push(n);}}
+ }
+ return dist;
+}
+export function eventFacts(state,sector,day){
+ if(!state||!sector)return [];
+ const distances=roadRelayDistances(state.sectors,sector.id),out=[];
+ for(const e of state.events||[]){
+  const hops=distances.get(e.secteur);if(hops===undefined||!EVENT[e.type])continue;
+  // Propagation à raison d'environ deux jours par canton routier.
+  const age=state.day-e.jour;if(age<2*hops||age>30)continue;
+  const place=state.sectors[e.secteur]?.settlements?.[0]?.nom;
+  const location=place?' près de '+place:' dans les terres sauvages';
+  const f=FACTION[e.faction],descr=EVENT[e.type]+location;
+  out.push({id:'evt:'+e.jour+':'+e.secteur+':'+e.type+':'+(e.id||e.faction||''),topic:'securite',day:(state.day0??(day-state.day))+e.jour,news:true,hops,quality:Math.max(.35,.98-.19*hops),source:hops?'relais routiers':'nouvelles du canton',ttl:18,secret:e.type==='mobilisation_empire'?.38:.12,urgency:e.type==='raid_reussi'?.9:.55,
+   detail:descr.charAt(0).toUpperCase()+descr.slice(1)+(f?' ; il est question de '+f:'')+'.',
+   short:descr.charAt(0).toUpperCase()+descr.slice(1)+'.',distorted:'Certains disent que tout le canton serait en danger. '+descr.charAt(0).toUpperCase()+descr.slice(1)+'.'});
+ }
+ return out.sort((a,b)=>b.day-a.day).slice(0,12);
+}
+export function makeDialogueContext(G,api,npc){
+ const here=api.here?.(),day=Math.floor(G.time/1440),hour=(G.time%1440)/60,placeId=here?.id||G.zone?.id||'inconnu',placeName=here?.name||G.zone?.cfg?.name||'les environs';
+ const facts=[],add=(topic,id,detail,short,opts={})=>facts.push({id:topic+':'+placeId+':'+id,topic,day,detail,short:short||detail,quality:.94,ttl:7,source:'observation locale',hops:0,...opts});
+ const economy=economieState(),market=here&&economy?.settlements?.find(t=>t.id===here.id);
+ const shortage=!!market&&(market.shortageDays>0||market.foodCoverage<.85);
+ if(market){
+  const price=market.prix?.pain,coverage=market.foodCoverage;
+  if(Number.isFinite(price)&&Number.isFinite(coverage))add('commerce','marché:'+day,
+   'Le pain se négocie autour de '+price.toFixed(1)+' couronnes le lot. '+(shortage?'Les vivres manquent aux foyers.':'Le marché couvre les besoins ordinaires.'),
+   shortage?'Les vivres deviennent difficiles à trouver.':'Les étals sont approvisionnés.',
+   {news:shortage,urgency:shortage?.85:.25,ttl:3,distorted:shortage?'On craint que les réserves ne s’épuisent bientôt.':'Les prix bougent, à en croire les gens du marché.'});
+  if(market.damage>.08)add('securite','degats:'+day,'Les bâtiments et les ateliers ont subi des dégâts. On reconstruit comme on peut.','Il reste des dégâts dans le bourg.',{news:true,urgency:.7});
+ }
+ if(here){
+  const near=nearest(here,3);
+  if(near.length)add('routes','voisins','Les localités proches sont '+near.map(n=>n.s.name+' (environ '+Math.round(n.km)+' km)').join(', ')+'.','On trouve '+near[0].s.name+' dans les environs.',{ttl:60,source:'connaissance des environs'});
+  const edges=(api.DB?.province?.edges||[]).filter(e=>e.a.id===here.id||e.b.id===here.id).slice(0,3);
+  if(edges.length)add('routes','etat:'+day,'Les chemins de '+placeName+' : '+edges.map(e=>(e.a.id===here.id?e.b.name:e.a.name)+' — '+stateOf(e)).join(' ; ')+'.','L’état des chemins dépend du tronçon.',{ttl:3});
+  const h=sectorAt(here.gx,here.gz),s=populationsState(),th=threatAt(here.gx,here.gz);
+  if(th?.faction&&th.level>.25)add('securite','menace:'+day,'Des signes de présence de '+(FACTION[th.faction]||'bandes armées')+' ont été relevés dans le canton.','La garde signale des mouvements inquiétants.',{quality:.7,source:'signalements locaux',news:true,urgency:th.level,ttl:4});
+  facts.push(...eventFacts(s,h,day));
+  if(s&&h){
+   const species={cerf:'cerfs',biche:'biches',chevreuil:'chevreuils',daim:'daims',sanglier:'sangliers',lievre:'lièvres',lapin:'lapins',bouquetin:'bouquetins',chamois:'chamois',loup:'loups',ours:'ours',lynx:'lynx'};
+   const present=[...new Set(s.spots.filter(p=>p.kind==='faune'&&p.pop>0&&p.sector===h.id).map(p=>species[p.species]).filter(Boolean))].slice(0,5);
+   if(present.length)add('nature','faune:'+day,'On signale des traces de '+present.join(', ')+' dans le canton.','Il reste des animaux dans le canton.',{quality:.82,ttl:3,source:'indices de présence locale'});
+  }
+  const sites=lieuxProches(here.gx,here.gz,6000);
+  if(sites.length){const site=sites.sort((a,b)=>Math.hypot(a.gx-here.gx,a.gz-here.gz)-Math.hypot(b.gx-here.gx,b.gz-here.gz))[0];add('magie','site:'+site.id,'On connaît un lieu appelé '+site.name+' dans les environs. Je ne peux pas dire ce qu’on y trouvera.','Il existe un lieu ancien dans les environs.',{quality:.78,news:true,ttl:60,source:'tradition locale'});}
+ }
+ // Le calendrier et l'occupation du PNJ sont visibles même sans simulateur chargé.
+ const f=api.festival?.(),nf=api.nextFestival?.();
+ if(f)add('religion','fete:'+day,'Aujourd’hui, c’est '+f.name+'.','On célèbre une fête aujourd’hui.',{ttl:1});
+ else if(nf&&nf.in<=14)add('religion','fete:'+nf.id+':'+day,nf.name+' approche, dans '+nf.in+' jour(s).','Une fête approche.',{ttl:3});
+ const season=api.seasonDialogue?.();
+ if(season)add('nature','saison:'+day,'Nous sommes en '+season+'. Les travaux suivent la saison.','Le temps des travaux change avec la saison.',{ttl:4});
+ if(npc.state)add('routes','voyage:'+day,'Sur le chemin que je viens de prendre, l’état de la route était : '+npc.state+'.','J’ai parcouru les chemins des environs.',{quality:.98,ttl:2});
+ return {day,hour,placeId,placeName,shortage,facts,weather:api.weatherDialogue?.(),festival:f?.name};
+}
