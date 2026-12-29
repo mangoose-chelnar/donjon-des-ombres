@@ -377,6 +377,19 @@ Le tirage est stable : la même maison reste brûlée tant que les dégâts ne s
 réparations consomment bois et outils, chaque semaine). À l'arrivée, le journal résume l'état du
 lieu. `api.etat(id)` le donne ; `api.raid(id, gravité)` frappe une localité pour essai.
 
+### On entre partout
+
+Tout bâtiment a une porte et un intérieur :
+
+- **granges des champs et abris à bêtes** : une porte sur le long côté, une pièce tirée de la graine
+  du lieu (`petitInterieur` dans `src/donjons.js`) : foin, caisses, parfois des rats, rarement un
+  coffre oublié ;
+- **écuries et entrepôts** des bourgs : ils ont maintenant leur intérieur, comme les maisons ;
+- **maisons incendiées** : on entre dans les ruines (décombres, murs noircis).
+
+Ces intérieurs sont rebâtis à la demande ; la sauvegarde ne garde que l'endroit d'où l'on est entré
+(`G.flags.abris`).
+
 ### Donjons générés
 
 `src/donjons.js` produit des donjons à partir d'un type, d'une graine et d'une profondeur, sous la

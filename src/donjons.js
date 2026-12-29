@@ -142,3 +142,19 @@ export function zonesDuDonjon(id, d, exitTo, exitPos, place) { const out = {};
     out[idDonjon(id, n)] = { kind: 'dungeon', donjon: d.type, name: d.nom, sub: d.niveaux > 1 ? `Niveau ${n} sur ${d.niveaux}` : DONJONS[d.type].nom, place, exitTo, exitPos, links,
       map: lv.map, letters: lv.letters, decor: lv.decor, chests: lv.chests, look: lv.look, wallH: lv.wallH, ambient: lv.ambient, torch: lv.torch, startYaw: 0 }; }
   return out; }
+
+// --- Petits intérieurs ----------------------------------------------------------------------------------------------
+// Tout bâtiment isolé se visite : granges des champs, abris à bêtes, maisons incendiées. Une seule pièce, tirée de la
+// graine du lieu : du foin, des caisses ou des décombres, parfois des rats, rarement un coffre oublié.
+export function petitInterieur(type, seed, w = 4, dd = 3) { const R = alea(seed), W = Math.max(3, Math.min(6, Math.round(w))), D = Math.max(2, Math.min(5, Math.round(dd)));
+  const g = vide(W + 2, D + 2); for (let r = 1; r <= D; r++) for (let c = 1; c <= W; c++) g[r][c] = '.';
+  const sc = 1 + (W >> 1); g[D][sc] = '<'; const ruine = type === 'ruine', letters = {}, chests = [], furniture = [];
+  const libre = () => { for (let k = 0; k < 20; k++) { const c = 1 + Math.floor(R() * W), r = 1 + Math.floor(R() * Math.max(1, D - 1)); if (g[r][c] === '.' && !(r === D && Math.abs(c - sc) <= 1)) return [c, r]; } return null; };
+  const meubles = ruine ? ['rubble_large', 'rubble_half', 'rubble_half', 't_table_medium_broken', 'rubble_half'] : type === 'abri' ? ['hay_pile', 't_bucket', 'hay_pile'] : ['hay_pile', 'hay_pile', 't_crate_stack', 't_sack', 't_barrel', 't_crate_large'];
+  const nM = Math.min(W * D >> 1, 2 + Math.floor(R() * 3) + (ruine ? 1 : 0)), pris = new Set();
+  for (let k = 0; k < nM; k++) { const q = libre(); if (!q || pris.has(q.join())) continue; pris.add(q.join()); furniture.push({ model: meubles[Math.floor(R() * meubles.length)], x: q[0] + 0.5 + (R() - 0.5) * 0.3, z: q[1] + 0.5 + (R() - 0.5) * 0.3, ry: R() * 6.28, solid: 0.28 }); }
+  if (R() < (ruine ? 0.3 : 0.15)) { letters.a = 'rat'; for (let k = 0; k < 1 + Math.floor(R() * 3); k++) { const q = libre(); if (q && !pris.has(q.join())) { pris.add(q.join()); g[q[1]][q[0]] = 'a'; } } }
+  if (R() < (ruine ? 0.18 : 0.06)) { const q = libre(); if (q && !pris.has(q.join())) { g[q[1]][q[0]] = 'C'; chests.push({ gold: Math.round(4 + R() * (ruine ? 30 : 12)), items: R() < 0.5 ? ['potion_soin'] : [] }); } }
+  return { kind: 'dungeon', skin: 'house', cell: 2.4, wallH: ruine ? 3 : 3.4, ambient: ruine ? 0.75 : 0.6, map: g.map((r) => r.join('')), letters, chests, furniture, exitSide: [0, 1], exitLabel: 'Sortir', startYaw: 0,
+    look: ruine ? { wall: ['plaster', 1, 0x3c352e], floor: ['path', 1, 0x4a4238], ceil: ['planks', 1, 0x221c18] } : { wall: ['planks', 1, 0x8a6c4c], floor: ['path', 1, 0x8a7a5c], ceil: ['planks', 1, 0x5a4632] },
+    name: ruine ? 'Maison incendiée' : type === 'abri' ? 'Abri à bêtes' : 'Grange', sub: ruine ? 'Murs noircis, toit effondré' : 'Dans les champs' }; }

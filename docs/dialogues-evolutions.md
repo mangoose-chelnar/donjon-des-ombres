@@ -30,3 +30,9 @@ et documentaire ; il ne garantit pas à lui seul la qualité des dialogues.
 
 Les échanges de rumeurs entre PNJ, dialogues libres et quêtes personnelles
 complexes ne sont pas ajoutés par cette évolution.
+
+## Bâtiments isolés et ruines ouverts à la visite
+
+Granges des champs, abris à bêtes, écuries, entrepôts et maisons incendiées ont désormais une porte
+et un intérieur. Aucun impact dialogue : ces lieux n'ont pas d'occupant qui parle, et les sujets
+« Travaux et reconstruction » et « Réfugiés et blessés » couvrent déjà les maisons incendiées.

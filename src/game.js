@@ -21,7 +21,7 @@ import { ecology } from './terrain.js';
 import { VueTactique } from './vue-tactique.js';
 import { etatLocalite, constat } from './consequences.js';
 import { applyRaid } from './economie.js';
-import { donjonDuLieu, zonesDuDonjon, idDonjon } from './donjons.js';
+import { donjonDuLieu, zonesDuDonjon, idDonjon, petitInterieur, graine } from './donjons.js';
 import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
 import { slotsEngagement, mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
 
@@ -263,6 +263,7 @@ export function loadGame(d) {
   for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; }
   Object.assign(G, { bag: d.bag.filter(ok), gold: d.gold, food: d.food, time: d.time, sel: d.sel || 0, quests: d.quests || {}, buffs: d.buffs || { bless: 0, shield: 0 } });
   G.flags = Object.assign({ dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {} }, d.flags);
+  if (d.zone?.startsWith('abri:')) { G.flags.abris = d.flags?.abris || {}; ouvrirAbri(d.zone); }
   if (d.zone?.startsWith('donjon:')) { G.flags.donjons = d.flags?.donjons || {}; ouvrirDonjon(d.zone.split(':')[1]); }
   const z = resolveZone(d.zone) ? d.zone : DB.startZone;
   start(z, z === d.zone ? { x: d.pos.x, z: d.pos.z, yaw: d.yaw } : null);
@@ -331,7 +332,8 @@ function roam(dt) {
     z.interactables.push({ kind: 'camp', site: s.id, faction: s.faction, group: s.kind, ruin: s.ruin, x: s.gx - z.place.gx + 1.2, z: s.gz - z.place.gz + 1.2, r: 4.5, label: s.ruin ? 'Fouiller les restes du campement' : s.kind === 'camp' ? (s.faction === 'empire' ? 'Camp impérial' : 'Incendier le campement') : s.faction === 'empire' ? "Bivouac d'un détachement impérial" : 'Bivouac de la horde' }); }
   roamT += dt; if (roamT < 1) return; roamT = 0;
   const actifs=z.stream.remarquablesActifs?.()||[];
-  for(let i=z.interactables.length-1;i>=0;i--)if(z.interactables[i].kind==='remarquable'||z.interactables[i].kind==='descente')z.interactables.splice(i,1);
+  for(let i=z.interactables.length-1;i>=0;i--)if(z.interactables[i].kind==='remarquable'||z.interactables[i].kind==='descente'||z.interactables[i].grange)z.interactables.splice(i,1);
+  for (const b of z.stream.grangesActives?.() || []) z.interactables.push({ kind: 'abri', grange: true, type: b.open ? 'abri' : 'grange', key: b.gx + ':' + b.gz, w: b.open ? 3 : 4, d: b.open ? 2 : 3, x: b.x, z: b.z, r: 2.6, label: b.open ? "Entrer dans l'abri" : 'Entrer dans la grange' }); // granges et abris des champs : on y entre
   const vus=new Set();
   for(const a of actifs){const s=lieuRemarquable(a.id);if(!s)continue;
     const d=Math.hypot(s.gx-z.place.gx-G.pos.x,s.gz-z.place.gz-G.pos.z);
@@ -512,6 +514,7 @@ export function initRenderer(canvas) {
 
 // Donjons générés sous les lieux remarquables. Leurs zones sont rebâties à la demande à partir de la graine du lieu ; la
 // sauvegarde ne garde que l'endroit d'où l'on est descendu (G.flags.donjons).
+function ouvrirAbri(id) { const e = G.flags.abris?.[id]; if (!e) return false; DB.zones[id] = { ...petitInterieur(e.type, graine(id), e.w, e.d), exitTo: e.exitTo, exitPos: e.exitPos }; return true; }
 function ouvrirDonjon(id) { const s = lieuRemarquable(id), d = s && donjonDuLieu(s), e = G.flags.donjons?.[id]; if (!d || !e) return false; if (!DB.zones[idDonjon(id, 1)] || DB.zones[idDonjon(id, 1)].exitTo !== e.exitTo) Object.assign(DB.zones, zonesDuDonjon(id, d, e.exitTo, e.exitPos, s.proche)); else for (let n = 1; n <= d.niveaux; n++) DB.zones[idDonjon(id, n)].exitPos = e.exitPos; return true; }
 // L'entrée, à la surface : une trappe de pierre près du lieu, à un endroit libre
 function descente(z, id, x0, z0) { z.descentes = z.descentes || new Map(); let o = z.descentes.get(id); if (o) return [o.x, o.z];
@@ -522,6 +525,7 @@ function descente(z, id, x0, z0) { z.descentes = z.descentes || new Map(); let o
   m.position.set(x, z.heightAt(x, zz), zz); z.group.add(m); z.descentes.set(id, { mesh: m, x, z: zz }); return [x, zz]; }
 export function enterZone(id, at, quiet) {
   if (id?.startsWith('donjon:')) ouvrirDonjon(id.split(':')[1]);
+  if (id?.startsWith('abri:')) ouvrirAbri(id);
   if (!resolveZone(id)) return log("Cette route n'est pas encore ouverte.", 'bad');
   G.casting=[];
   if(tactical.active){heroesStop();tactical.close()}
@@ -893,6 +897,8 @@ export function interact() {
       (G.flags.donjons = G.flags.donjons || {})[s.id] = { exitTo: z.id, exitPos: { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI } }; ouvrirDonjon(s.id);
       log(`Vous descendez : ${d.nom}.`, 'info'); enterZone(idDonjon(s.id, 1)); save(true); break; }
     case 'parole': log(it.text, 'info'); break;
+    case 'abri': { const id = `abri:${it.type}:${z.id}:${it.key}`; // grange, abri à bêtes ou maison incendiée : un petit intérieur tiré de la graine du lieu
+      (G.flags.abris = G.flags.abris || {})[id] = { type: it.type, w: it.w, d: it.d, exitTo: z.id, exitPos: { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI } }; ouvrirAbri(id); enterZone(id); break; }
     case 'remarquable': {const s=lieuRemarquable(it.id);if(!s)break;const def=infoLieu(s),first=examinerLieu(G.flags,s.id,Math.floor(G.time/1440));log(s.name+' : '+def.texte,'info');if(first){giveXp(def.cat==='étrange'?35:15);log('Lieu étudié et inscrit sur la carte.','good');save(true)}it.label='Relire la borne';break;}
     case 'convoi': { const q = convoiVisible(z, it.convoi); if (q) log(`Le marchand transporte ${Math.round(q.qty)} lots de ${GOODS[q.good].nom.toLowerCase()} de ${q.origine} à ${q.destination}. ${q.escort ? q.escort + ' garde(s) de caravane.' : 'Sans escorte.'}${q.blocked ? ' La route est fermée.' : q.arrived ? ' Le convoi est arrivé, en attente de déchargement.' : q.moving ? ' Le convoi est en route.' : ' Le convoi se repose.'}`, 'info'); break; }
     case 'npc': G.ui.dialogue(z.npcs.find((n) => n.id === it.npc)); break;

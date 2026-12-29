@@ -233,8 +233,8 @@ function buildOutdoor(id, cfg, flags) {
       if (sort === 'brule') { // incendiée lors d'un raid : la carcasse noircie, le toit effondré, des poutres en travers ; on n'y entre plus
         for (const o of group.children.slice(n0)) { o.traverse((q) => { if (q.isMesh) q.material = Mchar; }); o.scale.y = 0.62; o.position.y = y0 + (o.position.y - y0) * 0.62; }
         for (let k = 0; k < 4; k++) { const u = tirage(etat.id, `p${k}:${Math.round(b.x)},${Math.round(b.z)}`), m = box(Mchar, 0.22, 0.22, Math.max(b.w, b.d) * (0.5 + u * 0.4), b.x + (u - 0.5) * b.w * 0.6, y0 + 1.2 + k * 0.5, b.z + (k % 2 - 0.5) * b.d * 0.4); m.rotation.set(0.5 - u, u * 3, 0.3); }
-        box(Mchar, 1.6, 0.5, 1.2, built.out.x, y0 + 0.2, built.out.z + 0.2).rotation.y = 0.4; conseq.brulees++;
-        interactables.push({ kind: 'parole', x: built.out.x, z: built.out.z, r: 2.6, label: 'Regarder les décombres', text: `Il ne reste de ${b.sign || 'cette maison'} que des murs noircis et des poutres calcinées.` });
+        conseq.brulees++;
+        interactables.push({ kind: 'abri', type: 'ruine', key: Math.round(b.x) + ':' + Math.round(b.z), w: b.w / 2.4 * 0.8, d: b.d / 2.4 * 0.8, x: built.out.x, z: built.out.z, r: 2.6, label: `Entrer dans les ruines${b.sign ? ' : ' + b.sign : ''}` }); // on entre aussi dans une maison incendiée
         for (const o of built.boxes) addBox(o); continue; }
       if (sort === 'chantier') { // en réparation : un échafaudage sur la façade, des madriers au pied
         const fx = Math.sign(built.out.x - b.x) * (Math.abs(built.out.x - b.x) > Math.abs(built.out.z - b.z) ? 1 : 0), fz = fx ? 0 : Math.sign(built.out.z - b.z) || 1, L = (fx ? b.d : b.w) * 0.9, off = (fx ? b.w : b.d) / 2 + 0.7, cx = b.x + fx * off, cz = b.z + fz * off, hh = Math.min(6.5, (b.h || 6) * 0.8);

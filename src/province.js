@@ -995,14 +995,14 @@ function populate(zid, cfg, s) {
       const farm = forme === 'dispersee' || s.type === 'hamlet';
       // granges, remises et ateliers : sur les parcelles libres suivantes, en bois, sans intérieur
       if (!town || faub) free.filter((l) => !chosen.includes(l) && offPal(l) && (!outer || l.dist > outer.at(Math.atan2(l.z, l.x)) + 9)).slice(0, Math.round(chosen.length / (eco.role === 'agricole' ? 5 : 7))).forEach((l, k) => {
-        cfg.buildings.push({ kind: 'house', id: 'd' + k, x: l.x, z: l.z, w: Math.min(l.f, 8), d: Math.min(l.dep, 7), rot: l.rot, door: 's', use: 'stable', wall: 'bois', shape: 'simple', floors: 0, interior: false, dep: true, sign: null, wealth: 'poor' });
+        cfg.buildings.push({ kind: 'house', id: 'd' + k, x: l.x, z: l.z, w: Math.min(l.f, 8), d: Math.min(l.dep, 7), rot: l.rot, door: 's', use: 'stable', wall: 'bois', shape: 'simple', floors: 0, dep: true, sign: null, wealth: 'poor' });
         chosen.push(Object.assign(l, { depB: true }));
         cfg.props = (cfg.props || []).concat([{ model: R() < 0.5 ? 'tas_de_bois' : 'hay_bale', x: l.x + l.nx * (l.hd + 1.6) + l.nz * 2, z: l.z + l.nz * (l.hd + 1.6) - l.nx * 2, ry: l.rot, s: 1.2, solid: 0.7 }]); /* bois et récoltes en réserve */
       });
       if (eco.role === 'fluvial') { // port fluvial : entrepôts au plus près de l'eau, tonneaux et caisses sur la berge
         const rv = riverNear(s.gx, s.gz), wx = rv.px - s.gx, wz = rv.pz - s.gz;
         free.filter((l) => !chosen.includes(l) && offPal(l) && (!outer || l.dist > outer.at(Math.atan2(l.z, l.x)) + 9 || l.dist + 12 < outer.at(Math.atan2(l.z, l.x)) - 9)).sort((a, b) => Math.hypot(a.x - wx, a.z - wz) - Math.hypot(b.x - wx, b.z - wz)).slice(0, 1 + Math.round(want / 40)).forEach((l, k) => {
-          cfg.buildings.push({ kind: 'house', id: 'e' + k, x: l.x, z: l.z, w: l.f, d: l.dep, rot: l.rot, door: 's', use: 'stable', wall: 'bois', shape: 'simple', floors: 1, interior: false, dep: true, sign: k ? null : 'Entrepôt du port', wealth: 'mid' });
+          cfg.buildings.push({ kind: 'house', id: 'e' + k, x: l.x, z: l.z, w: l.f, d: l.dep, rot: l.rot, door: 's', use: 'stable', wall: 'bois', shape: 'simple', floors: 1, dep: true, sign: k ? null : 'Entrepôt du port', wealth: 'mid' });
           chosen.push(Object.assign(l, { depB: true }));
           cfg.props = (cfg.props || []).concat([{ model: 'barrel', x: l.x + l.nx * (l.hd + 1.4) + l.nz * 1.5, z: l.z + l.nz * (l.hd + 1.4) - l.nx * 1.5, s: 1.2, solid: 0.6 }, { model: 'crate_A_big', x: l.x + l.nx * (l.hd + 1.4) - l.nz * 1.8, z: l.z + l.nz * (l.hd + 1.4) + l.nx * 1.8, s: 1.2, solid: 0.6 }]);
         });
