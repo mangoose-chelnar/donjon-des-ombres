@@ -16,6 +16,9 @@
     "test:cartographie": "node tools/test-cartographie.mjs",
     "test:combat-ia": "node tools/test-combat-ia.mjs",
     "test:recrues": "node tools/test-recrues.mjs",
+    "test:combat-commandement": "node tools/test-combat-commandement.mjs",
+    "batailles": "node tools/batailles.mjs",
+    "test:batailles": "node tools/test-batailles.mjs && node tools/test-batailles-ui.mjs",
     "test:carrieres": "node tools/test-carrieres.mjs",
     "importer:carrieres": "node tools/importer-carrieres.mjs"
   },

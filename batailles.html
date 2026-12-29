@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Atelier des batailles — Stirland</title>
+<link rel="stylesheet" href="css/batailles.css"></head><body>
+<header><div><h1>Atelier des batailles</h1><p>Simulation tactique du Stirland · indépendante des sauvegardes</p></div><a href="index.html">Retour au jeu</a></header>
+<main><section class="atelier"><div class="controls">
+<label>Scénario <select id="scenario"></select></label><label>Graine <input id="seed" type="number" value="7" step="1"></label>
+<button id="restart">Recommencer</button><button id="play" class="primary">Lancer</button><button id="step">Pas suivant</button>
+<label>Vitesse <select id="speed"><option value="1">×1</option><option value="4" selected>×4</option><option value="12">×12</option><option value="30">×30</option></select></label><button id="export">Exporter le résultat</button>
+</div><div class="maphead"><h2 id="name"></h2><span id="time" role="status"></span></div>
+<canvas id="field" width="1000" height="650" aria-label="Carte tactique des formations, des combattants et du terrain"></canvas>
+<div class="legend"><span><i class="empire"></i> Empire</span><span><i class="adversaire"></i> Adversaire</span><span><i class="forest"></i> Forêt</span><span><i class="marsh"></i> Marais</span><span><i class="hill"></i> Colline</span><span><i class="rock"></i> Roche</span></div></section>
+<aside><section><h2>Effectifs</h2><div id="totals"></div></section><section><h2>Formation sélectionnée</h2><p id="unit">Cliquez sur une unité pour l’inspecter.</p><div id="detail"></div></section><section><h2>Journal</h2><ol id="journal"></ol></section></aside>
+</main><script type="module" src="src/batailles-ui.js"></script></body></html>

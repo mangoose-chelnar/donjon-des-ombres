@@ -29,6 +29,7 @@ import { applyRaid } from './economie.js';
 import { donjonDuLieu, zonesDuDonjon, idDonjon, petitInterieur, graine } from './donjons.js';
 import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
 import { mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
+import { renfortsLocaux } from './combat-commandement.js';
 import { planCombat, allies, ligneLibre } from './combat-ia.js';
 
 // Écoulement du temps : minutes de jeu par seconde réelle. À 0,2, une journée dure deux heures réelles
@@ -329,7 +330,7 @@ export const api = {
   raid: (id, gravite = 0.4) => { const e = economieState(); if (!e) return null; applyRaid(e, id, gravite); return etatLocalite(id); }, // (essais) frappe une localité
   journee: () => (dayPlan ? [dayPlan.i, dayPlan.steps.length] : null), // calcul de la journée en cours : étape, nombre d'étapes
   lieuxRemarquables: () => ({total:LIEUX.length,connus:lieuxConnus(G.flags).length,etudies:lieuxConnus(G.flags).filter(s=>G.flags.lieuxRemarquables[s.id].etudie).length}),
-  tactique: () => ({ennemis:G.monsters.filter(m=>m.combatIntent&&!m.dying).map(m=>({id:m.id,nom:m.def.name,posture:m.combatIntent,role:tacSlots.get(m.id)?.role,but:tacSlots.get(m.id)?.but,moral:tacSlots.get(m.id)?.morale,rapport:tacSlots.get(m.id)?.ratio,x:m.x,z:m.z})),ordre:TH?.last??null,heros:TH?TH.units.map(u=>({nom:G.party[u.i].name,x:+u.x.toFixed(1),z:+u.z.toFixed(1),choisi:TH.sel.has(u.i),cible:u.target?.def?.name||null,pv:G.party[u.i].hp})):null,ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
+  tactique: () => ({ennemis:G.monsters.filter(m=>m.combatIntent&&!m.dying).map(m=>({id:m.id,nom:m.def.name,posture:m.combatIntent,role:tacSlots.get(m.id)?.role,commandement:tacSlots.get(m.id)?.command,but:tacSlots.get(m.id)?.but,moral:tacSlots.get(m.id)?.morale,rapport:tacSlots.get(m.id)?.ratio,x:m.x,z:m.z})),ordre:TH?.last??null,heros:TH?TH.units.map(u=>({nom:G.party[u.i].name,x:+u.x.toFixed(1),z:+u.z.toFixed(1),choisi:TH.sel.has(u.i),cible:u.target?.def?.name||null,pv:G.party[u.i].hp})):null,ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
   convois: () => bilanConvoisVisibles(G.zone), // convois économiques chargés à proximité
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
@@ -820,6 +821,7 @@ function updateMonsters(dt, t, light) {
   tacSlotTimer-=dt;
   let tp=G.pos;
   if(tacSlotTimer<=0){tacSlotTimer=.55;
+    for(const m of renfortsLocaux(G.monsters,heroes,{allies,los}))m.state='chase';
     tacSlots=planCombat(G.monsters,planningHeroes(),{blocked:tacBlocked,los,height:(x,y)=>z.heightAt(x,y),cover:(x,y)=>Number([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>z.solidAt(x+dx*1.1,y+dz*1.1,true))),previous:tacSlots});
   }
   let planBudget=1;
@@ -842,6 +844,11 @@ function updateMonsters(dt, t, light) {
     const q=tacSlots.get(m.id);
     tp=TH?(q?.target?.unit&&heroLive(q.target.unit)?q.target.unit:heroFor(m)):G.pos; m.tacHero=TH?tp:null;
     if(q?.mode==='repli'&&m.combatIntent!=='repli'&&Math.hypot(m.x-tp.x,m.z-tp.z)<25&&!m.def.prey)log(m.def.name+' se replie !','good');
+    if(q?.command?.commandant&&q.command.phase!==m.commandPhase&&Math.hypot(m.x-tp.x,m.z-tp.z)<24&&los(m.x,m.z,tp.x,tp.z)){
+      if(q.command.phase==='repli')log('La bande ennemie se replie ensemble !','good');
+      else if(q.command.phase==='ralliement')log('Les ennemis se regroupent autour d’un nouveau meneur.','info');
+    }
+    m.commandPhase=q?.command?.phase||null;
     m.combatIntent=q?.mode||null;
     const d = Math.hypot(m.x - tp.x, m.z - tp.z), reach = 2.6 + m.def.h * 0.4;
     let moving = false;
@@ -878,13 +885,13 @@ function updateMonsters(dt, t, light) {
           if(tactical.active&&m.tacPath?.length){const a=m.tacPath[0];if(Math.hypot(a.x-m.x,a.z-m.z)<.35)m.tacPath.shift();if(m.tacPath.length)moving=!!sign(m.tacPath[0].x,m.tacPath[0].z);}
           if(!moving)moving=!!sign(q.x,q.z);
           if(tactical.active&&!moving&&planBudget>0&&m.tacReplan<=0&&tactical.grid?.ready){planBudget--;m.tacReplan=.85;m.tacPath=chemin(tactical.grid,m,q,{radius:rayonUnite(m),maxNodes:2200})||[];}
-          if(moving&&q.mode==='repli')m.yaw=Math.atan2(q.x-m.x,q.z-m.z);
+          if(moving&&['repli','ralliement','retour'].includes(q.mode))m.yaw=Math.atan2(q.x-m.x,q.z-m.z);
         }
       }
     }
     m.hurt -= dt;
     m.actor.pose(moving ? (m.state === 'chase' ? 'run' : 'walk') : 'idle');
-    if (m.state === 'chase' && !(moving&&q?.mode==='repli')) m.yaw = Math.atan2(tp.x - m.x, tp.z - m.z);
+    if (m.state === 'chase' && !(moving&&['repli','ralliement','retour'].includes(q?.mode))) m.yaw = Math.atan2(tp.x - m.x, tp.z - m.z);
     else if (moving && m.state !== 'chase') m.yaw = Math.atan2(m.wx - m.x, m.wz - m.z);
     m.actor.face(m.yaw);
     m.sprite.position.set(m.x, z.heightAt(m.x, m.z) + (moving && !m.actor.isModel ? Math.abs(Math.sin(t * 9 + m.ph)) * 0.09 : 0), m.z);

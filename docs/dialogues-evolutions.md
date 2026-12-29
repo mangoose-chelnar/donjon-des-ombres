@@ -151,3 +151,31 @@ Catalogue, moteur de progression et fenêtre « Carrière ». Aucun impact dialo
 mentors des épreuves d'admission ne sont pas encore des personnages (l'épreuve passe par la scène de
 secours du moteur), et aucun habitant ne parle des professions. À relier quand les mentors seront
 placés dans le monde : sujet « métier » des habitants et dialogues des mentors.
+
+## Combat V2 : commandement collectif
+- Le meneur est choisi parmi les membres vivants et disponibles selon leur
+  puissance et discipline, puis conservé tant qu'il peut tenir ce rôle.
+  La perte du chef peut provoquer un rassemblement bref ; les morts-vivants
+  ne subissent pas de déroute ordinaire. Les conditions de rupture dépendent
+  de la santé, du rapport de force, des pertes et du but.
+- Les escortes protègent les tireurs en se plaçant côté adversaire, à un
+  emplacement distinct. Le front défensif tient un point commun ; les bandes
+  opportunistes peuvent attendre à couvert hors vue, harceler ou se replier
+  ensemble. Les renforts sont les membres alliés déjà présents à proximité,
+  jamais des créatures créées pour le combat. Les positions sont réservées.
+- Les informations relatives aux chefs et regroupements enrichissent le sujet
+  « Comportement des ennemis », uniquement pour les factions déjà signalées
+  dans le canton, avec filtrage normal des métiers et de la connaissance.
+- Tests : `npm run test:combat-commandement`, ajouté au workflow. La suite
+  inclut succession, deux escortes, discipline, embuscade locale, défense
+  ancrée, renforts, absence de chevauchement en simulation.
+- Limites : commandement local sans état persistant, ordres calculés et non
+  transmis par messagers, pas de perception du bruit ni d'animation dédiée ;
+  le modèle neuronal n'est pas entraîné ni utilisé pour ces décisions.
+
+## Atelier des batailles V1
+Aucun impact dialogue : le banc hors jeu utilise des scénarios fictifs
+indépendants de la province et ne produit aucun événement que les PNJ
+pourraient connaître. Toute future intégration au monde devra publier
+les nouvelles de batailles avec leurs sources, dates et délais habituels.
+Documentation : `docs/batailles.md` ; tests : `npm run test:batailles`.
