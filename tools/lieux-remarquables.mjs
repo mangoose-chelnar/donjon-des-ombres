@@ -29,7 +29,7 @@ function candidate(x,z){
  const tw=torrentsIn(x-48,z-48,96,26);
  if(tw.lakes.some(l=>Math.hypot(x-l.x,z-l.z)<l.r+35)||tw.segs.some(s=>seg(x,z,[s.ax,s.az],[s.bx,s.bz])<s.w+35))return;
  const [lon,lat]=toLonLat(x,z);
- candidates.push({gx:x,gz:z,lon,lat,nearest:nearest.id,d:Math.round(d),b,river,slope,alt:Math.round(h)});
+ candidates.push({gx:x,gz:z,lon,lat,nearest:nearest.id,d:Math.round(d),b,river,slope,alt:Math.round(h)||0});
 }
 for(let i=0;i<18000;i++){const p=towns[Math.floor(R()*towns.length)],a=R()*Math.PI*2,d=1900+R()*15000;candidate(p.gx+Math.cos(a)*d,p.gz+Math.sin(a)*d)}
 // Échantillonnage spécifique des berges, hors du lit, pour les curiosités fluviales.
