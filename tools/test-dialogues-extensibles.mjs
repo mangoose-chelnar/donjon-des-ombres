@@ -4,8 +4,8 @@ import { TOPICS, topicOf, skillFor, profession, topicsFor, stateOf, begin, answe
 import { registerDialoguePack, dialoguePacks, collectDialogueFacts, dialogueErrors } from '../src/dialogue-registre.js';
 import { makeDialogueContext } from '../src/dialogue-province.js';
 const installed=dialoguePacks();
-assert.equal(installed.length,5);
-assert.equal(Object.keys(TOPICS).length,25);
+assert.equal(installed.length,6);
+assert.equal(Object.keys(TOPICS).length,27);
 assert.equal(topicOf('prix des outils'),'artisanat');assert.equal(topicOf('passage en bateau'),'navigation');
 assert.equal(topicOf('souvenir'),'relation');assert.equal(topicOf('prix du pain'),'commerce');
 assert.equal(profession({title:'Apothicaire'}),'herboriste');
@@ -35,7 +35,7 @@ registerDialoguePack({id:'bad_data',providers:[{id:'bad',topics:['verrerie'],rea
 assert.equal(collectDialogueFacts(b,'verrerie').length,1);
 const integration=makeDialogueContext({time:12*1440+600,zone:{id:'test'}},{here:()=>null},expert,'verrerie');
 assert.ok(integration.facts.some(f=>f.topic==='verrerie'));
-console.log(JSON.stringify({packs:installed.map(p=>p.id),sujetsAvantExtension:25,extensionSansModifierMoteur:true,profilSupplementaire:true,lectureParesseuse:true,validationAtomique:true,panneIsolee:true,futurRejete:true},null,2));
+console.log(JSON.stringify({packs:installed.map(p=>p.id),sujetsAvantExtension:27,extensionSansModifierMoteur:true,profilSupplementaire:true,lectureParesseuse:true,validationAtomique:true,panneIsolee:true,futurRejete:true},null,2));
 
 const {checkEvolution}=await import('./verifier-dialogues.mjs');
 assert.throws(()=>checkEvolution(['src/terrain.js']),/compléter/);

@@ -179,9 +179,15 @@ function charPanel() {
     <table class="stats"><tbody>${stats}</tbody></table><h3>Équipement</h3><ul class="eq">${eq}</ul>${spells}</section>
     <section><h3>Sac commun <small>${G.gold} co · ${G.food} rations</small></h3><p class="hint">Cliquez un objet pour que ${esc(ch.name)} l'utilise ou s'en équipe.</p><ul class="bag">${bag}</ul></section></div>`;
 }
+const toneOf = action => ({franc:'Témoignage affirmé',prudent:'Propos prudents',rumeur:'Rumeur',deforme:'Propos incertains'}[action]||'Information rapportée');
+function provenance(f,action,day) {
+  if(!f)return '';
+  const src=action!=='deforme'&&f.source?' · Provenance : '+f.source:'';
+  return toneOf(action)+src+(Number.isInteger(day)?' · nouvelle d’il y a '+Math.max(0,Math.floor(G.time/1440)-day)+' jour(s)':'');
+}
 function rumoursPanel() {
   const list=(G.flags.dialogues?.heard||[]).slice(-8).reverse();
-  return list.length?'<h3>Nouvelles entendues</h3><ul class="quests">'+list.map(r=>'<li><b>'+esc(r.from)+'</b><p>'+esc(r.text)+'</p><small>Information rapportée · il y a '+Math.max(0,Math.floor(G.time/1440)-r.day)+' jour(s)</small></li>').join('')+'</ul>':'';
+  return list.length?'<h3>Nouvelles entendues</h3><ul class="quests">'+list.map(r=>'<li><b>'+esc(r.from)+'</b><p>'+esc(r.text)+'</p><small>'+esc(provenance(r,r.action,r.eventDay??r.day))+'</small></li>').join('')+'</ul>':'';
 }
 function personalTasksPanel(){
   const list=G.flags.dialogues?dialogueTasks(dialogueState(G.flags),Math.floor(G.time/1440)):[];
@@ -238,7 +244,7 @@ function dialoguePanel() {
   const topics=all.filter(([,t])=>!t.pack).map(button).join('');
   const special=all.filter(([,t])=>t.pack).map(button).join('');
   const task=res?.task?`<button data-a="dialogueTask" data-v="${res.task}">${res.task==='accept'?'Accepter le service':'Donner une ration'}</button>`:'';
-  return `${head(dlg.npc.name)}<div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title||'')}${dlg.npc.doing?' · '+esc(dlg.npc.doing):''}</em><p class="say">${esc(res?.text||n.text)}</p></div></div>
+  return `${head(dlg.npc.name)}<div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title||'')}${dlg.npc.doing?' · '+esc(dlg.npc.doing):''}</em><p class="say">${esc(res?.text||n.text)}</p>${res?.fact?'<p class="hint">'+esc(provenance(res.fact,res.action,res.fact.day))+'</p>':''}</div></div>
     <div class="opts">${opts}${task}${res?'<button data-a="dialogueReturn">Revenir à la conversation</button>':''}</div>
     <h3>Parler de…</h3><div class="opts">${topics}</div>${special?'<details open><summary>Connaissances et spécialités</summary><div class="opts">'+special+'</div></details>':''}
     <form id="dialogue-keyword" class="opts"><label for="dialogue-mot">Mot-clé</label><input id="dialogue-mot" name="mot" type="text" maxlength="120" placeholder="pain, route, forêt…" autocomplete="off"><button type="submit">Demander</button></form>

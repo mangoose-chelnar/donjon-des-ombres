@@ -109,3 +109,10 @@ registerDialoguePack({id:'institutions',description:'Garnisons, population civil
    return [f('traditions','etudes','Parmi les études connues : '+names.slice(0,6).join(', ')+'. Leur maîtrise exige de l’étude.','Il existe plusieurs traditions savantes, chacune avec ses disciplines.',{ttl:60,quality:.92,source:'savoirs savants',secret:.3})];
   }}
  ]});
+registerDialoguePack({id:'societe',description:'Voisinage et réputation personnelle, ancrés dans les relations locales',
+ topics:{
+  relations_locales:{label:'Vos connaissances',words:'voisin voisins connaissance connaissances collegue amis relations entourage',aliases:['qui connaissez vous','vos connaissances'],knowledge:'rumeurs',skills:{habitant:.88,paysan:.85,artisan:.9,aubergiste:.97,garde:.74}},
+  reputation_locale:{label:'Ce qu’on dit de nous',words:'reputation estime opinion compagnie service rendu',aliases:['réputation','réputation locale','que dit on de nous','parle t on de nous'],knowledge:'rumeurs',skills:{habitant:.8,paysan:.78,artisan:.85,aubergiste:.98,mendiant:.9,garde:.7}}
+ },
+ providers:[{id:'contacts',topics:['relations_locales','reputation_locale'],read:c=>(c.social||[]).filter(f=>['relations_locales','reputation_locale'].includes(f.topic)).map(f=>({...f,key:f.id}))}]
+});

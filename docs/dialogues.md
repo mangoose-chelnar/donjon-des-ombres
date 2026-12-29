@@ -97,3 +97,33 @@ Le contrat `AGENTS.md` et le journal `docs/dialogues-evolutions.md` imposent
 d'examiner l'impact dialogue à chaque évolution. Le contrôle est automatisable
 via `npm run verifier:dialogues -- --base <commit>`. Il vérifie la présence
 d'une adaptation ou d'une justification, pas la qualité littéraire.
+
+## V3 — des habitants qui se connaissent
+
+Deux nouveaux sujets : « Vos connaissances » et « Ce qu’on dit de nous ».
+Les voisins, collègues et connaissances sont déterminés par le métier,
+la proximité de la position de départ et un lien stable, parmi les PNJ
+réellement matérialisés. Ils ne connaissent pas l'intégralité de la province.
+Un service rendu peut être rapporté à une connaissance le lendemain ;
+il n'améliore pas automatiquement sa confiance personnelle.
+
+Les actualités provinciales sont transportées sur les véritables tronçons
+du réseau économique. Un trajet est mémorisé avant l'arrivée, prend un
+ou plusieurs jours, dépend du risque et attend la réouverture d'une route.
+La qualité diminue au fil des relais ; la date et la source sont conservées.
+Les porteurs sont des agents agrégés, non des voyageurs visibles existants :
+il ne s'agit pas encore de conversations animées sur les routes.
+Le courrier vit et se sauvegarde avec le simulateur de populations.
+
+Une couche individuelle garde les échanges de voisinage dans la sauvegarde
+de partie. Les nouvelles de chaque bourg visité, déjà généré, peuvent être
+partagées par des résidents dont le métier correspond à la nouvelle, à raison
+de deux nouvelles maximum par bourg et par jour. Un habitant reçoit les rapports
+de ses connaissances à partir du lendemain. Les secrets ne sont pas
+retransmis et un rapport local n'est pas réémis indéfiniment. Pour limiter
+la taille et le coût, le suivi porte sur 100 bourgs et 16 rapports par bourg.
+Aucun nouveau personnage n'est créé par cette couche.
+
+Tests supplémentaires : `npm run test:dialogues-sociaux`. Les relations
+familiales, la mémoire individuelle exhaustive de tous les habitants,
+les conversations visuelles et la réputation interurbaine ne sont pas simulées.
