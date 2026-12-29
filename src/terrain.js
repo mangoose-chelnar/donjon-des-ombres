@@ -433,7 +433,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
           if (earth.length) c.objs.push(new THREE.Mesh(mergeGeometries(earth), TRACK)); if (dark.length) c.objs.push(new THREE.Mesh(mergeGeometries(dark), DITCH)); } } }
     // Les lieux remarquables sont centrés dans leur parcelle absolue : mêmes objets depuis chaque ancre.
     c.remarquables=[];
-    for(const s of remarquables){const model=modeleDuLieu(s,s.gx-ax,s.gz-az,H);c.objs.push(...model.objects);c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point});}
+    for(const s of remarquables){const model=modeleDuLieu(s,s.gx-ax,s.gz-az,H,biomeAt(s.gx,s.gz));c.objs.push(...model.objects);c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point});}
     for (const o of c.objs) group.add(o);
     return c;
   }

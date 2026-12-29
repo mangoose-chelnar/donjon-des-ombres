@@ -3,7 +3,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 const dir=path.resolve(process.argv[2]||'assets-kit-lieux'),manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
-assert.equal(manifest.modules.length,66);assert.equal(manifest.assemblages.length,14);
+assert.equal(manifest.modules.length,manifest.edition==='patine'?36:66);assert.equal(manifest.assemblages.length,14);
 let bytes=0,maxTri=0,files=0;const hashes=new Set();
 for(const e of [...manifest.modules,...manifest.assemblages]){
  const b=fs.readFileSync(path.join(dir,e.file));assert.equal(b.toString('ascii',0,4),'glTF');assert.equal(b.readUInt32LE(4),2);assert.equal(b.readUInt32LE(8),b.length);
