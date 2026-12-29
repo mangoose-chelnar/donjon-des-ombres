@@ -184,7 +184,7 @@ function buildOutdoor(id, cfg, flags) {
   }
 
   // Conséquences visibles de la simulation (raids, pénuries, voisins sinistrés) : voir consequences.js
-  const etat = cfg.settlement ? etatLocalite(cfg.settlement) : null, conseq = { brulees: 0, chantiers: 0 }, conseqActors = [], Mchar = new THREE.MeshLambertMaterial({ color: 0x24201c });
+  const etat = cfg.settlement ? etatLocalite(cfg.settlement) : null, conseq = { brulees: 0, chantiers: 0 }, conseqActors = [], depDoors = [], Mchar = new THREE.MeshLambertMaterial({ color: 0x24201c });
   // Bâtiments
   const M = {
     plaster: new THREE.MeshLambertMaterial({ map: tex('plaster', 2), color: 0xe8dcc0 }),
@@ -241,7 +241,7 @@ function buildOutdoor(id, cfg, flags) {
         for (const s of [-0.5, 0, 0.5]) box(M.timber, 0.14, hh, 0.14, cx + (fx ? 0 : s * L), y0 + hh / 2, cz + (fx ? s * L : 0));
         for (const yy of [hh * 0.45, hh * 0.9]) box(M.timber, fx ? 0.9 : L + 0.3, 0.08, fx ? L + 0.3 : 0.9, cx, y0 + yy, cz);
         box(M.timber, fx ? 0.5 : 2.4, 0.3, fx ? 2.4 : 0.5, cx + fx * 1.2 + (fx ? 0 : L * 0.3), y0 + 0.15, cz + fz * 1.2 + (fx ? L * 0.3 : 0)); conseq.chantiers++; }
-      if (b.interiorId) interactables.push({ kind: 'enter', to: b.interiorId, x: built.out.x, z: built.out.z, r: 2.8, label: `Entrer : ${b.sign || (b.kind === 'temple' ? 'la chapelle' : 'la maison')}` });
+      if (b.interiorId) { interactables.push({ kind: 'enter', to: b.interiorId, x: built.out.x, z: built.out.z, r: 2.8, label: `Entrer : ${b.sign || (b.kind === 'temple' ? 'la chapelle' : b.dep ? 'la remise' : 'la maison')}` }); if (b.dep) depDoors.push({ it: interactables[interactables.length - 1], b, y0 }); }
       // L'escalier de la coursive mène droit à l'étage
       for (const q of built.surfaces || []) surfaces.push({ ...q, c: Math.cos(q.rot), s: Math.sin(q.rot) });
       if (b.interiorId && built.stair && DB.zones[b.interiorId.replace(/~0$/, '~1')]) interactables.push({ kind: 'enter', to: b.interiorId.replace(/~0$/, '~1'), at: { link: '-' }, x: built.stair.x, z: built.stair.z, r: 2.6, minY: built.stair.y - 0.6, label: `Entrer à l'étage par la galerie${b.sign ? ' : ' + b.sign : ''}` }); // il faut être monté sur la galerie
@@ -564,6 +564,13 @@ function buildOutdoor(id, cfg, flags) {
   for (const [m, list] of batches) { const g = mergeGeometries(list); if (g) group.add(new THREE.Mesh(g, m)); }
 
   dressOrchard(flags?.vegSeason || 'ete');
+  // Remises et granges des faubourgs : la façade donne parfois sur un recoin fermé (contre le rempart, une clôture). Dans
+  // un recoin, la porte passe à l'arrière ; sinon une seconde porte s'ouvre à l'arrière, et l'on ressort par où l'on est entré.
+  for (const { it, b, y0 } of depDoors) { const seen = new Set(), q = [[Math.round(it.x), Math.round(it.z)]]; let n = 0; const free = (x, z) => { if (solidAt(x, z)) return false; for (let k = 0; k < 8; k++) if (solidAt(x + Math.cos(k * 0.785) * 0.6, z + Math.sin(k * 0.785) * 0.6)) return false; return true; };
+    while (q.length && n < 80) { const [a, c] = q.pop(), k = a + ',' + c; if (seen.has(k)) continue; seen.add(k); if (!free(a, c)) continue; n++; q.push([a + 1, c], [a - 1, c], [a, c + 1], [a, c - 1]); }
+    const ox = 2 * b.x - it.x, oz = 2 * b.z - it.z; if (!free(ox, oz)) continue;
+    const l = Math.hypot(ox - b.x, oz - b.z) || 1, ux = (ox - b.x) / l, uz = (oz - b.z) / l, d = box(M.door, 1.3, 2.2, 0.16, ox - ux * 1.3, y0 + 1.1, oz - uz * 1.3); d.rotation.y = Math.atan2(ux, uz);
+    if (n < 80) { it.x = ox; it.z = oz; it.back = true; } else interactables.push({ ...it, x: ox, z: oz, back: true }); }
   // Barricades, étals, réfugiés et blessés, selon l'état de la localité
   if (etat) { const Mcloth = new THREE.MeshLambertMaterial({ color: 0x8a5a3a }), Msack = new THREE.MeshLambertMaterial({ color: 0xb8a070 }), pz = cfg.plaza, R = (k) => tirage(etat.id, k);
     const speak = (x, z, label, text) => interactables.push({ kind: 'parole', x, z, r: 3, label, text });

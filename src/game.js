@@ -913,7 +913,7 @@ export function interact() {
         const gold = 20 + Math.round(s.pop * 1.5); G.gold += gold; giveXp(60 + s.pop * 2); it.ruin = true; it.label = 'Fouiller les restes du campement'; savePop();
         log(`Vous mettez le feu aux tentes : le campement de ${NAME} est détruit, les ${s.pop} survivants se dispersent. Butin : ${gold} co.`, 'good'); }
       break; }
-    case 'enter': enterZone(it.to, it.at); break;
+    case 'enter': { const zi = it.back && resolveZone(it.to); if (zi && zi.exitTo === z.id) zi.exitPos = { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI }; else if (zi === false) { /* façade : sortie d'origine */ } /* porte de derrière : on ressortira par là */ enterZone(it.to, it.at); break; }
     case 'exit': enterZone(z.cfg.exitTo, z.cfg.exitPos); break;
     case 'link': enterZone(it.to, { link: it.link }); break;
     case 'sign':
