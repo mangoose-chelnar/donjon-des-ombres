@@ -1214,7 +1214,7 @@ export function frame(now) {
     if (G.zone.festGroup) for (const o of G.zone.festGroup.children) if (o.userData.flame) { o.scale.y = 1 + Math.sin(t * 9 + o.userData.flame * 3) * 0.12; o.rotation.y = t * 2; } // les flammes dansent
     updateTravellers(G.zone, { time: G.time, weather: wn?.type, alert: alertAt(G.zone.place?.id), pos: G.pos, dt, light, produce: produceOf, simulatedTrade: !!economieState() });
     updateConvois(G.zone, { time: G.time, pos: G.pos, dt, light });
-    updatePeople(G.zone, { time: G.time, season: wn?.season, weather: wn?.type, alert: alertAt(G.zone.place?.id), fest: festNow(), pos: G.pos, dt, light }); // les habitants vaquent à leurs occupations
+    updatePeople(G.zone, { time: G.time, season: wn?.season, weather: wn?.type, alert: alertAt(G.zone.place?.id), fest: festNow(), pos: G.pos, yaw: G.yaw, all: tactical.active, dt, light }); // les habitants vaquent à leurs occupations
     for (const n of G.zone.npcs) {
       if (n.home) continue; // (géré ci-dessus)
       if (Math.hypot(n.x - G.pos.x, n.z - G.pos.z) < 9) n.actor.face(Math.atan2(G.pos.x - n.x, G.pos.z - n.z));

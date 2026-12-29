@@ -377,6 +377,14 @@ Le tirage est stable : la même maison reste brûlée tant que les dégâts ne s
 réparations consomment bois et outils, chaque semaine). À l'arrivée, le journal résume l'état du
 lieu. `api.etat(id)` le donne ; `api.raid(id, gravité)` frappe une localité pour essai.
 
+### Allure des habitants
+
+Sous les yeux de la compagnie, chacun marche à son pas. Hors du champ de vue (derrière elle, ou à
+plus de 230 m), celui qui est en route presse le pas peu à peu, de ×1,1 jusqu'à ×3, pour rattraper
+son emploi du temps ; dès qu'on le revoit, il reprend vite une allure normale. Plus personne ne
+saute d'un lieu à l'autre près de la compagnie : quand trop de trajets sont à calculer d'un coup,
+les suivants attendent le tour d'après (`updatePeople` dans `src/people.js`).
+
 ### On entre partout
 
 Tout bâtiment a une porte et un intérieur :

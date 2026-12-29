@@ -36,3 +36,8 @@ complexes ne sont pas ajoutés par cette évolution.
 Granges des champs, abris à bêtes, écuries, entrepôts et maisons incendiées ont désormais une porte
 et un intérieur. Aucun impact dialogue : ces lieux n'ont pas d'occupant qui parle, et les sujets
 « Travaux et reconstruction » et « Réfugiés et blessés » couvrent déjà les maisons incendiées.
+
+## Allure des habitants hors de vue
+
+Hors du champ de vue, un habitant en retard sur son emploi du temps presse le pas (jusqu'à ×3).
+Aucun impact dialogue : ni son activité annoncée ni ce qu'il sait ne changent.

@@ -171,14 +171,21 @@ export function updatePeople(z, ctx) {
     n.doing = a.label; if (n.it) n.it.label = `Parler à ${n.name} (${n.title.toLowerCase()}, ${a.label})`;
     if (key === n.goalKey && !n.fresh && !jump) continue;
     const s = spotOf(n, a.at, z), far = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z) > 150 && Math.hypot(s.x - ctx.pos.x, s.z - ctx.pos.z) > 150;
+    if (!(n.fresh || jump || far) && plans >= 3) continue; // trop de trajets à calculer d'un coup : il y repensera au prochain tour, sans jamais sauter d'un lieu à l'autre sous nos yeux
     n.goalKey = key; n.goal = s; n.goInside = !!a.inside;
-    if (n.fresh || jump || far || plans >= 3) { n.fresh = false; n.x = s.x; n.z = s.z; n.path = null; n.inside = n.goInside; place(n, z); }
+    if (n.fresh || jump || far) { n.fresh = false; n.x = s.x; n.z = s.z; n.path = null; n.inside = n.goInside; place(n, z); }
     else { plans++; n.path = route(P.graph, n.x, n.z, s.x, s.z); n.inside = false; n.walking = true; n.actor.pose('walk'); }
   }
+  // Sous les yeux de la compagnie, chacun marche à son pas. Hors de vue (derrière elle, ou trop loin), celui qui est en
+  // retard sur son emploi du temps presse le pas, peu à peu : ×1,1, ×1,5… jusqu'à ×3, tant qu'il n'est pas arrivé. Dès
+  // qu'on le voit de nouveau, il reprend vite une allure normale.
+  const fx = ctx.yaw == null ? 0 : -Math.sin(ctx.yaw), fz = ctx.yaw == null ? 0 : -Math.cos(ctx.yaw);
   for (const n of L) { // déplacements et affichage
-    const d = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z);
+    const dx = n.x - ctx.pos.x, dz = n.z - ctx.pos.z, d = Math.hypot(dx, dz);
+    const seen = !n.inside && d < 230 && (ctx.all || ctx.yaw == null || d < 12 || (dx * fx + dz * fz) / (d || 1) > 0.42); // dans le champ de vue (un peu plus large que l'écran)
+    n.haste = n.path ? (seen ? Math.max(1, (n.haste || 1) - ctx.dt * 2.5) : Math.min(3, Math.max(1.1, (n.haste || 1) + ctx.dt * 0.45))) : 1;
     if (n.path) {
-      let step = 2.1 * ctx.dt * (0.85 + hsh(n.id, 40) * 0.3);
+      let step = 2.1 * ctx.dt * (0.85 + hsh(n.id, 40) * 0.3) * n.haste;
       while (step > 0 && n.path.length) { const [tx, tz] = n.path[0], l = Math.hypot(tx - n.x, tz - n.z); if (l <= step) { n.x = tx; n.z = tz; step -= l; n.path.shift(); } else { n.x += (tx - n.x) / l * step; n.z += (tz - n.z) / l * step; n.yaw = Math.atan2(tx - n.x, tz - n.z); step = 0; } }
       if (!n.path.length) { n.path = null; n.walking = false; n.inside = n.goInside; n.actor.pose('idle'); }
       place(n, z);
