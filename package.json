@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "start": "node serveur.js",
-    "fichier-unique": "node tools/build-standalone.mjs"
+    "fichier-unique": "node tools/build-standalone.mjs",
+    "test:magie": "node tools/test-magie.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

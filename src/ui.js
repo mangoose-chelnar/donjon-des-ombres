@@ -35,6 +35,7 @@ const ACTIONS = {
   item: (v) => { Game.useItem(+v, tab); render(); },
   unequip: (v) => { Game.unequip(tab, v); render(); },
   quick: (v) => { G.party[tab].quick = v; render(); },
+  magicstudy: (v) => { if(Game.chooseMagicStudy(tab,v))render(); },
   castnow: (v) => { Game.cast(tab, v); render(); },
   opt: (v) => {
     const o = dlg.node.options[+v], r = o.go ? o.go() : null;
@@ -162,8 +163,10 @@ function charPanel() {
   const stats = Object.keys(STAT_NAMES).map((k) => `<tr><td title="${STAT_NAMES[k]}">${k}</td><td>${Game.stat(ch, k)}</td></tr>`).join('');
   const eq = Object.keys(SLOTS).map((s) => { const it = DB.items[ch.equip[s]]; return `<li><span>${SLOTS[s]}</span>${it ? `<button data-a="unequip" data-v="${s}" title="Retirer">${esc(it.name)} <small>${itemDesc(it)}</small></button>` : '<em>aucun</em>'}</li>`; }).join('');
   const all = Game.knownSpells(ch), known = Game.spellsOf(ch), cercle = Game.magicCircle(ch), CERCLE = ['magie mineure', 'premier cercle', 'deuxième cercle', 'troisième cercle', 'quatrième cercle'];
-  const spells = cercle >= 0 ? `<h3>Sorts <small>· ${CERCLE[cercle]}</small></h3><ul class="spells">${all.map((id) => { const s = DB.spells[id], ok = known.includes(id); return `<li class="${ok ? '' : 'locked'}"><b>${esc(s.name)}</b> <small>${CERCLE[s.cercle]} · ${s.cost} PM${s.channel ? ` · incantation ${String(s.channel).replace('.', ',')} s` : ''}${ok ? '' : ' · cercle pas encore ouvert'}</small><p>${esc(s.desc)}</p>${ok ? `<button data-a="castnow" data-v="${id}">Lancer</button> <button data-a="quick" data-v="${id}" class="${ch.quick === id ? 'on' : ''}">${ch.quick === id ? 'Sort rapide ✓' : 'Sort rapide'}</button>` : ''}</li>`; }).join('')}</ul><p class="hint">Les autres sorts s'apprennent dans des grimoires, rares.</p>` : '';
-  const bag = G.bag.length ? G.bag.map((id, i) => { const it = DB.items[id]; const can = it.type === 'potion' || (it.type === 'grimoire' ? (DB.classSpells[ch.cls] || []).includes(it.spell) && !Game.knownSpells(ch).includes(it.spell) : it.type !== 'quest' && Game.canUse(ch, it)); return `<li><button data-a="item" data-v="${i}" ${can ? '' : 'disabled'}>${esc(it.name)} <small>${itemDesc(it)}</small></button></li>`; }).join('') : '<li><em>Le sac est vide.</em></li>';
+  const studies=Game.magicStudies(ch), study=Game.magicTradition(ch);
+  const studyPanel=study?'<p>Études complémentaires : '+esc(study)+'</p>':studies.length?'<details><summary>Choisir une tradition complémentaire (choix définitif)</summary><div class="opts">'+studies.map(t=>'<button data-a="magicstudy" data-v="'+esc(t.id)+'">'+esc(t.name)+'</button>').join('')+'</div></details>':'';
+  const spells = cercle >= 0 ? `<h3>Sorts <small>· ${CERCLE[cercle]}</small></h3>${studyPanel}<ul class="spells">${all.map((id) => { const s = DB.spells[id], ok = known.includes(id); return `<li class="${ok ? '' : 'locked'}"><b>${esc(s.name)}</b> <small>${Game.spellTradition(id)?esc(Game.spellTradition(id))+' · ':''}${CERCLE[s.cercle]} · ${s.cost} PM${s.channel ? ` · incantation ${String(s.channel).replace('.', ',')} s` : ''}${ok ? '' : ' · cercle pas encore ouvert'}</small><p>${esc(s.desc)}</p>${ok ? `<button data-a="castnow" data-v="${id}">Lancer</button> <button data-a="quick" data-v="${id}" class="${ch.quick === id ? 'on' : ''}">${ch.quick === id ? 'Sort rapide ✓' : 'Sort rapide'}</button>` : ''}</li>`; }).join('')}</ul><p class="hint">Les autres sorts s'apprennent dans des grimoires, rares.</p>` : '';
+  const bag = G.bag.length ? G.bag.map((id, i) => { const it = DB.items[id]; const can = it.type === 'potion' || (it.type === 'grimoire' ? Game.allowedSpells(ch).includes(it.spell) && !Game.knownSpells(ch).includes(it.spell) : it.type !== 'quest' && Game.canUse(ch, it)); return `<li><button data-a="item" data-v="${i}" ${can ? '' : 'disabled'}>${esc(it.name)} <small>${itemDesc(it)}</small></button></li>`; }).join('') : '<li><em>Le sac est vide.</em></li>';
   return `${head('Compagnie')}<nav>${tabs}</nav><div class="cols"><section>
     <div class="who"><div id="bigface"></div><div><b>${esc(ch.name)}</b><br>${esc(ch.race)}, ${esc(cls.name)}<br>Niveau ${ch.level} · ${ch.xp}/${xpForLevel(ch.level)} XP<br>PV ${ch.hp}/${Game.maxHp(ch)}${Game.maxMp(ch) ? ` · PM ${ch.mp}/${Game.maxMp(ch)}` : ''} · Armure ${Game.armorOf(ch)}</div></div>
     <table class="stats"><tbody>${stats}</tbody></table><h3>Équipement</h3><ul class="eq">${eq}</ul>${spells}</section>
@@ -209,7 +212,7 @@ function dialoguePanel() {
 }
 function shop(id, title) { shopId = id; shopTitle = title; panel = null; open('shop'); }
 function shopPanel() {
-  const buy = (DB.shops[shopId] || []).filter((id) => DB.items[id]).map((id) => { const it = DB.items[id]; return `<li><button data-a="buy" data-v="${id}" ${G.gold < it.price ? 'disabled' : ''}>${esc(it.name)} <small>${itemDesc(it)}</small><span>${it.price} co</span></button></li>`; }).join('');
+  const buy = Game.magicShopStock(DB.shops[shopId] || [],shopId).filter((id) => DB.items[id]).map((id) => { const it = DB.items[id]; return `<li><button data-a="buy" data-v="${id}" ${G.gold < it.price ? 'disabled' : ''}>${esc(it.name)} <small>${itemDesc(it)}</small><span>${it.price} co</span></button></li>`; }).join('');
   const sell = G.bag.map((id, i) => { const it = DB.items[id]; return it.type === 'quest' ? '' : `<li><button data-a="sell" data-v="${i}">${esc(it.name)}<span>${Math.floor(it.price / 2)} co</span></button></li>`; }).join('');
   return `${head(shopTitle || 'Boutique')}<p class="hint">Votre bourse : ${G.gold} couronnes.</p><div class="cols"><section><h3>Acheter</h3><ul class="bag">${buy}</ul></section><section><h3>Vendre</h3><ul class="bag">${sell || '<li><em>Rien à vendre.</em></li>'}</ul></section></div>`;
 }
@@ -266,3 +269,4 @@ function showTitle() {
   <p class="legal">Projet de fan non officiel et non commercial. Warhammer et son univers appartiennent à Games Workshop. Textures : ambientCG (CC0). Modèles : KayKit, Kay Lousberg (CC0).</p></div>`;
   $('title').hidden = false;
 }
+
