@@ -1,4 +1,5 @@
 import { horloge, anDe } from './foyers.js';
+import { installer, jourDesFoyers, detresse } from './foyers-economie.js';
 import { advanceProvinceNews } from './dialogue-province.js';
 // Cœur du jeu : état, compagnie, combat, monstres, zones, boucle principale, commandes.
 import * as THREE from '../vendor/three.module.min.js';
@@ -231,7 +232,7 @@ function updatePopulations(dt) {
   // La journée de la province se calcule par étapes, étalées entre 2 % et 90 % de la journée de jeu : aucune image ne
   // porte plus d'une étape, et le changement de jour ne fait pas d'à-coup. En retard de plus d'un jour (voyage, repos),
   // les étapes s'enchaînent, toujours une par image.
-  if (!dayPlan) { const a = daySteps(day, gx, gz, G.time); if (a.length) { const b = economieEtapes(); dayPlan = { steps: [a[0], b[0], ...a.slice(1), ...b.slice(1), () => { advanceProvinceNews(G.flags); }], i: 0, nNews: a.length, news: [], eco: null }; } /* le pas des convois suit aussitôt le changement de jour : leur position à l'écran en dépend */ else if (!updatePopulations.eco0) { updatePopulations.eco0 = true; for (const s of economieEtapes()) s(); advanceProvinceNews(G.flags); } } // (première fois : l'économie s'installe)
+  if (!dayPlan) { const a = daySteps(day, gx, gz, G.time); if (a.length) { const b = economieEtapes(); dayPlan = { steps: [a[0], b[0], ...a.slice(1), ...b.slice(1), () => { advanceProvinceNews(G.flags); }, () => { jourFoyers(day); }], i: 0, nNews: a.length, news: [], eco: null }; } /* le pas des convois suit aussitôt le changement de jour : leur position à l'écran en dépend */ else if (!updatePopulations.eco0) { updatePopulations.eco0 = true; for (const s of economieEtapes()) s(); advanceProvinceNews(G.flags); } } // (première fois : l'économie s'installe)
   if (!dayPlan) return;
   const frac = (G.time % 1440) / 1440, due = dayPlan.i < 2 ? 0 : 0.02 + 0.88 * dayPlan.i / dayPlan.steps.length, rush = populationsLate(day) && dayPlan.i > 0 || populationsLate(day - 1);
   if (!rush && !saveWanted && frac < due) { popTick = 1; return; }
@@ -349,6 +350,7 @@ export const api = {
   lieuxRemarquables: () => ({total:LIEUX.length,connus:lieuxConnus(G.flags).length,etudies:lieuxConnus(G.flags).filter(s=>G.flags.lieuxRemarquables[s.id].etudie).length}),
   tactique: () => ({ennemis:G.monsters.filter(m=>m.combatIntent&&!m.dying).map(m=>({id:m.id,nom:m.def.name,posture:m.combatIntent,role:tacSlots.get(m.id)?.role,commandement:tacSlots.get(m.id)?.command,but:tacSlots.get(m.id)?.but,moral:tacSlots.get(m.id)?.morale,rapport:tacSlots.get(m.id)?.ratio,x:m.x,z:m.z})),ordre:TH?.last??null,heros:TH?TH.units.map(u=>({nom:G.party[u.i].name,x:+u.x.toFixed(1),z:+u.z.toFixed(1),choisi:TH.sel.has(u.i),cible:u.target?.def?.name||null,pv:G.party[u.i].hp})):null,ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
   convois: () => bilanConvoisVisibles(G.zone), // convois économiques chargés à proximité
+  foyers: (zid = G.zone?.id) => { const S = G.flags.foyersEco?.[zid]; return S ? { jour: S.jour, detresse: detresseDuLieu(zid), foyers: foyersDe(zid).map((F) => ({ id: F.id, nom: F.nom, rang: F.rang, metier: F.metier, ...S.f[F.id] })) } : null; }, // économie des foyers du lieu
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
   mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
@@ -391,6 +393,21 @@ function roam(dt) {
   }
 }
 // La localité où se trouve la compagnie (y compris dans un intérieur ou un donjon qui en dépend)
+// --------------------------------------------------------------------------- Économie des foyers
+// Les foyers des lieux déjà visités vivent chaque jour aux conditions réelles de leur localité (prix, couverture,
+// dégâts), lues dans la simulation provinciale ; rien n'y est écrit. L'état est gardé dans G.flags.foyersEco.
+const foyersDe = (zid) => [...new Set((DB.zones[zid]?.npcs || []).filter((n) => n.foyer).map((n) => n.foyer))];
+function conditionsDe(sid) { const e = economieState(), t = e?.settlements.find((q) => q.id === sid); if (!t) return null;
+  const voisins = e.settlements.filter((q) => q !== t).map((q) => ({ q, d: Math.hypot(q.x - t.x, q.z - t.z) })).sort((a, b) => a.d - b.d).slice(0, 6).map(({ q }) => ({ id: q.id, nom: q.nom, couverture: q.foodCoverage, prixPain: q.prix.pain }));
+  return { L: { prix: t.prix, couverture: t.foodCoverage, degats: t.damage, saison: seasonOf(G.time) }, voisins }; }
+function lierFoyers(zid) { const S = ((G.flags.foyersEco ??= {})[zid] ??= { jour: null, f: {} }), L = foyersDe(zid); if (L.some((F) => !S.f[F.id])) installer(L, S.f); for (const F of L) F.eco = S.f[F.id]; return { S, L }; }
+function avancerFoyers(zid, jour, max = 1) { const sid = DB.zones[zid]?.settlement || DB.zones[zid]?.place, C = conditionsDe(sid); if (!C) return; const { S, L } = lierFoyers(zid); if (!L.length) return;
+  const d0 = S.jour == null ? jour - 1 : S.jour, n = Math.min(max, jour - d0); for (let k = 1; k <= n; k++) { const j = jour - n + k; jourDesFoyers(L, S.f, C.L, { jour: j, an: anDe(j), voisins: C.voisins }); } S.jour = jour; }
+function jourFoyers(jour) { for (const zid of Object.keys(G.flags.foyersEco || {})) if (DB.zones[zid]?.npcs) avancerFoyers(zid, jour, 3); }
+// À l'entrée dans un lieu : ses foyers sont liés à leur état, et rattrapent les jours manqués (aux conditions du jour, 120 au plus)
+function preparerFoyers(zid) { const z = resolveZone(zid); if (!z?.npcs?.some((n) => n.foyer)) return; avancerFoyers(zid, Math.floor(G.time / 1440), 120); }
+export function detresseDuLieu(zid = G.zone?.id) { const S = G.flags.foyersEco?.[zid]; return S ? detresse(foyersDe(zid), S.f) : 0; }
+
 export function currentSettlement() {
   const cfg = G.zone && (DB.zones[G.zone.id.split('~')[0]] || G.zone.cfg);
   return cfg ? settlement(cfg.settlement || cfg.place) : null;
@@ -579,6 +596,7 @@ export function enterZone(id, at, quiet) {
   G.monsters = []; G.projectiles = []; G.fx = []; G.target = null; tacSlots=new Map(); tacSlotTimer=0;
   G.flags.vegSeason = vegSeason(G.time); // les arbres sont bâtis avec le feuillage du moment
   horloge.an = anDe(G.time / 1440); // l'année en cours : les habitants ont l'âge du jour
+  preparerFoyers(id.split('~')[0]); // leur situation du jour : épargne, dettes, patrimoine
   const z = (G.zone = buildZone(id, G.flags));
   scene.add(z.group);
   const s = (at && at.link ? z.linkPos?.[at.link] || DB.zones[id]?.linkAt?.[at.link] : at) || z.start; // `at.link` : arriver sur l'escalier correspondant

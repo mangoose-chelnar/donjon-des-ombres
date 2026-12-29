@@ -115,6 +115,7 @@ export function answer(state,npc,ctx,input){
  const an=anDe(ctx.day||0),proches=npc.membre&&npc.foyer?prochesDe(npc.membre,npc.foyer,an).filter(p=>p.vivant&&p.ans>=0):null,pick=(l,k='')=>l[Math.floor(hash(m.name+k+Math.floor(ctx.day))*l.length)];
  if(npc.age==='enfant'){
   const parent=proches?.find(p=>/p[èe]re|m[èe]re/.test(p.lien)&&!/grand/.test(p.lien)),grand=parent?(/m[èe]re/.test(parent.lien)?'ma mère':'mon père')+' '+parent.m.prenom:'aux grands',ans=npc.ans??8;
+  if(topic==='quotidien'&&npc.foyer?.eco?.faim>.3)return {topic,action:'franc',text:quote('J’ai faim. Y a plus grand-chose dans la marmite, à la maison.')};
   if(topic==='quotidien')return {topic,action:'franc',text:quote(pick(ctx.hour>=18?['Faut que je rentre, sinon je vais me faire gronder.','On soupe bientôt.']:['On joue ! Vous voulez voir ?','J’ai fini ce qu’on m’a demandé, alors je joue.','Je m’ennuie pas, moi.'])+(ctx.festival?' Et aujourd’hui c’est '+ctx.festival+' !':''))};
   if(topic==='metier')return {topic,action:'franc',text:quote('J’ai pas de métier, j’ai '+ansDits(ans)+' ! '+(parent?(/m[èe]re/.test(parent.lien)?'Ma mère':'Mon père')+', c’est '+parent.occupation+'.'+(npc.membre?.instruction?' Moi j’apprends mes lettres.':' Je l’aide, des fois.'):'Je me débrouille.'))};
   if(topic==='famille')return {topic,action:'franc',text:quote(proches?.length?'À la maison y a '+proches.map(p=>p.lien+' '+p.m.prenom+(p.ans<4?', qui est tout petit':'')).join(', ')+'.':'Y a que moi.')};
@@ -122,6 +123,7 @@ export function answer(state,npc,ctx,input){
   return {topic,action:'ignorance',text:quote(pick(['Je sais pas, moi.','Ça, c’est des affaires de grands.','J’en sais rien du tout.'],topic)+' Faut demander à '+grand+'.')};
  }
  if(topic==='quotidien'){
+  if(npc.foyer?.eco?.faim>.3)return {topic,action:'franc',text:quote('Le pain est trop cher pour nous. On se couche le ventre creux.'+(ctx.weather?' Le temps : '+ctx.weather+'.':''))}; // sa propre maison, pas une rumeur
   const lines=ctx.shortage?['Les repas sont maigres en ce moment.','On regarde à deux fois avant de dépenser sa ration.']:ctx.hour<7?['La journée commence à peine.','Il est tôt, j’ai encore tout mon ouvrage.']:ctx.hour>=20?['Il est temps de rentrer.','J’ai eu ma part de travail pour aujourd’hui.']:['La journée est bien remplie.','On n’arrête pas aujourd’hui.','Il faut bien avancer dans son ouvrage.'];
   return {topic,action:'franc',text:quote(lines[Math.floor(hash(m.name+ctx.day)*lines.length)]+(ctx.weather?' Le temps : '+ctx.weather+'.':'')+(ctx.festival?' Aujourd’hui, c’est '+ctx.festival+'.':''))};
  }
@@ -132,7 +134,16 @@ export function answer(state,npc,ctx,input){
   // Le foyer réel : ceux qui vivent sous le même toit, un deuil récent, et l'état de la maison (son aisance, pas son rang).
   const F=npc.foyer,deuil=prochesDe(npc.membre,F,an).find(p=>!p.vivant&&p.mortDepuis<2),petits=proches.filter(p=>p.ans<4).length;
   const liste=proches.length?(F.chambree?'Je loge au corps de garde avec ':'Je vis avec ')+proches.map(p=>p.lien+' '+p.m.prenom+(p.ans<13?(p.ans<4?'':', '+ansDits(p.ans)):', '+p.occupation)).join(' ; ')+'.':'Je vis seul'+(npc.sexe==='femme'?'e':'')+'.';
-  const etat=F.rang==='noble'&&F.aisance<2?' Notre nom vaut plus que notre bourse, mais cela ne regarde personne.':[' On compte chaque sou.',' On vit de notre ouvrage, sans plus.',' Nous ne manquons de rien.',' La maison est prospère, grâce à Sigmar.'][F.aisance];
+  // L'état de la maison vient de son économie réelle (épargne, dettes, ventes, faim) ; les dettes ne se disent qu'en confiance.
+  const E=F.eco,ai=E?.ai??F.aisance,recent=(E?.journal||[]).filter(j=>ctx.day-j.jour<60),vente=recent.findLast?.(j=>j.type==='vente'),confie=m.affinity>=.25||m.personality.honesty>.6;
+  let etat=F.rang==='noble'&&ai<2?' Notre nom vaut plus que notre bourse, mais cela ne regarde personne.':[' On compte chaque sou.',' On vit de notre ouvrage, sans plus.',' Nous ne manquons de rien.',' La maison est prospère, grâce à Sigmar.'][ai];
+  if(E){
+   if(vente)etat+=' Il a fallu vendre '+({betail:'une bête',outils:'des outils',terres:'un bout de terre',atelier:'l’atelier'}[vente.bien])+'.';
+   if(E.de>1&&confie){const pr=recent.findLast?.(j=>j.type==='emprunt')||(E.journal||[]).findLast?.(j=>j.type==='emprunt');etat+=' Nous devons '+Math.round(E.de)+' couronnes'+(pr?.creancier?' aux '+pr.creancier:'')+'.';}
+   if(E.faim>.3)etat+=' On ne mange pas à notre faim.';
+   else if(recent.some(j=>j.type==='essor'))etat+=' Les affaires vont mieux ces temps-ci.';
+   if(E.mis>=20&&F.metier!=='Mendiant')etat+=' Il n’y a plus d’ouvrage ; on vit de la charité.';
+  }
   return {topic,action:'franc',text:quote(liste+(petits?' Le petit dernier ne marche pas encore.':'')+(deuil?' Nous avons perdu '+deuil.m.prenom+' il y a peu.':'')+etat)};
  }
  if(topic==='relation')return {topic,action:'franc',text:quote(m.visits>1||m.affinity>0?'Je me souviens de vous. '+(m.affinity>0?'J’ai apprécié votre aide.':'Nous nous sommes déjà parlé.'):'Nous venons à peine de faire connaissance.')};

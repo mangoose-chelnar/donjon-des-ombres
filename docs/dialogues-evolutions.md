@@ -231,3 +231,13 @@ porte que sur son propre foyer (`prochesDe`).
   section précédente est levée.
 - Sauvegardes : les noms des habitants générés changent avec cette version ; la mémoire de
   dialogue d'un ancien habitant reste attachée à son identifiant.
+
+## Économie des foyers (V3, étape 1)
+
+Ce que les habitants savent : l'état de leur propre maison, tiré de son économie réelle. Sujet
+« Vos proches » : gêne ou prospérité selon l'aisance du jour, vente récente (« Il a fallu vendre
+une bête »), faim, mendicité ; la dette et le nom du créancier ne se disent qu'en confiance
+(affinité ou franchise suffisante). Sujet « Le quotidien » : une maison qui a faim le dit (adulte
+comme enfant). Personne ne connaît les comptes d'un autre foyer. Test : `tools/test-foyers-economie.mjs`
+(E12). Sauvegardes : nouvel état `flags.foyersEco`, absent des anciennes parties et créé à la
+première visite d'un lieu.

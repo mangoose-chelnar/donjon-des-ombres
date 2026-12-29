@@ -6,6 +6,7 @@
 import { seasonOf, dateOf, doy, doyOf, YEAR, WEEK } from './calendar.js';
 import { createActor } from './models.js';
 import { anDe, corveeDuJour, effortDe, PNJ_MODELS, TAILLE } from './foyers.js';
+import { mendie } from './foyers-economie.js';
 export { PNJ_MODELS, TAILLE };
 export { WEEK };
 
@@ -79,6 +80,7 @@ export function activity(n, ctx) { const age = n.age || 'adulte', rang = n.rang 
     if (wd === 7 && h >= 7.5 && h < 10) return { at: 'temple', label: "s'ennuie à l'office" };
     if (corvee && h < 8.9) return { at: 'well', label: "porte l'eau pour la maison" };
     if (h >= 12 && h < 13) return chez('dîne en famille');
+    if (mendie(Fy?.eco) && !bad && h >= 9 && h < 17 && u(19) < 0.6) return { at: 'plaza', label: 'tend la main aux passants' };
     if (bad) return chez(ais === 0 ? 'trie des pois près du feu' : 'joue près du feu');
     if (wd !== 7 && h < 12) { // le matin : l'étude si la famille le peut et qu'il y a où apprendre ; sinon on aide la maison
       if (M.instruction === 'precepteur') return chez('prend sa leçon avec le précepteur');
@@ -140,6 +142,8 @@ export function activity(n, ctx) { const age = n.age || 'adulte', rang = n.rang 
     if (h >= 12 && h < 13) return chez('dîne'); if (bad) return chez('tient la maison');
     if (wd === 2 && h < 12) return { at: 'plaza', label: 'fait son marché' };
     return h < 18 ? chez('tient la maison', u(11 + Math.floor(h / 3)) < 0.5) : chez('soupe en famille'); }
+  // la misère durable pousse à tendre la main : la maison n'a plus ni épargne, ni bien à vendre, ni crédit
+  if (mendie(Fy?.eco) && calme && !n.grade && h >= w0 + 1 && h < 18 && u(17 + Math.floor(h / 4)) < 0.65) return { at: u(18) < 0.5 ? 'temple' : 'plaza', label: "demande l'aumône, faute d'ouvrage" };
   // au travail : son métier, réglé par les besoins de sa maison (bouches à nourrir, aisance), son grade, son âge
   const ef = Fy ? effortDe(Fy, an) : 0, maitre = rang === 'bourgeois' && M.lien === 'chef', vieux = age === 'ancien';
   const P = { debut: -ef * 0.6 + (maitre ? 0.5 : 0) + (vieux ? 1 : 0), fin: ef * 0.8 - (maitre ? 0.3 : 0) - (vieux ? 2 : 0), taverne: ais === 0 ? 0.12 : F0 ? 0.14 : maitre ? 0.18 : 0.3, marche: M.lien === 'conjoint' || M.lien === 'domestique' ? 0.6 : undefined };

@@ -75,6 +75,7 @@ export function genererFoyers({ zid, quota, lots, metiers, ville, temple }) {
   return { foyers, presents, avenir: avenir.filter((m) => !m.horsChamp) };
 }
 
+export const aisanceDe = (F) => F.eco?.ai ?? F.aisance; // l'aisance du jour (économie des foyers), sinon celle de départ
 export const ageDe = (m, an) => Math.floor(an - m.ne);
 export const trancheDe = (age) => (age < 13 ? 'enfant' : age < 18 ? 'adolescent' : age < 60 ? 'adulte' : 'ancien');
 export const vivant = (m, an) => an < m.terme, present = (m, an) => vivant(m, an) && an - m.ne >= 4 && !m.horsChamp;
@@ -82,7 +83,7 @@ const metierDit = (job, f) => (GENRE[job]?.[f] || job).toLowerCase();
 
 // Ce qu'est un membre à une date : âge, tranche, titre, métier exercé, tenue. F : son foyer.
 export function profilDe(m, F, an) { const ans = ageDe(m, an), age = trancheDe(ans), f = m.sexe === 'femme' ? 1 : 0, noble = F.rang === 'noble', garde = ARMES.includes(m.metier || '');
-  const cond = ['pauvre', 'commun', 'bourgeois', noble ? 'noble' : 'bourgeois'][F.aisance];
+  const ais = aisanceDe(F), cond = ['pauvre', 'commun', 'bourgeois', noble ? 'noble' : 'bourgeois'][ais]; // la tenue suit la fortune du jour : un marchand ruiné perd ses beaux habits
   let job = null, title, tenue = 'civil', grade = null, accessoire = null;
   if (age === 'enfant') title = f ? 'Fillette' : 'Garçon';
   else if (age === 'adolescent') { if (noble) title = f ? 'Demoiselle' : 'Damoiseau'; else if (garde && ans >= 16) { job = m.metier; grade = 'recrue'; title = 'Recrue du guet'; } else if (m.lien === 'domestique') { job = 'Servante'; title = f ? 'Petite servante' : 'Jeune valet'; } else if (m.place && F.metier && F.metier !== 'Mendiant') { job = F.metier; title = `${f ? 'Apprentie' : 'Apprenti'} ${metierDit(F.metier === 'Apprenti' ? 'Tisserande' : F.metier, f)}`; } else title = f ? 'Jeune fille' : 'Jeune homme'; }
@@ -92,9 +93,9 @@ export function profilDe(m, F, an) { const ans = ageDe(m, an), age = trancheDe(a
   else { job = m.metier || F.metier; title = !job ? (f ? 'Ménagère' : 'Homme de peine') : F.rang === 'bourgeois' && m.lien === 'chef' && ATELIER.includes(job) ? `${f ? 'Maîtresse' : 'Maître'} ${metierDit(job === 'Apprenti' ? 'Tisserande' : job, f)}` : GENRE[job]?.[f] || job; }
   if (age === 'adulte' && job) tenue = grade ? (grade === 'sergent' ? 'sergent' : m.metier === 'Milicien' ? ['milicien', 'lancier', 'hallebardier'][Math.floor(hsh(m.cle, 5) * 3)] : ['garde', 'patrouilleur', 'arbaletrier', 'hallebardier'][Math.floor(hsh(m.cle, 5) * 4)]) : TENUE[job] || 'civil';
   if (age === 'adulte' && noble && m.charge === 'commandement') tenue = 'officier';
-  accessoire = age === 'ancien' && m.sante === 'fragile' ? 'canne' : age === 'enfant' && F.aisance >= 2 && hsh(m.cle, 6) < 0.5 ? 'jouet_cheval' : ACCESSOIRE[tenue] || null;
-  const pieces = age !== 'adulte' && age !== 'ancien' ? [] : [job && ATELIER.includes(job) || tenue === 'servante' ? 'tablier' : null, f && m.lien !== 'enfant' && !grade && !noble ? 'coiffe' : null, (noble && F.aisance >= 2) || grade === 'veteran' || grade === 'sergent' ? 'cape' : null].filter(Boolean).map((p) => `pt_${cond}_${p}`);
-  return { ans, age, sexe: m.sexe, rang: F.rang, aisance: F.aisance, job, grade, title, name: `${m.prenom} ${m.nom}`, metier: noble ? 'noble' : m.metier || F.metier || '', h: TAILLE[age] * (age === 'enfant' ? 0.78 + 0.035 * Math.min(12, ans) * 0.75 : 1) * (f && age !== 'enfant' ? 0.96 : 1),
+  accessoire = age === 'ancien' && m.sante === 'fragile' ? 'canne' : age === 'enfant' && ais >= 2 && hsh(m.cle, 6) < 0.5 ? 'jouet_cheval' : ACCESSOIRE[tenue] || null;
+  const pieces = age !== 'adulte' && age !== 'ancien' ? [] : [job && ATELIER.includes(job) || tenue === 'servante' ? 'tablier' : null, f && m.lien !== 'enfant' && !grade && !noble ? 'coiffe' : null, (noble && ais >= 2) || grade === 'veteran' || grade === 'sergent' ? 'cape' : null].filter(Boolean).map((p) => `pt_${cond}_${p}`);
+  return { ans, age, sexe: m.sexe, rang: F.rang, aisance: ais, job, grade, title, name: `${m.prenom} ${m.nom}`, metier: noble ? 'noble' : m.metier || F.metier || '', h: TAILLE[age] * (age === 'enfant' ? 0.78 + 0.035 * Math.min(12, ans) * 0.75 : 1) * (f && age !== 'enfant' ? 0.96 : 1),
     art: { kind: 'model', model: `pn_${age}_${m.sexe}_${cond}_${tenue}`, accessoire: accessoire ? `pa_${accessoire}` : null, pieces } }; }
 
 // Qui tire l'eau aujourd'hui : le domestique s'il y en a un ; sinon, à tour de rôle, ceux de la maison qui le peuvent
@@ -105,7 +106,7 @@ export function corveeDuJour(F, jour, an) { const la = F.membres.filter((m) => p
 
 // Besoin du foyer : bouches à nourrir par bras qui travaillent. Règle la longueur de la journée de ses adultes (en heures).
 export function effortDe(F, an) { const la = F.membres.filter((m) => present(m, an) || (vivant(m, an) && an - m.ne >= 0)), bras = la.filter((m) => { const a = ageDe(m, an); return a >= 14 && (a < 60 || (m.sante === 'robuste' && a < 74)) && (m.metier || F.metier); }).length || 1;
-  return Math.max(-0.6, Math.min(1.2, (la.length / bras - 1.6) * 0.7 + [0.5, 0, -0.4, -0.6][F.aisance])); }
+  return Math.max(-0.6, Math.min(1.2, (la.length / bras - 1.6) * 0.7 + [0.5, 0, -0.4, -0.6][aisanceDe(F)])); }
 
 const NOMBRES = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf'];
 export const ansDits = (a) => (a < 1 ? 'au berceau' : a < 20 ? `${NOMBRES[a]} an${a > 1 ? 's' : ''}` : `${a} ans`);
@@ -126,4 +127,4 @@ export function prochesDe(m, F, an) { const moi = m.lien, out = [];
 // L'horloge du monde (l'année en cours), tenue à jour par le jeu ; et l'application d'un profil à un habitant du lieu.
 export const horloge = { an: AN0 };
 export function appliquer(n, an = horloge.an) { const m = n.membre, F = n.foyer; if (!m || !F) return n; const p = profilDe(m, F, an);
-  Object.assign(n, { name: p.name, title: p.title, age: p.age, ans: p.ans, sexe: p.sexe, rang: p.rang, aisance: p.aisance, job: p.job, grade: p.grade, metier: p.metier, h: p.h, art: p.art, absent: !present(m, an) }); return n; }
+  Object.assign(n, { name: p.name, title: p.title, age: p.age, ans: p.ans, sexe: p.sexe, rang: p.rang, aisance: p.aisance, job: p.job, grade: p.grade, metier: p.metier, h: p.h, art: p.art, absent: !present(m, an) || !!F.eco?.parti }); return n; } // (foyer parti chercher fortune ailleurs : absent)

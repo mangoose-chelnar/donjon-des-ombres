@@ -547,6 +547,39 @@ visite et d'une partie à l'autre, sans rien écrire dans la sauvegarde.
   pièces de tenue (`pt_` : tablier, coiffe, cape), posés par `modelActor` (`src/models.js`).
   Fichier `assets/models/pack-pnj.json` pour les hébergeurs sans `.glb`.
 
+### Économie des foyers (V3, étape 1)
+
+`src/foyers-economie.js` (module pur, `npm run test:foyers-economie`). **Ce n'est pas une seconde
+économie** : la production, les stocks, les prix et la couverture alimentaire restent ceux de la
+simulation provinciale (`src/economie.js`), agrégés par localité. Cette couche répartit ces
+conditions réelles entre les maisons. Elle lit la localité (prix, couverture, dégâts) et n'écrit que
+dans l'état des foyers (`G.flags.foyersEco`) ; elle ne crée ni ne détruit aucune denrée.
+
+- **État d'un foyer** : épargne, dette et créancier, patrimoine (terres, bétail, outils, atelier),
+  faim, aisance du jour, journal des six derniers faits.
+- **Revenus** (`revenuDuJour`) : gain de chaque membre au travail selon son métier, son âge, ses
+  outils et son atelier ; récolte et bétail au prix réel du grain ; rentes et gages des nobles.
+  L'ouvrage se raréfie quand le lieu est sinistré ou affamé.
+- **Dépenses** (`depenseDuJour`) : le pain et le bois au prix du jour pour chaque bouche ; viande,
+  vêtements et outils selon l'aisance ; gages du domestique.
+- **Fiscalité** : taille sur le revenu (6 % ; bourgeois 10 % ; nobles 4 %) et dîme de 10 % sur
+  le produit de la terre. Les péages restent ceux des portes.
+- **Quand l'argent manque** : on vend (bétail, outils, terre, atelier — à vil prix en temps de
+  disette), puis on emprunte au foyer aisé le plus riche du lieu. L'argent prêté passe d'une maison
+  à l'autre ; les intérêts et les remboursements aussi.
+- **Mobilité** : l'aisance suit la richesse par bouche, après deux mois de suite au-delà d'un
+  seuil. La tenue des habitants suit l'aisance du jour.
+- **Misère durable** : mendicité après vingt jours sans ressource ; départ du foyer après cent
+  trente jours, s'il existe un lieu voisin mieux pourvu (le foyer disparaît alors du lieu ; il
+  n'apparaît pas encore à l'arrivée).
+- **Installation** : à la première visite d'un lieu, ses foyers vivent huit mois aux conditions
+  ordinaires (`installer`) ; ce qu'on voit est un équilibre. Ensuite, un pas par jour pour les
+  lieux déjà visités et chargés ; à l'entrée, rattrapage des jours manqués (120 au plus, aux
+  conditions du jour).
+- `api.foyers()` : l'état des foyers du lieu ; `detresseDuLieu()` : part des foyers en détresse.
+
+Pas encore : mariages, héritages, embauche entre foyers, effet de la détresse sur la sécurité.
+
 ### Allure des habitants
 
 Sous les yeux de la compagnie, chacun marche à son pas. Hors du champ de vue (derrière elle, ou à
