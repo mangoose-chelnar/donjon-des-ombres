@@ -1,0 +1,22 @@
+{
+  "cases": 40000,
+  "pasMetres": 0.5,
+  "parcoursPoints": 40,
+  "murFerme": true,
+  "pente": true,
+  "porteActualisee": true,
+  "ennemis": 24,
+  "premiereLigne": 6,
+  "ecartMinimalMetres": 1.218,
+  "superpositionInitialeCorrigee": true,
+  "cameraOrthographique": true,
+  "rayonClic": true,
+  "nettoyageScene": true,
+  "terrainProvince": {
+    "lieu": "Leicheberg",
+    "batiments": 155,
+    "casesSolides": 6841,
+    "ms": 602,
+    "adaptateurSansWebGL": true
+  }
+}
