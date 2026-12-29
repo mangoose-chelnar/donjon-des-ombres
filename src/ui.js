@@ -5,6 +5,7 @@ import { STAT_NAMES, xpForLevel } from './data.js';
 import * as Game from './game.js';
 import * as Prov from './province.js';
 import * as Rivers from './rivers.js';
+import { LIEUX, lieuxConnus, lieuRemarquable, infoLieu } from './lieux-remarquables.js';
 
 const { G, api } = Game;
 const $ = (id) => document.getElementById(id);
@@ -185,7 +186,12 @@ function mapPanel() {
     if (sel === here) info += ' · vous y êtes';
     else if (j) info += ` · ${j.km < 10 ? j.km.toFixed(1).replace('.', ',') : Math.round(j.km)} km par la route, ${j.days} jour${j.days > 1 ? 's' : ''} de marche ` + (!known ? '<em>(lieu inconnu : allez-y à pied)</em>' : j.km <= Prov.REACH_KM ? `<button data-a="travel" data-v="${sel.id}">Y retourner par la carte (${j.rations} ration${j.rations > 1 ? 's' : ''})</button>` : '<em>(trop loin pour une étape)</em>');
   }
-  return `${head('Le Stirland')}<canvas id="worldmap" width="900" height="560"></canvas><p class="hint" id="mapinfo">${info}</p><p class="hint">Échelle 1/2. ${DB.province.list.length} lieux, dont ${DB.province.list.filter((s) => s.type).length} fermes, hameaux, moulins et monastères. Trait épais : grande route, desservie par la diligence.</p>`;
+  const remarquables=lieuxConnus(G.flags), lr=lieuRemarquable(mapSel);
+  if(lr&&G.flags.lieuxRemarquables?.[lr.id]){const d=here?Math.hypot(lr.gx-here.gx,lr.gz-here.gz)/1000:0;info=`<b>${esc(lr.name)}</b> · ${esc(infoLieu(lr).nom)} · ${d.toFixed(1).replace('.',',')} km à vol d'oiseau depuis ${esc(here?.name||'la localité')} · ${G.flags.lieuxRemarquables[lr.id].etudie?'étudié':'découvert'}<br>${esc(infoLieu(lr).texte)}`;}
+  const origine=sel&&G.flags.visited?.[sel.id]?sel:here, indice=origine&&LIEUX.filter(s=>!G.flags.lieuxRemarquables?.[s.id]).map(s=>({s,d:Math.hypot(s.gx-origine.gx,s.gz-origine.gz)})).filter(a=>a.d<12000).sort((a,b)=>a.d-b.d)[0];
+  const direction=indice?['est','sud-est','sud','sud-ouest','ouest','nord-ouest','nord','nord-est'][(Math.round(Math.atan2(indice.s.gz-origine.gz,indice.s.gx-origine.gx)*4/Math.PI)+8)%8]:'';
+  const rumeur=indice?`<p class="hint">Rumeur à ${esc(origine.name)} : ${esc(infoLieu(indice.s).nom.toLowerCase())}, à environ ${Math.max(1,Math.round(indice.d/1000))} km vers le ${direction}. À vérifier sur le terrain.</p>`:'';
+  return `${head('Le Stirland')}<canvas id="worldmap" width="900" height="560"></canvas><p class="hint" id="mapinfo">${info}</p><p class="hint">Échelle 1/2. ${DB.province.list.length} lieux, dont ${DB.province.list.filter((s) => s.type).length} fermes, hameaux, moulins et monastères. Trait épais : grande route, desservie par la diligence.</p><p class="hint">Losange violet : lieu remarquable découvert (${remarquables.length}/${LIEUX.length}). Les sites ne permettent pas le voyage rapide.</p>${rumeur}`;
 }
 
 function menuPanel() {
@@ -243,6 +249,7 @@ function drawMap(cv) {
     if (show) { g.strokeStyle = s === here ? '#e8b820' : '#a02c20'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 10, 0, 7); g.stroke(); }
     if (pop >= 1000 || show) { g.font = `${pop >= 1000 ? 'bold ' : ''}12px Georgia`; g.fillStyle = '#1a1008'; g.textAlign = 'center'; g.fillText(s.name, x, y - 8); }
   }
+  for(const s of lieuxConnus(G.flags)){const x=X(s),y=Y(s);mapPts.push({s,x,y});g.fillStyle=G.flags.lieuxRemarquables[s.id].etudie?'#6c407b':'#9b69b0';g.strokeStyle='#382344';g.lineWidth=1;g.beginPath();g.moveTo(x,y-5);g.lineTo(x+5,y);g.lineTo(x,y+5);g.lineTo(x-5,y);g.closePath();g.fill();g.stroke();if(mapSel===s.id){g.font='12px Georgia';g.fillStyle='#422448';g.textAlign='center';g.fillText(s.name,x,y-9)}}
   g.font = 'bold 30px Georgia'; g.fillStyle = '#2a1c0c'; g.textAlign = 'left'; g.fillText('Stirland', 24, 44);
   cv.onclick = (e) => {
     const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height;

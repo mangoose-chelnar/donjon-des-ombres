@@ -317,6 +317,15 @@ sur dix graines identiques et cinq ans, poids figés ; six critères par faction
 des décisions, adaptation au milieu, réaction, ressources, équilibre ; le candidat est accepté s'il
 ne fait pas pire sur aucun ; `--adopter` remplace alors les poids et garde les précédents).
 
+### Lieux remarquables (prototype)
+
+Trois cents sites à découvrir hors des localités (arbres vénérables, chapelles ruinées, dolmens,
+gibets, manoirs incendiés, bosquets cristallins… quatorze types), bâtis à l'approche du joueur.
+La carte (M) donne une rumeur vers un site proche ; on le découvre à 45 m et on l'étudie sur
+place. Voir `docs/lieux-remarquables.md` et `docs/kit-lieux-remarquables.md`
+(`src/lieux-remarquables*.js`, `content/stirland-lieux-remarquables.js`, contrôles :
+`node tools/test-lieux-remarquables.mjs`). `api.lieuxRemarquables()` donne le compte.
+
 ### Combat tactique (prototype)
 
 Touche T, en extérieur : vue isométrique sur le terrain réel (100 m de côté, cases de 50 cm), pause

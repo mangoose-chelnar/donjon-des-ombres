@@ -1,0 +1,33 @@
+{
+  "modeles": 300,
+  "types": {
+    "arbre": 20,
+    "chapelle": 30,
+    "cristal": 12,
+    "dolmen": 24,
+    "gibet": 24,
+    "manoir": 28,
+    "menhirs": 26,
+    "observatoire": 10,
+    "petrifie": 10,
+    "pierres": 22,
+    "quai": 22,
+    "refuge": 18,
+    "tour": 30,
+    "tumulus": 24
+  },
+  "maillages": 858,
+  "triangles": 101072,
+  "rayonMax": 16.71,
+  "distanceMin": 2241,
+  "persistance": true,
+  "pointsExamenLibres": 300
+}
+{
+  "streamerReel": true,
+  "site": "Tour de la Lierre · Austerfeld",
+  "collisions": true,
+  "ligneDeVue": true,
+  "retrait": true,
+  "pointLibre": true
+}
