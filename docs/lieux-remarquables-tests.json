@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "seed": 20261229,
+  "sites": 300,
+  "candidats": 18657,
+  "types": {
+    "refuge": {
+      "objectif": 18,
+      "places": 18
+    },
+    "quai": {
+      "objectif": 22,
+      "places": 22
+    },
+    "observatoire": {
+      "objectif": 10,
+      "places": 10
+    },
+    "arbre": {
+      "objectif": 20,
+      "places": 20
+    },
+    "pierres": {
+      "objectif": 22,
+      "places": 22
+    },
+    "cristal": {
+      "objectif": 12,
+      "places": 12
+    },
+    "petrifie": {
+      "objectif": 10,
+      "places": 10
+    },
+    "tour": {
+      "objectif": 30,
+      "places": 30
+    },
+    "chapelle": {
+      "objectif": 30,
+      "places": 30
+    },
+    "manoir": {
+      "objectif": 28,
+      "places": 28
+    },
+    "gibet": {
+      "objectif": 24,
+      "places": 24
+    },
+    "menhirs": {
+      "objectif": 26,
+      "places": 26
+    },
+    "tumulus": {
+      "objectif": 24,
+      "places": 24
+    },
+    "dolmen": {
+      "objectif": 24,
+      "places": 24
+    }
+  },
+  "distanceMinSites": 2241,
+  "distanceMinRoute": 120,
+  "distanceMinLocalite": 1683
+}
