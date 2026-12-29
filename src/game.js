@@ -7,14 +7,15 @@ import { validTarget, targetsAround, runEffects, statusPower, speedFactor, tickS
 import { buildZone, canvasTex } from './world.js';
 import { glow } from './art.js';
 import { createActor } from './models.js';
-import { rand, clamp, xpForLevel } from './data.js';
+import { rand, clamp } from './data.js';
 import { weatherAt, createWeather, seasonOf, moons, createSky } from './weather.js';
 import { updatePeople, updateTravellers, dayName, festival, nextFestival } from './people.js';
 import { prop } from './models.js';
 import { COMMERCES } from './province.js';
 import { reposLong as reposLongCarriere } from './carrieres/moteur.js';
 import { creerPersonnage } from './carrieres/jeu.js';
-import { progressionDe, bonusStat, bonusPv, gagner, jalon, effet, effetCompagnie } from './carrieres/jeu.js';
+import { progressionDe, bonusStat, blessuresMax, cercleDe, RESERVE, gagner, jalon, effet, effetCompagnie } from './carrieres/jeu.js';
+import { deDegats, debordement, degats, profilMonstre, toucherMonstre, gravite, enB, ECHELLE, indice } from './combat-regles.js';
 import { explorer, voirEnseignes } from './carte.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
@@ -71,10 +72,10 @@ function hitMods(o, t, ranged) { const z = G.zone, dy = z.heightAt(o.x, o.z) - z
   return b; }
 function strikeMelee(ch, t, o) { const w = item(ch.equip.weapon) || { name: 'poings', dmg: [1, 3], speed: 1 }; sfx('swing');
   const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def + hitMods(o, t, false) + effet(ch, 'toucherMelee'), 15, 96);
-  if (rand(1, 100) <= chance) { let dmg = Math.round((rand(w.dmg[0], w.dmg[1]) + Math.floor(stat(ch, 'F') / 10)) * (1 + effet(ch, 'degatsMelee') / 100)) - t.def.armor; if (w.holy && t.def.undead) dmg *= 2; hurtMonster(t, Math.max(1, dmg), ch); } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
+  if (rand(1, 100) <= chance) { let dmg = Math.round(degats(forceDe(ch), w.mod ?? -2, t.def.E, t.def.PA, deDegats()) * (1 + effet(ch, 'degatsMelee') / 100)); if (w.holy && t.def.undead) dmg *= 2; if (dmg > 0) hurtMonster(t, dmg, ch); else log(`Le coup de ${ch.name} n'entame pas ${t.def.name}.`, 'dim'); } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
   ch.rec = w.speed * (1.2 - stat(ch, 'Ag') / 200); }
 function strikeRanged(ch, t, o, from) { const rw = item(ch.equip.ranged), mod = hitMods(o, t, true); sfx('shot');
-  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod + effet(ch, 'toucherTir'), 15, 96)) hurtMonster(m, Math.max(1, rand(rw.dmg[0], rw.dmg[1]) - m.def.armor), ch); else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
+  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod + effet(ch, 'toucherTir'), 15, 96)) { const dg = degats(rw.fe ?? 3, 0, m.def.E, m.def.PA, deDegats()); if (dg > 0) hurtMonster(m, dg, ch); else log(`Le trait de ${ch.name} ne perce pas ${m.def.name}.`, 'dim'); } else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
   ch.rec = rw.speed * (1.2 - stat(ch, 'Ag') / 200); }
 // Le sort mineur qu'un lanceur sans arme de tir emploie de loin (magie mineure : un point de magie)
 const minorBolt = (ch) => spellsOf(ch).find((id) => DB.spells[id].kind === 'bolt' && DB.spells[id].cercle === 0 && ch.mp >= DB.spells[id].cost);
@@ -134,18 +135,24 @@ const log = (m, c) => G.ui.log?.(m, c);
 
 // --------------------------------------------------------------------------- Compagnie
 export const item = (id) => DB.items[id];
-export function stat(ch, k) { const t = item(ch.equip.trinket); return ch.stats[k] + (t?.bonus?.[k] || 0) + bonusStat(ch, k); } // + les gains achetés dans la carrière
-export function maxHp(ch) { return 10 + DB.classes[ch.cls].hpL * ch.level + Math.floor(stat(ch, 'E') / 5) + bonusPv(ch); }
-export function maxMp(ch) { const c = DB.classes[ch.cls]; return c.mpL ? 4 + c.mpL * ch.level + Math.floor((stat(ch, 'Int') + stat(ch, 'FM')) / 10) : 0; }
-export function armorOf(ch) { return (item(ch.equip.armor)?.def || 0) + (item(ch.equip.trinket)?.def || 0) + (G.buffs.shield > 0 ? 3 : 0); }
+export function stat(ch, k) { const t = item(ch.equip.trinket), mal = ['CC', 'CT', 'Ag'].includes(k) && ch.blessures?.length ? Math.max(...ch.blessures.map((b) => b.malus)) : 0; return ch.stats[k] + (t?.bonus?.[k] || 0) + bonusStat(ch, k) - mal; } // + les gains de carrière, − la gêne d'une blessure
+// Force et Endurance à l'échelle des dégâts (1 à 10)
+const forceDe = (ch) => Math.max(1, Math.round(stat(ch, 'F') / 10)), enduranceDe = (ch) => Math.max(1, Math.round(stat(ch, 'E') / 10));
+// Pas de niveaux : la réserve de vie est la caractéristique Blessures ; la réserve de magie vient du cercle atteint.
+export function maxHp(ch) { return blessuresMax(ch); }
+export function maxMp(ch) { const c = cercleDe(ch); return c >= 0 ? RESERVE[c] : 0; }
+// Indice de puissance : pour régler les rencontres et situer un personnage, jamais pour lui donner un bonus
+export function puissance(ch) { const p = progressionDe(ch), gains = Object.entries(p.advancementByStat).reduce((s, [, v]) => s + (v >= 10 ? v / 10 : v), 0), rangs = Object.values(p.learnedRankByBranch).reduce((s, v) => s + v, 0);
+  return Math.round(indice({ gains, rangs, cercle: cercleDe(ch), arme: item(ch.equip.weapon)?.mod ?? -2, armure: armorOf(ch) })); }
+export function armorOf(ch) { return (item(ch.equip.armor)?.def || 0) + (item(ch.equip.trinket)?.def || 0) + (G.buffs.shield > 0 ? 1 : 0); } // points d'armure
 // Magie. Cercle du lanceur (0 à 4) selon son niveau ; sorts appris (au départ deux, les autres dans des grimoires) ;
 // sorts utilisables : ceux qu'il a appris et dont le cercle lui est ouvert.
-export function magicCircle(ch) { const t = DB.magie[ch.cls]; return t ? t.filter((l) => ch.level >= l).length : -1; }
+export function magicCircle(ch) { return cercleDe(ch); } // le cercle vient de la carrière, plus du niveau
 export function allowedSpells(ch) { return [...new Set([...(DB.classSpells[ch.cls] || []), ...extraSpells(ch)])]; }
 export function magicTradition(ch){return TRADITIONS[ch.magicStudy]?.name||null;}
 export function spellTradition(id){return TRADITIONS[ARCANA[id]?.tradition]?.name||null;}
 export function magicShopStock(stock,shopId){if(!['general','greta'].includes(shopId))return stock;const extra=G.party.flatMap(ch=>allowedSpells(ch).filter(id=>ARCANA[id]&&ARCANA[id].cercle>=1&&ARCANA[id].cercle<=2).map(id=>'grimoire_'+id));return [...new Set([...stock,...extra])].filter(id=>DB.items[id]?.type!=='grimoire'||availableGrimoire(id));}
-export function magicStudies(ch) { return ch.cls==='sorcier' && ch.level>=5 && !ch.magicStudy ? STUDIES.map(id=>({id,name:TRADITIONS[id].name})) : []; }
+export function magicStudies(ch) { return ch.cls==='sorcier' && cercleDe(ch)>=2 && !ch.magicStudy ? STUDIES.map(id=>({id,name:TRADITIONS[id].name})) : []; }
 export function chooseMagicStudy(ci,id) {
   const ch=G.party[ci]; if(!ch || !magicStudies(ch).some(s=>s.id===id)) return false;
   ch.magicStudy=id; log(ch.name+' étudie : '+TRADITIONS[id].name+'.','good'); return true;
@@ -153,13 +160,13 @@ export function chooseMagicStudy(ci,id) {
 function availableGrimoire(id){const it=DB.items[id];return it&&G.party.some(ch=>allowedSpells(ch).includes(it.spell)&&!knownSpells(ch).includes(it.spell));}
 export function knownSpells(ch) { if (!ch.spells) ch.spells = [...(DB.spellStart[ch.cls] || [])]; if(ch.cls==='sorcier'&&!ch.spells.includes('arc_mineure_1'))ch.spells.push('arc_mineure_1'); return ch.spells.filter((id) => DB.spells[id]); }
 export function spellsOf(ch) { const c = magicCircle(ch); return knownSpells(ch).filter((id) => allowedSpells(ch).includes(id) && DB.spells[id].cercle <= c); }
-export const alive = (ch) => ch.hp > 0;
+export const alive = (ch) => ch.hp > 0 && !ch.mort;
 export const canUse = (ch, it) => !it.who || it.who.includes(ch.cls);
 const hourOf = () => (G.time / 60) % 24;
 export const clock = () => { const h = Math.floor(hourOf()), m = Math.floor(G.time % 60); const w = weatherNow(), mo = h >= 20 || h < 6 ? moons(G.time, fearMoons()) : null, fe = festNow(); return `${fe && !['hexenstag', 'mitterfruhl', 'sonnstill', 'geheimnistag', 'mittherbst', 'mondstille'].includes(fe.id) ? fe.name + ' · ' : ''}${dayName(G.time)}, ${h}h${String(m).padStart(2, '0')} · ${w ? w.season : seasonOf(G.time)}${w ? ', ' + w.label : ''}${mo && w ? ' · ' + mo.mann.label + (mo.morr.label ? ', ' + mo.morr.label : '') : ''}`; };
 
 // Un compagnon tout neuf, tiré d'un des héros du jeu
-function recruitOf(h, name) { const ch = { ...JSON.parse(JSON.stringify(h)), level: 1, xp: 0, rec: 0 }; if (name) ch.name = name; progressionDe(ch); ch.hp = maxHp(ch); ch.mp = maxMp(ch); ch.quick = spellsOf(ch)[0] || null; return ch; }
+function recruitOf(h, name) { const ch = { ...JSON.parse(JSON.stringify(h)), level: 1, xp: 0, rec: 0 }; if (name) ch.name = name; ch.blessures = []; progressionDe(ch); if (['sorcier', 'pretresse'].includes(ch.cls)) ch.degreAcquis = 1; /* les héros du jeu sont déjà initiés au premier cercle */ ch.hp = maxHp(ch); ch.mp = maxMp(ch); ch.quick = spellsOf(ch)[0] || null; return ch; }
 // Nouvelle partie. On commence seul : `hero` est l'indice du personnage choisi parmi DB.heroes, `name` son nom. Les autres
 // héros attendent dans la province, et se recrutent (voir recruit). Sans argument : l'ancienne compagnie de quatre (essais).
 // `hero` peut aussi être { race, career } : un personnage créé par race et profession initiale (voir src/carrieres/jeu.js).
@@ -255,12 +262,16 @@ export function save(silent, quick) {
   if (!silent) log('Partie sauvegardée.', 'good');
 }
 // Version du format de sauvegarde et passages d'une version à la suivante (une sauvegarde plus ancienne est mise à jour au chargement)
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 const MIGRATIONS = {
   1: (d) => { const OLD = { trait: 1, boule: 2, bouclier: 3, soin: 1, marteau_sigmar: 1, benediction: 3 }; // v1 : les sorts venaient avec le niveau ; on garde ceux que le lanceur avait
     for (const c of d.party || []) if (DB.classSpells[c.cls] && !c.spells) c.spells = [...new Set([...(DB.spellStart[c.cls] || []), ...DB.classSpells[c.cls].filter((id) => OLD[id] && OLD[id] <= c.level)])]; },
+  2: (d) => { // v2 : il y avait des niveaux. Leurs acquis sont gardés, convertis, sans rien y ajouter : les caractéristiques
+    // gagnées restent ; un peu de Blessures en plus (au plus trois) ; le cercle de magie déjà ouvert reste ouvert.
+    for (const c of d.party || []) { const lv = c.level || 1, seuils = DB.magie[c.cls]; if (seuils) c.degreAcquis = Math.max(c.degreAcquis ?? 0, seuils.filter((l) => lv >= l).length);
+      const p = progressionDe(c); p.bonusB = Math.max(p.bonusB || 0, Math.min(3, Math.floor((lv - 1) / 2))); c.niveauAncien = lv; c.blessures = c.blessures || []; c.hp = Math.min(Math.max(1, c.hp > 0 ? Math.ceil(blessuresMax(c) * Math.min(1, c.hp / (10 + (DB.classes[c.cls]?.hpL || 6) * lv))) : 0), blessuresMax(c)); c.mp = Math.min(c.mp || 0, RESERVE[Math.max(0, cercleDe(c))] || 0); } },
 };
-export function migrate(d) { if (!d || !d.party) return null; for (let v = d.v || 1; v < SAVE_VERSION; v++) MIGRATIONS[v]?.(d); d.v = SAVE_VERSION; return d; }
+export function migrate(d) { if (!d || !d.party) return null; if ((d.v || 1) < SAVE_VERSION) { try { const k = SAVE_KEY + '-avant-v' + SAVE_VERSION; if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(d)); } catch (e) { /* stockage indisponible */ } } /* l'ancienne partie est gardée telle quelle, une fois */ for (let v = d.v || 1; v < SAVE_VERSION; v++) MIGRATIONS[v]?.(d); d.v = SAVE_VERSION; return d; }
 export function readSave() {
   const parse = (s) => { try { return s ? migrate(JSON.parse(s)) : null; } catch (e) { return null; } };
   let a = null, b = null; try { a = localStorage.getItem(SAVE_KEY); b = localStorage.getItem(SAVE_KEY + '-prec'); } catch (e) { /* stockage indisponible */ }
@@ -319,7 +330,7 @@ export const api = {
     log('Une nuit de repos. La compagnie est fraîche et dispose.', 'good');
     return 'close';
   },
-  heal(cost) { if (api.pay(cost)) { restore(1); log('Les prières du prêtre referment vos plaies.', 'good'); } },
+  heal(cost) { if (api.pay(cost)) { restore(1); panser(true); log('Les prières du prêtre referment vos plaies.', 'good'); } },
   travel: (zone, at) => enterZone(zone, at),
   // Impose un temps ou une saison (essais, scènes d'extension) : api.weather('neige'), api.weather(null, 'hiver'), api.weather() pour revenir au temps du pays
   // Donne ou lève l'alerte sur un lieu : api.alert('wurtbad', 180) ferme ses portes trois heures ; api.alert('wurtbad', 0) la lève
@@ -329,6 +340,7 @@ export const api = {
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
+  blesser: (i, dmg) => { const r = blesser(G.party[i], dmg, 'un essai'); if (!G.party.some(alive)) wipe(); return r?.id || null; }, // (essais) inflige des dégâts à un compagnon
   etat: (id) => etatLocalite(id || G.zone?.place?.id), // conséquences visibles : état d'une localité
   raid: (id, gravite = 0.4) => { const e = economieState(); if (!e) return null; applyRaid(e, id, gravite); return etatLocalite(id); }, // (essais) frappe une localité
   journee: () => (dayPlan ? [dayPlan.i, dayPlan.steps.length] : null), // calcul de la journée en cours : étape, nombre d'étapes
@@ -462,35 +474,40 @@ function updateRide(dt) {
 }
 function endRide() { G.ride = null; if (coachObj) { coachObj.visible = false; boatObj.visible = false; } }
 const hook = (ev, ...a) => { for (const h of DB.hooks) try { h[ev]?.(api, ...a); } catch (e) { console.error(e); } };
-function restore(k) { for (const c of G.party) { c.hp = Math.max(c.hp, Math.ceil(maxHp(c) * k)); c.mp = Math.max(c.mp, Math.ceil(maxMp(c) * k)); } }
+function restore(k) { for (const c of G.party) { if (c.mort) continue; c.hp = Math.max(c.hp, Math.ceil(maxHp(c) * k)); c.mp = Math.max(c.mp, Math.ceil(maxMp(c) * k)); } }
 
-export function giveXp(n) {
-  for (const c of G.party) {
-    if (!alive(c)) continue;
-    c.xp += n; gagner(c, n); // l'expérience nourrit aussi la carrière (XP et points de spécialisation)
-    while (c.xp >= xpForLevel(c.level)) {
-      c.level++;
-      for (const k of DB.classes[c.cls].grow) c.stats[k] += 3;
-      c.hp = maxHp(c); c.mp = maxMp(c);
-      if (!c.quick) c.quick = spellsOf(c)[0] || null;
-      log(`${c.name} atteint le niveau ${c.level} !`, 'good'); sfx('level');
-    }
-  }
-}
+// L'expérience est un capital à investir (caractéristiques, professions, talents) : elle ne donne plus rien d'elle-même
+export function giveXp(n) { for (const c of G.party) { if (!alive(c)) continue; c.xp += n; gagner(c, n); } }
+// Soigner : rend des Blessures, arrête une hémorragie, et relève un compagnon tombé (mais pas un mort)
+function soigner(c, n) { if (c.mort) return 0; const was = c.hp; c.hp = Math.min(maxHp(c), Math.max(0, c.hp) + n); if (c.hemo) { c.hemo = 0; log(`L'hémorragie de ${c.name} est arrêtée.`, 'good'); } return c.hp - was; }
+// Un héros encaisse des dégâts. Tomber à zéro Blessure ne tue pas d'office : on tire une blessure critique, dont la
+// gravité dépend des dégâts en trop et des blessures déjà portées. La mort se rachète par un point de Destin.
+function blesser(ch, dmg, par) { ch.hp -= dmg; if (ch.hp > 0) return null; const exces = -ch.hp, gr = gravite(rand(1, 100), exces, (ch.blessures = ch.blessures || []).length);
+  let mortelle = !!gr.mortelle, sauve = false; if (mortelle && ch.destin > 0) { ch.destin--; mortelle = false; sauve = true; }
+  ch.blessures.push({ g: gr.id, nom: gr.nom, malus: gr.malus, repos: gr.repos }); ch.hp = gr.debout ? 1 : 0;
+  if (mortelle) { ch.mort = true; ch.hp = 0; log(`${ch.name} est tué par ${par}.`, 'bad'); }
+  else if (sauve) log(`${ch.name} aurait dû mourir : le Destin en décide autrement (il lui reste ${ch.destin} point${ch.destin > 1 ? 's' : ''} de Destin). Il gît, inconscient.`, 'bad');
+  else { if (gr.hemorragie) ch.hemo = gr.hemorragie; log(`${gr.nom} pour ${ch.name} : ${gr.texte}${gr.debout ? '' : ' ; il est hors de combat'}${gr.hemorragie ? '. Il faut le soigner vite' : ''}.`, 'bad'); }
+  return gr; }
+// Une hémorragie non soignée finit mal
+function updateWounds(dt) { for (const c of G.party) { if (!(c.hemo > 0) || c.mort) continue; c.hemo -= dt; if (c.hemo > 0) continue; c.hemo = 0;
+    if (c.destin > 0) { c.destin--; log(`${c.name} cesse de saigner, par miracle (Destin : ${c.destin}).`, 'bad'); } else { c.mort = true; c.hp = 0; log(`${c.name} meurt de ses blessures.`, 'bad'); if (!G.party.some(alive)) wipe(); } } }
+// Le repos referme les plaies : chaque blessure demande un certain nombre de nuits
+function panser(tout) { for (const c of G.party) { if (c.mort || !c.blessures?.length) continue; c.hemo = 0; const n0 = c.blessures.length; c.blessures = tout ? [] : c.blessures.filter((b) => --b.repos > 0); if (c.blessures.length < n0) log(`${c.name} se remet d'une blessure${c.blessures.length ? ' ; il en garde ' + c.blessures.length : ''}.`, 'good'); } }
 
 export function useItem(idx, ci) {
   const id = G.bag[idx], it = item(id), ch = G.party[ci];
   if (!it || !ch) return;
   if (it.type === 'potion') {
-    if (!alive(ch)) return log(`${ch.name} est inconscient.`, 'bad');
-    if (it.heal) ch.hp = Math.min(maxHp(ch), ch.hp + it.heal);
+    if (ch.mort) return log(`${ch.name} est mort.`, 'bad'); if (!alive(ch) && !G.party.some(alive)) return log(`${ch.name} est inconscient, et personne n'est là pour le soigner.`, 'bad'); // un compagnon debout peut faire boire un blessé
+    if (it.heal) soigner(ch, it.heal);
     if (it.mana) ch.mp = Math.min(maxMp(ch), ch.mp + it.mana);
     G.bag.splice(idx, 1); log(`${ch.name} boit : ${it.name}.`); sfx('spell');
   } else if (it.type === 'grimoire') { const sp = DB.spells[it.spell];
     if (!sp || !allowedSpells(ch).includes(it.spell)) return log(`${ch.name} ne sait pas lire ce grimoire.`, 'bad');
     if (knownSpells(ch).includes(it.spell)) return log(`${ch.name} connaît déjà ${sp.name}.`, 'dim');
     ch.spells.push(it.spell); G.bag.splice(idx, 1); sfx('level');
-    log(magicCircle(ch) >= sp.cercle ? `${ch.name} apprend ${sp.name}.` : `${ch.name} recopie ${sp.name} (cercle ${sp.cercle}) : il lui faudra plus d'expérience pour le lancer.`, 'good');
+    log(magicCircle(ch) >= sp.cercle ? `${ch.name} apprend ${sp.name}.` : `${ch.name} recopie ${sp.name} (cercle ${sp.cercle}) : il ne pourra le lancer qu'une fois ce cercle atteint.`, 'good');
   } else if (['weapon', 'ranged', 'armor', 'trinket'].includes(it.type)) {
     if (!canUse(ch, it)) return log(`${ch.name} ne peut pas utiliser : ${it.name}.`, 'bad');
     G.bag.splice(idx, 1);
@@ -581,8 +598,10 @@ export function enterZone(id, at, quiet) {
   save(true);
 }
 
+// Les fiches des monstres passent à l'échelle des Blessures, une fois : B remplace les anciens points de vie
+function echelleMonstres() { for (const def of Object.values(DB.monsters)) { if (def._b) continue; const p = profilMonstre(def); def.hpAncien = def.hp; def.hp = p.B; def.F = p.F; def.E = p.E; def.PA = p.PA; def._b = true; } }
 function spawn(sp) {
-  const def = DB.monsters[sp.type];
+  echelleMonstres(); const def = DB.monsters[sp.type];
   const actor = createActor(def.art, def.h, sp.type);
   scene.add(actor.obj);
   // `sprite` désigne l'objet 3D affiché, qu'il s'agisse d'un sprite ou d'un modèle animé.
@@ -674,7 +693,7 @@ function spellOrigin(ch) { const u=TH?.units.find(q=>G.party[q.i]===ch);return u
 function spellAllies(ch,range){const o=spellOrigin(ch);return G.party.filter(c=>alive(c)&&validTarget(o,spellOrigin(c),range,los));}
 function applyArcana(ch,sp,t) {
   const o=spellOrigin(ch), bonus=Math.floor(stat(ch,sp.stat)/10);
-  const ctx={roll:rand,bonus,hit:(m,n,c)=>hurtMonster(m,n,c,sp.name),heal:(c,n)=>{if(!c||!alive(c))return;const was=c.hp;c.hp=Math.min(maxHp(c),c.hp+n);if(c.hp>was)log(c.name+' récupère '+(c.hp-was)+' PV.','good');},buff:(k,d)=>{G.buffs[k]=Math.max(G.buffs[k]||0,d);}};
+  const ctx={roll:rand,bonus,hit:(m,n,c)=>hurtMonster(m,enB(n,ECHELLE.sort),c,sp.name),heal:(c,n)=>{if(!c||c.mort)return;const was=c.hp;soigner(c,enB(n,ECHELLE.soin));if(c.hp>was)log(c.name+' récupère '+(c.hp-was)+' PV.','good');},buff:(k,d)=>{G.buffs[k]=Math.max(G.buffs[k]||0,d);}};
   const effect=m=>{if(m?.def&&!m.def.prey&&!m.dying&&!m.gone)m.state='chase';return runEffects(sp.effects,ch,m,ctx);};
   if(sp.mode==='bolt'){fire({from:'party',...o,color:sp.color,size:.85,speed:28,target:t,hit:effect});}
   else if(sp.mode==='enemy'){effect(t);boom(t.x,G.zone.heightAt(t.x,t.z)+1,t.z,sp.color,2);}
@@ -691,9 +710,9 @@ function applySpell(ch, sp, t) {
   if((sp.target==='enemy'||sp.kind==='bolt'||sp.kind==='storm')&&!validTarget(spellOrigin(ch),t,sp.range??45,los)){log('Incantation perdue : cible hors de portée.','dim');return;}
 
   const bonus = Math.floor(stat(ch, sp.stat) / 10), u = TH?.units.find((q) => G.party[q.i] === ch), ox = u ? u.x : G.pos.x, oz = u ? u.z : G.pos.z, from = u ? { x: u.x, z: u.z, y: G.zone.heightAt(u.x, u.z) + 1.4 } : {};
-  if (sp.risk && rand(1, 100) <= sp.risk) { const dmg = Math.ceil(sp.cost / 2); ch.hp = Math.max(1, ch.hp - dmg); G.ui.hurt?.(G.party.indexOf(ch)); return log(`Le sort échappe à ${ch.name} : ${sp.name} se retourne contre lui (${dmg}).`, 'bad'); }
+  if (sp.risk && rand(1, 100) <= sp.risk) { const dmg = Math.max(1, Math.round(sp.cost / 8)); ch.hp = Math.max(1, ch.hp - dmg); G.ui.hurt?.(G.party.indexOf(ch)); return log(`Le sort échappe à ${ch.name} : ${sp.name} se retourne contre lui (${dmg}).`, 'bad'); }
   if(sp.kind==='arcana'){applyArcana(ch,sp,t);return;}
-  const strike = (m, k = 1) => { let dmg = Math.round((rand(sp.dmg[0], sp.dmg[1]) + bonus) * k); if (sp.holy && (m.def.undead || m.def.demon)) dmg *= sp.kind === 'wrath' ? 3 : 2; hurtMonster(m, dmg, ch, sp.name); if (sp.rout && !m.dying && !m.def.boss && !(sp.holy && m.def.undead)) m.rout = sp.rout; };
+  const strike = (m, k = 1) => { let dmg = enB((rand(sp.dmg[0], sp.dmg[1]) + bonus) * k, ECHELLE.sort); if (sp.holy && (m.def.undead || m.def.demon)) dmg *= sp.kind === 'wrath' ? 3 : 2; hurtMonster(m, dmg, ch, sp.name); if (sp.rout && !m.dying && !m.def.boss && !(sp.holy && m.def.undead)) m.rout = sp.rout; };
   if (sp.kind === 'bolt') {
     if (!t || t.dying || t.gone) return;
     fire({ from: 'party', ...from, color: sp.color, size: sp.radius ? 1.3 : 0.8, speed: 28, target: t, radius: sp.radius, hit: (m) => strike(m) });
@@ -702,12 +721,12 @@ function applySpell(ch, sp, t) {
     for (const m of [...G.monsters]) { if (m.dying || m.gone || m.def.prey) continue; const d = Math.hypot(m.x - cx, m.z - cz); if (d < sp.radius) { strike(m, 1 - 0.35 * d / sp.radius); n++; } } // moins fort au bord
     for (let k = 0; k < 6 + sp.radius; k++) { const a = k * 2.4, r = sp.radius * Math.sqrt((k + 0.5) / (6 + sp.radius)); boom(cx + Math.cos(a) * r, y + 1, cz + Math.sin(a) * r, sp.color, 2.5 + sp.radius * 0.2); }
     sfx('hurt'); log(`${sp.name} : ${n ? n + ' ennemi' + (n > 1 ? 's' : '') + ' frappé' + (n > 1 ? 's' : '') : 'personne à portée'}.`, 'good');
-    if (sp.heal) for (const c of G.party) if (alive(c)) c.hp = Math.min(maxHp(c), c.hp + rand(sp.heal[0], sp.heal[1]));
+    if (sp.heal) for (const c of G.party) if (!c.mort) soigner(c, enB(rand(sp.heal[0], sp.heal[1]), ECHELLE.soin));
   } else if (sp.kind === 'heal') {
-    const w = G.party.filter(alive).sort((a, b) => a.hp / maxHp(a) - b.hp / maxHp(b))[0];
-    const n = rand(sp.heal[0], sp.heal[1]) + bonus; w.hp = Math.min(maxHp(w), w.hp + n);
+    const w = G.party.filter((c) => !c.mort).sort((a, b) => a.hp / maxHp(a) - b.hp / maxHp(b))[0]; // le plus mal en point, tombé ou non
+    const n = enB(rand(sp.heal[0], sp.heal[1]) + bonus, ECHELLE.soin); soigner(w, n);
     log(`${ch.name} soigne ${w.name} (+${n}).`, 'good');
-  } else if (sp.kind === 'healall') { for (const c of G.party) if (alive(c)) c.hp = Math.min(maxHp(c), c.hp + rand(sp.heal[0], sp.heal[1]) + bonus); log(`${ch.name} lance ${sp.name}.`, 'good'); }
+  } else if (sp.kind === 'healall') { for (const c of G.party) if (!c.mort) soigner(c, enB(rand(sp.heal[0], sp.heal[1]) + bonus, ECHELLE.soin)); log(`${ch.name} lance ${sp.name}.`, 'good'); }
   else if (sp.kind === 'buff') { G.buffs[sp.buff] = sp.dur; log(`${ch.name} lance ${sp.name}.`, 'good'); }
 }
 // Incantations en cours : elles aboutissent à leur terme
@@ -715,7 +734,7 @@ function updateCasting(dt) { if (!G.casting?.length) return; for (const c of [..
 export function quickCast() {
   if (G.paused||tactical.paused) return;
   if (TH) { for (const u of TH.units) { const c = G.party[u.i], sp = DB.spells[c.quick]; if (!TH.sel.has(u.i) || !heroLive(u) || !sp || c.rec > 0 || !spellsOf(c).includes(c.quick) || c.mp < sp.cost) continue; cast(u.i, c.quick); } return; } // vue tactique : chaque lanceur choisi lance son sort rapide sur sa cible
-  const hurt = G.party.some((c) => alive(c) && c.hp < maxHp(c) * 0.75);
+  const hurt = G.party.some((c) => !c.mort && c.hp < maxHp(c) * 0.75);
   // Le premier lanceur prêt dont le sort rapide est utile maintenant.
   const k = readyChar((c) => {
     const sp = DB.spells[c.quick];
@@ -754,21 +773,22 @@ function kill(m) {
 function monsterStrike(m, who) {
   const liv = G.party.filter(alive); if (!liv.length) return;
   const ch = who && alive(who) ? who : liv[rand(0, liv.length - 1)]; // en vue tactique : le héros visé
-  if (rand(1, 100) > clamp(m.def.acc - stat(ch, 'Ag') / 3 - statusPower(m,'blind') - effet(ch, 'defense'), 20, 92)) return log(`${m.def.name} manque ${ch.name}.`, 'dim');
+  const hu = TH?.units.find((q) => G.party[q.i] === ch), hx = hu ? hu.x : G.pos.x, hz = hu ? hu.z : G.pos.z, db = debordement(G.monsters.filter((o) => !o.dying && !o.gone && !o.def.prey && o.state === 'chase' && !(o.rout > 0) && Math.hypot(o.x - hx, o.z - hz) < 3.2 + o.def.h * 0.4).length); // à plusieurs contre un
+  if (rand(1, 100) > toucherMonstre(m.def.acc, stat(ch, 'Ag'), effet(ch, 'defense') - db.toucher, statusPower(m,'blind'))) return log(`${m.def.name} manque ${ch.name}.`, 'dim');
   if (G.buffs.ward > 0) return log(`Le rempart de foi arrête le coup de ${m.def.name}.`, 'dim');
-  const dmg = Math.max(1, Math.round((Math.round(rand(m.def.dmg[0], m.def.dmg[1])*(1-statusPower(m,'weaken'))) - armorOf(ch)) * (1 - effet(ch, 'reduction') / 100)));
+  const dmg = Math.round(degats(m.def.F, db.degats, enduranceDe(ch), armorOf(ch), deDegats()) * (1 - statusPower(m,'weaken')) * (1 - effet(ch, 'reduction') / 100));
+  if (dmg <= 0) return log(`Le coup de ${m.def.name} glisse sur ${ch.name}.`, 'dim'); // l'Endurance et l'armure ont tout absorbé
   const inc = G.casting?.find((c) => G.party[c.ci] === ch); if (inc && rand(1, 100) <= 50) { G.casting.splice(G.casting.indexOf(inc), 1); log(`L'incantation de ${ch.name} est rompue !`, 'bad'); } // un coup peut rompre une incantation
-  ch.hp = Math.max(0, ch.hp - dmg); sfx('hurt');
-  G.ui.hurt?.(G.party.indexOf(ch));
-  log(`${m.def.name} blesse ${ch.name} (${dmg}).`, 'bad');
-  if (!alive(ch)) { log(`${ch.name} s'effondre, inconscient !`, 'bad'); advanceSel(); }
+  sfx('hurt'); G.ui.hurt?.(G.party.indexOf(ch)); log(`${m.def.name} blesse ${ch.name} (${dmg}).`, 'bad');
+  blesser(ch, dmg, m.def.name); if (!alive(ch)) advanceSel();
   if (!G.party.some(alive)) wipe();
 }
 function wipe() {
   G.paused = true;
   G.ui.death?.(() => {
     G.gold = Math.floor(G.gold * 0.7); G.time += 1440;
-    for (const c of G.party) { c.hp = Math.ceil(maxHp(c) / 2); c.mp = Math.ceil(maxMp(c) / 2); c.rec = 0; }
+    if (G.party.every((c) => c.mort)) { log('Toute la compagnie a péri. Reprenez une sauvegarde, ou commencez une nouvelle partie.', 'bad'); G.started = false; G.ui.title?.(); return; }
+    for (const c of G.party) { if (c.mort) continue; c.hp = Math.max(1, Math.ceil(maxHp(c) / 2)); c.mp = Math.ceil(maxMp(c) / 2); c.rec = 0; c.hemo = 0; } // les survivants sont pansés ; leurs blessures restent
     const z = DB.zones[DB.startZone];
     G.paused = false; enterZone(DB.startZone, z.temple || z.start);
     log('Des villageois vous ont ramenés à la chapelle. Votre bourse s\'est allégée en chemin.', 'bad');
@@ -833,7 +853,7 @@ function updateMonsters(dt, t, light) {
     return mouvementSepare(m,dx,dz,G.monsters,heroes,(x,y,r)=>tacBlocked(x,y,r)||Math.abs(z.heightAt(x,y)-z.heightAt(m.x,m.z))>Math.max(.5,Math.hypot(dx,dz)*1.3));
   };
   for (const m of G.monsters) {
-    if(!m.dying&&!m.gone)tickStatuses(m,dt,(target,n,c)=>hurtMonster(target,n,c,'effet persistant'));
+    if(!m.dying&&!m.gone)tickStatuses(m,dt,(target,n,c)=>hurtMonster(target,enB(n,ECHELLE.sort),c,'effet persistant'));
     if (m.dying) {
       m.dying -= dt; m.actor.update(dt, light, false, Math.max(0, m.dying));
       if (m.dying <= 0) { scene.remove(m.sprite); m.gone = true; if (G.target === m) G.target = null; }
@@ -973,7 +993,7 @@ export function rest() {
   if (G.monsters.some((m) => !m.dying && (m.state === 'chase' || distTo(m) < 24))) return log('Impossible de se reposer : des ennemis rôdent.', 'bad');
   if (G.food > 0) { G.food--; restore(1); log('La compagnie monte le camp et se repose huit heures (1 ration).', 'good'); }
   else { restore(0.5); log('Sans vivres, le repos est médiocre.', 'bad'); }
-  G.time += 480; for (const c of G.party) if (c.prog) reposLongCarriere(c.prog); /* un repos long permet de retenter une épreuve d'admission */ save(true);
+  panser(false); G.time += 480; for (const c of G.party) if (c.prog) reposLongCarriere(c.prog); /* un repos long permet de retenter une épreuve d'admission */ save(true);
 }
 
 // --------------------------------------------------------------------------- Commandes
@@ -1230,6 +1250,7 @@ export function frame(now) {
   if (!G.paused&&!tactical.paused) {
     G.time += dt * (G.flags.clock || CLOCK);
     for (const c of G.party) c.rec = Math.max(0, c.rec - dt);
+    updateWounds(dt);
     updateCasting(dt);
     for (const b in G.buffs) G.buffs[b] = Math.max(0, G.buffs[b] - dt);
     if (!alive(G.party[G.sel]) || G.party[G.sel].rec > 0) advanceSel();

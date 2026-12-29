@@ -19,30 +19,30 @@ export const CLASSES = {
 
 // type : weapon | ranged | armor | trinket | potion | quest
 export const ITEMS = {
-  dague: { name: 'Dague', type: 'weapon', dmg: [1, 5], speed: 0.9, price: 12 },
-  epee: { name: 'Épée de fantassin', type: 'weapon', dmg: [3, 9], speed: 1.2, price: 45, who: ['soldat', 'forestier', 'filou'] },
-  epee_reik: { name: 'Lame de Wurtbad', type: 'weapon', dmg: [5, 13], speed: 1.2, price: 160, who: ['soldat', 'filou'] },
-  hallebarde: { name: 'Hallebarde', type: 'weapon', dmg: [5, 15], speed: 1.7, price: 110, who: ['soldat'] },
-  hache: { name: 'Hache naine', type: 'weapon', dmg: [4, 10], speed: 1.3, price: 50, who: ['brisefer'] },
-  hache_runique: { name: 'Hache runique', type: 'weapon', dmg: [7, 15], speed: 1.3, price: 240, who: ['brisefer'] },
-  marteau: { name: 'Marteau de guerre', type: 'weapon', dmg: [3, 8], speed: 1.4, price: 40, who: ['pretresse', 'soldat', 'brisefer', 'forestier'] },
-  marteau_beni: { name: 'Marteau béni', type: 'weapon', dmg: [5, 11], speed: 1.4, price: 180, who: ['pretresse'], holy: true },
-  baton: { name: 'Bâton de sorcier', type: 'weapon', dmg: [1, 6], speed: 1.2, price: 15, who: ['sorcier', 'pretresse', 'lettre', 'forestier'] },
+  dague: { name: 'Dague', type: 'weapon', dmg: [1, 5], speed: 0.9, mod: -1, price: 12 },
+  epee: { name: 'Épée de fantassin', type: 'weapon', dmg: [3, 9], speed: 1.2, mod: 0, price: 45, who: ['soldat', 'forestier', 'filou'] },
+  epee_reik: { name: 'Lame de Wurtbad', type: 'weapon', dmg: [5, 13], speed: 1.2, mod: 1, price: 160, who: ['soldat', 'filou'] },
+  hallebarde: { name: 'Hallebarde', type: 'weapon', dmg: [5, 15], speed: 1.7, mod: 2, price: 110, who: ['soldat'] },
+  hache: { name: 'Hache naine', type: 'weapon', dmg: [4, 10], speed: 1.3, mod: 1, price: 50, who: ['brisefer'] },
+  hache_runique: { name: 'Hache runique', type: 'weapon', dmg: [7, 15], speed: 1.3, mod: 2, price: 240, who: ['brisefer'] },
+  marteau: { name: 'Marteau de guerre', type: 'weapon', dmg: [3, 8], speed: 1.4, mod: 0, price: 40, who: ['pretresse', 'soldat', 'brisefer', 'forestier'] },
+  marteau_beni: { name: 'Marteau béni', type: 'weapon', dmg: [5, 11], speed: 1.4, mod: 1, price: 180, who: ['pretresse'], holy: true },
+  baton: { name: 'Bâton de sorcier', type: 'weapon', dmg: [1, 6], speed: 1.2, mod: -1, price: 15, who: ['sorcier', 'pretresse', 'lettre', 'forestier'] },
 
-  arbalete: { name: 'Arbalète', type: 'ranged', dmg: [4, 10], speed: 2.0, price: 70, who: ['soldat', 'brisefer', 'forestier', 'filou'] },
-  arc: { name: 'Arc court', type: 'ranged', dmg: [2, 7], speed: 1.3, price: 35, who: ['soldat', 'pretresse', 'forestier', 'filou'] },
-  pistolet: { name: 'Pistolet de Nuln', type: 'ranged', dmg: [7, 16], speed: 2.6, price: 190, who: ['soldat', 'brisefer', 'filou'] },
+  arbalete: { name: 'Arbalète', type: 'ranged', dmg: [4, 10], speed: 2.0, fe: 4, price: 70, who: ['soldat', 'brisefer', 'forestier', 'filou'] },
+  arc: { name: 'Arc court', type: 'ranged', dmg: [2, 7], speed: 1.3, fe: 3, price: 35, who: ['soldat', 'pretresse', 'forestier', 'filou'] },
+  pistolet: { name: 'Pistolet de Nuln', type: 'ranged', dmg: [7, 16], speed: 2.6, fe: 5, price: 190, who: ['soldat', 'brisefer', 'filou'] },
 
-  robe: { name: 'Robe du Collège', type: 'armor', def: 1, price: 20, who: ['sorcier', 'lettre'] },
-  cuir: { name: 'Armure de cuir', type: 'armor', def: 2, price: 30, who: ['soldat', 'brisefer', 'pretresse', 'forestier', 'filou', 'lettre'] },
-  mailles: { name: 'Cotte de mailles', type: 'armor', def: 4, price: 110, who: ['soldat', 'brisefer', 'pretresse', 'forestier'] },
-  plaques: { name: 'Armure de plaques', type: 'armor', def: 6, price: 300, who: ['soldat', 'brisefer'] },
+  robe: { name: 'Robe du Collège', type: 'armor', def: 0, price: 20, who: ['sorcier', 'lettre'] },
+  cuir: { name: 'Armure de cuir', type: 'armor', def: 1, price: 30, who: ['soldat', 'brisefer', 'pretresse', 'forestier', 'filou', 'lettre'] },
+  mailles: { name: 'Cotte de mailles', type: 'armor', def: 2, price: 110, who: ['soldat', 'brisefer', 'pretresse', 'forestier'] },
+  plaques: { name: 'Armure de plaques', type: 'armor', def: 3, price: 300, who: ['soldat', 'brisefer'] },
 
   amulette: { name: 'Amulette de Sigmar', type: 'trinket', def: 1, bonus: { FM: 10 }, price: 120 },
   anneau: { name: 'Anneau de vif-argent', type: 'trinket', bonus: { Ag: 10 }, price: 90 },
   talisman: { name: 'Talisman de malepierre scellé', type: 'trinket', bonus: { Int: 10 }, price: 150 },
 
-  potion_soin: { name: 'Potion de soin', type: 'potion', heal: 28, price: 18 },
+  potion_soin: { name: 'Potion de soin', type: 'potion', heal: 4, price: 18 },
   potion_magie: { name: 'Élixir des Vents', type: 'potion', mana: 22, price: 24 },
 
   relique: { name: 'Marteau de saint Ottokar', type: 'quest', price: 0 },
@@ -91,7 +91,7 @@ export const MONSTERS = {
   brigand: { name: 'Brigand', hp: 16, dmg: [2, 6], acc: 66, def: 14, armor: 0, speed: 4.6, xp: 14, gold: [3, 10], h: 1.8, aggro: 24, art: { kind: 'model', model: 'rogue_hooded', hold: ['Knife'], tint: '#b0a090' } },
   brigand_tireur: { name: 'Brigand arbalétrier', hp: 12, dmg: [2, 7], acc: 60, def: 12, armor: 0, speed: 4.2, xp: 16, gold: [3, 10], h: 1.8, aggro: 30, ranged: 16, art: { kind: 'model', model: 'rogue_hooded', hold: ['2H_Crossbow'], tint: '#8a9a80', clips: { attack: '2H_Ranged_Shoot' } } },
   pillard: { name: 'Pillard', hp: 30, dmg: [4, 10], acc: 70, def: 8, armor: 1, speed: 4.4, xp: 32, gold: [5, 16], h: 2.0, aggro: 24, art: { kind: 'model', model: 'barbarian', hold: ['1H_Axe', 'Barbarian_Round_Shield'], tint: '#b09080' } },
-  roi_revenant: { name: 'Seigneur des tertres', hp: 170, dmg: [8, 17], acc: 76, def: 5, armor: 3, speed: 3.8, xp: 320, gold: [80, 140], h: 3.1, aggro: 30, boss: true, undead: true, loot: 'hache_runique', art: { kind: 'model', model: 'skeleton_warrior', attach: { handslotr: 'skeleton_axe', handslotl: 'skeleton_shield_large_a' }, tint: '#7a9a8a', glow: '#103a20', clips: { attack: '2H_Melee_Attack_Chop' } } },
+  roi_revenant: { name: 'Seigneur des tertres', hp: 170, B: 24, E: 5, dmg: [8, 17], acc: 76, def: 5, armor: 3, speed: 3.8, xp: 320, gold: [80, 140], h: 3.1, aggro: 30, boss: true, undead: true, loot: 'hache_runique', art: { kind: 'model', model: 'skeleton_warrior', attach: { handslotr: 'skeleton_axe', handslotl: 'skeleton_shield_large_a' }, tint: '#7a9a8a', glow: '#103a20', clips: { attack: '2H_Melee_Attack_Chop' } } },
   // --- Créatures en sprites dessinés (disponibles pour les extensions) ---
   // Faune sauvage (24 mammifères, CC0). prey : l'animal fuit au lieu d'attaquer ; meat : rations de gibier ; group : taille de la harde
   loup: { name: 'Loup', hp: 16, dmg: [3, 7], acc: 66, def: 12, armor: 0, speed: 6.4, xp: 14, gold: [0, 0], h: 1.0, aggro: 24, group: 3, art: { kind: 'model', model: 'an_loup', clips: { idle: 'repos', walk: 'marche', run: 'course', attack: 'attaque', hit: 'blessure', death: 'mort' } } },
@@ -131,8 +131,8 @@ export const MONSTERS = {
   orque: { name: 'Orque', hp: 38, dmg: [5, 12], acc: 70, def: 6, armor: 2, speed: 4.4, xp: 46, gold: [5, 18], h: 2.05, aggro: 26, art: { kind: 'model', model: 'pv_orque_guerrier', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   orque_pillard: { name: 'Pillard orque', hp: 44, dmg: [6, 13], acc: 72, def: 6, armor: 2, speed: 4.4, xp: 54, gold: [8, 24], h: 2.05, aggro: 26, art: { kind: 'model', model: 'pv_orque_pillard', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   orque_eclaireur: { name: 'Éclaireur orque', hp: 30, dmg: [4, 11], acc: 66, def: 8, armor: 1, speed: 4.6, xp: 44, gold: [5, 16], h: 2.05, aggro: 32, ranged: 16, art: { kind: 'model', model: 'pv_orque_eclaireur', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  troll: { name: 'Troll', hp: 120, dmg: [9, 18], acc: 66, def: 2, armor: 2, speed: 3.6, xp: 190, gold: [10, 40], h: 3.1, aggro: 24, art: { kind: 'model', model: 'pv_troll_guerrier', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  troll_pillard: { name: 'Troll des cols', hp: 140, dmg: [10, 20], acc: 68, def: 2, armor: 3, speed: 3.6, xp: 220, gold: [15, 50], h: 3.2, aggro: 24, art: { kind: 'model', model: 'pv_troll_pillard', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
+  troll: { name: 'Troll', hp: 120, B: 25, E: 6, dmg: [9, 18], acc: 66, def: 2, armor: 2, speed: 3.6, xp: 190, gold: [10, 40], h: 3.1, aggro: 24, art: { kind: 'model', model: 'pv_troll_guerrier', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
+  troll_pillard: { name: 'Troll des cols', hp: 140, B: 27, E: 6, dmg: [10, 20], acc: 68, def: 2, armor: 3, speed: 3.6, xp: 220, gold: [15, 50], h: 3.2, aggro: 24, art: { kind: 'model', model: 'pv_troll_pillard', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   ungor: { name: 'Homme-bête', hp: 30, dmg: [4, 10], acc: 70, def: 10, armor: 1, speed: 4.8, xp: 34, gold: [4, 14], h: 2.0, aggro: 26, art: { kind: 'model', model: 'cornu_des_landres', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   squelette_sprite: { name: 'Squelette', hp: 18, dmg: [3, 7], acc: 65, def: 5, armor: 1, speed: 3.4, xp: 20, gold: [0, 6], h: 1.8, aggro: 20, undead: true, art: { kind: 'humanoid', skin: '#d8d2bc', body: '#bdb69e', legs: '#bdb69e', weapon: 'sword', eyes: '#40e0ff', bones: true, shield: '#5a3a2a' } },
   skaven: { name: 'Guerrier des clans', hp: 22, dmg: [3, 8], acc: 72, def: 15, armor: 1, speed: 5.4, xp: 26, gold: [3, 12], h: 1.7, aggro: 24, art: { kind: 'model', model: 'ratier_des_cryptes', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
@@ -141,8 +141,8 @@ export const MONSTERS = {
   goule: { name: 'Goule du bourbier', hp: 42, dmg: [5, 11], acc: 66, def: 6, armor: 1, speed: 3.6, xp: 44, gold: [0, 8], h: 2.0, aggro: 22, art: { kind: 'model', model: 'goule_du_bourbier', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   faucheuse: { name: 'Faucheuse de velours', hp: 34, dmg: [6, 13], acc: 76, def: 16, armor: 1, speed: 5.6, xp: 60, gold: [0, 0], h: 2.1, aggro: 28, demon: true, art: { kind: 'model', model: 'faucheuse_de_velours', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   oracle: { name: 'Oracle des éclats', hp: 28, dmg: [5, 12], acc: 70, def: 14, armor: 0, speed: 4.4, xp: 64, gold: [0, 0], h: 2.2, aggro: 32, ranged: 16, demon: true, art: { kind: 'model', model: 'oracle_des_eclats', glow: '#4060ff', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  forgeron: { name: 'Forgeron des cendres', hp: 190, dmg: [10, 20], acc: 78, def: 6, armor: 4, speed: 3.8, xp: 380, gold: [60, 120], h: 3.0, aggro: 30, boss: true, demon: true, art: { kind: 'model', model: 'forgeron_des_cendres', glow: '#ff5010', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  rat_ogre: { name: 'Rat-ogre', hp: 170, dmg: [8, 18], acc: 78, def: 5, armor: 2, speed: 4.6, xp: 320, gold: [80, 140], h: 3.4, aggro: 30, boss: true, art: { kind: 'model', model: 'ratier_des_cryptes', tint: '#b89a88', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
+  forgeron: { name: 'Forgeron des cendres', hp: 190, B: 26, dmg: [10, 20], acc: 78, def: 6, armor: 4, speed: 3.8, xp: 380, gold: [60, 120], h: 3.0, aggro: 30, boss: true, demon: true, art: { kind: 'model', model: 'forgeron_des_cendres', glow: '#ff5010', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
+  rat_ogre: { name: 'Rat-ogre', hp: 170, B: 22, E: 5, dmg: [8, 18], acc: 78, def: 5, armor: 2, speed: 4.6, xp: 320, gold: [80, 140], h: 3.4, aggro: 30, boss: true, art: { kind: 'model', model: 'ratier_des_cryptes', tint: '#b89a88', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
 };
 
 export const HEROES = [

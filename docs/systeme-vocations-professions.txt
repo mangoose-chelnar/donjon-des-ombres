@@ -1233,11 +1233,11 @@ Mercenaire [G-MER] — initiale
   Accès directs : Gladiateur [G-GLA]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
   Débouchés DI : Gladiateur [G-GLA]; Garde [G-GAR].
   Débouchés DA : Sergent [G-SER]; Chevalier [G-CHE]; Éclaireur [F-ECL].
-  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
     Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Recruteur d'une compagnie. Équipement de l'épreuve : ARME_MELEE, PROTECTION_LEGERE.
   Épreuve : Exécuter un exercice d'arme et accepter un contrat de compagnie. Test : CC.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1247,11 +1247,11 @@ Gladiateur [G-GLA] — initiale
   Accès directs : Mercenaire [G-MER]; Duelliste [R-DUE].
   Débouchés DI : Mercenaire [G-MER]; Garde [G-GAR]; Duelliste [R-DUE].
   Débouchés DA : Instructeur martial [G-MAI].
-  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
     Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Maître d'arène. Équipement de l'épreuve : ARME_MELEE, PROTECTION_LEGERE.
   Épreuve : Terminer un duel d'entraînement dans une arène. Test : CC.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1261,11 +1261,11 @@ Archer [G-ARC] — initiale
   Accès directs : Chasseur [F-CHA].
   Débouchés DI : Chasseur [F-CHA]; Garde [G-GAR].
   Débouchés DA : Sergent [G-SER]; Instructeur martial [G-MAI].
-  Reconversions RI sortantes : Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Forestier : Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
     Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Instructeur de tir. Équipement de l'épreuve : ARME_TIR, MUNITIONS_ENTRAINEMENT.
   Épreuve : Réussir un exercice de tir sur cible. Test : CT.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1275,11 +1275,11 @@ Garde [G-GAR] — initiale
   Accès directs : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Enquêteur [R-ENQ].
   Débouchés DI : Mercenaire [G-MER]; Enquêteur [R-ENQ].
   Débouchés DA : Sergent [G-SER]; Chevalier [G-CHE].
-  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
     Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Responsable de la garde. Équipement de l'épreuve : ARME_MELEE, PROTECTION_LEGERE.
   Épreuve : Effectuer une ronde d'évaluation et signaler un incident simulé. Test : I.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1289,7 +1289,7 @@ Sergent [G-SER] — avancée
   Accès directs : Mercenaire [G-MER]; Archer [G-ARC]; Garde [G-GAR]; Instructeur martial [G-MAI]; Capitaine [G-CAP]; Éclaireur [F-ECL].
   Débouchés DI : Mercenaire [G-MER].
   Débouchés DA : Capitaine [G-CAP]; Chevalier [G-CHE]; Éclaireur [F-ECL].
-  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires : aucun (profession avancée).
   Mentor : Officier recruteur. Équipement de l'épreuve : ARME_MELEE, INSIGNE_UNITE.
   Épreuve : Coordonner une unité d'entraînement et donner un ordre valide. Test : CD.
@@ -1300,7 +1300,7 @@ Chevalier [G-CHE] — avancée
   Accès directs : Mercenaire [G-MER]; Garde [G-GAR]; Sergent [G-SER].
   Débouchés DI : Mercenaire [G-MER].
   Débouchés DA : Capitaine [G-CAP]; Instructeur martial [G-MAI].
-  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires : aucun (profession avancée).
   Mentor : Représentant d'un ordre martial. Équipement de l'épreuve : ARME_MELEE, PROTECTION_LOURDE, MONTURE.
   Épreuve : Terminer une épreuve de garde et de maîtrise équestre simulée ; obtenir la recommandation de l'ordre. Test : CC.
@@ -1311,7 +1311,7 @@ Instructeur martial [G-MAI] — avancée
   Accès directs : Gladiateur [G-GLA]; Archer [G-ARC]; Chevalier [G-CHE]; Capitaine [G-CAP]; Duelliste [R-DUE].
   Débouchés DI : Mercenaire [G-MER].
   Débouchés DA : Capitaine [G-CAP]; Sergent [G-SER].
-  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires : aucun (profession avancée).
   Mentor : Instructeur expérimenté. Équipement de l'épreuve : ARME_ENTRAINEMENT.
   Épreuve : Démontrer puis expliquer une manœuvre martiale à un élève. Test : CC.
@@ -1322,7 +1322,7 @@ Capitaine [G-CAP] — avancée
   Accès directs : Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI].
   Débouchés DI : Mercenaire [G-MER].
   Débouchés DA : Sergent [G-SER]; Instructeur martial [G-MAI]; Intendant érudit [L-INT].
-  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires : aucun (profession avancée).
   Mentor : Commandant de compagnie. Équipement de l'épreuve : INSIGNE_UNITE, CARTE.
   Épreuve : Diriger une mission d'exercice et présenter un plan tactique validé. Test : CD.
@@ -1335,11 +1335,11 @@ Chasseur [F-CHA] — initiale
   Accès directs : Archer [G-ARC]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Traqueur de créatures [F-TRA].
   Débouchés DI : Archer [G-ARC].
   Débouchés DA : Traqueur de créatures [F-TRA]; Éclaireur [F-ECL]; Pisteur [F-PIS].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
     Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Chasseur expérimenté. Équipement de l'épreuve : ARME_TIR, OUTIL_RECOLTE.
   Épreuve : Accomplir une chasse de formation en zone autorisée. Test : CT.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1349,11 +1349,11 @@ Trappeur [F-TRP] — initiale
   Accès directs : aucun.
   Débouchés DI : Chasseur [F-CHA]; Garde-chasse [F-GIB].
   Débouchés DA : Traqueur de créatures [F-TRA]; Pisteur [F-PIS].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
     Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Trappeur expérimenté. Équipement de l'épreuve : KIT_PIEGES_LUDIQUES.
   Épreuve : Installer et récupérer un piège de chasse simulé. Test : DEX.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1363,11 +1363,11 @@ Garde-chasse [F-GIB] — initiale
   Accès directs : Trappeur [F-TRP]; Dresseur [F-ANI].
   Débouchés DI : Chasseur [F-CHA].
   Débouchés DA : Traqueur de créatures [F-TRA]; Éclaireur [F-ECL]; Dresseur [F-ANI].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
     Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Responsable d'un domaine. Équipement de l'épreuve : ARME_TIR, CARTE.
   Épreuve : Inspecter un territoire et signaler des traces de faune. Test : I.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1377,11 +1377,11 @@ Voyageur [F-VYG] — initiale
   Accès directs : Éclaireur [F-ECL]; Dresseur [F-ANI]; Contrebandier [R-CNT]; Guide des terres sauvages [F-GUI].
   Débouchés DI : Chasseur [F-CHA]; Contrebandier [R-CNT].
   Débouchés DA : Éclaireur [F-ECL]; Guide des terres sauvages [F-GUI].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
     Filou : Voleur [R-VOL]; Charlatan [R-CHA]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Espion [R-ESP]; Négociant influent [R-NEG].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Guide de caravane. Équipement de l'épreuve : KIT_VOYAGE, CARTE.
   Épreuve : Tracer puis parcourir un itinéraire d'initiation. Test : I.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1391,7 +1391,7 @@ Pisteur [F-PIS] — avancée
   Accès directs : Chasseur [F-CHA]; Trappeur [F-TRP]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Guide des terres sauvages [F-GUI].
   Débouchés DI : Chasseur [F-CHA].
   Débouchés DA : Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Guide des terres sauvages [F-GUI].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires : aucun (profession avancée).
   Mentor : Mentor pisteur. Équipement de l'épreuve : CARTE, KIT_VOYAGE.
   Épreuve : Retrouver un indice de piste scénarisé et identifier sa direction. Test : I.
@@ -1402,7 +1402,7 @@ Pisteur [F-PIS] — avancée
   Accès directs : Mercenaire [G-MER]; Sergent [G-SER]; Chasseur [F-CHA]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Traqueur de créatures [F-TRA]; Guide des terres sauvages [F-GUI].
   Débouchés DI : Voyageur [F-VYG].
   Débouchés DA : Pisteur [F-PIS]; Guide des terres sauvages [F-GUI]; Sergent [G-SER].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires : aucun (profession avancée).
   Mentor : Chef des éclaireurs. Équipement de l'épreuve : CARTE, KIT_VOYAGE.
   Épreuve : Reconnaître un itinéraire et transmettre un rapport de reconnaissance. Test : I.
@@ -1413,7 +1413,7 @@ Traqueur de créatures [F-TRA] — avancée
   Accès directs : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Pisteur [F-PIS].
   Débouchés DI : Chasseur [F-CHA].
   Débouchés DA : Éclaireur [F-ECL]; Pisteur [F-PIS].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires : aucun (profession avancée).
   Mentor : Mentor de traque. Équipement de l'épreuve : ARME_TIR, KIT_PIEGES_LUDIQUES.
   Épreuve : Identifier une créature fictive et terminer une épreuve de traque. Test : I.
@@ -1424,7 +1424,7 @@ Dresseur [F-ANI] — avancée
   Accès directs : Garde-chasse [F-GIB].
   Débouchés DI : Garde-chasse [F-GIB]; Voyageur [F-VYG].
   Débouchés DA : Guide des terres sauvages [F-GUI].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires : aucun (profession avancée).
   Mentor : Responsable animalier. Équipement de l'épreuve : MATERIEL_ANIMALIER.
   Épreuve : Apaiser un animal compatible et lui faire accomplir un ordre élémentaire. Test : SOC.
@@ -1435,7 +1435,7 @@ Guide des terres sauvages [F-GUI] — avancée
   Accès directs : Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Dresseur [F-ANI].
   Débouchés DI : Voyageur [F-VYG].
   Débouchés DA : Pisteur [F-PIS]; Éclaireur [F-ECL].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires : aucun (profession avancée).
   Mentor : Guide expérimenté. Équipement de l'épreuve : KIT_VOYAGE, CARTE.
   Épreuve : Conduire un groupe simulé à destination et choisir un lieu de repos adapté. Test : I.
@@ -1448,11 +1448,11 @@ Voleur [R-VOL] — initiale
   Accès directs : Charlatan [R-CHA]; Contrebandier [R-CNT]; Lame clandestine [R-ASS].
   Débouchés DI : Contrebandier [R-CNT]; Enquêteur [R-ENQ].
   Débouchés DA : Espion [R-ESP]; Lame clandestine [R-ASS].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
     Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Mentor des rues. Équipement de l'épreuve : KIT_SERRURES_LUDIQUES.
   Épreuve : Réussir un parcours d'adresse sur objets et serrures d'entraînement autorisés. Test : DEX.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1462,11 +1462,11 @@ Charlatan [R-CHA] — initiale
   Accès directs : Espion [R-ESP]; Négociant influent [R-NEG].
   Débouchés DI : Contrebandier [R-CNT]; Voleur [R-VOL].
   Débouchés DA : Espion [R-ESP]; Négociant influent [R-NEG].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
     Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Maître de troupe. Équipement de l'épreuve : ACCESSOIRES_SCENE.
   Épreuve : Réussir une scène d'improvisation et une interaction sociale scénarisée. Test : SOC.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1476,11 +1476,11 @@ Contrebandier [R-CNT] — initiale
   Accès directs : Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Négociant influent [R-NEG].
   Débouchés DI : Voleur [R-VOL]; Voyageur [F-VYG].
   Débouchés DA : Négociant influent [R-NEG]; Espion [R-ESP].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
     Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Intermédiaire commercial. Équipement de l'épreuve : REGISTRE_COMMERCE, KIT_VOYAGE.
   Épreuve : Mener une transaction fictive et livrer une cargaison de formation. Test : SOC.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1490,11 +1490,11 @@ Enquêteur [R-ENQ] — initiale
   Accès directs : Garde [G-GAR]; Voleur [R-VOL]; Espion [R-ESP].
   Débouchés DI : Garde [G-GAR].
   Débouchés DA : Espion [R-ESP]; Négociant influent [R-NEG]; Archiviste savant [L-ARC].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
     Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Enquêteur expérimenté. Équipement de l'épreuve : CARNET_ENQUETE.
   Épreuve : Examiner des indices et remettre un rapport sur une enquête simulée. Test : INT.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1504,11 +1504,11 @@ Duelliste [R-DUE] — initiale
   Accès directs : Gladiateur [G-GLA]; Lame clandestine [R-ASS].
   Débouchés DI : Gladiateur [G-GLA].
   Débouchés DA : Lame clandestine [R-ASS]; Espion [R-ESP]; Instructeur martial [G-MAI].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires :
     Guerrier : Mercenaire [G-MER]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
     Forestier : Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Pisteur [F-PIS]; Éclaireur [F-ECL]; Traqueur de créatures [F-TRA]; Dresseur [F-ANI]; Guide des terres sauvages [F-GUI].
-    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
+    Lettré : Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
   Mentor : Maître de duel. Équipement de l'épreuve : ARME_ENTRAINEMENT.
   Épreuve : Terminer un duel amical en respectant les règles de l'arène. Test : CC.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
@@ -1518,7 +1518,7 @@ Lame clandestine [R-ASS] — avancée
   Accès directs : Voleur [R-VOL]; Duelliste [R-DUE]; Espion [R-ESP].
   Débouchés DI : Duelliste [R-DUE]; Voleur [R-VOL].
   Débouchés DA : Espion [R-ESP].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires : aucun (profession avancée).
   Mentor : Maître de la confrérie clandestine. Équipement de l'épreuve : ARME_ENTRAINEMENT.
   Épreuve : Terminer une épreuve fictive de discrétion et toucher une cible d'entraînement. Test : CC.
@@ -1529,7 +1529,7 @@ Espion [R-ESP] — avancée
   Accès directs : Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE]; Lame clandestine [R-ASS]; Négociant influent [R-NEG].
   Débouchés DI : Enquêteur [R-ENQ]; Charlatan [R-CHA].
   Débouchés DA : Négociant influent [R-NEG]; Lame clandestine [R-ASS].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires : aucun (profession avancée).
   Mentor : Agent recruteur. Équipement de l'épreuve : ACCESSOIRES_SCENE, CARNET_ENQUETE.
   Épreuve : Maintenir une identité de couverture simulée et rapporter une information scénarisée. Test : INT.
@@ -1540,7 +1540,7 @@ Négociant influent [R-NEG] — avancée
   Accès directs : Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Espion [R-ESP]; Intendant érudit [L-INT].
   Débouchés DI : Contrebandier [R-CNT]; Charlatan [R-CHA].
   Débouchés DA : Espion [R-ESP]; Intendant érudit [L-INT].
-  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Accès RI supplémentaires : aucun (profession avancée).
   Mentor : Responsable d'un comptoir. Équipement de l'épreuve : REGISTRE_COMMERCE.
   Épreuve : Négocier un contrat d'exercice et vérifier un registre commercial. Test : SOC.
@@ -1550,8 +1550,8 @@ Négociant influent [R-NEG] — avancée
 
 Scribe [L-SCR] — initiale
   Création : oui (0 XP)
-  Accès directs : Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC].
-  Débouchés DI : Apprenti occultiste [L-OCC]; Novice religieux [L-NOV].
+  Accès directs : Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Archiviste savant [L-ARC]; Sorcier du premier degré [L-SO1].
+  Débouchés DI : Apprenti sorcier [L-OCC]; Novice religieux [L-NOV].
   Débouchés DA : Archiviste savant [L-ARC]; Intendant érudit [L-INT].
   Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
   Accès RI supplémentaires :
@@ -1578,8 +1578,8 @@ Médecin [L-MED] — initiale
 
 Alchimiste [L-ALC] — initiale
   Création : oui (0 XP)
-  Accès directs : Médecin [L-MED]; Artisan mécanicien [L-ART]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS].
-  Débouchés DI : Apprenti occultiste [L-OCC]; Médecin [L-MED].
+  Accès directs : Médecin [L-MED]; Artisan mécanicien [L-ART]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du deuxième degré [L-SO2].
+  Débouchés DI : Apprenti sorcier [L-OCC]; Médecin [L-MED].
   Débouchés DA : Archiviste savant [L-ARC]; Intendant érudit [L-INT].
   Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
   Accès RI supplémentaires :
@@ -1604,11 +1604,11 @@ Artisan mécanicien [L-ART] — initiale
   Épreuve : Réparer un objet d'exercice avec une recette existante. Test : DEX.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
 
-Apprenti occultiste [L-OCC] — initiale
+Apprenti sorcier [L-OCC] — initiale
   Création : oui (0 XP)
-  Accès directs : Scribe [L-SCR]; Alchimiste [L-ALC]; Archiviste savant [L-ARC]; Occultiste confirmé [L-MYS].
+  Accès directs : Scribe [L-SCR]; Alchimiste [L-ALC]; Archiviste savant [L-ARC]; Sorcier du troisième degré [L-MYS].
   Débouchés DI : Scribe [L-SCR].
-  Débouchés DA : Occultiste confirmé [L-MYS]; Archiviste savant [L-ARC].
+  Débouchés DA : Sorcier du premier degré [L-SO1]; Archiviste savant [L-ARC].
   Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
   Accès RI supplémentaires :
     Guerrier : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Sergent [G-SER]; Chevalier [G-CHE]; Instructeur martial [G-MAI]; Capitaine [G-CAP].
@@ -1634,8 +1634,8 @@ Novice religieux [L-NOV] — initiale
 
 Archiviste savant [L-ARC] — avancée
   Création : non
-  Accès directs : Enquêteur [R-ENQ]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti occultiste [L-OCC]; Novice religieux [L-NOV]; Intendant érudit [L-INT]; Occultiste confirmé [L-MYS]; Officiant [L-OFF].
-  Débouchés DI : Scribe [L-SCR]; Médecin [L-MED]; Apprenti occultiste [L-OCC].
+  Accès directs : Enquêteur [R-ENQ]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Apprenti sorcier [L-OCC]; Novice religieux [L-NOV]; Intendant érudit [L-INT]; Sorcier du troisième degré [L-MYS]; Sorcier du premier degré [L-SO1]; Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4]; Officiant [L-OFF].
+  Débouchés DI : Scribe [L-SCR]; Médecin [L-MED]; Apprenti sorcier [L-OCC].
   Débouchés DA : Intendant érudit [L-INT].
   Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
   Accès RI supplémentaires : aucun (profession avancée).
@@ -1645,7 +1645,7 @@ Archiviste savant [L-ARC] — avancée
 
 Intendant érudit [L-INT] — avancée
   Création : non
-  Accès directs : Capitaine [G-CAP]; Négociant influent [R-NEG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Archiviste savant [L-ARC].
+  Accès directs : Capitaine [G-CAP]; Négociant influent [R-NEG]; Scribe [L-SCR]; Médecin [L-MED]; Alchimiste [L-ALC]; Artisan mécanicien [L-ART]; Archiviste savant [L-ARC]; Sorcier du quatrième degré [L-SO4].
   Débouchés DI : Artisan mécanicien [L-ART]; Alchimiste [L-ALC].
   Débouchés DA : Archiviste savant [L-ARC]; Négociant influent [R-NEG].
   Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
@@ -1654,15 +1654,48 @@ Intendant érudit [L-INT] — avancée
   Épreuve : Établir un inventaire et valider un budget d'exercice. Test : INT.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
 
-Occultiste confirmé [L-MYS] — avancée
+Sorcier du troisième degré [L-MYS] — avancée
   Création : non
-  Accès directs : Apprenti occultiste [L-OCC].
-  Débouchés DI : Apprenti occultiste [L-OCC]; Alchimiste [L-ALC].
-  Débouchés DA : Archiviste savant [L-ARC].
+  Accès directs : Sorcier du deuxième degré [L-SO2]; Sorcier du quatrième degré [L-SO4].
+  Débouchés DI : Apprenti sorcier [L-OCC]; Alchimiste [L-ALC].
+  Débouchés DA : Sorcier du quatrième degré [L-SO4]; Archiviste savant [L-ARC].
   Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
   Accès RI supplémentaires : aucun (profession avancée).
-  Mentor : Mentor arcanique confirmé. Équipement de l'épreuve : GRIMOIRE_ENTRAINEMENT.
+  Mentor : Maître sorcier. Équipement de l'épreuve : GRIMOIRE_ENTRAINEMENT.
+  Épreuve : Présenter les acquis du deuxième degré et tenir une incantation longue sans la rompre. Test : FM.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Sorcier du premier degré [L-SO1] — avancée
+  Création : non
+  Accès directs : Apprenti sorcier [L-OCC].
+  Débouchés DI : Scribe [L-SCR].
+  Débouchés DA : Sorcier du deuxième degré [L-SO2]; Archiviste savant [L-ARC].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Sorcier confirmé. Équipement de l'épreuve : GRIMOIRE_ENTRAINEMENT.
   Épreuve : Présenter la formation arcanique acquise et réussir un exercice de concentration. Test : FM.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Sorcier du deuxième degré [L-SO2] — avancée
+  Création : non
+  Accès directs : Sorcier du premier degré [L-SO1].
+  Débouchés DI : Alchimiste [L-ALC].
+  Débouchés DA : Sorcier du troisième degré [L-MYS]; Archiviste savant [L-ARC].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Maître sorcier. Équipement de l'épreuve : GRIMOIRE_ENTRAINEMENT.
+  Épreuve : Exposer une spécialité et maîtriser un sort d'exercice sous contrainte. Test : FM.
+  Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
+
+Sorcier du quatrième degré [L-SO4] — avancée
+  Création : non
+  Accès directs : Sorcier du troisième degré [L-MYS].
+  Débouchés DI : aucun.
+  Débouchés DA : Sorcier du troisième degré [L-MYS]; Archiviste savant [L-ARC]; Intendant érudit [L-INT].
+  Reconversions RI sortantes : Mercenaire [G-MER]; Gladiateur [G-GLA]; Archer [G-ARC]; Garde [G-GAR]; Chasseur [F-CHA]; Trappeur [F-TRP]; Garde-chasse [F-GIB]; Voyageur [F-VYG]; Voleur [R-VOL]; Charlatan [R-CHA]; Contrebandier [R-CNT]; Enquêteur [R-ENQ]; Duelliste [R-DUE].
+  Accès RI supplémentaires : aucun (profession avancée).
+  Mentor : Archimage ou conseil de maîtres. Équipement de l'épreuve : GRIMOIRE_ENTRAINEMENT, ARCHIVES.
+  Épreuve : Soutenir un ouvrage de maîtrise devant ses pairs et conduire un rituel d'exercice. Test : FM.
   Coût de transition : 200 XP ; 0 PS ; appliquer DI/DA/RI selon la route.
 
 Officiant [L-OFF] — avancée
@@ -2047,13 +2080,38 @@ Nouveau bilan du graphe (remplace les comptes des sections 1, 7 et 16) :
 - 139 débouchés directs, dont 58 vers une initiale et 81 vers une avancée ;
   16 entre vocations.
 - 528 reconversions génériques ; 667 transitions au total.
-- Les fiches en lecture humaine de la section 16.3 n'ont pas été réécrites pour
-  ces cinq professions : en cas d'écart, les tables 7, 16.2, 16.4 et 16.6 font foi.
+- Les fiches en lecture humaine de la section 16.3 sont régénérées à partir des
+  tables (node tools/fiches-carrieres.mjs --ecrire) : elles ne peuvent plus s'en
+  écarter, et un contrôle le vérifie (--verifier).
 - Les exemples 4 de la section 12 et T54 de la section 16.7 se lisent maintenant :
   apprenti sorcier -> sorcier du premier degré : DA, L-MAG rang 3 OU FM +10
   acquis, FORMATION_ARCANIQUE, preuve et règle générale.
 
 La profession fixe le degré de magie le plus haut que l'on peut atteindre ; elle
-ne le donne pas. Les autres conditions sont dans docs/systeme-magie.txt.
+ne le donne pas. L'ordre est toujours : admission dans la profession, formation
+(achat des gains et des rangs que la profession permet), épreuve de maîtrise,
+obtention du degré. Aucune admission n'exige le degré qu'elle sert à préparer :
+on entre Sorcier du premier degré avec le rang 3 de Magie (ou FM +10), et c'est
+dans cette profession qu'on atteint le rang 5 demandé par le degré I.
+Les autres conditions sont dans docs/systeme-magie.txt.
+
+18. COMPLÉMENT V1.3 — PAS DE NIVEAUX, BLESSURES ET DÉGÂTS
+================================================
+Décision : le niveau général disparaît comme source de puissance. L'expérience
+est un capital à investir ; elle ne donne plus rien d'elle-même.
+- Blessures maximales = Blessures de départ + Blessures achetées (plan de la
+  profession) + bonus rares. Départ : humain 6, nain 7, elfe 6, halfelin 5 ;
+  un point de plus pour une première profession de Guerrier ou de Forestier.
+- L'Endurance ne gonfle pas la vie : elle réduit les dégâts.
+- Dégâts d'un coup = max(0, F + 1D6 + Mod − E − PA). Un 6 au dé se relance et
+  s'ajoute (deux fois au plus). Tir : la Force effective de l'arme remplace F.
+- Débordement : +5 au toucher par assaillant en plus (au plus +20), +1 de
+  dégâts à quatre et plus.
+- À zéro Blessure : blessure critique (mineure, sérieuse, grave, très grave,
+  mortelle), tirée sur 1D100 + 10 par point de dégâts en trop + 10 par blessure
+  déjà portée. Un point de Destin rachète une blessure mortelle.
+- Règles et valeurs : src/combat-regles.js ; essais : node tools/equilibre-combat.mjs.
+Ces règles remplacent le « fallback » de dégâts de la section 5 ; les bornes de
+la section 2 (B de 1 à 40) restent des garde-fous techniques.
 
 FIN DU CAHIER DES CHARGES

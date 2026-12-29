@@ -190,3 +190,10 @@ ne réagissent pas encore à la race ni au métier du personnage ; à relier ave
 Apprenti sorcier, puis sorciers du premier au quatrième degré ; cahier de la magie en version 0.2
 (document seul). Aucun impact dialogue à cette étape : les maîtres sorciers ne sont pas encore des
 personnages, et la suspicion magique, qui passera par les dialogues, n'est pas codée.
+
+## Pas de niveaux, Blessures et blessures critiques
+
+Refonte des règles de combat (complément V1.3 du cahier des carrières). Impact dialogue limité :
+les soins du prêtre referment maintenant aussi les blessures critiques (service existant
+« Demander des soins »). Les habitants ne commentent pas encore les blessés de la compagnie ; à
+relier au sujet « Réfugiés et blessés » quand la médecine (branche L-MED) sera branchée.

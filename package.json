@@ -20,7 +20,9 @@
     "batailles": "node tools/batailles.mjs",
     "test:batailles": "node tools/test-batailles.mjs && node tools/test-batailles-ui.mjs",
     "test:carrieres": "node tools/test-carrieres.mjs",
-    "importer:carrieres": "node tools/importer-carrieres.mjs"
+    "importer:carrieres": "node tools/importer-carrieres.mjs",
+    "test:combat-regles": "node tools/test-combat-regles.mjs",
+    "equilibre:combat": "node tools/equilibre-combat.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

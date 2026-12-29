@@ -8,7 +8,7 @@ import { carrierePanel, action as carriereAction, ACTIONS as CAR_ACTIONS } from 
 import { carte, lieuConnu, positionConnue, noterIndication, indications, commercesConnus, dessinerAlentours, ECHELLES, COULEUR } from './carte.js';
 import { compass, drawProvince } from './carte-style.js';
 import { portrait } from './art.js';
-import { STAT_NAMES, xpForLevel } from './data.js';
+import { STAT_NAMES } from './data.js';
 import * as Game from './game.js';
 import * as Prov from './province.js';
 import * as Rivers from './rivers.js';
@@ -22,7 +22,7 @@ let provinceView={zoom:1,dx:0,dz:0};const mapLayers={relief:true,roads:true,wate
 let carTx = 0, mapMode = 'alentours', mapZoom = 1, mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
 
 export function initUI() {
-  Object.assign(G.ui, { party: buildParty, log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close() });
+  Object.assign(G.ui, { title: () => { buildParty(); showTitle(); }, party: buildParty, log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close() });
   $('panel').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('panel').addEventListener('submit',e=>{if(e.target.id!=='dialogue-keyword')return;e.preventDefault();const input=e.target.elements.mot; if(input?.value.trim())askDialogue(input.value.slice(0,120));});
   $('buttons').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
@@ -187,7 +187,7 @@ function render() {
   if (panel === 'dialogue' && (dlg.npc.face || dlg.npc.art)) $('npcface').appendChild(portrait(dlg.npc.face || dlg.npc.art));
 }
 const head = (t) => `<header><h2>${esc(t)}</h2><button data-a="close" aria-label="Fermer">Fermer</button></header>`;
-const itemDesc = (it) => it.type === 'grimoire' ? `sort du ${['', 'premier', 'deuxième', 'troisième', 'quatrième'][it.cercle]} cercle` : it.dmg ? `dégâts ${it.dmg[0]}–${it.dmg[1]}` : it.def && !it.bonus ? `armure ${it.def}` : it.heal ? `rend ${it.heal} PV` : it.mana ? `rend ${it.mana} PM` : it.bonus ? Object.entries(it.bonus).map(([k, v]) => `+${v} ${k}`).join(', ') + (it.def ? `, armure ${it.def}` : '') : it.type === 'quest' ? 'objet de quête' : '';
+const itemDesc = (it) => it.type === 'weapon' ? `dégâts Force ${it.mod > 0 ? '+' + it.mod : it.mod < 0 ? '−' + -it.mod : '+0'} + 1D6` : it.type === 'ranged' ? `dégâts ${it.fe} + 1D6` : it.type === 'armor' ? `${it.def} point${it.def > 1 ? 's' : ''} d'armure` : it.type === 'grimoire' ? `sort du ${['', 'premier', 'deuxième', 'troisième', 'quatrième'][it.cercle]} cercle` : it.dmg ? `dégâts ${it.dmg[0]}–${it.dmg[1]}` : it.def && !it.bonus ? `armure ${it.def}` : it.heal ? `rend ${it.heal} Blessures` : it.mana ? `rend ${it.mana} PM` : it.bonus ? Object.entries(it.bonus).map(([k, v]) => `+${v} ${k}`).join(', ') + (it.def ? `, armure ${it.def}` : '') : it.type === 'quest' ? 'objet de quête' : '';
 const SLOTS = { weapon: 'Arme', ranged: 'Tir', armor: 'Armure', trinket: 'Talisman' };
 
 function charPanel() {
@@ -201,8 +201,8 @@ function charPanel() {
   const spells = cercle >= 0 ? `<h3>Sorts <small>· ${CERCLE[cercle]}</small></h3>${studyPanel}<ul class="spells">${all.map((id) => { const s = DB.spells[id], ok = known.includes(id); return `<li class="${ok ? '' : 'locked'}"><b>${esc(s.name)}</b> <small>${Game.spellTradition(id)?esc(Game.spellTradition(id))+' · ':''}${CERCLE[s.cercle]} · ${s.cost} PM${s.channel ? ` · incantation ${String(s.channel).replace('.', ',')} s` : ''}${ok ? '' : ' · cercle pas encore ouvert'}</small><p>${esc(s.desc)}</p>${ok ? `<button data-a="castnow" data-v="${id}">Lancer</button> <button data-a="quick" data-v="${id}" class="${ch.quick === id ? 'on' : ''}">${ch.quick === id ? 'Sort rapide ✓' : 'Sort rapide'}</button>` : ''}</li>`; }).join('')}</ul><p class="hint">Les autres sorts s'apprennent dans des grimoires, rares.</p>` : '';
   const bag = G.bag.length ? G.bag.map((id, i) => { const it = DB.items[id]; const can = it.type === 'potion' || (it.type === 'grimoire' ? Game.allowedSpells(ch).includes(it.spell) && !Game.knownSpells(ch).includes(it.spell) : it.type !== 'quest' && Game.canUse(ch, it)); return `<li><button data-a="item" data-v="${i}" ${can ? '' : 'disabled'}>${esc(it.name)} <small>${itemDesc(it)}</small></button></li>`; }).join('') : '<li><em>Le sac est vide.</em></li>';
   return `${head('Compagnie')}<nav>${tabs}</nav><div class="cols"><section>
-    <div class="who"><div id="bigface"></div><div><b>${esc(ch.name)}</b><br>${esc(ch.race)}, ${esc(ch.prog ? CARRIERES.find((q) => q.id === ch.prog.currentCareerId)?.name || cls.name : cls.name)}<br>Niveau ${ch.level} · ${ch.xp}/${xpForLevel(ch.level)} XP <button data-a="open" data-v="carriere">Carrière</button><br>PV ${ch.hp}/${Game.maxHp(ch)}${Game.maxMp(ch) ? ` · PM ${ch.mp}/${Game.maxMp(ch)}` : ''} · Armure ${Game.armorOf(ch)}</div></div>
-    <table class="stats"><tbody>${stats}</tbody></table><h3>Équipement</h3><ul class="eq">${eq}</ul>${spells}</section>
+    <div class="who"><div id="bigface"></div><div><b>${esc(ch.name)}</b><br>${esc(ch.race)}, ${esc(ch.prog ? CARRIERES.find((q) => q.id === ch.prog.currentCareerId)?.name || cls.name : cls.name)}<br>Expérience ${ch.xp} · puissance ${Game.puissance(ch)} <button data-a="open" data-v="carriere">Carrière</button><br>${ch.mort ? '<b>Mort</b>' : `Blessures ${Math.max(0, ch.hp)}/${Game.maxHp(ch)}`} · Destin ${ch.destin ?? 0}${Game.maxMp(ch) ? ` · PM ${ch.mp}/${Game.maxMp(ch)}` : ''} · Armure ${Game.armorOf(ch)}</div></div>
+    ${ch.blessures?.length ? `<p class="hint"><b>Blessé :</b> ${ch.blessures.map((b) => `${esc(b.nom.toLowerCase())} (−${b.malus} en CC, CT et Ag ; ${b.repos} nuit${b.repos > 1 ? 's' : ''} de repos, ou les soins d'un prêtre)`).join(' ; ')}${ch.hemo > 0 ? ' — <b>il saigne : soignez-le</b>' : ''}</p>` : ''}<table class="stats"><tbody>${stats}</tbody></table><h3>Équipement</h3><ul class="eq">${eq}</ul>${spells}</section>
     <section><h3>Sac commun <small>${G.gold} co · ${G.food} rations</small></h3><p class="hint">Cliquez un objet pour que ${esc(ch.name)} l'utilise ou s'en équipe.</p><ul class="bag">${bag}</ul></section></div>`;
 }
 const toneOf = action => ({franc:'Témoignage affirmé',prudent:'Propos prudents',rumeur:'Rumeur',deforme:'Propos incertains'}[action]||'Information rapportée');

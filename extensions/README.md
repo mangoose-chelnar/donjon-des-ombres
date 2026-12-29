@@ -377,6 +377,35 @@ Le tirage est stable : la même maison reste brûlée tant que les dégâts ne s
 réparations consomment bois et outils, chaque semaine). À l'arrivée, le journal résume l'état du
 lieu. `api.etat(id)` le donne ; `api.raid(id, gravité)` frappe une localité pour essai.
 
+### Pas de niveaux : Blessures, dégâts et blessures critiques
+
+Le niveau général n'existe plus comme source de puissance. L'expérience est un capital à investir
+dans la carrière ; elle ne donne plus rien d'elle-même. Règles : `src/combat-regles.js` (module pur,
+partagé avec l'outil d'équilibrage).
+
+- **Blessures** : la réserve de vie est la caractéristique B. Départ selon la race (humain 6, nain
+  7, elfe 6, halfelin 5), un point de plus pour un guerrier ou un forestier ; ensuite, seulement les
+  gains du plan de carrière. Un vétéran a une douzaine de Blessures, pas des centaines ;
+- **Dégâts** : `max(0, F + 1D6 + Mod − E − PA)`. Un 6 se relance et s'ajoute (deux fois au plus),
+  ce qui garde dangereux un adversaire ordinaire. Armes : `mod` ; armes de tir : `fe` (Force
+  effective) ; armures : `def` en points d'armure (0 à 3) ;
+- **Débordement** : +5 au toucher par assaillant en plus (au plus +20), +1 de dégâts à quatre ;
+- **Monstres** : leur fiche est ramenée à l'échelle (`profilMonstre`) : brigand B6 F3 E3, orque B12
+  F5, troll B25 F7 E6. Une fiche peut fixer `B`, `F`, `E`, `PA` ;
+- **Blessures critiques** : à zéro Blessure, on tire une gravité (mineure, sérieuse, grave, très
+  grave, mortelle). Mineure et sérieuse laissent debout avec une gêne (CC, CT, Ag) ; les autres
+  mettent hors de combat ; très grave fait saigner (à soigner dans les 90 secondes). Un point de
+  **Destin** (1 à 3 selon la race) rachète une blessure mortelle. Le repos referme les plaies en
+  une à cinq nuits, les soins d'un prêtre tout de suite ;
+- **Magie** : la réserve vient du cercle atteint (6, 12, 24, 40, 60), et le cercle de la carrière ;
+  dégâts des sorts divisés par trois et soins par quatre pour tenir sur l'échelle ;
+- **Indice de puissance** (`puissance(ch)`) : il situe un personnage, sans donner de bonus.
+
+Anciennes parties : converties au chargement (les caractéristiques gagnées restent, jusqu'à trois
+Blessures de plus, le cercle de magie ouvert reste ouvert) ; l'ancienne sauvegarde est gardée telle
+quelle sous la clé `…-avant-v3`. Essais : `node tools/equilibre-combat.mjs` et
+`node tools/test-combat-regles.mjs`.
+
 ### Vocations, professions et arbres
 
 Cahier des charges : `docs/systeme-vocations-professions.txt`. Ses lignes « machine » sont importées
@@ -411,8 +440,7 @@ classe selon le métier : soldat, brise-fer (guerrier nain), forestier, filou, l
 **Ce qui n'est pas encore relié.** Six talents sur 240 agissent dans le jeu (Maniement, Coup
 puissant, Visée, Garde, Garde renforcée, Marchandage) ; les autres s'apprennent et se gardent, et
 la fenêtre les marque « effet à relier ». Les savoir-faire, les sorts de secours, les mentors en
-tant que personnages, les techniques actives et la création par profession restent à faire. Les
-niveaux du jeu existent toujours à côté de la carrière. Tests : `node tools/test-carrieres.mjs`.
+tant que personnages, les techniques actives et la création par profession restent à faire. Tests : `node tools/test-carrieres.mjs`.
 
 ### Départ seul et recrutement
 

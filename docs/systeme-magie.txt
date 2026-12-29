@@ -558,22 +558,38 @@ I6 Jamais d'effet présenté comme actif s'il n'est pas relié au moteur.
 
 13. NIVEAUX GÉNÉRAUX ET MIGRATION
 ================================================
-13.1 SUPPRESSION DES NIVEAUX COMME SOURCE DE PUISSANCE
-Un personnage ne progresse plus que par ses caractéristiques, ses professions,
-ses talents, ses savoir-faire, son équipement et sa magie. Un guerrier
-expérimenté reste vulnérable devant plusieurs adversaires ordinaires.
-Ce que cela change dans le jeu actuel :
-- plus de gain de points de vie, de magie ni de caractéristiques à chaque
-  niveau ; les points de vie viennent de B et de E, la réserve de magie du degré ;
-- l'expérience ne sert plus qu'à la carrière (XP) et aux arbres (PS) ;
-- les cercles de magie ne s'ouvrent plus par le niveau mais par le degré ;
-- un INDICE DE PUISSANCE est calculé pour régler les rencontres ; il ne donne
-  aucun bonus et n'est pas montré comme un niveau. Formule proposée : somme des
-  gains de caractéristiques (en pas) + rangs de talents + 3 par degré de magie
-  + valeur de l'équipement ; à ajuster aux essais.
-- les points de vie de base devront être recalés : aujourd'hui ils dépendent
-  surtout du niveau. Proposition : 10 + 3 par point de B + E/5 (E du jeu),
-  à vérifier contre les dégâts des monstres avant de l'adopter.
+13.1 SUPPRESSION DES NIVEAUX COMME SOURCE DE PUISSANCE — FAIT
+Réalisé dans le jeu (cahier des carrières, complément V1.3 ; src/combat-regles.js) :
+- plus aucun gain automatique : l'expérience ne sert qu'à la carrière (XP) et aux
+  arbres (PS) ;
+- la vie est la caractéristique Blessures : départ de 5 à 8 selon la race et la
+  vocation, puis les seuls gains du plan de carrière. Un archimage a une
+  dizaine de Blessures : terrible par sa magie, vulnérable par le corps ;
+- dégâts = max(0, F + 1D6 + Mod − E − PA), dé relancé sur 6 ; blessures
+  critiques à zéro Blessure ; points de Destin ;
+- la réserve de magie vient du cercle atteint (6, 12, 24, 40, 60) ;
+- en attendant le moteur de degrés de ce document, le cercle se déduit de la
+  carrière : la profession fixe le plafond, le rang de la branche de maîtrise
+  dit ce qui est atteint (rangs 5, 6, 8 et 10) ;
+- dégâts des sorts existants divisés par trois, soins par quatre, pour tenir
+  sur la nouvelle échelle ; la magie ignore l'Endurance et l'armure ;
+- un indice de puissance situe un personnage ; il ne donne aucun bonus.
+
+13.1bis ORDRE D'UNE PROMOTION — PAS DE VERROU CIRCULAIRE
+Admission dans la profession → formation (gains et rangs que la profession
+permet) → épreuve de maîtrise → obtention du degré. La profession donne le
+droit de se former au degré correspondant ; elle ne le confère pas.
+Vérification sur la table M et les débouchés du cahier des carrières :
+  entrer Sorcier du premier degré  : Magie rang 3 (plafond de l'apprenti : 4)
+  obtenir le degré I               : Magie rang 5 (plafond du premier degré : 6)
+  entrer Sorcier du deuxième degré : Magie rang 5
+  obtenir le degré II              : Magie rang 6 (plafond : 7)
+  entrer Sorcier du troisième degré: Magie rang 6
+  obtenir le degré III             : Magie rang 8 (plafond : 9)
+  entrer Sorcier du quatrième degré: Magie rang 8
+  obtenir le degré IV              : Magie rang 10 (plafond : 10)
+Chaque admission demande un rang que la profession précédente permet, et chaque
+degré un rang que sa propre profession permet. Un test le vérifie (TM25).
 
 13.2 MIGRATION
 - Un personnage existant garde ce que ses niveaux lui ont donné, converti en
@@ -622,11 +638,13 @@ TM22 Incidents : un échec de 20 points donne un contrecoup ; une perte de
 TM23 Un sort du degré 4 marqué RITUEL ne se lance pas en combat.
 TM24 Niveaux : gagner de l'expérience ne change plus les points de vie, la
      magie ni les caractéristiques.
+TM25 Aucun verrou circulaire : pour chaque degré, le rang exigé pour entrer
+     dans la profession est permis par la profession précédente, et le rang
+     exigé pour le degré est permis par la profession elle-même.
 
 15. ORDRE DE RÉALISATION PROPOSÉ
 ================================================
-E0 Suppression des niveaux et recalage des points de vie (section 13.1), parce
-   que tout le reste en dépend.
+E0 Suppression des niveaux et recalage des points de vie (section 13.1) : FAIT.
 E1 Catalogue (tables de ce document) et moteur pur, avec les tests TM01 à TM11.
 E2 Migration et raccord au jeu : le degré remplace le niveau pour les cercles ;
    réserve de magie par degré ; coût d'apprentissage en XP.
@@ -642,8 +660,8 @@ E8 Filières divine, druidique et alchimique : contenu.
 Tranchés en version 0.2 : traits d'étude, professions de sorcier, disciplines
 interdites, voie clandestine, niveaux, intégration du druidisme et de
 l'alchimie dans les données (section 0).
-Q1 Points de vie sans les niveaux : la formule de la section 13.1 est une
-   proposition ; elle change l'équilibre de tout le jeu et doit être essayée.
+Q1 Tranché : Blessures et dégâts à la manière de la première édition
+   (section 13.1). L'équilibre reste à affiner sur les essais en jeu.
 Q2 Filière divine : faut-il, comme pour les sorciers, une profession par degré
    (novice, prêtre, prêtre supérieur, haut dignitaire), ou garder Novice et
    Officiant et n'ajouter qu'un haut dignitaire ?
