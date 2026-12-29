@@ -2,6 +2,7 @@ import { horloge, anDe } from './foyers.js';
 import { detresse } from './foyers-economie.js';
 import { reparer, creerDynasties, creerRegistre, doter, relier, jourDuLieu, jourDeRoute, accueillirAttente, moisAgrege, mesures, verifier as verifierDynasties } from './dynasties.js';
 import { stateOf } from './dialogues.js';
+import { regard } from './personnages.js';
 import { appliquerDemographie } from './demographie-province.js';
 import { ecrirePartie, lirePartie, decouper } from './stockage.js';
 import { advanceProvinceNews } from './dialogue-province.js';
@@ -632,7 +633,7 @@ export function enterZone(id, at, quiet) {
   for (const f of G.fx) scene.remove(f.sprite);
   G.monsters = []; G.projectiles = []; G.fx = []; G.target = null; tacSlots=new Map(); tacSlotTimer=0;
   G.flags.vegSeason = vegSeason(G.time); // les arbres sont bâtis avec le feuillage du moment
-  horloge.an = anDe(G.time / 1440); // l'année en cours : les habitants ont l'âge du jour
+  horloge.saison = seasonOf(G.time); horloge.an = anDe(G.time / 1440); // l'année en cours : les habitants ont l'âge du jour
   preparerFoyers(id.split('~')[0]); // leur situation du jour : épargne, dettes, patrimoine
   const z = (G.zone = buildZone(id, G.flags));
   scene.add(z.group);
@@ -1320,7 +1321,7 @@ function updateSky(dt = 0.016) {
 let last = 0, autosave = 0, hudT = 0;
 export function frame(now) {
   requestAnimationFrame(frame);
-  const dtReel = (now - last) / 1000 || 0, dt = Math.min(0.05, dtReel); last = now; if (G.started && !G.paused) updateDetail(dtReel);
+  const dtReel = (now - last) / 1000 || 0, dt = Math.min(0.05, dtReel); last = now; regard.x = G.pos.x; regard.z = G.pos.z; regard.actif = !!G.zone && !tactical.active; /* d'où l'on regarde : niveau de détail des personnages */ if (G.started && !G.paused) updateDetail(dtReel);
   if (!G.started || !G.zone) return;
   const t = now / 1000;
   if (!G.paused&&!tactical.paused) {

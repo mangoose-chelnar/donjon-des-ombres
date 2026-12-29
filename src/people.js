@@ -7,6 +7,7 @@ import { seasonOf, dateOf, doy, doyOf, YEAR, WEEK } from './calendar.js';
 import { createActor } from './models.js';
 import { anDe, corveeDuJour, effortDe, PNJ_MODELS, TAILLE } from './foyers.js';
 import { mendie } from './foyers-economie.js';
+import { apparenceDe, gesteDe } from './apparence.js';
 export { PNJ_MODELS, TAILLE };
 export { WEEK };
 
@@ -265,7 +266,7 @@ export function updatePeople(z, ctx) {
   const L = P.list, per = Math.min(L.length, 24); let plans = 0;
   for (let k = 0; k < (jump ? L.length : per); k++) { // chacun reconsidère ce qu'il fait, à tour de rôle
     const n = L[P.cursor = (P.cursor + 1) % L.length], a = activity(n, ctx), key = a.at + (a.inside ? '!' : '');
-    n.doing = a.label; if (n.it) n.it.label = `Parler à ${n.name} (${n.title.toLowerCase()}, ${a.label})`;
+    n.doing = a.label; n.actor?.activite?.(gesteDe(a.label)); if (n.it) n.it.label = `Parler à ${n.name} (${n.title.toLowerCase()}, ${a.label})`;
     if (key === n.goalKey && !n.fresh && !jump) continue;
     const s = spotOf(n, a.at, z), far = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z) > 150 && Math.hypot(s.x - ctx.pos.x, s.z - ctx.pos.z) > 150;
     if (!(n.fresh || jump || far) && plans >= 3) continue; // trop de trajets à calculer d'un coup : il y repensera au prochain tour, sans jamais sauter d'un lieu à l'autre sous nos yeux
@@ -299,12 +300,13 @@ function place(n, z) { n.actor.obj.position.set(n.x, z.heightAt(n.x, n.z), n.z);
 // plus la voie est importante, plus on y croise de monde. Personne ne voyage de nuit, sous l'orage ou sous alerte.
 // ---------------------------------------------------------------------------
 const WAYFARERS = [
-  { title: 'Paysan', min: 0, art: (t) => ({ kind: 'model', model: 'rogue_hooded', tint: t }), does: (a, b, p) => `porte ${p} de ${a} au marché de ${b}` },
-  { title: 'Colporteur', min: 0, art: (t) => ({ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: t }), does: (a, b) => `va de porte en porte, de ${a} à ${b}, sa balle sur le dos` },
-  { title: 'Pèlerin', min: 1, art: () => ({ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: '#d8d0c0' }), does: (a, b) => `marche de ${a} vers le sanctuaire de ${b}` },
-  { title: 'Marchand', min: 2, art: (t) => ({ kind: 'model', model: 'barbarian', tint: t }), does: (a, b, p) => `mène ${p} de ${a} à ${b}` },
+  { title: 'Paysan', min: 0, perso: { rang: 'peuple', aisance: 1, metier: 'Maraîchère' }, geste: 'porter', art: (t) => ({ kind: 'model', model: 'rogue_hooded', tint: t }), does: (a, b, p) => `porte ${p} de ${a} au marché de ${b}` },
+  { title: 'Colporteur', min: 0, perso: { rang: 'peuple', aisance: 1, metier: 'Colporteur' }, art: (t) => ({ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: t }), does: (a, b) => `va de porte en porte, de ${a} à ${b}, sa balle sur le dos` },
+  { title: 'Pèlerin', min: 1, perso: { rang: 'peuple', aisance: 0, metier: 'Bergère' }, art: () => ({ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: '#d8d0c0' }), does: (a, b) => `marche de ${a} vers le sanctuaire de ${b}` },
+  { title: 'Marchand', min: 2, perso: { rang: 'bourgeois', aisance: 2, metier: 'Marchande' }, art: (t) => ({ kind: 'model', model: 'barbarian', tint: t }), does: (a, b, p) => `mène ${p} de ${a} à ${b}` },
   { title: 'Patrouilleur', min: 2, art: () => ({ kind: 'model', model: 'sd_patrouilleur', clips: { idle: 'repos', walk: 'marche', run: 'course', attack: 'attaque', hit: 'blessure', death: 'mort' } }), does: (a, b) => `patrouille la route entre ${a} et ${b}` },
 ];
+const FEMMES = ['Berta', 'Dietlinde', 'Frida', 'Hedwig', 'Jutta', 'Lene', 'Notburga', 'Petra'];
 const NAMES = ['Anselm', 'Berta', 'Conrad', 'Dietlinde', 'Emmerich', 'Frida', 'Gunther', 'Hedwig', 'Ignaz', 'Jutta', 'Karl', 'Lene', 'Matthias', 'Notburga', 'Oswin', 'Petra'];
 export function updateTravellers(z, ctx) {
   if (z.indoor || !z.roadSegs?.length) return;
@@ -318,7 +320,8 @@ export function updateTravellers(z, ctx) {
       const segs = z.roadSegs.filter((q) => q.e === s.e), i = segs.indexOf(s), dir = Math.random() < 0.5 ? 1 : -1, from = dir > 0 ? s.e.a : s.e.b, to = dir > 0 ? s.e.b : s.e.a;
       const kinds = WAYFARERS.filter((k) => k.min <= s.rank && (!ctx.simulatedTrade || k.title !== 'Marchand')), k = kinds[Math.floor(Math.random() * kinds.length)], tint = ['#a08a60', '#8a9a80', '#b09080', '#7c6a58'][T.n % 4];
       const n = { id: `${z.id}:route${T.n++}`, name: NAMES[Math.floor(Math.random() * NAMES.length)], title: k.title, role: 'traveller', travelFrom: from.id, travelTo: to.id, doing: k.does(from.name, to.name, ctx.produce(from)), state: s.state, x: dir > 0 ? s.ax : s.bx, z: dir > 0 ? s.az : s.bz, segs, i, dir, side: (Math.random() - 0.5) * s.w * 0.5 };
-      n.actor = createActor(k.art(tint), 1.85, 'npc:' + n.id); n.sprite = n.actor.obj; n.actor.pose('walk'); z.group.add(n.actor.obj);
+      const fem = FEMMES.includes(n.name), app = k.perso ? apparenceDe(n.id + n.name, fem ? 'femme' : 'homme', 18 + Math.floor(Math.random() * 40), k.perso) : null; if (app) n.face = app.portrait; /* voyageurs : mêmes personnages articulés que les habitants */
+      n.actor = createActor(app ? { kind: 'perso', spec: app } : k.art(tint), app ? (fem ? 1.69 : 1.76) : 1.85, 'npc:' + n.id); n.actor.activite?.(k.geste || 'repos'); n.sprite = n.actor.obj; n.actor.pose('walk'); z.group.add(n.actor.obj);
       n.it = { kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 3.6, label: `Parler à ${n.name} (${k.title.toLowerCase()} de passage)` };
       z.npcs.push(n); z.interactables.push(n.it); T.list.push(n);
     }

@@ -687,6 +687,35 @@ graphiques dans `rapports/demographie/`. Le registre est contrôlé à chaque re
 **Garde-fous** : `npm run verifier:syntaxe` compile tous les fichiers ; `tools/donnees/sauvegarde-v3.json`
 est une vraie sauvegarde de la version 3, relue par `tools/reprise-sauvegarde.mjs` (navigateur).
 
+### Pack PNJ Stirland V3 : personnages articulés
+
+Les habitants et les voyageurs ne sont plus des modèles chargés : ils sont **construits** à partir
+d'une description. Deux modules :
+
+- `src/apparence.js` (pur, `npm run test:apparence`) **décrit** : `personneDe` donne ce qui tient à
+  la personne et ne change pas — visage, peau, cheveux, coiffure, barbe, carrure (quatorze
+  morphologies selon l'âge, le sexe et la corpulence) — d'après son identité permanente ; les
+  cheveux blanchissent et les hommes se dégarnissent avec l'âge. `tenueDe` donne ce qui suit la
+  situation : étoffes selon la fortune du jour, pièces selon le sexe, le rang, le métier, le grade,
+  la saison et le moment (`contexte` : travail, maison, fête). On reconnaît donc quelqu'un qui
+  change de tenue, s'enrichit ou se ruine.
+- `src/personnages.js` **construit** : un squelette commun (bassin, colonne, poitrine, cou, tête,
+  bras, avant-bras, mains, cuisses, jambes, pieds) portant des pièces taillées à la demande —
+  visage, coiffures, barbes, jupe, tunique, pourpoint, tablier, cape, coiffe, bonnet, chapeau de
+  paille, capuchon, béret, atour, et pour le guet tabard, cuirasse, casque, écharpe, bouclier, arme
+  d'hast. Les outils de métier viennent du pack V2 (`pa_`).
+- **Animations** : poses calculées sur le squelette — marche, course, repos, et les gestes
+  `marteler`, `balayer`, `biner`, `laver`, `porter`, `mendier`, `garde`, `exercice`, `prier`,
+  `parler`, `assis`, `jouer`, `danser`. `gesteDe(label)` choisit le geste d'après l'activité que
+  l'emploi du temps annonce ; les anciens sont voûtés et marchent plus lentement.
+- **Niveaux de détail** : détails (visage, mains, ceinture, accessoire) cachés au-delà de 24 m ;
+  au-delà de 62 m, une silhouette de trois blocs, sans animation du squelette.
+- **Portraits de dialogue** : tirés de la même description (peau, cheveux, barbe, coiffe, habit).
+- **Atelier** : `personnages.html` montre des rangées de personnages (âges, fortune, métiers,
+  guet) avec tous les gestes, la rotation, les niveaux de détail et d'autres visages.
+
+Les 264 modèles `pn_` des packs V1 et V2 ne sont plus utilisés par les habitants.
+
 ### Allure des habitants
 
 Sous les yeux de la compagnie, chacun marche à son pas. Hors du champ de vue (derrière elle, ou à

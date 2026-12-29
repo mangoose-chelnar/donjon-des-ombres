@@ -269,3 +269,9 @@ Aucun impact dialogue : corrections ciblées (mortalité et natalité en temps d
 bornés par ce que le lieu peut porter, aide limitée dans l'année, réparation d'un registre abîmé à
 la lecture d'une sauvegarde). Principe retenu : simuler finement ce que le joueur peut observer,
 simplifier ce qui se passe au loin, conserver les conséquences importantes.
+
+## Pack PNJ V3 : personnages articulés
+
+Impact dialogue : le portrait affiché pendant la conversation est tiré de l'apparence réelle de
+l'habitant ou du voyageur (peau, cheveux, barbe, coiffe, couleur de l'habit). Aucun changement de
+contenu ni d'accès aux sujets.

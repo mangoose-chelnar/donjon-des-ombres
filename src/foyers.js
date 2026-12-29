@@ -4,6 +4,7 @@
 // se déduit de la date : les enfants grandissent, les apprentis s'établissent, les anciens meurent, des enfants naissent.
 // Le rang (noble, bourgeois, peuple, marginal) et l'aisance (misère, modeste, aisé, riche) sont deux choses distinctes.
 
+import { apparenceDe } from './apparence.js';
 export const AN0 = 2522, JOURS_AN = 400;
 export const anDe = (jour) => AN0 + jour / JOURS_AN; // jour : jours écoulés depuis le début de la partie
 export const RANGS = ['marginal', 'peuple', 'bourgeois', 'noble'], AISANCES = ['misère', 'modeste', 'aisé', 'riche'];
@@ -29,8 +30,8 @@ const TENUE = { Fermier: 'paysan', Journalier: 'paysan', Vigneron: 'paysan', 'Ma
 export const ACCESSOIRE = { berger: 'baton_berger', lavandiere: 'linge', porteur_eau: 'seau', scribe: 'registre', tailleur: 'etoffe', pecheur: 'panier', charretier: 'sacoche', servante: 'balai', cordonnier: 'marteau', potier: 'panier', milicien: 'lance', hallebardier: 'hallebarde', sergent: 'lance', patrouilleur: 'lanterne' };
 const V1 = ['civil', 'paysan', 'bucheron', 'mineur', 'marchand', 'boulanger', 'boucher', 'forgeron', 'herboriste', 'cartographe', 'pretre', 'garde', 'lancier', 'officier'], V2 = ['sergent', 'patrouilleur', 'lavandiere', 'tailleur', 'pecheur', 'hallebardier', 'arbaletrier', 'servante', 'aubergiste', 'milicien', 'berger', 'potier', 'porteur_eau', 'scribe', 'charretier', 'cordonnier'];
 // Tous les modèles des deux packs (pn_<âge>_<sexe>_<condition>_<tenue>), leurs accessoires (pa_) et pièces de tenue (pt_)
-export const PNJ_MODELS = [...['enfant', 'adolescent', 'adulte', 'ancien'].flatMap((ag) => ['homme', 'femme'].flatMap((s) => ['pauvre', 'commun', 'bourgeois', 'noble'].flatMap((c) => (ag === 'adulte' ? [...V1, ...V2] : ['civil']).map((m) => `pn_${ag}_${s}_${c}_${m}`)))),
-  ...[...new Set(Object.values(ACCESSOIRE)), 'canne', 'jouet_cheval', 'broche_noble'].map((a) => `pa_${a}`), ...['pauvre', 'commun', 'bourgeois', 'noble'].flatMap((c) => ['tablier', 'coiffe', 'cape'].map((t) => `pt_${c}_${t}`))];
+/* Seuls les accessoires viennent encore de fichiers (pack V2) ; les personnages sont construits par src/personnages.js */
+export const PNJ_MODELS = ['houe', 'fourche', 'panier', 'baton_berger', 'hache', 'pioche', 'marteau', 'etoffe', 'pelote', 'pain', 'balai', 'linge', 'seau', 'registre', 'bourse', 'sacoche', 'rame', 'canne', 'jouet_cheval', 'lance', 'hallebarde', 'chope', 'lanterne', 'livre'].map((a) => `pa_${a}`);
 
 const pris = (liste, cle, k, deja) => { const d = Math.floor(hsh(cle, k) * liste.length); for (let i = 0; i < liste.length; i++) { const v = liste[(d + i) % liste.length]; if (!deja.includes(v)) return v; } return liste[d]; };
 
@@ -96,7 +97,7 @@ export function profilDe(m, F, an) { const ans = ageDe(m, an), age = trancheDe(a
   accessoire = age === 'ancien' && m.sante === 'fragile' ? 'canne' : age === 'enfant' && ais >= 2 && hsh(m.cle, 6) < 0.5 ? 'jouet_cheval' : ACCESSOIRE[tenue] || null;
   const pieces = age !== 'adulte' && age !== 'ancien' ? [] : [job && ATELIER.includes(job) || tenue === 'servante' ? 'tablier' : null, f && m.lien !== 'enfant' && !grade && !noble ? 'coiffe' : null, (noble && ais >= 2) || grade === 'veteran' || grade === 'sergent' ? 'cape' : null].filter(Boolean).map((p) => `pt_${cond}_${p}`);
   return { ans, age, sexe: m.sexe, rang: F.rang, aisance: ais, job, grade, title, name: `${m.prenom} ${m.nom}`, metier: noble ? 'noble' : m.metier || F.metier || '', h: TAILLE[age] * (age === 'enfant' ? 0.78 + 0.035 * Math.min(12, ans) * 0.75 : 1) * (f && age !== 'enfant' ? 0.96 : 1),
-    art: { kind: 'model', model: `pn_${age}_${m.sexe}_${cond}_${tenue}`, accessoire: accessoire ? `pa_${accessoire}` : null, pieces } }; }
+    art: { kind: 'perso', spec: apparenceDe(m.pid || m.cle, m.sexe, ans, { rang: F.rang, aisance: ais, metier: age === 'enfant' ? null : job, grade, lien: m.lien, sante: m.sante, saison: horloge.saison }) }, cond, tenue, accessoire, pieces }; } /* l'allure : décrite par src/apparence.js, construite par src/personnages.js */
 
 // Qui tire l'eau aujourd'hui : le domestique s'il y en a un ; sinon, à tour de rôle, ceux de la maison qui le peuvent
 // (ni trop jeunes ni trop vieux, ni soldats, ni nobles) — d'abord ceux qui ne travaillent pas au-dehors.
@@ -125,8 +126,8 @@ export function prochesDe(m, F, an) { const moi = m.lien, out = [];
   return out; }
 
 // L'horloge du monde (l'année en cours), tenue à jour par le jeu ; et l'application d'un profil à un habitant du lieu.
-export const horloge = { an: AN0 };
+export const horloge = { an: AN0, saison: null };
 export function appliquer(n, an = horloge.an) { const m = n.membre, F = n.foyer; if (!m || !F) return n; const p = profilDe(m, F, an);
-  Object.assign(n, { name: p.name, title: p.title, age: p.age, ans: p.ans, sexe: p.sexe, rang: p.rang, aisance: p.aisance, job: p.job, grade: p.grade, metier: p.metier, h: p.h, art: p.art, absent: !present(m, an) || !!F.eco?.parti }); return n; } // (foyer parti chercher fortune ailleurs : absent)
+  Object.assign(n, { name: p.name, title: p.title, age: p.age, ans: p.ans, sexe: p.sexe, rang: p.rang, aisance: p.aisance, job: p.job, grade: p.grade, metier: p.metier, h: p.h, art: p.art, absent: !present(m, an) || !!F.eco?.parti, face: p.art.spec.portrait }); return n; } // (foyer parti chercher fortune ailleurs : absent)
 
 export { PH as PRENOMS_H, PF as PRENOMS_F, NOMS_NOBLES };

@@ -2,6 +2,7 @@
 // modèle animé (art.kind === 'model'), soit par un sprite dessiné (art.kind 'humanoid' ou 'beast').
 // Le jeu ne manipule que l'interface commune : obj, pose(), face(), update(), die().
 import * as THREE from '../vendor/three.module.min.js';
+import { creerPersonnage } from './personnages.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
 import { monsterFrames } from './art.js';
@@ -132,6 +133,7 @@ function canvasTex(canvas) {
 const spriteFrames = {};
 
 export function createActor(art, h, key = JSON.stringify(art)) {
+  if (art.kind === 'perso') return creerPersonnage(art.spec, h, prop); /* personnage articulé du pack V3 : construit, pas chargé */
   return art.kind === 'model' && cache[low(art.model)] ? modelActor(art, h) : spriteActor(art, h, key);
 }
 
