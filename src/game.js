@@ -1,3 +1,4 @@
+import { horloge, anDe } from './foyers.js';
 import { advanceProvinceNews } from './dialogue-province.js';
 // Cœur du jeu : état, compagnie, combat, monstres, zones, boucle principale, commandes.
 import * as THREE from '../vendor/three.module.min.js';
@@ -577,6 +578,7 @@ export function enterZone(id, at, quiet) {
   for (const f of G.fx) scene.remove(f.sprite);
   G.monsters = []; G.projectiles = []; G.fx = []; G.target = null; tacSlots=new Map(); tacSlotTimer=0;
   G.flags.vegSeason = vegSeason(G.time); // les arbres sont bâtis avec le feuillage du moment
+  horloge.an = anDe(G.time / 1440); // l'année en cours : les habitants ont l'âge du jour
   const z = (G.zone = buildZone(id, G.flags));
   scene.add(z.group);
   const s = (at && at.link ? z.linkPos?.[at.link] || DB.zones[id]?.linkAt?.[at.link] : at) || z.start; // `at.link` : arriver sur l'escalier correspondant

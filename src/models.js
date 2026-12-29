@@ -16,7 +16,7 @@ const loader = new GLTFLoader();
 let pack;
 async function getPack() {
   if (pack === undefined && globalThis.__DDO_ASSETS?.pack) pack = Promise.resolve(globalThis.__DDO_ASSETS.pack);
-  if (pack === undefined) { const get = (f) => fetch('assets/models/' + f).then((r) => (r.ok ? r.json() : null)).catch(() => null); pack = Promise.all([get('pack.json'), get('pack-veg.json'), get('pack-veg2.json'), get('pack-pv.json')]).then((ps) => (ps.some(Boolean) ? Object.assign({}, ...ps.filter(Boolean)) : null)); } // deux fichiers : modèles et végétation
+  if (pack === undefined) { const get = (f) => fetch('assets/models/' + f).then((r) => (r.ok ? r.json() : null)).catch(() => null); pack = Promise.all([get('pack.json'), get('pack-veg.json'), get('pack-veg2.json'), get('pack-pv.json'), get('pack-pnj.json')]).then((ps) => (ps.some(Boolean) ? Object.assign({}, ...ps.filter(Boolean)) : null)); } // deux fichiers : modèles et végétation
   return pack;
 }
 
@@ -135,15 +135,24 @@ export function createActor(art, h, key = JSON.stringify(art)) {
   return art.kind === 'model' && cache[low(art.model)] ? modelActor(art, h) : spriteActor(art, h, key);
 }
 
+const facons = new Map(), FACON = { torse: [0.74, 1], bras_g: [0.7, 0.92], bras_d: [0.7, 0.92], jambe_g: [0.74, 0.96], jambe_d: [0.74, 0.96] }; // [largeur en bas, largeur en haut]
 function modelActor(art, h) {
   const src = cache[low(art.model)];
   const body = cloneSkinned(src.scene);
   const obj = new THREE.Group();
   obj.add(body); body.scale.setScalar(h / src.height);
   const mats = [], tint = art.tint ? new THREE.Color(art.tint) : null;
+  const pnj = /^pn_/.test(low(art.model));
   const dress = (o) => {
     if (!o.isMesh) return;
     o.material = o.material.clone();
+    if (pnj && FACON[o.name] && o.parent && o.geometry.attributes.position.count <= 24) { // silhouette : les boîtes des membres et du torse sont effilées (une fois par modèle et par pièce)
+      const k = low(art.model) + ':' + o.name; let g = facons.get(k);
+      if (!g) { g = o.geometry.clone(); const P = g.attributes.position = g.attributes.position.clone(), [bas, haut] = FACON[o.name], fem = /_femme_/.test(art.model) && o.name === 'torse'; g.computeBoundingBox(); const y0 = g.boundingBox.min.y, dy = g.boundingBox.max.y - y0 || 1;
+        for (let i = 0; i < P.count; i++) { const t = (P.getY(i) - y0) / dy, s = (fem ? 0.9 : bas) + ((fem ? 0.86 : haut) - (fem ? 0.9 : bas)) * t; P.setX(i, P.getX(i) * s); P.setZ(i, P.getZ(i) * (0.85 + 0.15 * s)); } P.needsUpdate = true; facons.set(k, g); }
+      o.geometry = g; }
+    if (pnj) { o.material.metalness = 0; o.material.roughness = 0.92; // modèles sans matériau : le matériau par défaut de glTF est métallique, donc presque noir sans reflets
+      const c = o.geometry.attributes.color; if (c && !c.__lin) { c.__lin = true; /* un même attribut de couleur peut servir à plusieurs pièces */ for (let i = 0; i < c.count; i++) c.setXYZ(i, Math.pow(c.getX(i), 2.2), Math.pow(c.getY(i), 2.2), Math.pow(c.getZ(i), 2.2)); c.needsUpdate = true; } } // couleurs écrites en sRGB, lues en linéaire
     if (tint) o.material.color.multiply(tint);
     if (art.glow) { o.material.emissive = new THREE.Color(art.glow); o.material.emissiveIntensity = 0.35; }
     o.userData.em = o.material.emissive.clone(); o.userData.ei = o.material.emissiveIntensity;
@@ -163,7 +172,11 @@ function modelActor(art, h) {
   let pantin = null;
   if (!src.clips?.length && body.getObjectByName('jambe_g')) { body.updateMatrixWorld(true); const bb = new THREE.Box3(), mk = (noms) => { const parts = noms.map((n) => body.getObjectByName(n)).filter(Boolean); if (!parts.length) return null; bb.setFromObject(parts[0]);
       const par = parts[0].parent, piv = new THREE.Group(); piv.position.copy(par.worldToLocal(new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.max.y, (bb.min.z + bb.max.z) / 2))); par.add(piv); for (const q of parts) piv.attach(q); return piv; };
-    pantin = { jg: mk(['jambe_g', 'botte_g']), jd: mk(['jambe_d', 'botte_d']), bg: mk(['bras_g', 'main_g']), bd: mk(['bras_d', 'main_d', 'outil']), t: Math.random() * 6, mode: 'idle', coup: 0 }; }
+    const boite = (nom) => { const o = body.getObjectByName(nom); return o ? new THREE.Box3().setFromObject(o) : null; }, pose = (nom, x, y, z, parent) => { const q = nom && prop(nom); if (!q) return null; q.traverse(dress); parent.add(q); q.position.copy(parent.worldToLocal(new THREE.Vector3(x, y, z))); q.scale.setScalar(1); return q; };
+    const torse = boite('torse'), tete = boite('tete'), main = boite('main_d'); // pièces de tenue (tablier, coiffe, cape) et accessoire de métier, posés avant d'articuler les bras
+    for (const pc of art.pieces || []) { const haut = /coiffe/.test(pc); const bx = haut ? tete : torse; if (bx) pose(pc, (bx.min.x + bx.max.x) / 2, haut ? bx.max.y - (bx.max.y - bx.min.y) * 0.3 : bx.max.y, (bx.min.z + bx.max.z) / 2, body); }
+    pantin = { jg: mk(['jambe_g', 'botte_g']), jd: mk(['jambe_d', 'botte_d']), bg: mk(['bras_g', 'main_g', 'bouclier']), bd: mk(['bras_d', 'main_d', 'outil', 'hampe', 'pointe']), t: Math.random() * 6, mode: 'idle', coup: 0 };
+    if (main && pantin.bd && !body.getObjectByName('outil') && !body.getObjectByName('hampe')) pose(art.accessoire, (main.min.x + main.max.x) / 2, main.min.y + 0.02, (main.min.z + main.max.z) / 2, pantin.bd); }
   const mixer = new THREE.AnimationMixer(body), actions = {};
   const names = { ...CLIPS, ...(art.clips || {}) };
   for (const k in names) { const c = src.clips.find((x) => x.name === names[k]); if (c) actions[k] = mixer.clipAction(c); }

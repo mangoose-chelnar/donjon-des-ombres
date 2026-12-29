@@ -212,3 +212,22 @@ les profils professionnels des dialogues continuent de reconnaître le métier, 
 (`src/dialogues.js`) lit aussi le métier d'origine (`npc.metier`, `npc.job`). L'activité annoncée
 (« joue à la marelle », « fait la sieste ») vient du nouvel emploi du temps. Les sujets ne tiennent
 pas encore compte de l'âge : un enfant répond comme un adulte de son métier d'origine. À corriger.
+
+## Familles, société, démographie V2
+
+Ce que les habitants savent : chacun connaît son foyer (ceux qui vivent sous son toit, leur âge,
+leur occupation, un deuil récent, l'état de la maison). Rien de ce savoir n'est omniscient : il ne
+porte que sur son propre foyer (`prochesDe`).
+
+- Sujet « Vos proches » : la réponse nomme les membres réels du foyer ; la prudence reste (un
+  habitant méfiant et peu lié refuse) ; un noble ruiné ne dit pas sa gêne.
+- Enfants : ils ne répondent que sur leur journée, leur famille, leur absence de métier ; pour
+  tout le reste (commerce, sécurité, routes, aide…), ignorance dite avec leurs mots et renvoi à
+  un parent réel du foyer. Ils ne confient pas de tâche.
+- Adolescents : ce qu'ils savent est toujours rapporté (« On m'a dit que… »), jamais affirmé.
+- Relations : ceux d'un même foyer sont les premiers contacts (`contactsOf`, lien « famille ») ;
+  les membres absents (à naître, trop jeunes, morts) n'en sont pas.
+- Tests : `tools/test-foyers.mjs` (D01 à D04). La note « un enfant répond comme un adulte » de la
+  section précédente est levée.
+- Sauvegardes : les noms des habitants générés changent avec cette version ; la mémoire de
+  dialogue d'un ancien habitant reste attachée à son identifiant.

@@ -8,11 +8,12 @@ function pair(a,b){return [a.id,b.id].sort().join('|');}
 export function contactsOf(npc,roster){
  if(!stable(npc))return [];
  npc=roster.find(n=>n.id===npc.id);if(!npc)return [];
- return roster.filter(n=>stable(n)&&n.id!==npc.id).map(n=>{
+ return roster.filter(n=>stable(n)&&!n.absent&&n.id!==npc.id).map(n=>{
   const same=!!npc.title&&norm(npc.title)===norm(n.title);
   const close=Number.isFinite(npc.x)&&Number.isFinite(npc.z)&&Number.isFinite(n.x)&&Number.isFinite(n.z)&&Math.hypot(npc.x-n.x,npc.z-n.z)<28;
-  const score=(same?.48:0)+(close?.32:0)+h(pair(npc,n))*.45;
-  return {id:n.id,name:n.name,title:n.title,kind:same?'collègue':close?'voisin':'connaissance',strength:Math.min(1,score)};
+  const fam=!!npc.foyer&&npc.foyer.id===n.foyer?.id; // même foyer : le lien le plus fort, et les nouvelles circulent à table
+  const score=(fam?.9:0)+(same?.48:0)+(close?.32:0)+h(pair(npc,n))*.45;
+  return {id:n.id,name:n.name,title:n.title,kind:fam?'famille':same?'collègue':close?'voisin':'connaissance',strength:Math.min(1,score)};
  }).filter(c=>c.strength>=.28).sort((a,b)=>b.strength-a.strength||a.id.localeCompare(b.id)).slice(0,5);
 }
 function town(state,ctx,write=false){
@@ -47,7 +48,7 @@ export function recordConversation(state,npc,ctx,fact){
 export function socialFacts(state,npc,ctx){
  const contacts=contactsOf(npc,ctx.roster||[]),byId=new Map(contacts.map(c=>[c.id,c])),out=[];
  if(contacts.length){
-  const c=contacts[0];out.push({id:'social:contact:'+npc.id+':'+c.id,topic:'relations_locales',day:ctx.day,quality:.94,ttl:20,source:'relations personnelles',hops:0,secret:.15,detail:'Je connais '+c.name+(c.title?', '+c.title:'')+'. C’est '+(c.kind==='collègue'?'une personne de mon métier':c.kind==='voisin'?'quelqu’un du voisinage':'une connaissance')+'.',short:'Je connais '+c.name+'.'});
+  const c=contacts[0];out.push({id:'social:contact:'+npc.id+':'+c.id,topic:'relations_locales',day:ctx.day,quality:.94,ttl:20,source:'relations personnelles',hops:0,secret:.15,detail:'Je connais '+c.name+(c.title?', '+c.title:'')+'. C’est '+(c.kind==='famille'?'quelqu’un de ma maison':c.kind==='collègue'?'une personne de mon métier':c.kind==='voisin'?'quelqu’un du voisinage':'une connaissance')+'.',short:'Je connais '+c.name+'.'});
  }
  const t=town(state,ctx);if(!t)return out;
  for(const r of t.reports){

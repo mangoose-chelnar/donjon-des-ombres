@@ -6,6 +6,7 @@ import { DB } from './registry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { SOLDAT_MODELS } from './soldats.js';
 import { PNJ_MODELS } from './people.js';
+import { appliquer } from './foyers.js';
 import { ROLES, settlement, localRoads, roadExits, roadKm, crossroadsNear } from './province.js';
 import { createStreamer, FLORA_ALL, ROCK_MODELS, HYDRO_MODELS } from './terrain.js';
 import { buildBuilding } from './buildings.js';
@@ -569,6 +570,7 @@ function buildOutdoor(id, cfg, flags) {
 
   // PNJ
   for (const n of cfg.npcs || []) {
+    if (n.membre) { appliquer(n); if (n.absent) continue; } // habitant d'un foyer : son âge du jour ; pas encore né, trop petit ou mort : absent
     if (n.recrue && flags.compagnie?.[n.recrue]) continue; // ce compagnon a déjà rejoint la compagnie (ou c'est le personnage du joueur)
     const actor = createActor(n.artSecours && n.art?.kind === 'model' && !hasModel(n.art.model) ? n.artSecours : n.art || n.face, n.artSecours && n.art?.kind === 'model' && !hasModel(n.art.model) ? 1.85 : n.h || 1.85, 'npc:' + n.id); // (modèle du pack absent : l'ancienne allure)
     actor.obj.position.set(n.x, heightAt(n.x, n.z), n.z); actor.face(Math.atan2(-n.x, -n.z)); group.add(actor.obj);

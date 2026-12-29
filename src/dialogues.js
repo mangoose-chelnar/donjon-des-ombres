@@ -1,4 +1,5 @@
 import { hardiesse } from './dialogue-horizon.js';
+import { anDe, prochesDe, ansDits, vivant } from './foyers.js';
 import { recordAid, recordConversation } from './dialogue-social.js';
 import { decide } from './dialogue-reseau.js';
 import { TOPICS, profileOverrides, profileMatchers } from './dialogue-registre.js';
@@ -110,12 +111,30 @@ export function answer(state,npc,ctx,input){
  const topic=topicOf(input),{m}=getMemory(state,npc,ctx);
  if(!topic)return {text:quote('Je ne comprends pas ce que vous cherchez. Parlez-moi de mon métier, des routes ou des nouvelles.'),action:'inconnu'};
  const repeat=m.asked[topic]||0; m.asked[topic]=Math.min(20,repeat+1);
+ // Qui parle : un enfant ne sait que sa maison et ses jeux, et le dit avec ses mots ; il renvoie aux siens pour le reste.
+ const an=anDe(ctx.day||0),proches=npc.membre&&npc.foyer?prochesDe(npc.membre,npc.foyer,an).filter(p=>p.vivant&&p.ans>=0):null,pick=(l,k='')=>l[Math.floor(hash(m.name+k+Math.floor(ctx.day))*l.length)];
+ if(npc.age==='enfant'){
+  const parent=proches?.find(p=>/p[èe]re|m[èe]re/.test(p.lien)&&!/grand/.test(p.lien)),grand=parent?(/m[èe]re/.test(parent.lien)?'ma mère':'mon père')+' '+parent.m.prenom:'aux grands',ans=npc.ans??8;
+  if(topic==='quotidien')return {topic,action:'franc',text:quote(pick(ctx.hour>=18?['Faut que je rentre, sinon je vais me faire gronder.','On soupe bientôt.']:['On joue ! Vous voulez voir ?','J’ai fini ce qu’on m’a demandé, alors je joue.','Je m’ennuie pas, moi.'])+(ctx.festival?' Et aujourd’hui c’est '+ctx.festival+' !':''))};
+  if(topic==='metier')return {topic,action:'franc',text:quote('J’ai pas de métier, j’ai '+ansDits(ans)+' ! '+(parent?(/m[èe]re/.test(parent.lien)?'Ma mère':'Mon père')+', c’est '+parent.occupation+'.'+(npc.membre?.instruction?' Moi j’apprends mes lettres.':' Je l’aide, des fois.'):'Je me débrouille.'))};
+  if(topic==='famille')return {topic,action:'franc',text:quote(proches?.length?'À la maison y a '+proches.map(p=>p.lien+' '+p.m.prenom+(p.ans<4?', qui est tout petit':'')).join(', ')+'.':'Y a que moi.')};
+  if(topic==='relation')return {topic,action:'franc',text:quote(m.visits>1?'Je vous ai déjà vu, vous !':'Je vous connais pas. On m’a dit de pas parler aux étrangers… mais vous avez l’air gentil.')};
+  return {topic,action:'ignorance',text:quote(pick(['Je sais pas, moi.','Ça, c’est des affaires de grands.','J’en sais rien du tout.'],topic)+' Faut demander à '+grand+'.')};
+ }
  if(topic==='quotidien'){
   const lines=ctx.shortage?['Les repas sont maigres en ce moment.','On regarde à deux fois avant de dépenser sa ration.']:ctx.hour<7?['La journée commence à peine.','Il est tôt, j’ai encore tout mon ouvrage.']:ctx.hour>=20?['Il est temps de rentrer.','J’ai eu ma part de travail pour aujourd’hui.']:['La journée est bien remplie.','On n’arrête pas aujourd’hui.','Il faut bien avancer dans son ouvrage.'];
   return {topic,action:'franc',text:quote(lines[Math.floor(hash(m.name+ctx.day)*lines.length)]+(ctx.weather?' Le temps : '+ctx.weather+'.':'')+(ctx.festival?' Aujourd’hui, c’est '+ctx.festival+'.':''))};
  }
  if(topic==='metier')return {topic,action:'franc',text:quote('Mon métier ? '+(npc.title||'habitant')+'. '+({garde:'Je surveille les passages et je prends mon tour de garde.',paysan:'La terre et les bêtes ne laissent guère de répit.',marchand:'Il faut surveiller les arrivages et les prix.',aubergiste:'Je tiens la salle et j’écoute les gens de passage.',artisan:'Je travaille de mes mains, commande après commande.',pretre:'Je m’occupe des fidèles et des rites.',batelier:'Je connais les traversées et les caprices de l’eau.',forestier:'Je passe mes journées au milieu des bois.',voyageur:'Je gagne ma vie sur les chemins.'}[m.role]||'Chaque jour apporte son ouvrage.'))};
- if(topic==='famille')return {topic,action:'prudent',text:quote(m.affinity<.25&&m.personality.caution>.55?'Je préfère garder ces choses-là pour moi.':'J’ai '+m.family+'. Les temps sont durs pour tout le monde.')};
+ if(topic==='famille'){
+  if(m.affinity<.25&&m.personality.caution>.55)return {topic,action:'prudent',text:quote('Je préfère garder ces choses-là pour moi.')};
+  if(!proches)return {topic,action:'prudent',text:quote('J’ai '+m.family+'. Les temps sont durs pour tout le monde.')};
+  // Le foyer réel : ceux qui vivent sous le même toit, un deuil récent, et l'état de la maison (son aisance, pas son rang).
+  const F=npc.foyer,deuil=prochesDe(npc.membre,F,an).find(p=>!p.vivant&&p.mortDepuis<2),petits=proches.filter(p=>p.ans<4).length;
+  const liste=proches.length?(F.chambree?'Je loge au corps de garde avec ':'Je vis avec ')+proches.map(p=>p.lien+' '+p.m.prenom+(p.ans<13?(p.ans<4?'':', '+ansDits(p.ans)):', '+p.occupation)).join(' ; ')+'.':'Je vis seul'+(npc.sexe==='femme'?'e':'')+'.';
+  const etat=F.rang==='noble'&&F.aisance<2?' Notre nom vaut plus que notre bourse, mais cela ne regarde personne.':[' On compte chaque sou.',' On vit de notre ouvrage, sans plus.',' Nous ne manquons de rien.',' La maison est prospère, grâce à Sigmar.'][F.aisance];
+  return {topic,action:'franc',text:quote(liste+(petits?' Le petit dernier ne marche pas encore.':'')+(deuil?' Nous avons perdu '+deuil.m.prenom+' il y a peu.':'')+etat)};
+ }
  if(topic==='relation')return {topic,action:'franc',text:quote(m.visits>1||m.affinity>0?'Je me souviens de vous. '+(m.affinity>0?'J’ai apprécié votre aide.':'Nous nous sommes déjà parlé.'):'Nous venons à peine de faire connaissance.')};
  if(topic==='aide')return help(m,npc,ctx);
  const choices=topic==='orientation'?ctx.facts.filter(f=>f.topic===topic&&f.mapHint):[];
@@ -130,6 +149,7 @@ export function answer(state,npc,ctx,input){
  // Les secrets et les témoignages de seconde main ne deviennent jamais certains.
  if((fact.secret||0)>.7&&trust<.5)action='refus';
  if(action==='franc'&&((fact.hops||0)>0||quality<.72))action='rumeur';
+ if(action==='franc'&&npc.age==='adolescent'&&topic!=='orientation')action='rumeur'; // un apprenti répète ce qu'il a entendu
  const lower=fact.short.charAt(0).toLowerCase()+fact.short.slice(1),relay=/^[aeiouéèêh]/i.test(lower)?'On m’a dit qu’':'On m’a dit que ';
  const phrase={franc:fact.detail,prudent:fact.short,rumeur:relay+lower+' Je n’en suis pas certain.',deforme:fact.distorted||'Certains en font toute une histoire. '+fact.short+' Ne me demandez pas de confirmer.',refus:'Je préfère ne pas en parler.'}[action];
  if(action!=='refus'&&fact.news){

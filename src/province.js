@@ -9,7 +9,8 @@ import { generateInteriors } from './interiors.js';
 import { biomeName, biomeAt, height } from './terrain.js';
 import { riverNear, toMeters, toLonLat, FORD, RIVERS } from './rivers.js';
 import { SCALE } from './scale.js';
-import { jobsFor, profilHabitant } from './people.js';
+import { jobsFor } from './people.js';
+import { genererFoyers, appliquer, AN0 } from './foyers.js';
 import ROUTES from '../content/stirland-routes.js'; // tracés des routes, calculés d'avance par tools/tracer-routes.mjs
 export { SCALE };
 
@@ -993,14 +994,17 @@ function populate(zid, cfg, s) {
       cfg.buildings.push(b);
     });
     // Passants : un échantillon de la population, pas chaque habitant
-    for (let k = 0; k < Math.min(140, Math.max(2, Math.round(pop / 30))); k++) { // environ un habitant sur trente est dans les rues
-      const l = chosen[Math.floor(R() * Math.max(1, chosen.length))] || { x: 0, z: 6, door: 'e' }, sx = (l.door === 'e' ? 1 : -1) * (l.w ? (l.w / 2 + 1.6) / 7.2 : 1);
+    const quota = Math.min(140, Math.max(2, Math.round(pop / 30))), FY = genererFoyers({ zid, quota, lots: chosen, metiers: jobList, ville: town, temple: cfg.buildings.some((b) => b.use === 'temple' || b.kind === 'temple') }), parId = Object.fromEntries(FY.foyers.map((f) => [f.id, f])); // les foyers d'abord, les individus ensuite
+    for (let k = 0; k < quota; k++) { // environ un habitant sur trente est dans les rues
+      const mb = FY.presents[k], Fo = mb && parId[mb.fid], l = (R(), Fo && chosen[Fo.lot]) || chosen[0] || { x: 0, z: 6, door: 'e' }, sx = (l.door === 'e' ? 1 : -1) * (l.w ? (l.w / 2 + 1.6) / 7.2 : 1);
       cfg.npcs.push({ id: `${zid}:v${k}`, name: `${pick(R, FIRST)} ${pick(R, LAST)}`, title: pick(R, jobList), role: 'villager', home: true, x: l.nx != null ? l.x + l.nx * (l.dep / 2 + 1.6) : l.x + sx * 7.2, z: l.nx != null ? l.z + l.nz * (l.dep / 2 + 1.6) : l.z + (R() - 0.5) * 4, art: null, face: face(R) });
       { const v = cfg.npcs[cfg.npcs.length - 1], t = pick(R, ['#a08a60', '#8a9a80', '#b09080', '#9080a0', '#7c6a58', '#a89878', '#6f8070']), q = R(); // l'habit selon le métier
         v.art = ['Garde', 'Milicien'].includes(v.title) ? { kind: 'model', model: 'knight', hold: ['1H_Sword', 'Rectangle_Shield'], tint: '#b8c0b0' } : q < 0.5 ? { kind: 'model', model: 'rogue_hooded', tint: t } : q < 0.8 ? { kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: t } : { kind: 'model', model: 'barbarian', tint: t };
-        // Qui il est : âge, sexe, condition (selon sa maison et son métier) ; son titre, sa taille et sa tenue en découlent
-        const pf = profilHabitant(v.id, v.name, v.title, l.wealth || null, town); Object.assign(v, { age: pf.age, sexe: pf.sexe, classe: pf.classe, job: pf.job, metier: v.title, title: pf.title, h: pf.h, art: pf.art, artSecours: v.art }); }
+        // Qui il est : un membre d'un foyer ; son nom, son âge, son titre, sa taille et sa tenue en découlent (et changent avec les années)
+        if (mb) { const d = (Fo.membres.indexOf(mb) - (Fo.membres.length - 1) / 2) * 1.1; if (l.nx != null) { v.x += -l.nz * d; v.z += l.nx * d; } Object.assign(v, { membre: mb, foyer: Fo, artSecours: v.art }); appliquer(v, AN0); } }
     }
+    FY.avenir.forEach((mb, k) => { const Fo = parId[mb.fid], l = chosen[Fo.lot] || { x: 0, z: 6 }; // enfants trop jeunes ou à naître : ils paraîtront avec les années
+      cfg.npcs.push(appliquer({ id: `${zid}:n${k}`, role: 'villager', home: true, x: l.nx != null ? l.x + l.nx * (l.dep / 2 + 1.6) : l.x + 7.2, z: l.nx != null ? l.z + l.nz * (l.dep / 2 + 1.6) : l.z, face: face(((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(k * 131 + 77)), membre: mb, foyer: Fo }, AN0)); });
     extent = Math.max(core + 10, ...chosen.map((l) => (l.rot != null ? l.dist + Math.hypot(l.hw, l.hd) + 4 : Math.max(Math.abs(l.x) + (l.w || LOT) / 2, Math.abs(l.z) + (l.d || LOT) / 2) + 5)));
     // Défenses : palissade, mur de pierre, double enceinte (vieille ville et faubourgs), triple (avec la citadelle du palais)
     let inside = () => true;

@@ -517,30 +517,35 @@ Trois cartes : la mini-carte (toujours visible, avec les enseignes connues en co
 **province**. Les deux dernières sont sous la brume hors de ce qui est connu ; un lieu connu par
 ouï-dire est en italique, cerclé de pointillés.
 
-### Habitants : âge, sexe, condition
+### Familles, société, démographie (V2)
 
-Chaque habitant a un profil tiré de son identité (`profilHabitant` dans `src/people.js`), stable
-d'une visite à l'autre : âge (enfant, adolescent, adulte, ancien), sexe (d'après le prénom),
-condition (pauvre, commun, bourgeois, noble, selon sa maison et son métier). Son titre s'accorde
-(« Lavandière », « Porteur d'eau », « Apprentie boulangère », « Aïeule », « Sieur »), et son allure
-vient du pack PNJ : 136 modèles `pn_<âge>_<sexe>_<condition>_<tenue>` (CC0), sans squelette ; le
-jeu articule leurs jambes et leurs bras pour la marche (`pantin` dans `src/models.js`).
+`src/foyers.js` (module pur, testé par `npm run test:foyers`). Les foyers d'un lieu sont générés
+**avant** les individus (`genererFoyers`), à partir de l'identité du lieu : ils sont stables d'une
+visite et d'une partie à l'autre, sans rien écrire dans la sauvegarde.
 
-Sa journée (`activity`) dépend d'abord de qui il est :
-
-- **enfant** : lever à 7 h, coucher à 19 h 30, jamais à l'auberge. Le matin, les enfants de
-  bourgeois et de nobles apprennent leurs lettres auprès du prêtre ; ceux des pauvres portent l'eau
-  ou gardent les oies ; l'après-midi, tous jouent, sur la place ou devant leur porte ;
-- **adolescent** : en apprentissage, journée un peu plus courte, courses pour le maître, le soir sur
-  la place avec les autres ; la jeunesse de bonne maison a ses leçons et sa promenade ;
-- **adulte au travail** : son métier, comme avant, avec les usages de sa condition (les pauvres
-  commencent plus tôt et finissent plus tard, les bourgeois l'inverse) et de son sexe (corvée d'eau
-  avant l'ouvrage, marché du Marktag, peu d'auberge le soir pour les femmes) ;
-- **bourgeois rentier** : ses comptes, la place, le marché, l'office bien en vue ;
-- **noble** : lever tard, promenade, visites, chasse, office au banc seigneurial ; aucun travail ;
-- **ancien** : lever avant l'aube, prière au temple chaque matin, banc de la place, sieste, coucher tôt.
-
-Alertes, fêtes, jours de crainte, pluie et saisons continuent de s'appliquer à chacun.
+- **Foyer** : un nom, une maison, un métier de maison, un **rang** (marginal, peuple, bourgeois,
+  noble) et une **aisance** (misère, modeste, aisé, riche) tirés séparément : il y a des nobles
+  ruinés et des gens du peuple aisés. La tenue suit l'aisance, pas le rang.
+- **Membres** : chef, conjoint, enfants, aïeul, domestique ; ou chambrée du guet (jeunes soldats
+  sans famille). Chacun a son année de naissance, sa santé et la durée de sa vie.
+- **Démographie** : l'âge se déduit de la date (`horloge.an`, `appliquer`). Les enfants grandissent,
+  deviennent apprentis puis adultes ; les enfants à naître paraissent à quatre ans ; les morts
+  disparaissent, et leurs proches en parlent. Pas encore de mariages ni de foyers nouveaux.
+- **Journées** (`activity` dans `src/people.js`) :
+  - l'eau du jour revient au domestique, sinon à tour de rôle à ceux de la maison qui le peuvent
+    (`corveeDuJour`), hommes ou femmes, enfants ou anciens valides ; jamais aux soldats ;
+  - la longueur de la journée suit le besoin du foyer : bouches à nourrir par bras au travail, et
+    aisance (`effortDe`) ;
+  - les nobles ont une charge : terres, justice, commandement, administration, maison ;
+  - les anciens robustes travaillent encore, journée courte et sieste ; les autres sont retirés,
+    et gardent les petits ;
+  - les enfants étudient si la famille le peut et que le lieu l'offre (précepteur chez les nobles
+    aisés, temple s'il y en a un) ; sinon ils aident selon le métier de la maison ;
+  - le guet va de la recrue (16 ans, exercice le matin) au vétéran (corps de garde, plus de rondes)
+    et au sergent (relève les postes).
+- **Allure** : packs PNJ V1 et V2 (`pn_`, 264 personnages), accessoires tenus en main (`pa_`) et
+  pièces de tenue (`pt_` : tablier, coiffe, cape), posés par `modelActor` (`src/models.js`).
+  Fichier `assets/models/pack-pnj.json` pour les hébergeurs sans `.glb`.
 
 ### Allure des habitants
 

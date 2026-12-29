@@ -10,3 +10,4 @@ assets/models/pack-pv.json
 sauvegardes/
 src/strategie/poids-candidat.js
 src/strategie/poids-precedent.js
+assets/models/pack-pnj.json
