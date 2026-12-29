@@ -1,6 +1,8 @@
 // Cœur du jeu : état, compagnie, combat, monstres, zones, boucle principale, commandes.
 import * as THREE from '../vendor/three.module.min.js';
 import { DB } from './registry.js';
+import { ARCANA, STUDIES, TRADITIONS, extraSpells } from './magie-catalogue.js';
+import { validTarget, targetsAround, runEffects, statusPower, speedFactor, tickStatuses } from './magie-effets.js';
 import { buildZone, canvasTex } from './world.js';
 import { glow } from './art.js';
 import { createActor } from './models.js';
@@ -126,8 +128,18 @@ export function armorOf(ch) { return (item(ch.equip.armor)?.def || 0) + (item(ch
 // Magie. Cercle du lanceur (0 à 4) selon son niveau ; sorts appris (au départ deux, les autres dans des grimoires) ;
 // sorts utilisables : ceux qu'il a appris et dont le cercle lui est ouvert.
 export function magicCircle(ch) { const t = DB.magie[ch.cls]; return t ? t.filter((l) => ch.level >= l).length : -1; }
-export function knownSpells(ch) { if (!ch.spells) ch.spells = [...(DB.spellStart[ch.cls] || [])]; return ch.spells.filter((id) => DB.spells[id]); }
-export function spellsOf(ch) { const c = magicCircle(ch); return knownSpells(ch).filter((id) => DB.spells[id].cercle <= c); }
+export function allowedSpells(ch) { return [...new Set([...(DB.classSpells[ch.cls] || []), ...extraSpells(ch)])]; }
+export function magicTradition(ch){return TRADITIONS[ch.magicStudy]?.name||null;}
+export function spellTradition(id){return TRADITIONS[ARCANA[id]?.tradition]?.name||null;}
+export function magicShopStock(stock,shopId){if(!['general','greta'].includes(shopId))return stock;const extra=G.party.flatMap(ch=>allowedSpells(ch).filter(id=>ARCANA[id]&&ARCANA[id].cercle>=1&&ARCANA[id].cercle<=2).map(id=>'grimoire_'+id));return [...new Set([...stock,...extra])].filter(id=>DB.items[id]?.type!=='grimoire'||availableGrimoire(id));}
+export function magicStudies(ch) { return ch.cls==='sorcier' && ch.level>=5 && !ch.magicStudy ? STUDIES.map(id=>({id,name:TRADITIONS[id].name})) : []; }
+export function chooseMagicStudy(ci,id) {
+  const ch=G.party[ci]; if(!ch || !magicStudies(ch).some(s=>s.id===id)) return false;
+  ch.magicStudy=id; log(ch.name+' étudie : '+TRADITIONS[id].name+'.','good'); return true;
+}
+function availableGrimoire(id){const it=DB.items[id];return it&&G.party.some(ch=>allowedSpells(ch).includes(it.spell)&&!knownSpells(ch).includes(it.spell));}
+export function knownSpells(ch) { if (!ch.spells) ch.spells = [...(DB.spellStart[ch.cls] || [])]; if(ch.cls==='sorcier'&&!ch.spells.includes('arc_mineure_1'))ch.spells.push('arc_mineure_1'); return ch.spells.filter((id) => DB.spells[id]); }
+export function spellsOf(ch) { const c = magicCircle(ch); return knownSpells(ch).filter((id) => allowedSpells(ch).includes(id) && DB.spells[id].cercle <= c); }
 export const alive = (ch) => ch.hp > 0;
 export const canUse = (ch, it) => !it.who || it.who.includes(ch.cls);
 const hourOf = () => (G.time / 60) % 24;
@@ -438,7 +450,7 @@ export function useItem(idx, ci) {
     if (it.mana) ch.mp = Math.min(maxMp(ch), ch.mp + it.mana);
     G.bag.splice(idx, 1); log(`${ch.name} boit : ${it.name}.`); sfx('spell');
   } else if (it.type === 'grimoire') { const sp = DB.spells[it.spell];
-    if (!sp || !(DB.classSpells[ch.cls] || []).includes(it.spell)) return log(`${ch.name} ne sait pas lire ce grimoire.`, 'bad');
+    if (!sp || !allowedSpells(ch).includes(it.spell)) return log(`${ch.name} ne sait pas lire ce grimoire.`, 'bad');
     if (knownSpells(ch).includes(it.spell)) return log(`${ch.name} connaît déjà ${sp.name}.`, 'dim');
     ch.spells.push(it.spell); G.bag.splice(idx, 1); sfx('level');
     log(magicCircle(ch) >= sp.cercle ? `${ch.name} apprend ${sp.name}.` : `${ch.name} recopie ${sp.name} (cercle ${sp.cercle}) : il lui faudra plus d'expérience pour le lancer.`, 'good');
@@ -489,6 +501,7 @@ export function initRenderer(canvas) {
 
 export function enterZone(id, at, quiet) {
   if (!resolveZone(id)) return log("Cette route n'est pas encore ouverte.", 'bad');
+  G.casting=[];
   if(tactical.active){heroesStop();tactical.close()}
   if (G.zone) { retirerConvois(G.zone); scene.remove(G.zone.group); }
   for (const m of G.monsters) scene.remove(m.sprite);
@@ -592,9 +605,10 @@ export function cast(ci, sid, forced) {
   if (ch.rec > 0) { log(`${ch.name} n'est pas encore prêt.`, 'dim'); return false; }
   if (ch.mp < sp.cost) { log(`${ch.name} n'a plus assez de magie pour ${sp.name}.`, 'bad'); return false; }
   if (!spellsOf(ch).includes(sid)) { log(`${ch.name} ne peut pas lancer ${sp.name}.`, 'dim'); return false; }
-  const hu = TH?.units.find((q) => q.i === ci), ht = forced || (hu?.target && !hu.target.dying && !hu.target.gone ? hu.target : null); // en vue tactique : la cible du héros lui-même
-  const needsTarget = sp.kind === 'bolt' || sp.kind === 'storm', t = needsTarget ? ht || pickTarget() : null;
-  if (needsTarget && !t) { log('Aucune cible en vue.', 'dim'); return false; }
+  const hu=TH?.units.find(q=>q.i===ci), ht=forced || (hu?.target&&!hu.target.dying&&!hu.target.gone?hu.target:null);
+  const needsTarget=sp.kind==='bolt'||sp.kind==='storm'||sp.target==='enemy';
+  const t=needsTarget?(ht||pickTarget()):null;
+  if(needsTarget&&(!G.monsters.includes(t)||!validTarget(spellOrigin(ch),t,sp.range??45,los))){log('Aucune cible accessible à portée.','dim');return false;}
   if (t) setTarget(t);
   ch.mp -= sp.cost; sfx('spell'); if (!TH) G.sel = ci; else hu?.actor.pose('attack');
   if (sp.channel) { // incantation : le sort part à son terme, sauf si un coup la rompt
@@ -605,9 +619,29 @@ export function cast(ci, sid, forced) {
   return true;
 }
 // L'effet d'un sort. origin : d'où il part (le héros en vue tactique, sinon la compagnie)
+function spellOrigin(ch) { const u=TH?.units.find(q=>G.party[q.i]===ch);return u?{x:u.x,z:u.z,y:G.zone.heightAt(u.x,u.z)+1.4}:{x:G.pos.x,z:G.pos.z,y:(camera?.position?.y??(G.zone?.heightAt(G.pos.x,G.pos.z)??0)+1.7)-.3}; }
+function spellAllies(ch,range){const o=spellOrigin(ch);return G.party.filter(c=>alive(c)&&validTarget(o,spellOrigin(c),range,los));}
+function applyArcana(ch,sp,t) {
+  const o=spellOrigin(ch), bonus=Math.floor(stat(ch,sp.stat)/10);
+  const ctx={roll:rand,bonus,hit:(m,n,c)=>hurtMonster(m,n,c,sp.name),heal:(c,n)=>{if(!c||!alive(c))return;const was=c.hp;c.hp=Math.min(maxHp(c),c.hp+n);if(c.hp>was)log(c.name+' récupère '+(c.hp-was)+' PV.','good');},buff:(k,d)=>{G.buffs[k]=Math.max(G.buffs[k]||0,d);}};
+  const effect=m=>{if(m?.def&&!m.def.prey&&!m.dying&&!m.gone)m.state='chase';return runEffects(sp.effects,ch,m,ctx);};
+  if(sp.mode==='bolt'){fire({from:'party',...o,color:sp.color,size:.85,speed:28,target:t,hit:effect});}
+  else if(sp.mode==='enemy'){effect(t);boom(t.x,G.zone.heightAt(t.x,t.z)+1,t.z,sp.color,2);}
+  else if(sp.mode==='area'||sp.mode==='aura'){
+    const p=sp.mode==='area'?t:o;
+    const mobs=targetsAround(G.monsters,p,sp.radius,los);
+    for(const m of mobs)effect(m);
+    for(let k=0;k<8;k++){const a=k*Math.PI/4;const x=p.x+Math.cos(a)*sp.radius*.65,z=p.z+Math.sin(a)*sp.radius*.65;boom(x,G.zone.heightAt(x,z)+1,z,sp.color,2.4);}
+    log(sp.name+' : '+mobs.length+' cible(s).','info');
+  }else if(sp.effects.some(e=>e.type==='buff'))effect(ch);
+  else {const allies=spellAllies(ch,sp.range);if(sp.mode==='heal'){allies.sort((a,b)=>a.hp/maxHp(a)-b.hp/maxHp(b));if(allies[0])effect(allies[0]);}else for(const c of allies)effect(c);}
+}
 function applySpell(ch, sp, t) {
+  if((sp.target==='enemy'||sp.kind==='bolt'||sp.kind==='storm')&&!validTarget(spellOrigin(ch),t,sp.range??45,los)){log('Incantation perdue : cible hors de portée.','dim');return;}
+
   const bonus = Math.floor(stat(ch, sp.stat) / 10), u = TH?.units.find((q) => G.party[q.i] === ch), ox = u ? u.x : G.pos.x, oz = u ? u.z : G.pos.z, from = u ? { x: u.x, z: u.z, y: G.zone.heightAt(u.x, u.z) + 1.4 } : {};
   if (sp.risk && rand(1, 100) <= sp.risk) { const dmg = Math.ceil(sp.cost / 2); ch.hp = Math.max(1, ch.hp - dmg); G.ui.hurt?.(G.party.indexOf(ch)); return log(`Le sort échappe à ${ch.name} : ${sp.name} se retourne contre lui (${dmg}).`, 'bad'); }
+  if(sp.kind==='arcana'){applyArcana(ch,sp,t);return;}
   const strike = (m, k = 1) => { let dmg = Math.round((rand(sp.dmg[0], sp.dmg[1]) + bonus) * k); if (sp.holy && (m.def.undead || m.def.demon)) dmg *= sp.kind === 'wrath' ? 3 : 2; hurtMonster(m, dmg, ch, sp.name); if (sp.rout && !m.dying && !m.def.boss && !(sp.holy && m.def.undead)) m.rout = sp.rout; };
   if (sp.kind === 'bolt') {
     if (!t || t.dying || t.gone) return;
@@ -635,7 +669,8 @@ export function quickCast() {
   const k = readyChar((c) => {
     const sp = DB.spells[c.quick];
     if (!sp || !spellsOf(c).includes(c.quick) || c.mp < sp.cost) return false;
-    if (sp.kind === 'heal') return hurt;
+    if (sp.kind === 'heal' || sp.kind === 'healall' || sp.effects?.some(e=>e.type==='heal')) return hurt;
+    if(sp.effects?.some(e=>e.type==='buff'))return sp.effects.some(e=>e.type==='buff'&&!(G.buffs[e.key]>0));
     if (sp.kind === 'buff') return G.buffs[sp.buff] <= 0;
     return true;
   });
@@ -661,16 +696,16 @@ function kill(m) {
   if (m.wild && G.zone.place && populationsReady()) { const r = m.spot ? playerKillSpot(m.spot) : playerKill(m.type, G.zone.place.gx + m.x, G.zone.place.gz + m.z);
     if (r && r.reste === 0) log(r.espece ? `C'était le dernier ${m.def.name.toLowerCase()} de ce canton.` : `La bande est anéantie.`, 'info'); }
   giveXp(m.def.xp);
-  if (m.def.boss) { const r = Math.random(), cer = r < 0.12 ? 4 : r < 0.47 ? 3 : 0; if (cer) { const pool = Object.keys(DB.items).filter((k) => DB.items[k].type === 'grimoire' && DB.items[k].cercle === cer), gid = pool[rand(0, pool.length - 1)]; if (gid) { G.bag.push(gid); log(`Butin rare : ${item(gid).name}.`, 'good'); } } } // les grands cercles ne se trouvent que là
+  if (m.def.boss) { const r = Math.random(), cer = r < 0.12 ? 4 : r < 0.47 ? 3 : 0; if (cer) { const pool = Object.keys(DB.items).filter((k) => DB.items[k].type === 'grimoire' && DB.items[k].cercle === cer && availableGrimoire(k)), gid = pool[rand(0, pool.length - 1)]; if (gid) { G.bag.push(gid); log(`Butin rare : ${item(gid).name}.`, 'good'); } } } // les grands cercles ne se trouvent que là
   hook('kill', m);
 }
 
 function monsterStrike(m, who) {
   const liv = G.party.filter(alive); if (!liv.length) return;
   const ch = who && alive(who) ? who : liv[rand(0, liv.length - 1)]; // en vue tactique : le héros visé
-  if (rand(1, 100) > clamp(m.def.acc - stat(ch, 'Ag') / 3, 20, 92)) return log(`${m.def.name} manque ${ch.name}.`, 'dim');
+  if (rand(1, 100) > clamp(m.def.acc - stat(ch, 'Ag') / 3 - statusPower(m,'blind'), 20, 92)) return log(`${m.def.name} manque ${ch.name}.`, 'dim');
   if (G.buffs.ward > 0) return log(`Le rempart de foi arrête le coup de ${m.def.name}.`, 'dim');
-  const dmg = Math.max(1, rand(m.def.dmg[0], m.def.dmg[1]) - armorOf(ch));
+  const dmg = Math.max(1, Math.round(rand(m.def.dmg[0], m.def.dmg[1])*(1-statusPower(m,'weaken'))) - armorOf(ch));
   const inc = G.casting?.find((c) => G.party[c.ci] === ch); if (inc && rand(1, 100) <= 50) { G.casting.splice(G.casting.indexOf(inc), 1); log(`L'incantation de ${ch.name} est rompue !`, 'bad'); } // un coup peut rompre une incantation
   ch.hp = Math.max(0, ch.hp - dmg); sfx('hurt');
   G.ui.hurt?.(G.party.indexOf(ch));
@@ -739,12 +774,14 @@ function updateMonsters(dt, t, light) {
     else tacSlots=slotsEngagement(G.monsters,G.pos,tacBlocked)}
   let planBudget=1;
   const move = (m, dx, dz) => {
+    const speed=speedFactor(m); dx*=speed; dz*=speed; if(!speed)return false;
     if(tactical.active)return mouvementSepare(m,dx,dz,G.monsters,tp,tacBlocked);
     if (!blocked(m.x + dx, m.z + dz, 0.45)) { m.x += dx; m.z += dz; }
     else if (!blocked(m.x + dx, m.z, 0.45)) m.x += dx;
     else if (!blocked(m.x, m.z + dz, 0.45)) m.z += dz;
   };
   for (const m of G.monsters) {
+    if(!m.dying&&!m.gone)tickStatuses(m,dt,(target,n,c)=>hurtMonster(target,n,c,'effet persistant'));
     if (m.dying) {
       m.dying -= dt; m.actor.update(dt, light, false, Math.max(0, m.dying));
       if (m.dying <= 0) { scene.remove(m.sprite); m.gone = true; if (G.target === m) G.target = null; }
@@ -839,7 +876,7 @@ export function interact() {
       if (it.faction === 'empire') { log(`Un détachement de ${s.pop} hommes de l'Empire bivouaque ici.`); break; }
       if (G.monsters.some((m) => !m.dying && m.spot === it.site && Math.hypot(m.x - it.x, m.z - it.z) < 60)) { log(`Il reste des défenseurs : le campement de ${NAME} tient encore (${s.pop} en tout).`, 'bad'); break; }
       if (it.group !== 'camp') { log(`Le bivouac est vide pour l'heure ; la horde compte encore ${s.pop} ${NAME}.`); break; }
-      if (destroyCamp(it.site)) { if (Math.random() < 0.08) { const pool = Object.keys(DB.items).filter((k) => DB.items[k].type === 'grimoire' && DB.items[k].cercle === (Math.random() < 0.3 ? 3 : 2)), gid = pool[rand(0, pool.length - 1)]; if (gid) { G.bag.push(gid); log(`Dans les décombres : ${item(gid).name}.`, 'good'); } }
+      if (destroyCamp(it.site)) { if (Math.random() < 0.08) { const cer=Math.random()<.3?3:2, pool = Object.keys(DB.items).filter((k) => DB.items[k].type === 'grimoire' && DB.items[k].cercle === cer && availableGrimoire(k)), gid = pool[rand(0, pool.length - 1)]; if (gid) { G.bag.push(gid); log(`Dans les décombres : ${item(gid).name}.`, 'good'); } }
         const gold = 20 + Math.round(s.pop * 1.5); G.gold += gold; giveXp(60 + s.pop * 2); it.ruin = true; it.label = 'Fouiller les restes du campement'; savePop();
         log(`Vous mettez le feu aux tentes : le campement de ${NAME} est détruit, les ${s.pop} survivants se dispersent. Butin : ${gold} co.`, 'good'); }
       break; }
@@ -1168,3 +1205,4 @@ export function frame(now) {
   scene.fog.near = fn; scene.fog.far = ff; hemi.intensity = hi;
   hudT += dt; if (hudT > 0.08) { hudT = 0; G.ui.refresh?.(); }
 }
+

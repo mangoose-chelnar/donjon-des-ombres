@@ -1,3 +1,4 @@
+import { ARCANA } from './magie-catalogue.js';
 // Données du jeu : classes, objets, sorts, bestiaire, héros de départ.
 
 export const STAT_NAMES = {
@@ -65,6 +66,7 @@ export const SPELLS = {
   rempart: { name: 'Rempart de foi', cercle: 3, cost: 16, kind: 'buff', buff: 'ward', dur: 12, channel: 1.5, risk: 5, stat: 'FM', desc: 'Pendant douze secondes, aucun coup ne blesse la compagnie.' },
   colere: { name: 'Colère de Sigmar', cercle: 4, cost: 30, dmg: [40, 70], kind: 'wrath', radius: 30, rout: 16, heal: [18, 26], channel: 3.5, risk: 8, color: '#fff2b0', stat: 'FM', holy: true, desc: 'Une lumière terrible sur trente mètres : morts-vivants et démons sont foudroyés, les autres frappés et mis en déroute, la compagnie soignée. Longue incantation.' },
 };
+Object.assign(SPELLS, ARCANA);
 // Sorts qu'une classe peut apprendre ; START : ceux qu'elle connaît au départ ; MAGIE : niveaux où s'ouvrent les cercles 1 à 4
 export const CLASS_SPELLS = {
   sorcier: ['etincelle', 'trait', 'boule', 'bouclier', 'colonne', 'tempete'],
@@ -146,10 +148,11 @@ export const HEROES = [
   { name: 'Aldric', cls: 'sorcier', race: 'Humain', stats: { CC: 25, CT: 30, F: 25, E: 25, Ag: 35, Int: 45, FM: 40 }, equip: { weapon: 'baton', ranged: null, armor: 'robe', trinket: null }, face: { skin: '#e4b898', hair: '#d04010', beard: '#d04010', hat: 'hood', hatColor: '#b83010', body: '#b83010' } },
 ];
 
-export const SHOP_STOCK = ['potion_soin', 'potion_magie', 'dague', 'arc', 'arbalete', 'pistolet', 'hallebarde', 'epee_reik', 'hache_runique', 'marteau_beni', 'mailles', 'plaques', 'anneau', 'amulette', 'grimoire_marteau_sigmar', 'grimoire_boule', 'grimoire_benediction'];
+export const SHOP_STOCK = ['grimoire_arc_mineure_2','grimoire_arc_bataille_1','grimoire_arc_flamme_1','grimoire_arc_foi_1','grimoire_arc_guerison_1','potion_soin', 'potion_magie', 'dague', 'arc', 'arbalete', 'pistolet', 'hallebarde', 'epee_reik', 'hache_runique', 'marteau_beni', 'mailles', 'plaques', 'anneau', 'amulette', 'grimoire_marteau_sigmar', 'grimoire_boule', 'grimoire_benediction'];
 
 export const LOOT_TABLE = ['potion_soin', 'potion_soin', 'potion_magie', 'dague', 'arc', 'anneau', 'potion_soin', 'potion_magie', 'grimoire_marteau_sigmar', 'grimoire_trait']; // un grimoire du premier cercle de loin en loin
 
 export const xpForLevel = (lvl) => 80 * lvl * lvl; // XP totale requise pour passer au niveau lvl+1
 export const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
