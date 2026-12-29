@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { TYPES, alea } from './lieux-remarquables-types.js';
+import { alea } from './lieux-remarquables-types.js';
+import { moduleGeometrie, modulePourPiece } from './lieux-remarquables-kit.js';
 // Modèles low-poly originaux, générés depuis des formes simples. x,z sont relatifs au lieu.
 export function piecesDuLieu(s){
  const R=alea(s.variant), out=[],rot=R()*Math.PI*2;
@@ -16,7 +17,7 @@ export function piecesDuLieu(s){
    rock('stone',-7,5,3,1.2,3);b('wood',4,4,3.8,.4,.6,0,.7);break;
  case 'chapelle':
    for(let z=-7;z<=7;z+=3.5){if(z!==0)b('stone',-5,z,1.2,2+R()*3,3.7);if(z!==3.5)b('stone',5,z,1.2,2+R()*3,3.7)}
-   b('stone',0,-8,8,2.7,1.3);b('pale',0,-5,2.6,.9,1.6);b('stone',-3,8,2.2,5,1.2);b('stone',3,8,2.2,4.4,1.2);break;
+   b('stone',0,-8,8,2.7,1.3);b('pale',0,-5,2.6,.9,1.6);b('stone',-3,8,2.2,5,1.2);b('stone',3,8,2.2,4.4,1.2);put('arch','pale',0,8,5.4,4.5,1.3,0,0,false);break;
  case 'manoir':
    for(let i=0;i<7;i++){const x=-9+i*3;b('stone',x,-8,3.1,1+R()*2,1.1);if(i!==3)b('stone',x,8,3.1,1.3+R()*1.7,1.1)}
    for(let j=0;j<5;j++){b('stone',-9,-6+j*3,1.1,1+R()*3,3.1);if(j%2)b('stone',9,-6+j*3,1.1,2+R()*2,3.1)}
@@ -57,27 +58,30 @@ export function piecesDuLieu(s){
    cyl('dark',0,0,4,.9,4);cyl('pale',0,0,3.2,.3,3.2,.9,false);break;
  default: throw Error('Type inconnu '+s.type);
  }
+ // Gravats de ruine : petites pierres et fragments de maçonnerie, hors des accès principaux.
+ if(['tour','chapelle','manoir'].includes(s.type)){
+   const r0=s.type==='tour'?7:s.type==='chapelle'?9:12;
+   for(let i=0;i<13;i++){const a=R()*Math.PI*2,r=r0+R()*3,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x)<2.5&&z>0)continue;rock('stone',x,z,.45+R()*1.3,.25+R()*.7,.5+R()*.8,0,false);}
+ }
  // Une borne d'examen est placée dans un passage libre, à l'extérieur des éléments.
  let pos=null;for(let i=0;i<16&&!pos;i++){let a=i*Math.PI/8,x=Math.cos(a)*(s.r-2),z=Math.sin(a)*(s.r-2);if(out.every(p=>!p.solid||Math.hypot(x-p.x,z-p.z)>Math.max(p.w,p.d)/2+1.5))pos={x,z}}
  if(!pos)pos={x:0,z:s.r-1};
  return {pieces:out,point:pos};
 }
-const palette={stone:0x777d76,pale:0xb0a99a,dark:0x3c3935,wood:0x654731,earth:0x606549,leaf:0x435f36,violet:0x795b9b};
-const mats=Object.fromEntries(Object.entries(palette).map(([k,color])=>[k,new THREE.MeshLambertMaterial({color,flatShading:true})]));
+const material=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,flatShading:true});
 export function modeleDuLieu(s,x,z,H){
  const {pieces,point}=piecesDuLieu(s),lists={},blocks=[];
- for(const p of pieces){
-   let g=p.shape==='box'?new THREE.BoxGeometry(1,1,1):p.shape==='cyl'?new THREE.CylinderGeometry(.42,.5,1,7):p.shape==='cone'?new THREE.ConeGeometry(.5,1,7):p.shape==='roof'?new THREE.CylinderGeometry(0,.71,1,4,1):p.shape==='crystal'?new THREE.CylinderGeometry(.14,.5,1,5,1):new THREE.DodecahedronGeometry(.57,0);
-   g.scale(p.w,p.h,p.d);g.rotateY(p.a+(p.shape==='roof'?Math.PI/4:0));
+ for(const [i,p] of pieces.entries()){
+   const g=moduleGeometrie(modulePourPiece(s,p),{w:p.w,h:p.h,d:p.d,mat:p.mat,variant:(s.variant+i*7919)>>>0});g.rotateY(p.a);
    let localX=x+p.x,localZ=z+p.z;g.translate(localX,H(localX,localZ)+p.h/2+p.y-.08,localZ);
    (lists[p.mat]??=[]).push(g);
    if(p.solid){const r=Math.max(.15,Math.min(p.w,p.d)*.48),long=Math.max(p.w,p.d),n=Math.max(1,Math.ceil(long/(r*1.3))),ux=p.w>=p.d?Math.cos(p.a):Math.sin(p.a),uz=p.w>=p.d?-Math.sin(p.a):Math.cos(p.a);for(let i=0;i<n;i++){const o=n===1?0:(i/(n-1)-.5)*Math.max(0,long-2*r);blocks.push({x:localX+ux*o,z:localZ+uz*o,r,remarkable:true,los:p.h>1.3})}}
  }
  // Borne discrète, servant de point d'interaction et laissée traversable.
- const gx=x+point.x,gz=z+point.z,g=new THREE.CylinderGeometry(.2,.3,.85,6);g.translate(gx,H(gx,gz)+.35,gz);(lists.pale??=[]).push(g);
+ const gx=x+point.x,gz=z+point.z,g=moduleGeometrie('stele',{w:.42,h:.85,d:.34,variant:s.variant});g.translate(gx,H(gx,gz)+.35,gz);(lists.pale??=[]).push(g);
  const objects=[];for(const [mat,geoms] of Object.entries(lists)){// indexed vs non-indexed : normaliser avant fusion
   const parts=geoms.map(g=>g.index?g.toNonIndexed():g);const geo=mergeGeometries(parts);for(const q of parts)q.dispose();for(const q of geoms)if(q.index)q.dispose();
-  const mesh=new THREE.Mesh(geo,mats[mat]);mesh.castShadow=true;mesh.receiveShadow=true;objects.push(mesh);
+  const mesh=new THREE.Mesh(geo,material);mesh.castShadow=true;mesh.receiveShadow=true;objects.push(mesh);
  }
  return {objects,blocks,point:{x:gx,z:gz}};
 }
