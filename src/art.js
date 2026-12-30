@@ -83,25 +83,68 @@ export function humanoid(o, pose = 'idle') {
   return c;
 }
 
-// Quadrupède 64x40 (loup, rat géant)
+// Quadrupède 64x40 (loup, rat géant, animaux domestiques)
+// body : 'mouton' | 'cochon' | 'vache' | 'taureau' — silhouette spécifique ; sinon quadrupède générique
 export function beast(o, pose = 'idle') {
   const W = 64, H = 40, [c, g] = mk(W, H);
-  const fur = o.fur, belly = o.belly, atk = pose === 'atk';
+  const fur = o.fur, belly = o.belly, atk = pose === 'atk', body = o.body;
   // queue
   if (o.rat) { R(g, '#c89090', 2, 20, 12, 2); R(g, '#c89090', 0, 17, 3, 4); }
+  else if (body === 'cochon') { R(g, shade(fur, 0.8), 4, 14, 8, 3); R(g, shade(fur, 0.8), 2, 11, 3, 4); R(g, shade(fur, 0.8), 1, 8, 3, 4); } // queue tire-bouchon
+  else if (body === 'mouton') { R(g, shade(fur, 0.9), 6, 13, 8, 5); } // petit moignon laineux
+  else if (body === 'vache' || body === 'taureau') { R(g, shade(fur, 0.7), 4, 10, 3, 14); R(g, '#2a1a0a', 3, 22, 5, 4); } // queue longue avec touffe
   else { R(g, fur, 4, 12, 10, 4); R(g, shade(fur, 0.8), 2, 9, 5, 4); }
   // corps
-  R(g, fur, 12, 12, 32, 14); R(g, belly, 14, 22, 28, 5); R(g, shade(fur, 0.75), 12, 12, 32, 3);
+  if (body === 'mouton') { // laine bouclée : corps plus large, dessus bosselé
+    R(g, fur, 10, 10, 36, 16); R(g, belly, 12, 22, 32, 5);
+    for (let i = 0; i < 6; i++) R(g, shade(fur, 1.08), 12 + i * 6, 8, 5, 4);
+    R(g, shade(fur, 0.75), 10, 10, 36, 3);
+  } else if (body === 'taureau') { // massif, épaules saillantes
+    R(g, fur, 10, 10, 36, 16); R(g, belly, 14, 22, 28, 5); R(g, shade(fur, 0.75), 10, 10, 36, 3);
+    R(g, shade(fur, 1.1), 38, 8, 10, 8); // bosse des épaules
+  } else {
+    R(g, fur, 12, 12, 32, 14); R(g, belly, 14, 22, 28, 5); R(g, shade(fur, 0.75), 12, 12, 32, 3);
+    if (body === 'vache') { // taches blanches
+      R(g, belly, 18, 14, 8, 7); R(g, belly, 32, 16, 7, 6); R(g, belly, 24, 12, 5, 4);
+    }
+  }
   // pattes
   for (const x of [14, 20, 34, 40]) { R(g, shade(fur, 0.8), x, 26, 4, 11); R(g, shade(fur, 0.5), x - 1, 36, 6, 2); }
   // tête
   const hy = atk ? 6 : 9;
-  R(g, fur, 42, hy, 14, 12); R(g, shade(fur, 1.15), 52, hy + 5, 9, 6);
-  R(g, '#201010', 60, hy + 5, 2, 2);
-  R(g, o.rat ? '#e8a0a0' : shade(fur, 0.7), 43, hy - 4, 4, 5); R(g, o.rat ? '#e8a0a0' : shade(fur, 0.7), 50, hy - 4, 4, 5);
-  R(g, o.rat ? '#ff3020' : '#ffd020', 50, hy + 3, 2, 2);
+  if (body === 'cochon') { // groin allongé
+    R(g, fur, 42, hy, 14, 12); R(g, shade(fur, 1.15), 54, hy + 4, 10, 7);
+    R(g, '#c87070', 60, hy + 5, 4, 5); R(g, '#a05050', 61, hy + 6, 1, 1); R(g, '#a05050', 63, hy + 6, 1, 1);
+    R(g, shade(fur, 0.7), 43, hy - 4, 4, 5); R(g, shade(fur, 0.7), 50, hy - 4, 4, 5);
+    R(g, '#201010', 52, hy + 3, 2, 2);
+  } else if (body === 'mouton') { // tête laineuse, petites oreilles pendantes
+    R(g, fur, 42, hy, 14, 12); R(g, shade(fur, 1.15), 52, hy + 5, 9, 6);
+    for (let i = 0; i < 3; i++) R(g, shade(fur, 1.08), 43 + i * 5, hy - 3, 4, 4);
+    R(g, '#201010', 60, hy + 5, 2, 2);
+    R(g, shade(fur, 0.6), 41, hy + 2, 3, 6); R(g, shade(fur, 0.6), 54, hy + 2, 3, 6); // oreilles pendantes
+    R(g, '#ffd020', 50, hy + 3, 2, 2);
+  } else if (body === 'vache' || body === 'taureau') { // museau large, cornes
+    const hw = body === 'taureau' ? 16 : 14;
+    R(g, fur, 42, hy, hw, 12); R(g, shade(fur, 1.15), 52, hy + 5, 10, 6);
+    R(g, '#d8b8a0', 58, hy + 6, 6, 5); // museau
+    R(g, '#201010', 60, hy + 7, 1, 1); R(g, '#201010', 63, hy + 7, 1, 1); // naseaux
+    R(g, shade(fur, 0.7), 43, hy - 4, 4, 5); R(g, shade(fur, 0.7), 50, hy - 4, 4, 5); // oreilles
+    R(g, '#201010', 52, hy + 3, 2, 2); // oeil
+    if (body === 'taureau') { // grandes cornes recourbées + anneau au nez
+      R(g, '#e8e0c8', 40, hy - 6, 4, 3); R(g, '#e8e0c8', 38, hy - 9, 3, 4); R(g, '#e8e0c8', 37, hy - 12, 3, 4);
+      R(g, '#e8e0c8', 56, hy - 6, 4, 3); R(g, '#e8e0c8', 59, hy - 9, 3, 4); R(g, '#e8e0c8', 61, hy - 12, 3, 4);
+      R(g, '#c8a030', 60, hy + 11, 4, 2); // anneau de nez
+    } else { // petites cornes
+      R(g, '#e8e0c8', 42, hy - 5, 3, 4); R(g, '#e8e0c8', 53, hy - 5, 3, 4);
+    }
+  } else {
+    R(g, fur, 42, hy, 14, 12); R(g, shade(fur, 1.15), 52, hy + 5, 9, 6);
+    R(g, '#201010', 60, hy + 5, 2, 2);
+    R(g, o.rat ? '#e8a0a0' : shade(fur, 0.7), 43, hy - 4, 4, 5); R(g, o.rat ? '#e8a0a0' : shade(fur, 0.7), 50, hy - 4, 4, 5);
+    R(g, o.rat ? '#ff3020' : '#ffd020', 50, hy + 3, 2, 2);
+  }
   if (atk) { R(g, '#901010', 53, hy + 10, 8, 3); R(g, '#fff', 54, hy + 10, 1, 2); R(g, '#fff', 58, hy + 10, 1, 2); }
-  else { R(g, '#fff', 56, hy + 11, 1, 1); }
+  else if (body !== 'cochon' && body !== 'vache' && body !== 'taureau') { R(g, '#fff', 56, hy + 11, 1, 1); }
   outline(g, W, H);
   return c;
 }

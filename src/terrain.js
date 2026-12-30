@@ -442,6 +442,25 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     for(const s of remarquables){const model=modeleDuLieu(s,s.gx-ax,s.gz-az,H,biomeAt(s.gx,s.gz));c.objs.push(...model.objects);c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point});}
     c.ruraux=[];
     for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H);c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor,doors:model.doors,applyDamage:model.applyDamage});group.add(model.actor.obj)}
+    // Animaux domestiques : le bétail des sites d'élevage. Seuls les sites actifs ont leurs bêtes ;
+    // un site sinistré perd son troupeau. Le taureau est le seul agressif.
+    // Au printemps, les jeunes (agneaux, porcelets, veaux) accompagnent les adultes.
+    const printemps = season === 'printemps';
+    const BETAIL = { bergerie: [['mouton', 4, 7], ...(printemps ? [['agneau', 1, 3]] : [])], ferme: [['cochon', 2, 3], ['vache', 1, 2], ['taureau', 0, 1], ...(printemps ? [['porcelet', 1, 2], ['veau', 0, 1]] : [])], hameau: [['cochon', 1, 2], ['vache', 0, 1], ...(printemps ? [['porcelet', 0, 1]] : [])] };
+    for (const s of ruraux) {
+      const betail = BETAIL[s.type]; if (!betail) continue;
+      const sx = s.gx - ax, sz = s.gz - az;
+      if (!clear(sx, sz, 4) || !dry(sx, sz, 6)) continue;
+      for (const [esp, min, max] of betail) {
+        const n = min + Math.floor(hash(s.gx * 0.013 + esp.length, s.gz * 0.017) * (max - min + 1));
+        for (let k = 0; k < n; k++) {
+          const a = hash(s.gx + k * 7.1, s.gz + k * 3.3) * 6.28, d = s.r * 0.5 + hash(s.gx + k, s.gz * 2 + k) * s.r * 0.8;
+          const bx = sx + Math.cos(a) * d, bz = sz + Math.sin(a) * d;
+          if (!dry(bx, bz, 3)) continue;
+          fresh.push({ id: `d${s.id}_${esp}_${k}`, type: esp, x: bx, z: bz, wild: true, spot: s.id });
+        }
+      }
+    }
     for (const o of c.objs) group.add(o);
     return c;
   }

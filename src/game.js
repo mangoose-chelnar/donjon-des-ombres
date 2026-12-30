@@ -1133,7 +1133,7 @@ export function interact() {
 }
 export function rest() {
   if (G.paused||tactical.paused) return;
-  if (G.monsters.some((m) => !m.dying && (m.state === 'chase' || distTo(m) < 24))) return log('Impossible de se reposer : des ennemis rôdent.', 'bad');
+  if (G.monsters.some((m) => !m.dying && !(m.def.domestic && m.def.prey) && (m.state === 'chase' || distTo(m) < 24))) return log('Impossible de se reposer : des ennemis rôdent.', 'bad');
   if (G.ui.bivouac) return G.ui.bivouac(); /* le soir : le site, les tâches, les cartes */
   bivouacNuit(null);
 }
@@ -1143,13 +1143,13 @@ const bivouacDe = () => (G.flags.bivouac ??= creerBivouac());
 const metierBivouac = (c) => (['pretresse', 'sorcier', 'brisefer'].includes(c.cls) ? c.cls : { F: 'forestier', R: 'filou', L: 'lettre' }[vocationDe(c)] || 'soldat');
 const compagnieBivouac = () => G.party.map((c) => ({ name: c.name, cls: metierBivouac(c), mort: !!c.mort }));
 // Le terrain et ce qui rôde : lus dans le monde tel qu'il est (météo, saison, lieu, ennemis vivants de la zone)
-function terrainBivouac() { const z = G.zone, w = weatherNow(), sousTerre = !!z.indoor, habite = !sousTerre && !!z.place?.pop && Math.hypot(G.pos.x - (z.cfg.plaza?.x ?? 0), G.pos.z - (z.cfg.plaza?.z ?? 0)) < 160, vivants = G.monsters.filter((m) => !m.dying && (sousTerre || distTo(m) < 120)).length; /* ce qui rôde vraiment : sous terre tout le niveau, dehors les environs du camp */
+function terrainBivouac() { const z = G.zone, w = weatherNow(), sousTerre = !!z.indoor, habite = !sousTerre && !!z.place?.pop && Math.hypot(G.pos.x - (z.cfg.plaza?.x ?? 0), G.pos.z - (z.cfg.plaza?.z ?? 0)) < 160, vivants = G.monsters.filter((m) => !m.dying && !(m.def.domestic && m.def.prey) && (sousTerre || distTo(m) < 120)).length; /* ce qui rôde vraiment : sous terre tout le niveau, dehors les environs du camp ; le bétail paisible n'est pas une menace */
   return { terrain: { souterrain: sousTerre, habite, abri: !sousTerre && (z.cfg.biome === 'forest' || habite), bois: !sousTerre && z.cfg.biome !== 'marsh' && z.cfg.biome !== 'plain', eau: z.cfg.biome === 'marsh', pluie: w?.type === 'pluie' || w?.type === 'orage', froid: w?.type === 'neige' || w?.season === 'hiver', hostile: vivants > 0 }, menace: vivants ? Math.min(1, 0.3 + vivants / 8) : 0 }; }
 export function bivouacEtat() { const B = bivouacDe(), cie = compagnieBivouac(), T = terrainBivouac(), r = rangDe(B.xp); return { B, rang: r, rangNom: RANGS[r].nom, suivant: RANGS[r + 1] || null, site: qualiteSite(T.terrain, r), main: tirer(B, cie, B.nuits + ':' + Math.floor(G.time / 1440)), taches: cie.map((c, i) => (c.mort ? null : B.taches[c.name] || tacheParDefaut(c, i))), cie, rations: G.food, menace: T.menace, peutGarder: r >= 4, refus: (k) => jouable(k, { rations: G.food }) }; }
 export function bivouacTache(i) { const B = bivouacDe(), cie = compagnieBivouac(), c = cie[i]; if (!c || c.mort) return; const K = Object.keys(TACHES), t = B.taches[c.name] || tacheParDefaut(c, i); B.taches[c.name] = K[(K.indexOf(t) + 1) % K.length]; }
 export function bivouacGarder(k) { const B = bivouacDe(); if (rangDe(B.xp) >= 4) B.gardee = B.gardee === k ? null : k; }
 export function bivouacNuit(k) {
-  if (G.monsters.some((m) => !m.dying && (m.state === 'chase' || distTo(m) < 24))) { log('Impossible de se reposer : des ennemis rôdent.', 'bad'); return false; }
+  if (G.monsters.some((m) => !m.dying && !(m.def.domestic && m.def.prey) && (m.state === 'chase' || distTo(m) < 24))) { log('Impossible de se reposer : des ennemis rôdent.', 'bad'); return false; }
   const B = bivouacDe(), cie = compagnieBivouac(), T = terrainBivouac(), jour = Math.floor(G.time / 1440); if (k && (!tirer(B, cie, B.nuits + ':' + jour).includes(k) || jouable(k, { rations: G.food }))) k = null;
   const R = nuitBivouac(B, k, { compagnie: cie, terrain: T.terrain, menace: T.menace, rations: G.food, graine: B.nuits + ':' + jour + ':' + G.zone.id, maintenant: G.time }), nourri = R.rationsMangees > 0;
   G.food += R.rationsTrouvees - R.rationsMangees; G.time += R.heures * 60;
