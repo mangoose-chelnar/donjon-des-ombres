@@ -4,7 +4,7 @@
 // fichier de modèle : la description vient de src/apparence.js. Les animations sont des poses calculées sur le squelette
 // (marche, repos, gestes de métier, gestes d'armes), et trois niveaux de détail allègent les foules.
 import * as THREE from '../vendor/three.module.min.js';
-import { MORPHOLOGIES, LIVREE } from './apparence.js';
+import { MORPHOLOGIES, LIVREE, peupleDe } from './apparence.js';
 
 const geos = new Map(), mats = new Map();
 // Tronc de pyramide : base (lb × pb) en bas, sommet (lh × ph) en haut, hauteur h. bas = true : l'origine est en haut (un
@@ -19,12 +19,12 @@ export const regard = { x: 0, z: 0, actif: false }; // d'où l'on regarde (tenu 
 export const compteur = { construits: 0 };
 
 export function creerPersonnage(S, h = 1.76, prop = null) { compteur.construits++;
-  const M = MORPHOLOGIES[S.morphologie] || MORPHOLOGIES.adulte_homme_moyen, [, carrure, hanches, membres, kTete, voute, ventre] = M, T = S.tenue || {}, V = S.visage || {}, enfant = S.age === 'enfant', femme = S.sexe === 'femme';
+  const M0 = MORPHOLOGIES[S.morphologie] || MORPHOLOGIES.adulte_homme_moyen, PE = peupleDe(S.race), M = [M0[0], M0[1] * PE.carrure, M0[2] * PE.hanches, M0[3] * PE.membres, M0[4] * PE.tete, M0[5], M0[6] + PE.ventre], [, carrure, hanches, membres, kTete, voute, ventre] = M, /* le peuple (nain, halfelin, elfe) déforme la morphologie de base */ T = S.tenue || {}, V = S.visage || {}, enfant = S.age === 'enfant', femme = S.sexe === 'femme';
   const obj = new THREE.Group(), corps = new THREE.Group(); obj.add(corps); corps.scale.setScalar(h);
   const os = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const piece = (o, geo, c, x = 0, y = 0, z = 0, d = 0) => { const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); m.userData.d = d; o.add(m); return m; };
   // --- mesures (en fractions de la taille)
-  const ht = 0.135 * kTete * (V.hauteur || 1), lt = 0.115 * kTete * (V.largeur || 1), pt = 0.125 * kTete, cou = enfant ? 0.018 : 0.028, yCou = 1 - ht - cou, yHanche = enfant ? 0.455 : 0.5, torse = yCou - yHanche;
+  const ht = 0.135 * kTete * (V.hauteur || 1), lt = 0.115 * kTete * (V.largeur || 1), pt = 0.125 * kTete, cou = enfant ? 0.018 : 0.028, yCou = 1 - ht - cou, yHanche = (enfant ? 0.455 : 0.5) * PE.jambes, torse = yCou - yHanche;
   const lEp = 0.27 * carrure, lTa = 0.2 * (carrure * 0.55 + hanches * 0.45) + ventre * 0.035, lHa = 0.225 * hanches, pTo = 0.125 + ventre * 0.05, lc = 0.088 * membres, lj = 0.07 * membres, lb = 0.062 * membres, la = 0.052 * membres;
   const Lc = yHanche * 0.47, Lj = yHanche * 0.45, Lp = yHanche * 0.08, Lb = torse * 0.47, La = torse * 0.42, hB = torse * 0.2, hA = torse * 0.36, hP = torse * 0.44;
   const peau = S.peau, haut = T.haut || '#7a6a52', bas = T.bas || '#5e5444', jupe0 = (T.pieces || []).find((p) => /^(jupe|robe)/.test(p)), jupe = jupe0 === 'robe' ? 'jupe' : jupe0, /* une robe d'homme (prêtre, moine, greffier) se taille comme une jupe longue */ jambes = jupe ? (T.chemise || '#cfc6ae') : bas, chauss = T.chaussures === 'nus' ? peau : T.chaussures === 'sabots' ? '#8a6a44' : T.cuir || '#3a2a1c', manches = T.brasNus ? peau : (T.pieces || []).includes('tablier') ? (T.chemise || haut) : haut;
@@ -36,13 +36,14 @@ export function creerPersonnage(S, h = 1.76, prop = null) { compteur.construits+
   B.tete = os(B.cou, 0, cou, 0); piece(B.tete, tronc(lt * (V.machoire || 1) * 0.86, pt * 0.9, lt, pt, ht), peau);
   for (const [c, sx] of [['g', -1], ['d', 1]]) { B['cuisse_' + c] = os(B.bassin, sx * lHa * 0.27, 0.005, 0); piece(B['cuisse_' + c], tronc(lj * 1.02, lj * 1.05, lc, lc * 1.05, Lc, true), jupe ? bas : jambes); /* sous une jupe, la cuisse en a la couleur : assise, l'étoffe couvre les genoux */
     B['jambe_' + c] = os(B['cuisse_' + c], 0, -Lc, 0); piece(B['jambe_' + c], tronc(lj * 0.72, lj * 0.78, lj, lj * 1.02, Lj, true), jupe === 'jupe' ? bas : T.chaussures === 'bottes' && !jupe ? fonce(chauss, 1) : jambes);
-    B['pied_' + c] = os(B['jambe_' + c], 0, -Lj, 0); piece(B['pied_' + c], tronc(lj * 0.86, lj * 2.1, lj * 0.8, lj * 1.5, Lp, true), chauss, 0, 0, lj * 0.45, 1);
+    B['pied_' + c] = os(B['jambe_' + c], 0, -Lj, 0); piece(B['pied_' + c], tronc(lj * 0.86 * (S.pieds ? 1.3 : 1), lj * 2.1 * (S.pieds ? 1.25 : 1), lj * 0.8, lj * 1.5, Lp, true), chauss, 0, 0, lj * 0.45, S.pieds ? 0 : 1); if (S.pieds) piece(B['pied_' + c], tronc(lj * 0.6, lj * 0.9, lj * 0.5, lj * 0.7, 0.012), S.cheveux, 0, 0.002, lj * 0.75, 1); /* les grands pieds velus des halfelins */
     B['bras_' + c] = os(B.poitrine, sx * (lEp / 2 + lb * 0.42), hP - 0.012, 0); piece(B['bras_' + c], tronc(lb * 0.84, lb * 0.86, lb * 1.06, lb * 1.06, Lb, true), haut);
     B['avant_' + c] = os(B['bras_' + c], 0, -Lb, 0); piece(B['avant_' + c], tronc(la * 0.8, la * 0.8, la, la, La, true), manches);
     B['main_' + c] = os(B['avant_' + c], 0, -La, 0); piece(B['main_' + c], tronc(la * 0.7, la * 0.5, la * 0.86, la * 0.62, 0.05, true), peau, 0, 0, 0, 1); }
   // --- visage
   { const z = pt / 2, e = lt * 0.2 * (V.ecart || 1), yO = ht * 0.56; for (const sx of [-1, 1]) { piece(B.tete, tronc(lt * 0.13, 0.006, lt * 0.13, 0.006, ht * 0.07), V.yeux || '#2a2018', sx * e, yO, z, 1); if (V.sourcils || !femme) piece(B.tete, tronc(lt * 0.2, 0.006, lt * 0.2, 0.006, ht * 0.035), fonce(S.cheveux || '#3a2a1a', 0.8), sx * e, yO + ht * 0.11, z, 1); }
     piece(B.tete, tronc(lt * 0.14 * (V.nez || 1), ht * 0.13 * (V.nez || 1), lt * 0.09, ht * 0.05, ht * 0.2), fonce(peau, 0.93), 0, ht * 0.36, z + 0.004, 1); piece(B.tete, tronc(lt * 0.3, 0.005, lt * 0.3, 0.005, ht * 0.03), '#7a3a34', 0, ht * 0.2, z, 1);
+    if (S.oreilles) for (const sx of [-1, 1]) piece(B.tete, tronc(0.012, pt * 0.2, 0.004, pt * 0.05, ht * 0.34), peau, sx * (lt / 2 + 0.006), ht * 0.42, -pt * 0.06, 0).rotation.z = -sx * 0.5; /* oreilles en pointe */
     if (T.cicatrice) piece(B.tete, tronc(0.006, 0.005, 0.006, 0.005, ht * 0.34), '#8a4a44', lt * 0.3, ht * 0.3, z, 1);
     const b = S.barbe, cb = S.cheveux; if (b === 'moustache' || b === 'bouc' || b === 'pleine' || b === 'longue') piece(B.tete, tronc(lt * 0.42, 0.012, lt * 0.36, 0.012, ht * 0.06), cb, 0, ht * 0.24, z + 0.004, 1);
     if (b === 'bouc') piece(B.tete, tronc(lt * 0.2, 0.02, lt * 0.3, 0.02, ht * 0.2), cb, 0, -ht * 0.04, z, 1);
@@ -54,6 +55,7 @@ export function creerPersonnage(S, h = 1.76, prop = null) { compteur.construits+
     if (T.bandage) piece(B.tete, tronc(lt + 0.02, pt + 0.02, lt + 0.02, pt + 0.02, ht * 0.16), '#e4dcc8', 0, ht * 0.62, 0, 0);
     const calotte = (hh, col = c, d = 0) => piece(B.tete, tronc(lt + e * 2, pt + e * 2, lt * 0.94 + e, pt * 0.94 + e, ht * hh), col, 0, ht * (1 - hh) + 0.004, -e * 0.3, d), nuque = (bas, col = c, lz = 1) => piece(B.tete, tronc(lt * 0.9 * lz, 0.03, lt + e * 2, 0.034, ht * (1 - bas) - ht * 0.2), col, 0, ht * bas, -pt / 2 - 0.004, 0);
     if (!cache && !voile) { if (st === 'calvitie' || st === 'tonsure') { nuque(0.25); for (const sx of [-1, 1]) piece(B.tete, tronc(0.014, pt * 0.7, 0.014, pt * 0.8, ht * 0.3), c, sx * (lt / 2 + 0.004), ht * 0.42, -pt * 0.08, 1); if (st === 'tonsure') piece(B.tete, tronc(lt * 0.9, 0.014, lt * 0.9, 0.014, ht * 0.14), c, 0, ht * 0.84, pt / 2, 1); }
+      else if (st === 'boucles') { calotte(0.36); nuque(0.22); for (const [bx, bz] of [[-0.3, 0.3], [0.3, 0.3], [-0.42, -0.1], [0.42, -0.1], [0, 0.42], [0, -0.3]]) piece(B.tete, tronc(lt * 0.34, pt * 0.34, lt * 0.26, pt * 0.26, ht * 0.16), c, bx * lt, ht * 0.92, bz * pt, 1); for (const sx of [-1, 1]) piece(B.tete, tronc(0.016, pt * 0.6, 0.02, pt * 0.7, ht * 0.34), c, sx * (lt / 2 + 0.006), ht * 0.42, -pt * 0.05, 0); }
       else { calotte(st === 'ras' ? 0.2 : 0.34); if (st !== 'ras') nuque(st === 'court' || st === 'bol' || st === 'chignon' || st === 'couronne' ? 0.34 : st === 'long' ? -0.75 : -0.1); if (st === 'bol') piece(B.tete, tronc(lt * 0.96, 0.014, lt * 0.96, 0.014, ht * 0.16), c, 0, ht * 0.7, pt / 2 + 0.002, 1); } }
     if (!cache) { if (st === 'chignon') piece(B.tete, tronc(lt * 0.5, pt * 0.42, lt * 0.44, pt * 0.36, ht * 0.4), c, 0, ht * 0.62, -pt * 0.62, voile ? 1 : 0); if (st === 'queue' || st === 'tresse') piece(B.tete, tronc(0.022, 0.022, 0.034, 0.03, ht * 1.3), c, 0, -ht * 0.75, -pt / 2 - 0.02, 1);
       if (st === 'deux-tresses') for (const sx of [-1, 1]) piece(B.tete, tronc(0.02, 0.02, 0.03, 0.028, ht * 1.1), c, sx * lt * 0.52, -ht * 0.6, pt * 0.12, 1); if (st === 'couronne' && !voile) piece(B.tete, tronc(lt + 0.04, pt + 0.04, lt + 0.036, pt + 0.036, ht * 0.14), fonce(c, 0.88), 0, ht * 0.74, 0, 1); }
@@ -81,7 +83,7 @@ export function creerPersonnage(S, h = 1.76, prop = null) { compteur.construits+
   if (P.includes('tabard')) { for (const sz of [1, -1]) piece(B.poitrine, tronc(lTa * 0.86, 0.008, lEp * 0.8, 0.008, hP + hA + hB * 1.6, true), LIVREE.tunique, 0, hP - 0.01, sz * (pTo / 2 + 0.01), 0); piece(B.poitrine, tronc(lTa * 0.3, 0.004, lTa * 0.3, 0.004, hP * 0.7, true), LIVREE.parement, 0, hP * 0.8, pTo / 2 + 0.016, 1); }
   if (P.includes('cuirasse')) piece(B.poitrine, tronc((lTa + lEp) / 2 * 1.06, pTo * 1.16, lEp * 1.04, pTo * 1.12, hP * 0.92), LIVREE.acier, 0, 0.004, 0, 0);
   if (P.includes('echarpe')) piece(B.colonne, tronc(lTa * 1.1, pTo * 1.06, lTa * 1.1, pTo * 1.06, 0.035), '#9a2a2a', 0, 0.03, 0, 1);
-  if (P.includes('galon')) piece(B.poitrine, tronc(lEp * 0.7, pTo * 1.02, lEp * 0.76, pTo * 1.02, 0.016), '#c8a040', 0, hP - 0.02, 0, 1);
+  if (P.includes('galon')) piece(B.poitrine, tronc(lEp * 0.7, pTo * 1.02, lEp * 0.76, pTo * 1.02, 0.016), T.galonCouleur || '#c8a040', 0, hP - 0.02, 0, 1);
   if (T.embleme) piece(B.poitrine, tronc(0.05, 0.006, 0.05, 0.006, 0.06), T.embleme, 0, hP * 0.4, pTo / 2 + (P.includes('cuirasse') ? 0.022 : 0.008), 0); /* emblème sur la poitrine (marteau de Sigmar, marque de guilde) */
   if (P.includes('chaine')) { piece(B.poitrine, tronc(lEp * 0.5, 0.006, lEp * 0.82, 0.006, hP * 0.42), '#c8a040', 0, hP * 0.5, pTo / 2 + 0.007, 0); piece(B.poitrine, tronc(lEp * 0.38, 0.008, lEp * 0.7, 0.008, hP * 0.36), haut, 0, hP * 0.58, pTo / 2 + 0.009, 1); } /* chaîne de charge */
   if (P.includes('corde')) piece(B.colonne, tronc(0.014, 0.014, 0.014, 0.014, 0.2, true), '#d8cca8', lTa * 0.3, 0.01, pTo * 0.52, 1);
@@ -89,6 +91,8 @@ export function creerPersonnage(S, h = 1.76, prop = null) { compteur.construits+
   if (P.includes('sacoche')) piece(B.colonne, tronc(0.07, 0.03, 0.07, 0.03, 0.08, true), '#5a4028', -lTa * 0.55, 0.0, pTo * 0.1, 1);
   if (P.includes('haillons')) for (const sx of [-1, 1]) piece(B.bassin, tronc(0.03, 0.006, 0.05, 0.006, 0.09, true), fonce(haut, 0.7), sx * lHa * 0.3, -0.02, pTo * 0.55, 1);
   if (T.suie) piece(B.tete, tronc(lt * 0.5, 0.004, lt * 0.5, 0.004, ht * 0.12), '#4a4038', -lt * 0.12, ht * 0.4, pt / 2 + 0.002, 1);
+  if (P.includes('gilet')) for (const sx of [-1, 1]) piece(B.poitrine, tronc(lTa * 0.3, 0.008, lEp * 0.36, 0.008, hP + hA * 0.8, true), T.giletCouleur || '#a8442e', sx * lEp * 0.28, hP - 0.012, pTo / 2 + 0.008, 0); /* gilet ouvert des halfelins */
+  if (P.includes('ceinturon')) { piece(B.colonne, tronc(lTa * 1.1, pTo * 1.05, lTa * 1.1, pTo * 1.05, 0.045), '#3a2a1c', 0, -0.006, 0, 0); piece(B.colonne, tronc(0.05, 0.008, 0.05, 0.008, 0.05), '#c8a040', 0, -0.008, pTo * 0.53, 1); } /* large ceinturon à boucle des nains */
   if (P.includes('brassard')) piece(B.bras_g, tronc(lb * 1.16, lb * 1.16, lb * 1.16, lb * 1.16, 0.03, true), '#1e1c1a', 0, -Lb * 0.3, 0, 0); /* brassard de deuil */
   if (P.includes('ruban')) { piece(B.poitrine, tronc(lEp * 0.6, pTo * 1.03, lEp * 0.66, pTo * 1.03, 0.014), T.rubanCouleur || '#b03a3a', 0, hP - 0.03, 0, 1); piece(B.tete, tronc(lt + 0.03, pt + 0.03, lt + 0.03, pt + 0.03, ht * 0.07), T.rubanCouleur || '#b03a3a', 0, ht * 0.7, 0, 1); } /* rubans de fête */
   if (T.rapiece) piece(B.colonne, tronc(0.04, 0.004, 0.04, 0.004, 0.045), fonce(haut, 0.72), lTa * 0.18, hA * 0.3, pTo / 2 + 0.006, 1);

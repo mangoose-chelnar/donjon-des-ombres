@@ -27,8 +27,22 @@ export const LIVREE = { tunique: '#3a6a3a', parement: '#d8c040', acier: '#9aa0a8
 const ATELIER = ['Tisserande', 'Apprenti', 'Cordonnier', 'Tailleur', 'Potier', 'Boulangère', 'Servante', 'Lavandière'], CHAMPS = ['Fermier', 'Journalier', 'Vigneron', 'Maraîchère', 'Bergère'], ROUTE = ['Bûcheron', 'Charbonnier', 'Charretier', 'Colporteur', 'Mendiant', 'Bergère', 'Batelier', 'Pêcheur', 'Postillon'];
 const OUTIL = { Fermier: 'houe', Journalier: 'fourche', Vigneron: 'panier', 'Maraîchère': 'panier', 'Bergère': 'baton_berger', 'Bûcheron': 'hache', Charbonnier: 'hache', Carrier: 'pioche', Mineur: 'pioche', Cordonnier: 'marteau', Potier: 'panier', Tailleur: 'etoffe', Tisserande: 'pelote', 'Boulangère': 'pain', Servante: 'balai', 'Lavandière': 'linge', "Porteuse d'eau": 'seau', Scribe: 'registre', Marchande: 'bourse', Fripier: 'etoffe', Colporteur: 'sacoche', Charretier: 'sacoche', 'Pêcheur': 'panier', Batelier: 'rame', Palefrenier: 'fourche', Postillon: 'sacoche', Mendiant: null };
 
+// Les peuples de l'Empire. taille, carrure, hanches, membres, tête, jambes : rapportés à l'humain ; ages : années vécues
+// pour une année de vie humaine (la simulation compte en âges humains ; on dit l'âge du peuple).
+export const PEUPLES = {
+  humain: { nom: ['humain', 'humaine'], taille: 1, carrure: 1, hanches: 1, membres: 1, tete: 1, jambes: 1, ventre: 0, ages: 1 },
+  nain: { nom: ['nain', 'naine'], taille: 0.8, carrure: 1.3, hanches: 1.22, membres: 1.34, tete: 1.18, jambes: 0.8, ventre: 0.2, ages: 2.2 },
+  halfelin: { nom: ['halfelin', 'halfeline'], taille: 0.63, carrure: 0.96, hanches: 1.12, membres: 0.96, tete: 1.24, jambes: 0.9, ventre: 0.35, ages: 1.25 },
+  elfe: { nom: ['elfe', 'elfe'], taille: 1.04, carrure: 0.88, hanches: 0.9, membres: 0.84, tete: 0.96, jambes: 1.03, ventre: 0, ages: 4 },
+};
+export const peupleDe = (race) => PEUPLES[race] || PEUPLES.humain, ageDuPeuple = (ans, race) => Math.round(ans * peupleDe(race).ages);
 // La personne : ce qui ne change pas (ou seulement avec l'âge). cle : son identité permanente.
-export function personneDe(cle, sexe, ans) { const age = ans < 13 ? 'enfant' : ans < 18 ? 'adolescent' : ans < 60 ? 'adulte' : 'ancien', carrure = hsh(cle, 11), corps = age === 'adulte' ? (carrure < 0.3 ? 'mince' : carrure < 0.78 ? 'moyen' : 'fort') : age === 'ancien' ? (carrure < 0.5 ? 'mince' : 'moyen') : '';
+export function personneDe(cle, sexe, ans, race = 'humain') { const P = personneHumaine(cle, sexe, ans); if (!PEUPLES[race] || race === 'humain') return { ...P, race: 'humain' }; P.race = race; const adulte = P.age === 'adulte' || P.age === 'ancien';
+  if (race === 'nain') { if (adulte) P.morphologie = `${P.age}_${sexe}_${P.age === 'ancien' ? 'moyen' : hsh(cle, 11) < 0.5 ? 'moyen' : 'fort'}`; if (sexe === 'homme' && ans >= 16) { P.barbe = pris(['longue', 'longue', 'pleine'], cle, 18); if (P.coiffure !== 'calvitie') P.coiffure = pris(['long', 'queue', 'mi-long'], cle, 15); } else if (P.age !== 'enfant') P.coiffure = pris(['deux-tresses', 'tresse', 'couronne'], cle, 15); if (!/^#(8a8a86|b4b4ae|dcdcd4)$/.test(P.cheveux)) P.cheveux = pris(['#9a4a1c', '#7a4a22', '#3a2a1a', '#1e1a16', '#8a6a34'], cle, 12); P.peau = pris(['#dba98a', '#cf9a7a', '#c98f70'], cle, 17); P.visage.nez *= 1.3; P.visage.largeur *= 1.06; }
+  if (race === 'halfelin') { if (adulte) P.morphologie = `${P.age}_${sexe}_${P.age === 'ancien' || hsh(cle, 11) < 0.55 ? 'moyen' : 'fort'}`; P.barbe = sexe === 'homme' && ans >= 30 && hsh(cle, 18) < 0.35 ? 'favoris' : 'rase'; P.coiffure = sexe === 'femme' && P.age !== 'enfant' && hsh(cle, 15) < 0.4 ? 'chignon' : 'boucles'; P.visage.largeur *= 1.08; P.visage.machoire = Math.max(0.95, P.visage.machoire); P.pieds = 'velus'; }
+  if (race === 'elfe') { if (adulte) P.morphologie = `${P.age}_${sexe}_mince`; P.barbe = 'rase'; P.coiffure = pris(sexe === 'femme' ? ['long', 'long', 'tresse', 'couronne'] : ['long', 'long', 'queue'], cle, 15); P.cheveux = pris(['#d8c070', '#e8e0c0', '#b89a50', '#3a2a1a', '#c8c8c0', '#1e1a16'], cle, 12); P.peau = pris(['#f0d8c4', '#ecd0b8', '#e6c8ae'], cle, 17); P.visage.largeur *= 0.92; P.visage.machoire = Math.min(0.9, P.visage.machoire); P.visage.sourcils = true; P.oreilles = 'pointues'; }
+  return P; }
+function personneHumaine(cle, sexe, ans) { const age = ans < 13 ? 'enfant' : ans < 18 ? 'adolescent' : ans < 60 ? 'adulte' : 'ancien', carrure = hsh(cle, 11), corps = age === 'adulte' ? (carrure < 0.3 ? 'mince' : carrure < 0.78 ? 'moyen' : 'fort') : age === 'ancien' ? (carrure < 0.5 ? 'mince' : 'moyen') : '';
   const teinte = pris(CHEVEUX, cle, 12), blanchi = ans >= 68 ? GRIS[1 + Math.floor(hsh(cle, 13) * 2)] : ans >= 52 + hsh(cle, 14) * 12 ? GRIS[Math.floor(hsh(cle, 13) * 2)] : teinte;
   const coiffure = age === 'enfant' ? pris(COIFFURES.enfant.filter((c) => sexe === 'femme' || !/tresse/.test(c)), cle, 15) : sexe === 'homme' && ans >= 40 && hsh(cle, 16) < (ans - 35) / 90 ? 'calvitie' : pris(COIFFURES[sexe], cle, 15);
   return { cle, sexe, ans, age, morphologie: `${age}_${sexe}${corps ? '_' + corps : ''}`, peau: pris(PEAUX, cle, 17), cheveux: blanchi, coiffure,
@@ -44,7 +58,7 @@ export function tenueDe(P, s = {}) { const cle = P.cle, a = Math.max(0, Math.min
     T.pieces.push('tabard'); if (s.grade !== 'recrue') T.pieces.push('cuirasse'); if (s.grade === 'sergent') T.pieces.push('echarpe'); if (s.grade === 'veteran' || s.grade === 'sergent') T.pieces.push('cape');
     T.capeCouleur = '#4a4a44'; T.accessoire = s.grade === 'sergent' ? 'hallebarde' : hsh(cle, 34) < 0.5 ? 'lance' : 'hallebarde'; T.bouclier = s.grade === 'soldat' && hsh(cle, 35) < 0.5; T.cicatrice = (s.grade === 'veteran' || s.grade === 'sergent') && hsh(cle, 36) < 0.6;
     if (s.alerte) { T.coiffe = 'casque'; T.coiffeCouleur = LIVREE.acier; if (!T.pieces.includes('cuirasse')) T.pieces.push('cuirasse'); T.bouclier = true; } /* prise d'armes : tout le monde casqué, cuirassé, bouclier au bras */
-    if ((s.pluie || s.froid) && !T.pieces.includes('cape')) T.pieces.push('cape'); if (s.deuil) T.pieces.push('brassard'); return T; }
+    if ((s.pluie || s.froid) && !T.pieces.includes('cape')) T.pieces.push('cape'); if (s.deuil) T.pieces.push('brassard'); if (P.race === 'halfelin') T.chaussures = 'nus'; return T; }
   if (f) { T.pieces.push(P.age === 'enfant' ? 'jupe-courte' : 'jupe'); if (P.age !== 'enfant' && !noble && (s.lien !== 'enfant' || P.ans >= 20)) { T.coiffe = 'coiffe'; T.coiffeCouleur = a >= 1 ? '#ece6d6' : '#c8bea6'; } if (noble && a >= 2 && P.age !== 'enfant') { T.coiffe = 'atour'; T.coiffeCouleur = c1; T.pieces.push('galon'); } }
   else { T.pieces.push(a >= 2 || P.age === 'enfant' ? 'pourpoint' : 'tunique'); if (noble && a >= 2 && P.age !== 'enfant') { T.coiffe = 'beret'; T.coiffeCouleur = c1; T.pieces.push('galon'); } }
   if ((noble && a >= 2) || (a >= 2 && fete)) { T.pieces.push('cape'); T.capeCouleur = pris(ETOFFES[3], cle, 37); }
@@ -65,10 +79,15 @@ export function tenueDe(P, s = {}) { const cle = P.cle, a = Math.max(0, Math.min
   if (s.nuit && hors && !T.accessoire && a >= 1 && P.age !== 'enfant') T.accessoire = 'lanterne';
   if (s.deuil && P.age !== 'enfant') { T.deuil = true; if (a >= 1) { T.haut = '#2a2826'; if (f) T.bas = '#2e2c2a'; if (T.coiffe === 'coiffe') T.coiffeCouleur = '#3a3836'; T.pieces = T.pieces.filter((p) => p !== 'ruban' && p !== 'galon'); } else T.pieces.push('brassard'); } /* le deuil : en noir quand on le peut, un brassard sinon */
   if (s.alerte && hors && !f && P.age === 'adulte' && !noble) T.accessoire = pris(['fourche', 'hache', 'faux'], cle, 43); /* alerte : on prend ce qu'on a sous la main */
-  if (s.affame) T.pale = true; return T; }
+  if (s.affame) T.pale = true;
+  /* --- ce que le peuple change : la mise des nains, des halfelins, des elfes */
+  if (P.race === 'nain') { T.chaussures = 'bottes'; T.pieces.push('ceinturon'); T.cuir = '#3a2a1c'; if (!T.coiffe && !f && P.age !== 'enfant' && hsh(cle, 44) < 0.5 && hors) { T.coiffe = 'capuchon'; T.coiffeCouleur = pris(ETOFFES[Math.min(1, a)], cle, 39); } }
+  if (P.race === 'halfelin') { T.chaussures = 'nus'; T.rapiece = a === 0; if (!f && P.age !== 'enfant' && !T.pieces.includes('tablier')) { T.pieces.push('gilet'); T.giletCouleur = pris(['#a8442e', '#c8a040', '#3a6a8a', '#5a8a3a', '#8a4a7a'], cle, 45); } if (['paille', 'capuchon'].includes(T.coiffe) && hsh(cle, 46) < 0.5) T.coiffe = null; }
+  if (P.race === 'elfe') { T.rapiece = false; if (T.coiffe !== 'casque') T.coiffe = null; if (!T.pieces.includes('cape') && hors) T.pieces.push('cape'); T.capeCouleur = pris(['#5a6a58', '#4a5a50', '#6a6a5a', '#3e4e56'], cle, 47); T.chaussures = 'bottes'; T.pieces = T.pieces.filter((p) => p !== 'bourse'); if (!T.pieces.includes('galon')) { T.pieces.push('galon'); T.galonCouleur = '#c8ccd0'; } }
+  return T; }
 
 // Description complète, et ce que le portrait de dialogue en retient
-export function apparenceDe(cle, sexe, ans, situation = {}) { const P = personneDe(cle, sexe, ans), T = tenueDe(P, situation);
+export function apparenceDe(cle, sexe, ans, situation = {}) { const P = personneDe(cle, sexe, ans, situation.race), T = tenueDe(P, situation);
   if (T.pale) { P.peau = melange(P.peau, '#b8b4a4', 0.42); if (/_(moyen|fort)$/.test(P.morphologie)) P.morphologie = P.morphologie.replace(/_(moyen|fort)$/, '_mince'); } /* la faim : le teint gris, le corps amaigri */
   const chapeau = T.coiffe === 'casque' ? 'helm' : T.coiffe === 'capuchon' ? 'hood' : T.coiffe ? 'cap' : null;
   return { ...P, tenue: T, portrait: { skin: P.peau, hair: P.coiffure === 'calvitie' || P.coiffure === 'ras' ? null : P.cheveux, long: /long|tresse|chignon/.test(P.coiffure), beard: ['pleine', 'longue', 'courte', 'collier'].includes(P.barbe) ? P.cheveux : null, body: T.haut, eyes: P.visage.yeux, hat: chapeau, hatColor: T.coiffeCouleur } }; }
