@@ -24,6 +24,8 @@ export function ouvrir(texte) { let d; if (typeof texte !== 'string' || !texte) 
     let province = typeof d.province === 'string' ? d.province : null, note = null; if (province && somme(province) !== d.sommes?.province) { province = null; note = 'province altérée : elle sera reconstruite'; } else if (province && accordProvince(marqueDe(partie), province) === 'etrangere') { province = null; note = 'province d’une autre partie : écartée'; }
     return { ok: true, partie, province, marque: marqueDe(partie), ancien: false, note }; }
   const def = defautPartie(d); return def ? { ok: false, raison: def } : { ok: true, partie: d, province: null, marque: marqueDe(d), ancien: true, note: null }; }
+// La province d'une enveloppe, si sa propre somme est juste — même quand la partie voisine est abîmée : on sauve ce qui peut l'être
+export function provinceDe(texte) { try { const d = JSON.parse(texte); return d?.format === FORMAT && typeof d.province === 'string' && somme(d.province) === d.sommes?.province ? d.province : null; } catch (e) { return null; } }
 // Parmi plusieurs copies de la partie (dans l'ordre de préférence), la plus récente qui soit valide. Les copies d'une
 // autre partie que la première valide sont écartées : on ne mélange pas deux parties.
 export function choisirPartie(candidats) { const lus = candidats.map((c, i) => ({ ...c, rang: i, o: ouvrir(c.texte) })), bons = lus.filter((c) => c.o.ok); if (!bons.length) return { choix: null, ecartes: lus.map((c) => ({ source: c.source, raison: c.o.raison })) };

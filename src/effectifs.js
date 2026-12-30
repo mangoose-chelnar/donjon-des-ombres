@@ -31,5 +31,21 @@ export function verifierEffectifs({ province: S = null, dynasties: D = null } = 
     for (const [zid, r] of Object.entries(D.lieux || {})) for (const f of r.foyers || []) for (const m of f.membres || []) voir(m.pid || m.id, zid);
     for (const f of D.route || []) for (const m of f.membres || []) voir(m.pid || m.id, 'la route'); }
   return E; }
+// Les quatre comptes d'habitants ne sont pas quatre populations : ce sont quatre vues de la même, à des échelles déclarées.
+//   réelle        — la population du monde, donnée par l'Atlas (s.pop) ; elle ne change pas
+//   agrégée       — la population simulée, à l'échelle du jeu (réelle × echelle au départ), tenue par la démographie
+//                   provinciale : c'est LA référence, celle que lisent l'économie et les dialogues
+//   échantillonnée — les personnes nommées du registre local : environ une sur trente, 140 au plus par lieu
+//   visible       — ceux de l'échantillon que le joueur voit dehors à cet instant
+// Rend les totaux, les rapports entre vues et les lieux où elles se contredisent.
+export const REGLES_HABITANTS = { parNomme: 30, plafond: 140, plancher: 2 };
+export function rapprocherHabitants({ localites = [], economie = null, dynasties = null, echelle = 0.5, visibles = null } = {}) { const R = REGLES_HABITANTS, eco = Object.fromEntries((economie?.settlements || []).map((t) => [t.id, t])), defauts = [], lieux = [];
+  let reelle = 0, agregee = 0, depart = 0, echantillon = 0, lieuxNommes = 0;
+  for (const s of localites) { const t = eco[s.id]; if (!t) continue; const attendu = Math.max(4, Math.round(s.pop * echelle)), pop0 = t.demo?.pop0 ?? t.pop; reelle += s.pop; agregee += t.pop; depart += pop0;
+    if (!t.demo && pop0 !== attendu) defauts.push(`${s.id} : population agrégée ${pop0} pour ${attendu} attendus (réelle ${s.pop} × ${echelle})`); if (t.demo && t.demo.pop0 !== attendu) defauts.push(`${s.id} : population de départ ${t.demo.pop0} pour ${attendu} attendus`);
+    const reg = dynasties?.lieux?.['bourg:' + s.id] || dynasties?.lieux?.[s.id]; if (reg) { const n = sum((reg.foyers || []).map((f) => (f.membres || []).length)), quota = Math.min(R.plafond, Math.max(R.plancher, Math.round(pop0 / R.parNomme))); echantillon += n; lieuxNommes++; lieux.push({ id: s.id, reelle: s.pop, agregee: Math.round(t.pop), echantillon: n, quota });
+      if (n > t.pop + 1 && n > quota * 2) defauts.push(`${s.id} : ${n} personnes nommées pour ${Math.round(t.pop)} habitants simulés`); } }
+  if (visibles && visibles.nommes > visibles.echantillon) defauts.push(`${visibles.lieu} : ${visibles.nommes} habitants nommés visibles pour ${visibles.echantillon} au registre`);
+  return { reelle, agregee: Math.round(agregee), agregeeAuDepart: depart, echelle, echantillon, lieuxNommes, visible: visibles, rapports: { agregeeSurReelle: reelle ? +(depart / reelle).toFixed(3) : null, evolution: depart ? +(agregee / depart).toFixed(3) : null }, lieux, defauts }; }
 // Ce qui a changé entre deux bilans : pour comparer avant et après une consolidation, ou d'un jour à l'autre
 export function ecartEffectifs(a, b) { const out = {}, plat = (o, pre = '') => Object.entries(o || {}).flatMap(([k, v]) => (v && typeof v === 'object' ? plat(v, pre + k + '.') : [[pre + k, v]])), A = Object.fromEntries(plat(a)), Bb = Object.fromEntries(plat(b)); for (const k of new Set([...Object.keys(A), ...Object.keys(Bb)])) if (A[k] !== Bb[k] && k !== 'jour') out[k] = [A[k] ?? 0, Bb[k] ?? 0]; return out; }

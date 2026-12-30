@@ -11,8 +11,9 @@ import { reparer, creerDynasties, creerRegistre, doter, relier, jourDuLieu, jour
 import { stateOf } from './dialogues.js';
 import { regard } from './personnages.js';
 import { etatEtal } from './marches.js';
-import { nouvelId, enveloppe, ouvrir, choisirPartie, choisirProvince } from './sauvegarde.js';
-import { bilanEffectifs, verifierEffectifs } from './effectifs.js';
+import { nouvelId, enveloppe, ouvrir, choisirPartie, choisirProvince, provinceDe } from './sauvegarde.js';
+import { bilanEffectifs, verifierEffectifs, rapprocherHabitants } from './effectifs.js';
+import { SCALE } from './scale.js';
 import { REGLES_MEDECINE, etatDe, recuperation, premiersSoins as testSoins, operer, nuitBlessures, PRATICIENS, saitOperer, prixOperation, prieres, soigneurDe } from './medecine.js';
 import { creerBivouac, nuit as nuitBivouac, tirer, rangDe, RANGS, CARTES, tacheParDefaut, TACHES, qualiteSite, bonusToucher, bonusDegats, SERVICES, prixService, service as serviceAuberge, routierDe, nuitAuberge, jouable } from './bivouac.js';
 import { fonctionsPubliques } from './metiers.js';
@@ -245,7 +246,7 @@ function updatePopulations(dt) {
     // partie reprise sans copie dans le navigateur : on demande celle du disque avant de construire la province
     // le disque fait référence : sa copie est prise avant celle du navigateur, qui peut être périmée
     if (!G.flags.popFresh && popWait === null) { const disque = (nom) => hasServer().then((ok) => (ok ? fetch('/__sauvegarde/' + nom).then((r) => (r.ok ? r.text() : null), () => null) : null), () => null); /* toutes les copies de la province : la plus récente de CETTE partie sera retenue */
-      popWait = Promise.all([disque('complete').then((t) => { const o = t ? ouvrir(t) : null; return o?.ok ? o.province : null; }), lireProvince(), disque('populations')]).then(([complet, idb, ancien]) => { popCands = [{ source: 'fichier importé', texte: popImporte }, { source: 'navigateur (IndexedDB)', texte: idb }, { source: 'navigateur', texte: loadPop() }, { source: 'disque', texte: complet }, { source: 'disque (ancien format)', texte: ancien }]; popWait = false; }, () => { popWait = false; }); popTick = 0.2; return; }
+      popWait = Promise.all([disque('complete').then((t) => (t ? provinceDe(t) : null)), lireProvince(), disque('populations')]).then(([complet, idb, ancien]) => { popCands = [{ source: 'copie retenue au démarrage ou fichier importé', texte: popImporte }, { source: 'navigateur (IndexedDB)', texte: idb }, { source: 'navigateur', texte: loadPop() }, { source: 'disque', texte: complet }, { source: 'disque (ancien format)', texte: ancien }]; popWait = false; }, () => { popWait = false; }); popTick = 0.2; return; }
     if (popWait) { popTick = 0.2; return; } // réponse du serveur attendue : on repasse vite
     const pick = G.flags.popFresh ? null : choisirProvince(G.flags.sauvegarde || null, popCands || [{ source: 'navigateur', texte: loadPop() }], provinceLisible); /* une copie dont les comptes sont faux est sautée, comme une copie tronquée */ if (pick && !pick.choix) log('La province n’a pas pu être relue (aucune copie valable de cette partie) : elle repart de son état initial.', 'bad'); updatePopulations.source = pick?.choix ? { source: pick.choix.source, seq: pick.choix.seq, accord: pick.choix.accord, ecartes: pick.ecartes } : { source: null, ecartes: pick?.ecartes || [] };
     initPopulations(pick?.choix?.texte || null); const w=assurerGuerre(populationsState(),G.flags);for(const a of G.flags.guerreActions||[])tuerSousSol(w,a.node,a.slot,a.token); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport()?.jour ?? 0; /* (nulle un instant quand on recommence une partie) */ ecology.sites = sitesIn; if(G.zone?.cfg?.guerre&&!tactical.active&&!G.monsters.some(m=>m.state==='chase'&&!m.dying)){enterZone(G.zone.id,{...G.pos,yaw:G.yaw},true);} }
@@ -284,8 +285,8 @@ export function save(silent, quick) {
   const donnees = serialize(); memSave = JSON.stringify(donnees);
   try { const old = localStorage.getItem(SAVE_KEY); if (old && old !== memSave && old[0] === '{' && old.endsWith('}')) localStorage.setItem(SAVE_KEY + '-prec', old); /* une copie tronquée ne remplace jamais la copie de secours */ localStorage.setItem(SAVE_KEY, memSave); }
   catch (e) { /* stockage local plein ou indisponible : on y garde la partie sans les registres des lieux (ils sont dans IndexedDB) */ try { localStorage.removeItem(SAVE_KEY + '-prec'); localStorage.setItem(SAVE_KEY, JSON.stringify(decouper(donnees).partie)); } catch (e2) { /* rien à faire de plus */ } }
-  ecrirePartie(donnees, partial ? null : popMem).catch(() => {}); /* partie, registres et province en une seule transaction IndexedDB */
-  const bloc = partial ? memSave : enveloppe(donnees, popMem); hasServer().then((ok) => { if (ok) fetch(partial ? '/__sauvegarde/partie' : '/__sauvegarde/complete', { method: 'PUT', body: bloc }).catch(() => {}); }); /* sur le disque : compagnie et province dans un seul fichier, écrit puis renommé par le serveur */
+  ecrirePartie(donnees, partial || !populationsReady() ? null : popMem).catch(() => {}); /* partie, registres et province en une seule transaction IndexedDB */
+  const complet = !partial && populationsReady() && !!popMem, bloc = complet ? enveloppe(donnees, popMem) : memSave; /* tant que la province n'est pas chargée, on n'écrit que la partie : le fichier complet garde sa province */ hasServer().then((ok) => { if (ok) fetch(complet ? '/__sauvegarde/complete' : '/__sauvegarde/partie', { method: 'PUT', body: bloc }).catch(() => {}); }); /* sur le disque : compagnie et province dans un seul fichier, écrit puis renommé par le serveur */
   if (!silent) log('Partie sauvegardée.', 'good');
 }
 // Version du format de sauvegarde et passages d'une version à la suivante (une sauvegarde plus ancienne est mise à jour au chargement)
@@ -415,7 +416,7 @@ export const api = {
   dynasties: () => { const D = dyn(); return { lieux: Object.keys(D.lieux), enRoute: D.route.map((v) => ({ foyer: v.F.nom, de: v.de, vers: v.vers, arrivee: v.arrivee, membres: v.F.membres.length })), attente: Object.fromEntries(Object.entries(D.attente).map(([k, v]) => [k, v.length])), agrege: D.agg, erreurs: verifierDynasties(D) }; },
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   guerreSouterraine: () => rapportGuerre(populationsState()?.guerreSouterraine), // contrôle hors dialogue
-  effectifs: () => ({ bilan: bilanEffectifs({ province: populationsState(), dynasties: G.flags.dyn, localites: DB.province.list }), defauts: verifierEffectifs({ province: populationsState(), dynasties: G.flags.dyn }) }), /* contrôle : qui compte quoi, et les doubles comptes */
+  effectifs: () => ({ bilan: bilanEffectifs({ province: populationsState(), dynasties: G.flags.dyn, localites: DB.province.list }), defauts: verifierEffectifs({ province: populationsState(), dynasties: G.flags.dyn }), habitants: rapprocherHabitants({ localites: DB.province.list, economie: economieState(), dynasties: G.flags.dyn, echelle: SCALE, visibles: G.zone?.npcs && G.flags.dyn?.lieux?.[G.zone.id] ? { lieu: G.zone.id, nommes: G.zone.npcs.filter((n) => n.membre && !n.inside).length, dehors: G.zone.npcs.filter((n) => !n.inside).length, echantillon: (G.flags.dyn.lieux[G.zone.id].foyers || []).reduce((a, f) => a + (f.membres || []).length, 0) } : null }) }), /* contrôle : qui compte quoi, et les doubles comptes */
   sauvegardes: () => ({ partie: G.flags.sauvegarde || null, province: populationsState()?.sauvegarde || null, lue: preparerSauvegardes.rapport || null, provinceLue: updatePopulations.source || null }), /* contrôle : marques et provenance */
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
   mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
