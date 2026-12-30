@@ -455,3 +455,7 @@ Aucun impact dialogue : la province (et la guerre souterraine) se charge et avan
 ## Bétail visible et proies hors de la menace du bivouac
 
 Aucun impact dialogue : le bétail apparaît désormais autour des sites d’élevage (un test d’emprise l’en empêchait), et le gibier comme le bétail ne comptent plus dans ce qui rôde autour du bivouac.
+
+## Consolidation V1, lot 1
+
+Aucun impact dialogue : retrait de modèles et de code inutilisés, prix de base des étals importés de la simulation, règles de consolidation dans `AGENTS.md`, état des lieux dans `docs/consolidation-v1.md`.

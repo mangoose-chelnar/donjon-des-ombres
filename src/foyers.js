@@ -31,7 +31,7 @@ const TENUE = { Fermier: 'paysan', Journalier: 'paysan', Vigneron: 'paysan', 'Ma
   Scribe: 'scribe', 'Lavandière': 'lavandiere', Tailleur: 'tailleur', 'Pêcheur': 'pecheur', Batelier: 'pecheur', Servante: 'servante', Potier: 'potier', "Porteuse d'eau": 'porteur_eau', Charretier: 'charretier', Postillon: 'charretier', Cordonnier: 'cordonnier', Milicien: 'milicien' };
 export const ACCESSOIRE = { berger: 'baton_berger', lavandiere: 'linge', porteur_eau: 'seau', scribe: 'registre', tailleur: 'etoffe', pecheur: 'panier', charretier: 'sacoche', servante: 'balai', cordonnier: 'marteau', potier: 'panier', milicien: 'lance', hallebardier: 'hallebarde', sergent: 'lance', patrouilleur: 'lanterne' };
 const V1 = ['civil', 'paysan', 'bucheron', 'mineur', 'marchand', 'boulanger', 'boucher', 'forgeron', 'herboriste', 'cartographe', 'pretre', 'garde', 'lancier', 'officier'], V2 = ['sergent', 'patrouilleur', 'lavandiere', 'tailleur', 'pecheur', 'hallebardier', 'arbaletrier', 'servante', 'aubergiste', 'milicien', 'berger', 'potier', 'porteur_eau', 'scribe', 'charretier', 'cordonnier'];
-// Tous les modèles des deux packs (pn_<âge>_<sexe>_<condition>_<tenue>), leurs accessoires (pa_) et pièces de tenue (pt_)
+// Accessoires (pa_) et pièces de tenue (pt_) des packs PNJ ; les corps pn_ ont été retirés du dépôt (remplacés par src/personnages.js)
 /* Seuls les accessoires viennent encore de fichiers (pack V2) ; les personnages sont construits par src/personnages.js */
 export const PNJ_MODELS = ['houe', 'fourche', 'panier', 'baton_berger', 'hache', 'pioche', 'marteau', 'etoffe', 'pelote', 'pain', 'balai', 'linge', 'seau', 'registre', 'bourse', 'sacoche', 'rame', 'canne', 'jouet_cheval', 'chope', 'lanterne', 'livre', 'fiole', 'fagot', 'faux'].map((a) => `pa_${a}`);
 

@@ -2,6 +2,7 @@
 // (capacités de la simulation provinciale), leurs prix sont ceux du jour, un étal est garni ou vide selon les stocks
 // réels, et l'on y apprend d'où viennent les convois attendus. Simple à dessein : ni achats simulés entre habitants,
 // ni caisse d'étal — le commerce du joueur passe par les stocks de la localité.
+import { GOODS } from './economie.js';
 export const BIENS = {
   pain: { nom: 'Pain et galettes', etal: 'boulanger', couleur: '#c89a52', capacite: (t) => t.four / Math.max(1, t.pop) / 0.03, vivres: true },
   grain: { nom: 'Grains et farine', etal: 'grainetier', couleur: '#d8c078', capacite: (t) => (t.champs / Math.max(1, t.pop) / 0.12 + t.moulin / Math.max(1, t.pop) / 0.04) / 2, vivres: true },
@@ -9,7 +10,7 @@ export const BIENS = {
   bois: { nom: 'Bois et charbon', etal: 'bûcheron', couleur: '#6a4a2a', capacite: (t) => t.foret / Math.max(1, t.pop) / 0.02 },
   outils: { nom: 'Outils et ferrures', etal: 'taillandier', couleur: '#8a8e96', capacite: (t) => t.forge / Math.max(1, t.pop) / 0.004 },
 };
-export const BASE = { grain: 2, pain: 5, viande: 7, bois: 3, outils: 14 };
+export const BASE = Object.fromEntries(Object.keys(BIENS).map((k) => [k, GOODS[k].base])); /* les prix de base sont ceux de la simulation, jamais recopiés */
 export const REGLES_MARCHE = { jourDeMarche: 2, ouverture: 7, fermeture: 14, quotidienDes: 1500, ouvertureVille: 8, fermetureVille: 13, cher: 1.6, rare: 2.6 }; // Marktag ; en ville, quelques étals chaque jour
 export const nombreEtals = (pop, rayonPlace = 10) => (rayonPlace < 8 ? 0 : pop >= 1500 ? 5 : pop >= 400 ? 3 : pop >= 120 ? 2 : 0);
 

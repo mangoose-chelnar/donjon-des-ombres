@@ -23,3 +23,23 @@ des factions, des lieux, des objets, des quêtes ou de leurs services :
 Les poids neuronaux restent figés en jeu. Les extensions sont du code de confiance ;
 leurs fournisseurs doivent lire l'état sans le modifier. Ne pas ajouter de secret
 concernant un donjon, un PNJ ou une quête aux faits publics.
+
+## Consolidation : une seule source par domaine
+Les systèmes restent modulaires, mais partagent des données de référence communes. L'état
+des lieux et l'ordre des travaux sont dans `docs/consolidation-v1.md`. À chaque évolution :
+1. Vérifier si une fonctionnalité équivalente existe déjà (chercher dans `src/`, `content/`
+   et `docs/consolidation-v1.md` avant d'écrire un module).
+2. Enrichir ou remplacer l'existant plutôt que créer un système parallèle. Ne jamais
+   recopier une donnée de référence (prix, effectifs, noms, palettes, identifiants) :
+   l'importer depuis sa source.
+3. Migrer les anciennes données ; une sauvegarde antérieure doit se relire
+   (`node tools/reprise-sauvegarde.mjs`, serveur local lancé).
+4. Supprimer le code et les assets devenus obsolètes, après avoir vérifié que plus rien
+   n'y renvoie.
+5. Contrôler les sauvegardes et les performances : `npm run test:tout` lance toutes les
+   suites du dépôt (aucune ne doit être oubliée), puis tour des lieux en jeu.
+6. Enrichir les dialogues si nécessaire (règles ci-dessus).
+7. Tester les interactions entre modules : un module nouveau se vérifie en jeu avec ceux
+   qu'il touche (repos, combat, sauvegarde et rechargement sous terre comme en surface),
+   pas seulement par ses tests propres.
+8. Mettre à jour la ligne du domaine dans `docs/consolidation-v1.md`.

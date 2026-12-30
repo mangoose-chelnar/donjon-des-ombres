@@ -617,8 +617,6 @@ function soinsDe(npc, dit) { const P = PRATICIENS[npc?.fonction]; if (!P) return
     O.push({ label: `Faire opérer ${c.name} : ${b.nom.toLowerCase()} (${prix} co)`, go: () => { if (!api.pay(prix)) return retour('« Je ne travaille pas pour rien. »'); const r = operer(b, { competence: P.competence, forme: true, chirurgie: true, equipe: true }, rand(1, 100)); if (!r.reussi) b.essai = Math.floor(G.time / 1440); save(true); return retour(r.reussi ? `L'opération réussit. ${c.name} guérira en ${b.repos} nuit${b.repos > 1 ? 's' : ''} de repos, et souffre déjà moins.` : r.rate ? `L'opération tourne mal : la plaie de ${c.name} mettra plus longtemps à guérir. « Je vous l’avais dit, c’était vilain. »` : `« Je n’ai rien pu faire de mieux aujourd’hui. Revenez demain. » ${c.name} reste comme il était.`); } }); }
   if (P.pansements) O.push({ label: `Acheter des pansements (${P.pansements} co)`, go: () => { if (api.pay(P.pansements)) G.bag.push('pansement'); return retour('« Gardez-les au sec. »'); } });
   return { text: dit || P.dit, options: O.slice(0, 6) }; }
-// Le repos referme les plaies : chaque blessure demande un certain nombre de nuits
-function panser(tout) { for (const c of G.party) { if (c.mort || !c.blessures?.length) continue; c.hemo = 0; const n0 = c.blessures.length; c.blessures = tout ? [] : c.blessures.filter((b) => --b.repos > 0); if (c.blessures.length < n0) log(`${c.name} se remet d'une blessure${c.blessures.length ? ' ; il en garde ' + c.blessures.length : ''}.`, 'good'); } }
 
 export function useItem(idx, ci) {
   const id = G.bag[idx], it = item(id), ch = G.party[ci];

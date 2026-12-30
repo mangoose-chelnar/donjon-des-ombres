@@ -32,12 +32,12 @@ assert.equal(addStatus({def:{undead:true}},{type:'fear',power:1,duration:3},0),f
 addStatus(m,{type:'blind',power:20,duration:2},0);assert.equal(statusPower(m,'blind'),20);
 tickStatuses(m,2,()=>{});assert.equal(statusPower(m,'blind'),0);
 // Vrai registre, inventaire et cast() sans WebGL : soins, mana, verrou de cercle, choix d'études.
-G.party=structuredClone(HEROES).map(h=>({...h,level:5,xp:0,rec:0,hp:10,mp:30}));
+G.party=structuredClone(HEROES).map(h=>({...h,level:5,degreAcquis:2,xp:0,rec:0,hp:2,mp:30})); // le cercle ne vient plus du niveau : formation acquise au deuxième cercle
 G.zone={heightAt:()=>0,solidAt:()=>false};G.paused=false;
 const priest=G.party.findIndex(c=>c.cls==='pretresse'),mage=G.party.findIndex(c=>c.cls==='sorcier');
 const gr='grimoire_arc_guerison_1',sid=ITEMS[gr].spell;
 G.bag=[gr];Game.useItem(0,priest);assert.equal(G.bag.length,0);assert.ok(Game.spellsOf(G.party[priest]).includes(sid));
-const mana=G.party[priest].mp;assert.equal(Game.cast(priest,sid),true);assert.ok(G.party.some(c=>c.hp>10));assert.equal(G.party[priest].mp,mana-SPELLS[sid].cost);
+const mana=G.party[priest].mp;assert.equal(Game.cast(priest,sid),true);assert.ok(G.party.some(c=>c.hp>2));assert.equal(G.party[priest].mp,mana-SPELLS[sid].cost);
 assert.equal(Game.cast(priest,sid),false); // récupération
 G.party[priest].rec=0;G.party[priest].mp=0;assert.equal(Game.cast(priest,sid),false);
 G.party[priest].mp=30;assert.equal(Game.cast(priest,'arc_necro_1'),false);
