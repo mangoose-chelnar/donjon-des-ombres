@@ -1,3 +1,4 @@
+import {carteRurale,siteRural,TYPES_RURAUX} from './sites-ruraux.js';
 // Interface : HUD, panneaux (fiche, sac, sorts, dialogue, boutique, journal, carte, menu), écran titre.
 import { DB } from './registry.js';
 import { topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, taskAction, tasks as dialogueTasks } from './dialogues.js';
@@ -188,7 +189,7 @@ function render() {
   const R = { carriere: () => carrierePanel(G, tab, esc, head), char: charPanel, journal: journalPanel, map: mapPanel, menu: menuPanel, dialogue: dialoguePanel, shop: shopPanel, death: deathPanel }[panel];
   if (!R) return;
   $('panel').innerHTML = `<div class="sheet ${panel}">${R()}</div>`;
-  if (panel === 'map') { if (mapMode === 'pays') drawMap($('worldmap')); else { const cv = $('worldmap'); dessinerAlentours(cv, G, mapZoom, { lieux: lieuxConnus(G.flags) }); cv.onclick = null; cv.onwheel = (e) => { e.preventDefault(); mapZoom = Math.max(0, Math.min(ECHELLES.length - 1, mapZoom + (e.deltaY > 0 ? 1 : -1))); render(); }; } }
+  if (panel === 'map') { if (mapMode === 'pays') drawMap($('worldmap')); else { const cv = $('worldmap'); dessinerAlentours(cv, G, mapZoom, { lieux: [...lieuxConnus(G.flags),...carteRurale(G.flags)] }); cv.onclick = null; cv.onwheel = (e) => { e.preventDefault(); mapZoom = Math.max(0, Math.min(ECHELLES.length - 1, mapZoom + (e.deltaY > 0 ? 1 : -1))); render(); }; } }
   if (panel === 'char') $('bigface').appendChild(portrait({ ...G.party[tab].face, cls: G.party[tab].cls }));
   if (panel === 'dialogue' && (dlg.npc.face || dlg.npc.art)) $('npcface').appendChild(portrait(dlg.npc.face || dlg.npc.art));
 }
@@ -245,12 +246,13 @@ function mapPanel() {
   }
   const remarquables=lieuxConnus(G.flags), lr=lieuRemarquable(mapSel);
   if(lr&&G.flags.lieuxRemarquables?.[lr.id]){const d=here?Math.hypot(lr.gx-here.gx,lr.gz-here.gz)/1000:0;info=`<b>${esc(lr.name)}</b> · ${esc(infoLieu(lr).nom)} · ${d.toFixed(1).replace('.',',')} km à vol d'oiseau depuis ${esc(here?.name||'la localité')} · ${G.flags.lieuxRemarquables[lr.id].etudie?'étudié':'découvert'}<br>${esc(infoLieu(lr).texte)}`;}
+  const rural=siteRural(mapSel);if(rural&&G.flags.sitesRuraux?.[rural.id]!==undefined){const parent=Prov.settlement(rural.parent);info=`<b>${esc(rural.name)}</b> · ${esc(TYPES_RURAUX[rural.type].nom)} · Marché de rattachement : ${esc(parent?.name||'—')}`;}
   const onglets = `<p class="tabs"><button data-a="mapMode" data-v="alentours" class="${mapMode === 'alentours' ? 'on' : ''}">Alentours</button> <button data-a="mapMode" data-v="pays" class="${mapMode === 'pays' ? 'on' : ''}">Province</button>${mapMode === 'alentours' ? ` <button data-a="mapZoom" data-v="-1">Zoom +</button> <button data-a="mapZoom" data-v="1">Zoom −</button> <small>largeur ${ECHELLES[mapZoom] * 2 >= 1000 ? (ECHELLES[mapZoom] * 2 / 1000).toString().replace('.', ',') + ' km' : ECHELLES[mapZoom] * 2 + ' m'}</small>` : ''}</p>`;
   if (mapMode === 'alentours') { const ici = Game.currentSettlement(), cs = ici ? commercesConnus(G.flags, ici) : [];
     const liste = cs.length ? `<p class="hint"><b>${esc(ici.name)}</b> — ce que vous y connaissez : ${cs.map((b) => `<span style="color:${COULEUR[b.use]}">■</span> ${esc(b.nom)}`).join(' · ')}</p>` : ici ? `<p class="hint">Vous ne connaissez encore aucune enseigne de ${esc(ici.name)}. Passez devant, ou demandez aux habitants (sujet « Commerce et vivres »).</p>` : '';
     return `${head('Les alentours')}${onglets}<canvas id="worldmap" width="900" height="560"></canvas>${liste}<p class="hint">La brume couvre ce que vous n'avez pas parcouru. Un nom en italique, cerclé de pointillés : un lieu dont on vous a parlé. Molette ou boutons : changer d'échelle.</p>`; }
   const layers=Object.entries({relief:'Relief',roads:'Routes',water:'Rivières',towns:'Localités',sites:'Sites',transport:'Transports'}).map(([id,label])=>`<button data-a="mapLayer" data-v="${id}" class="${mapLayers[id]?'on':''}" aria-pressed="${mapLayers[id]}">${label}</button>`).join(' ');
-  return `${head('Le Stirland')}${onglets}<div class="maptools"><button data-a="provinceZoom" data-v="1">Zoom +</button> <button data-a="provinceZoom" data-v="-1">Zoom −</button> <button data-a="provinceReset">Recentrer</button> ${layers}</div><canvas id="worldmap" width="900" height="560"></canvas><p class="hint" id="mapinfo">${info}</p><p class="hint">Glissez pour déplacer la carte. Molette : zoom. Les cercles pointillés indiquent des positions approximatives ; les lieux visités sont précis. Échelle 1/2.</p><p class="hint">Losange violet : lieu remarquable découvert (${remarquables.length}/${LIEUX.length}). Les sites ne permettent pas le voyage rapide.</p>`;
+  return `${head('Le Stirland')}${onglets}<div class="maptools"><button data-a="provinceZoom" data-v="1">Zoom +</button> <button data-a="provinceZoom" data-v="-1">Zoom −</button> <button data-a="provinceReset">Recentrer</button> ${layers}</div><canvas id="worldmap" width="900" height="560"></canvas><p class="hint" id="mapinfo">${info}</p><p class="hint">Glissez pour déplacer la carte. Molette : zoom. Les cercles pointillés indiquent des positions approximatives ; les lieux visités sont précis. Échelle 1/2.</p><p class="hint">Losange violet : lieu remarquable découvert (${remarquables.length}/${LIEUX.length}). Losange vert : site rural découvert (${carteRurale(G.flags).length}). Les sites ne permettent pas le voyage rapide.</p>`;
 }
 
 function menuPanel() {
@@ -323,7 +325,7 @@ function deathPanel() { return `<h2>La compagnie a succombé</h2><p class="say">
 
 // Carte : projection des coordonnées de l'Atlas (toutes les localités de la province).
 function drawMap(cv){
- const draw=()=>drawProvince(cv,{places:DB.province.list,edges:DB.province.edges,rivers:Rivers.RIVERS,flags:G.flags,here:Game.currentSettlement(),selected:mapSel,sites:lieuxConnus(G.flags),view:provinceView,layers:mapLayers,routePoints:Prov.roadPoints,gamePop:Prov.gamePop});
+ const draw=()=>drawProvince(cv,{places:DB.province.list,edges:DB.province.edges,rivers:Rivers.RIVERS,flags:G.flags,here:Game.currentSettlement(),selected:mapSel,sites:[...lieuxConnus(G.flags),...carteRurale(G.flags)],view:provinceView,layers:mapLayers,routePoints:Prov.roadPoints,gamePop:Prov.gamePop});
  let state=draw(),drag=null,moved=false;
  const point=e=>{const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height};};
  cv.onwheel=e=>{e.preventDefault();const p=point(e);provinceView.zoom=Math.max(1,Math.min(12,provinceView.zoom*(e.deltaY<0?1.3:1/1.3)));// recalcul précis après zoom

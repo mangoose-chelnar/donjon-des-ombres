@@ -34,7 +34,10 @@
     "test:apparence": "node tools/test-apparence.mjs",
     "test:architecture": "node tools/test-architecture.mjs",
     "test:metiers": "node tools/test-metiers.mjs",
-    "test:dialogues-choix": "node tools/test-dialogues-choix.mjs"
+    "test:dialogues-choix": "node tools/test-dialogues-choix.mjs",
+    "test:sites-ruraux": "node tools/test-sites-ruraux.mjs",
+    "generer:sites-ruraux": "node tools/generer-sites-ruraux.mjs",
+    "exporter:sites-ruraux": "node tools/exporter-sites-ruraux.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

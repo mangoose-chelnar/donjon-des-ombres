@@ -1,3 +1,4 @@
+import {siteRural,decouvrirRural} from './sites-ruraux.js';
 import { horloge, anDe } from './foyers.js';
 import { detresse } from './foyers-economie.js';
 import { reparer, creerDynasties, creerRegistre, doter, relier, jourDuLieu, jourDeRoute, accueillirAttente, moisAgrege, mesures, verifier as verifierDynasties } from './dynasties.js';
@@ -389,8 +390,9 @@ function roam(dt) {
   roamT += dt; if (roamT < 1) return; roamT = 0;
   if (z.place) { explorer(G.flags, z.place.gx + G.pos.x, z.place.gz + G.pos.z); voirEnseignes(G.flags, z.place, G.pos.x, G.pos.z); } // le terrain parcouru se dévoile ; une enseigne vue de près est notée
   const actifs=z.stream.remarquablesActifs?.()||[];
-  for(let i=z.interactables.length-1;i>=0;i--)if(z.interactables[i].kind==='remarquable'||z.interactables[i].kind==='descente'||z.interactables[i].grange)z.interactables.splice(i,1);
+  for(let i=z.interactables.length-1;i>=0;i--)if(z.interactables[i].kind==='rural'||z.interactables[i].kind==='remarquable'||z.interactables[i].kind==='descente'||z.interactables[i].grange)z.interactables.splice(i,1);
   for (const b of z.stream.grangesActives?.() || []) z.interactables.push({ kind: 'abri', grange: true, type: b.open ? 'abri' : 'grange', key: b.gx + ':' + b.gz, w: b.open ? 3 : 4, d: b.open ? 2 : 3, x: b.x, z: b.z, r: 2.6, label: b.open ? "Entrer dans l'abri" : 'Entrer dans la grange' }); // granges et abris des champs : on y entre
+  for(const a of z.stream.rurauxActifs?.()||[]){const s=siteRural(a.id);if(!s)continue;const d=Math.hypot(a.x-G.pos.x,a.z-G.pos.z);if(d<55&&decouvrirRural(G.flags,s.id,Math.floor(G.time/1440)))log("Site rural découvert : "+s.name,"good");a.actor.update(1);z.interactables.push({kind:"rural",x:a.x,z:a.z,r:3.3,npc:a.npc,id:s.id,label:"Parler : "+a.npc.name+" ("+a.npc.title+")"});}
   const vus=new Set();
   for(const a of actifs){const s=lieuRemarquable(a.id);if(!s)continue;
     const d=Math.hypot(s.gx-z.place.gx-G.pos.x,s.gz-z.place.gz-G.pos.z);
@@ -1008,6 +1010,7 @@ export function interact() {
       (G.flags.abris = G.flags.abris || {})[id] = { type: it.type, w: it.w, d: it.d, exitTo: z.id, exitPos: { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI } }; ouvrirAbri(id); enterZone(id); break; }
     case 'remarquable': {const s=lieuRemarquable(it.id);if(!s)break;const def=infoLieu(s),first=examinerLieu(G.flags,s.id,Math.floor(G.time/1440));log(s.name+' : '+def.texte,'info');if(first){giveXp(def.cat==='étrange'?35:15);log('Lieu étudié et inscrit sur la carte.','good');save(true)}it.label='Relire la borne';break;}
     case 'convoi': { const q = convoiVisible(z, it.convoi); if (q) log(`Le marchand transporte ${Math.round(q.qty)} lots de ${GOODS[q.good].nom.toLowerCase()} de ${q.origine} à ${q.destination}. ${q.escort ? q.escort + ' garde(s) de caravane.' : 'Sans escorte.'}${q.blocked ? ' La route est fermée.' : q.arrived ? ' Le convoi est arrivé, en attente de déchargement.' : q.moving ? ' Le convoi est en route.' : ' Le convoi se repose.'}`, 'info'); break; }
+    case 'rural': {decouvrirRural(G.flags,it.id,Math.floor(G.time/1440));G.ui.dialogue(it.npc);break;}
     case 'npc': G.ui.dialogue(z.npcs.find((n) => n.id === it.npc)); break;
     case 'camp': { const NAME = { orques: 'orques', gobelins: 'gobelins', brigands: 'brigands', hommes_betes: 'hommes-bêtes', morts_vivants: 'morts-vivants', empire: "l'Empire" }[it.faction] || it.faction;
       if (it.mobile) { const q = GROUPS.get(it.mobile)?.info; if (q?.kind === 'patrouille') { log(`Une patrouille de ${q.pop} hommes de la garnison de ${q.de} ${q.etat === 'bivouac' ? 'fait halte à ' + q.vers : q.etat === 'retour' ? 'rentre de ' + q.vers : 'surveille la route de ' + q.vers}.`, 'info'); break; } if (q) log(q.faction === 'empire' ? `Un détachement de ${q.pop} hommes de l'Empire ${ETAT[q.etat] || 'passe'}${q.vers ? ', du côté de ' + q.vers : ''}.` : `Une horde de ${q.pop} ${NAME} ${ETAT[q.etat] || 'rôde'}${q.vers ? ', du côté de ' + q.vers : ''}.`, q.faction === 'empire' ? 'info' : 'bad'); break; }

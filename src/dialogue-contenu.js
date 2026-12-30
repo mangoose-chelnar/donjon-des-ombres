@@ -1,3 +1,6 @@
+import {siteRural,rurauxProches,contexteRural} from './sites-ruraux.js';
+import {profession} from './dialogues.js';
+import {DB} from './registry.js';
 // Bibliothèque livrée avec le jeu. Un pack par système ; ajout sans modifier dialogues.js.
 import { registerDialoguePack } from './dialogue-registre.js';
 import { etatLocalite } from './consequences.js';
@@ -121,3 +124,17 @@ registerDialoguePack({id:'cartographie',description:'Horizon personnel et indica
 
 import { conseilCombat } from './combat-ia.js';
 registerDialoguePack({id:'combat',description:'Comportements des ennemis signalés',topics:{tactiques:{label:'Comportement des ennemis',words:'tactiques tactique comportement combat ennemi formation repli embuscade',aliases:['comment combattent les ennemis'],knowledge:'securite',skills:{garde:.98,forestier:.85,voyageur:.64,habitant:.18,paysan:.25}}},providers:[{id:'experience',topics:['tactiques'],read:c=>{const th=c.threat, conseil=th?.level>.25&&conseilCombat(th.faction);return conseil?[f('tactiques','habitudes:'+th.faction,conseil,'Les bandes de ce genre ont leurs propres habitudes au combat.',{quality:.8,source:'expérience et signalements locaux',ttl:8})]:[];}}]});
+
+// Dépendances publiques, connues d'après le métier et la proximité, jamais par omniscience.
+registerDialoguePack({id:'ruraux',description:'Dépendances rurales et ateliers isolés',
+ topics:{sites_ruraux:{label:'Fermes et ateliers isolés',words:'ferme hameau moulin mine carriere charbonniere scierie bergerie verger relais rural',knowledge:'routes',skills:{paysan:.95,forestier:.92,artisan:.9,marchand:.82,voyageur:.75,habitant:.48,notable:.7}}},
+ providers:[{id:'sites_proches',topics:['sites_ruraux'],read:c=>{
+  const own=siteRural(c.npc?.siteRural);
+  if(own){const a=contexteRural(own,c.economy),parent=DB.province.byId[own.parent];const prix=Number.isFinite(a.prix)?' Au marché de '+parent.name+', le lot vaut environ '+a.prix.toFixed(1)+' couronnes.':'';return ['sites_ruraux'].map(topic=>f(topic,own.id,'Je travaille ici, à '+own.name+'. Nous dépendons de '+(parent?.name||'la localité voisine')+'.'+prix,'Je travaille dans cette dépendance rurale.',{ttl:2,source:'travail sur place',quality:1}));}
+  if(!c.here||c.npc?.age==='enfant')return [];
+  const role=profession(c.npc||{}),range=({paysan:2000,forestier:3500,artisan:2500,marchand:4000,voyageur:3500,notable:2500,habitant:700})[role]||0;
+  if(!range)return [];
+  const radius=range*(.65+.5*(c.npc?.hardiesse??.5));
+  const sites=rurauxProches(c.here.gx,c.here.gz,radius).filter(s=>role==='forestier'?['scierie','charbonniere','bergerie'].includes(s.type):role==='paysan'?['ferme','hameau','moulin','bergerie','verger'].includes(s.type):role==='artisan'?['mine','carriere','scierie','moulin'].includes(s.type):true).sort((a,b)=>Math.hypot(a.gx-c.here.gx,a.gz-c.here.gz)-Math.hypot(b.gx-c.here.gx,b.gz-c.here.gz)).slice(0,3);
+  return sites.map(s=>{const dx=s.gx-c.here.gx,dz=s.gz-c.here.gz,dir=Math.abs(dx)>Math.abs(dz)?dx>0?'est':'ouest':dz>0?'sud':'nord';return f('sites_ruraux',s.id,'On trouve '+s.name+' à environ '+(Math.hypot(dx,dz)/1000).toFixed(1)+' km vers le '+dir+'. Un chemin quitte la route pour y aller.','Il y a un site de travail dans les environs.',{ttl:60,source:'connaissance des environs',quality:.85});});
+ }}]});
