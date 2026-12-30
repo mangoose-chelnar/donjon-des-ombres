@@ -12,6 +12,7 @@ import { compass, drawProvince } from './carte-style.js';
 import { portrait } from './art.js';
 import { STAT_NAMES } from './data.js';
 import * as Game from './game.js';
+import { CARTES, TACHES } from './bivouac.js';
 import * as Prov from './province.js';
 import * as Rivers from './rivers.js';
 import { LIEUX, lieuxConnus, lieuRemarquable, infoLieu } from './lieux-remarquables.js';
@@ -24,7 +25,7 @@ let provinceView={zoom:1,dx:0,dz:0};const mapLayers={relief:true,roads:true,wate
 let carTx = 0, mapMode = 'alentours', mapZoom = 1, mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
 
 export function initUI() {
-  Object.assign(G.ui, { title: () => { buildParty(); showTitle(); }, party: buildParty, log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close() });
+  Object.assign(G.ui, { title: () => { buildParty(); showTitle(); }, party: buildParty, log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close(), bivouac: () => open('bivouac') });
   $('panel').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('panel').addEventListener('submit',e=>{if(e.target.id!=='dialogue-keyword')return;e.preventDefault();const input=e.target.elements.mot; if(input?.value.trim())askDialogue(input.value.slice(0,120));});
   $('panel').addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.id==='dialogue-mot'){e.preventDefault();e.stopPropagation();act('dialogueMenu','main');}});
@@ -49,6 +50,8 @@ const ACTIONS = {
   tactical: () => Game.toggleTactical(),
   attack: () => Game.attack(), cast: () => Game.quickCast(), use: () => Game.interact(), rest: () => Game.rest(),
   open: (v) => open(v), close: () => close(),
+  bivTache: (v) => { Game.bivouacTache(+v); render(); }, bivGarder: (v) => { Game.bivouacGarder(v); render(); },
+  bivCarte: (v) => { close(); Game.bivouacNuit(v); }, bivDormir: () => { close(); Game.bivouacNuit(null); },
   tab: (v) => { tab = +v; render(); },
   open: (v) => open(v),
   ...Object.fromEntries(CAR_ACTIONS.map((a) => [a, (v) => { const m = carriereAction(G, tab, a, v, 'tx' + Date.now() + ':' + (carTx++), 1 + Math.floor(Math.random() * 100)); if (m) { log(m[0], m[1]); if (m[1] === 'good') { Game.sfx('level'); Game.save(true); } } const c = G.party[tab]; c.hp = Math.min(c.hp, Game.maxHp(c)); render(); }])),
@@ -186,7 +189,7 @@ function minimap() {
 
 // --------------------------------------------------------------------------- Panneaux
 function render() {
-  const R = { carriere: () => carrierePanel(G, tab, esc, head), char: charPanel, journal: journalPanel, map: mapPanel, menu: menuPanel, dialogue: dialoguePanel, shop: shopPanel, death: deathPanel }[panel];
+  const R = { carriere: () => carrierePanel(G, tab, esc, head), char: charPanel, journal: journalPanel, map: mapPanel, menu: menuPanel, bivouac: bivouacPanel, dialogue: dialoguePanel, shop: shopPanel, death: deathPanel }[panel];
   if (!R) return;
   $('panel').innerHTML = `<div class="sheet ${panel}">${R()}</div>`;
   if (panel === 'map') { if (mapMode === 'pays') drawMap($('worldmap')); else { const cv = $('worldmap'); dessinerAlentours(cv, G, mapZoom, { lieux: [...lieuxConnus(G.flags),...carteRurale(G.flags)] }); cv.onclick = null; cv.onwheel = (e) => { e.preventDefault(); mapZoom = Math.max(0, Math.min(ECHELLES.length - 1, mapZoom + (e.deltaY > 0 ? 1 : -1))); render(); }; } }
@@ -255,6 +258,14 @@ function mapPanel() {
   return `${head('Le Stirland')}${onglets}<div class="maptools"><button data-a="provinceZoom" data-v="1">Zoom +</button> <button data-a="provinceZoom" data-v="-1">Zoom −</button> <button data-a="provinceReset">Recentrer</button> ${layers}</div><canvas id="worldmap" width="900" height="560"></canvas><p class="hint" id="mapinfo">${info}</p><p class="hint">Glissez pour déplacer la carte. Molette : zoom. Les cercles pointillés indiquent des positions approximatives ; les lieux visités sont précis. Échelle 1/2.</p><p class="hint">Losange violet : lieu remarquable découvert (${remarquables.length}/${LIEUX.length}). Losange vert : site rural découvert (${carteRurale(G.flags).length}). Les sites ne permettent pas le voyage rapide.</p>`;
 }
 
+// Le soir au bivouac : le rang de la compagnie, le site, la tâche de chacun, puis les cartes tirées — on en garde une
+function bivouacPanel() { const E = Game.bivouacEtat(), B = E.B, nx = E.suivant, cout = (c) => [c?.ration ? `${c.ration} ration${c.ration > 1 ? 's' : ''} de plus` : '', c?.feu ? 'un feu qui se voit' : '', c?.sommeil ? 'une nuit plus courte' : ''].filter(Boolean).join(', ');
+  const carte = (k) => { const C = CARTES[k], non = E.refus(k); return `<div class="biv-carte${B.gardee === k ? ' gardee' : ''}"><h4>${esc(C.nom)}</h4><p>${esc(C.texte)}</p>${cout(C.cout) ? `<p class="hint">Demande : ${esc(cout(C.cout))}.</p>` : ''}<div><button data-a="bivCarte" data-v="${k}"${non ? ' disabled title="' + esc(non) + '"' : ''}>Jouer</button>${E.peutGarder ? `<button data-a="bivGarder" data-v="${k}">${B.gardee === k ? 'Mise de côté' : 'Mettre de côté'}</button>` : ''}</div></div>`; };
+  return `${head('Bivouac')}<p><b>${esc(E.rangNom)}</b> · expérience ${B.xp}${nx ? ` sur ${nx.xp} pour devenir « ${esc(nx.nom)} »` : ''} · ${B.nuits} nuit${B.nuits > 1 ? 's' : ''} dehors${B.fatigue ? ` · fatigue ${B.fatigue} sur 3` : ''}</p>
+  <p><b>${esc(E.site.dit)}</b>${E.site.notes.length ? ' : ' + esc(E.site.notes.join(', ')) : ''}. ${E.menace > 0.6 ? 'Des ennemis rôdent tout près.' : E.menace > 0 ? 'Quelque chose rôde dans les parages.' : 'Rien ne rôde alentour.'} Rations : ${E.rations}.</p>
+  <h3>Tâches du soir</h3><div class="biv-taches">${E.cie.map((c, i) => (c.mort ? '' : `<button data-a="bivTache" data-v="${i}" title="${esc(TACHES[E.taches[i]].dit)}">${esc(c.name)} : ${esc(TACHES[E.taches[i]].nom)}</button>`)).join('')}</div><p class="hint">Chacun garde sa tâche d’un soir à l’autre ; touchez un nom pour en changer.</p>
+  <h3>Cartes du soir</h3><div class="biv-cartes">${E.main.map(carte).join('')}</div>
+  <div class="menu"><button data-a="bivDormir">Dormir sans jouer de carte</button></div>`; }
 function menuPanel() {
   const ext = DB.extensions.map((e) => `${esc(e.name)} ${esc(e.version)}`).join(' · ');
   return `${head('Menu')}<div class="menu"><button data-a="close">Reprendre</button><button data-a="save">Sauvegarder</button><button data-a="exporter">Exporter la partie</button>${confirmNew ? '<button data-a="restart" class="danger">Confirmer : tout recommencer</button>' : '<button data-a="asknew">Nouvelle partie</button>'}</div>

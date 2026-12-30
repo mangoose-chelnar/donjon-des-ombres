@@ -716,6 +716,29 @@ d'une description. Deux modules :
 
 Les 264 modèles `pn_` des packs V1 et V2 ne sont plus utilisés par les habitants.
 
+#### Bivouac et services d'auberge (`src/bivouac.js`, `npm run test:bivouac`)
+
+Le bivouac est un savoir-faire **de la compagnie** (gardé dans `G.flags.bivouac`), pas d'un
+personnage : il survit aux départs et aux recrues.
+
+- **Expérience et rangs** : chaque nuit dehors rapporte (davantage sous la pluie, en terre hostile
+  ou après une attaque ; rien en lieu habité). Cinq rangs — Bleus, Routiers, Coureurs des bois,
+  Vétérans, Vieille compagnie — ouvrent feu discret, quatrième carte, pluie sans malus, guet sans
+  surprise, carte mise de côté.
+- **Le soir** (bouton Repos) : le site (abri, eau, bois, pluie, froid, terre hostile, sous terre),
+  la tâche de chacun (guet, cuisine, soins, entretien, fourrage, étude — gardée d'un soir à
+  l'autre), puis trois cartes tirées au sort dont on joue une.
+- **Deck** (`CARTES`) : cartes de base, de rang, de métier des compagnons (forestier, prêtresse,
+  brise-fer, sorcier) et cartes apprises. Les meilleures coûtent : ration, feu visible, nuit courte.
+  Tout bonus vaut pour la journée qui suit et s'efface au bivouac suivant.
+- **Risque** : il suit ce qui rôde vraiment (ennemis vivants près du camp, tout le niveau sous
+  terre). Rien ne rôde : rien n'arrive. Le guet le divise par deux et évite la surprise.
+- **Repos** : une nuit rend une part des Blessures (plus avec vivres, bon site, cuisine, cartes),
+  et non plus tout. La fatigue monte après une mauvaise nuit ; à deux, −5 pour toucher.
+- **Auberge** (`SERVICES`, « Les services de la maison… ») : repas chaud, bain, tournée (une
+  nouvelle réelle des localités voisines, ou rien), armes fourbies, et dans une auberge sur trois
+  un vieux routier qui enseigne une carte (`routierDe`). Une nuit dans un lit efface la fatigue.
+
 #### Marchés et étals (`src/marches.js`, `npm run test:marches`)
 
 Simple à dessein : le marché sert le commerce, les rencontres et l'information, sans simuler

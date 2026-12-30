@@ -124,3 +124,13 @@ small { opacity: .75; } .hint { font-size: 14px; opacity: .8; margin: 6px 0; }
   .dialogue-grid button,.dialogue-actions button {min-height:36px;padding:5px 8px;}
   .sheet.dialogue .say {font-size:16px;}
 }
+
+/* Bivouac : tâches du soir et cartes */
+.sheet.bivouac { width: min(760px, 100%); }
+.biv-taches { display: flex; flex-wrap: wrap; gap: 8px; }
+.biv-cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.biv-carte { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 2px solid #5a4424; border-radius: 4px; background: rgba(255, 255, 255, 0.28); }
+.biv-carte.gardee { border-color: var(--stir-green); }
+.biv-carte h4 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 21px; }
+.biv-carte p { margin: 0; flex: 1; }
+.biv-carte div { display: flex; flex-wrap: wrap; gap: 6px; }

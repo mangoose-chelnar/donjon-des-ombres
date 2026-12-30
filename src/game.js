@@ -8,6 +8,7 @@ import { reparer, creerDynasties, creerRegistre, doter, relier, jourDuLieu, jour
 import { stateOf } from './dialogues.js';
 import { regard } from './personnages.js';
 import { etatEtal } from './marches.js';
+import { creerBivouac, nuit as nuitBivouac, tirer, rangDe, RANGS, CARTES, tacheParDefaut, TACHES, qualiteSite, bonusToucher, bonusDegats, SERVICES, prixService, service as serviceAuberge, routierDe, nuitAuberge, jouable } from './bivouac.js';
 import { fonctionsPubliques } from './metiers.js';
 import { appliquerDemographie } from './demographie-province.js';
 import { ecrirePartie, lirePartie, decouper } from './stockage.js';
@@ -27,7 +28,7 @@ import { prop } from './models.js';
 import { COMMERCES } from './province.js';
 import { reposLong as reposLongCarriere } from './carrieres/moteur.js';
 import { creerPersonnage } from './carrieres/jeu.js';
-import { progressionDe, bonusStat, blessuresMax, cercleDe, RESERVE, gagner, jalon, effet, effetCompagnie } from './carrieres/jeu.js';
+import { progressionDe, bonusStat, blessuresMax, cercleDe, RESERVE, gagner, jalon, effet, effetCompagnie, vocationDe } from './carrieres/jeu.js';
 import { deDegats, debordement, degats, profilMonstre, toucherMonstre, gravite, enB, ECHELLE, indice } from './combat-regles.js';
 import { explorer, voirEnseignes } from './carte.js';
 import { faceDe } from './province.js';
@@ -86,11 +87,11 @@ function hitMods(o, t, ranged) { const z = G.zone, dy = z.heightAt(o.x, o.z) - z
   if (ranged) { const d = Math.hypot(o.x - t.x, o.z - t.z) || 1, ux = (o.x - t.x) / d, uz = (o.z - t.z) / d; for (const s of [0.9, 1.5]) if (z.solidAt(t.x + ux * s - uz * 0.7, t.z + uz * s + ux * 0.7) || z.solidAt(t.x + ux * s + uz * 0.7, t.z + uz * s - ux * 0.7)) { b -= 20; break; } }
   return b; }
 function strikeMelee(ch, t, o) { const w = item(ch.equip.weapon) || { name: 'poings', dmg: [1, 3], speed: 1 }; sfx('swing');
-  const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def + hitMods(o, t, false) + effet(ch, 'toucherMelee'), 15, 96);
-  if (rand(1, 100) <= chance) { let dmg = Math.round(degats(forceDe(ch), w.mod ?? -2, t.def.E, t.def.PA, deDegats()) * (1 + effet(ch, 'degatsMelee') / 100)); if (w.holy && t.def.undead) dmg *= 2; if (dmg > 0) hurtMonster(t, dmg, ch); else log(`Le coup de ${ch.name} n'entame pas ${t.def.name}.`, 'dim'); } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
+  const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def + hitMods(o, t, false) + effet(ch, 'toucherMelee') + bonusToucher(G.flags.bivouac, G.time), 15, 96);
+  if (rand(1, 100) <= chance) { let dmg = Math.round(degats(forceDe(ch), w.mod ?? -2, t.def.E, t.def.PA, deDegats()) * (1 + effet(ch, 'degatsMelee') / 100)); if (w.holy && t.def.undead) dmg *= 2; if (dmg > 0) dmg += bonusDegats(G.flags.bivouac, ch.name, G.time); /* armes affûtées au bivouac : le premier coup de la journée */ if (dmg > 0) hurtMonster(t, dmg, ch); else log(`Le coup de ${ch.name} n'entame pas ${t.def.name}.`, 'dim'); } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
   ch.rec = w.speed * (1.2 - stat(ch, 'Ag') / 200); }
 function strikeRanged(ch, t, o, from) { const rw = item(ch.equip.ranged), mod = hitMods(o, t, true); sfx('shot');
-  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod + effet(ch, 'toucherTir'), 15, 96)) { const dg = degats(rw.fe ?? 3, 0, m.def.E, m.def.PA, deDegats()); if (dg > 0) hurtMonster(m, dg, ch); else log(`Le trait de ${ch.name} ne perce pas ${m.def.name}.`, 'dim'); } else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
+  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod + effet(ch, 'toucherTir') + bonusToucher(G.flags.bivouac, G.time), 15, 96)) { let dg = degats(rw.fe ?? 3, 0, m.def.E, m.def.PA, deDegats()); if (dg > 0) dg += bonusDegats(G.flags.bivouac, ch.name, G.time); if (dg > 0) hurtMonster(m, dg, ch); else log(`Le trait de ${ch.name} ne perce pas ${m.def.name}.`, 'dim'); } else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
   ch.rec = rw.speed * (1.2 - stat(ch, 'Ag') / 200); }
 // Le sort mineur qu'un lanceur sans arme de tir emploie de loin (magie mineure : un point de magie)
 const minorBolt = (ch) => spellsOf(ch).find((id) => DB.spells[id].kind === 'bolt' && DB.spells[id].cercle === 0 && ch.mp >= DB.spells[id].cost);
@@ -348,9 +349,20 @@ export const api = {
   buyFood(cost) { const id = currentSettlement()?.id, offer = offreRation(id, cost); if (offer && !offer.good) { log('Il ne reste plus de vivres à vendre.', 'bad'); return; }
     const prix = offer?.price ?? cost; if (api.pay(prix)) { if (offer && !acheterRation(id, prix)) { G.gold += prix; log('Rations indisponibles.', 'bad'); return; } G.food++; log(`Ration achetée (${G.food} en réserve).`); } },
   shop: (id, title) => { G.ui.shop(id, title); return 'keep'; },
+  /* Services payants de l'auberge : repas, bain, tournée, armes, et parfois un vieux routier qui enseigne un tour de bivouac */
+  services() { const B = bivouacDe(), n = G.party.filter((c) => !c.mort).length, sid = currentSettlement()?.id, tour = routierDe(sid), retour = () => api.services();
+    const opt = (k, plus = '') => ({ label: `${SERVICES[k].nom} (${prixService(k, n)} co)${plus}`, go: () => { const r = api.service(k); return { text: r, options: retour().options }; } });
+    return { text: '« Tout se paie, mais tout est honnête : la table, le baquet, et de quoi repartir d’un bon pied. »', options: [{ label: api.foodOffer(4), go: () => { api.buyFood(4); return retour(); } }, opt('repas'), opt('bain', B.fatigue ? '' : ' — vous n’êtes pas fatigués'), opt('tournee'), opt('armes'), ...(tour && !B.cartes.includes(tour) ? [opt('routier')] : []), { label: 'Rien d’autre.', go: () => null }] }; },
+  service(k) { const B = bivouacDe(), S = SERVICES[k], n = G.party.filter((c) => !c.mort).length, sid = currentSettlement()?.id; if (!S) return '« Nous ne faisons pas cela ici. »'; if (!api.pay(prixService(k, n))) return '« Revenez quand votre bourse sera plus lourde. »';
+    const r = serviceAuberge(B, k, { carte: routierDe(sid), fin: (Math.floor(G.time / 1440) + 2) * 1440 }); save(true);
+    if (k === 'repas') { for (const c of G.party) if (!c.mort) c.hp = Math.min(maxHp(c), c.hp + r.soin); G.ui.party?.(); return '« Voilà qui tient au corps. » La compagnie mange chaud ; chacun se sent mieux.'; }
+    if (k === 'bain') return '« L’eau est chaude, le linge est sec. » La fatigue de la route s’efface.';
+    if (k === 'armes') return '« Le valet s’y connaît. » Vos armes sont fourbies : le premier coup de chacun portera mieux, demain.';
+    if (k === 'tournee') return rumeurAuberge(sid);
+    return r.appris ? `Un vieux routier vide sa chope et vous montre son tour : la compagnie apprend « ${CARTES[routierDe(sid)].nom} ». ${CARTES[routierDe(sid)].texte}` : '« Vous en savez déjà autant que moi », dit le vieux routier.'; },
   inn(cost) {
     if (!api.pay(cost)) return;
-    restore(1);
+    restore(1); nuitAuberge(bivouacDe()); /* un lit : la fatigue de la route s'efface */
     G.time = (Math.floor(G.time / 1440) + 1) * 1440 + 8 * 60;
     for (const k in G.flags.dead) if (!k.startsWith('reseau:') && !k.startsWith('donjon:') && !k.startsWith('rural-interior:') && (!DB.zones[k.split(':')[0]] || DB.zones[k.split(':')[0]].kind === 'outdoor')) delete G.flags.dead[k];
     enterZone(G.zone.id, { x: G.pos.x, z: G.pos.z, yaw: G.yaw }, true);
@@ -1117,10 +1129,40 @@ export function interact() {
 export function rest() {
   if (G.paused||tactical.paused) return;
   if (G.monsters.some((m) => !m.dying && (m.state === 'chase' || distTo(m) < 24))) return log('Impossible de se reposer : des ennemis rôdent.', 'bad');
-  if (G.food > 0) { G.food--; restore(1); log('La compagnie monte le camp et se repose huit heures (1 ration).', 'good'); }
-  else { restore(0.5); log('Sans vivres, le repos est médiocre.', 'bad'); }
-  panser(false); G.time += 480; for (const c of G.party) if (c.prog) reposLongCarriere(c.prog); /* un repos long permet de retenter une épreuve d'admission */ save(true);
+  if (G.ui.bivouac) return G.ui.bivouac(); /* le soir : le site, les tâches, les cartes */
+  bivouacNuit(null);
 }
+// --------------------------------------------------------------------------- Bivouac
+// Le bivouac est un savoir-faire de la compagnie : expérience, rang et cartes sont gardés avec la partie (G.flags.bivouac).
+const bivouacDe = () => (G.flags.bivouac ??= creerBivouac());
+const metierBivouac = (c) => (['pretresse', 'sorcier', 'brisefer'].includes(c.cls) ? c.cls : { F: 'forestier', R: 'filou', L: 'lettre' }[vocationDe(c)] || 'soldat');
+const compagnieBivouac = () => G.party.map((c) => ({ name: c.name, cls: metierBivouac(c), mort: !!c.mort }));
+// Le terrain et ce qui rôde : lus dans le monde tel qu'il est (météo, saison, lieu, ennemis vivants de la zone)
+function terrainBivouac() { const z = G.zone, w = weatherNow(), sousTerre = !!z.indoor, habite = !sousTerre && !!z.place?.pop && Math.hypot(G.pos.x - (z.cfg.plaza?.x ?? 0), G.pos.z - (z.cfg.plaza?.z ?? 0)) < 160, vivants = G.monsters.filter((m) => !m.dying && (sousTerre || distTo(m) < 120)).length; /* ce qui rôde vraiment : sous terre tout le niveau, dehors les environs du camp */
+  return { terrain: { souterrain: sousTerre, habite, abri: !sousTerre && (z.cfg.biome === 'forest' || habite), bois: !sousTerre && z.cfg.biome !== 'marsh' && z.cfg.biome !== 'plain', eau: z.cfg.biome === 'marsh', pluie: w?.type === 'pluie' || w?.type === 'orage', froid: w?.type === 'neige' || w?.season === 'hiver', hostile: vivants > 0 }, menace: vivants ? Math.min(1, 0.3 + vivants / 8) : 0 }; }
+export function bivouacEtat() { const B = bivouacDe(), cie = compagnieBivouac(), T = terrainBivouac(), r = rangDe(B.xp); return { B, rang: r, rangNom: RANGS[r].nom, suivant: RANGS[r + 1] || null, site: qualiteSite(T.terrain, r), main: tirer(B, cie, B.nuits + ':' + Math.floor(G.time / 1440)), taches: cie.map((c, i) => (c.mort ? null : B.taches[c.name] || tacheParDefaut(c, i))), cie, rations: G.food, menace: T.menace, peutGarder: r >= 4, refus: (k) => jouable(k, { rations: G.food }) }; }
+export function bivouacTache(i) { const B = bivouacDe(), cie = compagnieBivouac(), c = cie[i]; if (!c || c.mort) return; const K = Object.keys(TACHES), t = B.taches[c.name] || tacheParDefaut(c, i); B.taches[c.name] = K[(K.indexOf(t) + 1) % K.length]; }
+export function bivouacGarder(k) { const B = bivouacDe(); if (rangDe(B.xp) >= 4) B.gardee = B.gardee === k ? null : k; }
+export function bivouacNuit(k) {
+  if (G.monsters.some((m) => !m.dying && (m.state === 'chase' || distTo(m) < 24))) { log('Impossible de se reposer : des ennemis rôdent.', 'bad'); return false; }
+  const B = bivouacDe(), cie = compagnieBivouac(), T = terrainBivouac(), jour = Math.floor(G.time / 1440); if (k && (!tirer(B, cie, B.nuits + ':' + jour).includes(k) || jouable(k, { rations: G.food }))) k = null;
+  const R = nuitBivouac(B, k, { compagnie: cie, terrain: T.terrain, menace: T.menace, rations: G.food, graine: B.nuits + ':' + jour + ':' + G.zone.id, maintenant: G.time }), nourri = R.rationsMangees > 0;
+  G.food += R.rationsTrouvees - R.rationsMangees; G.time += R.heures * 60;
+  for (const c of G.party) { if (c.mort) continue; const mx = maxHp(c), mm = maxMp(c); c.hp = Math.min(mx, c.hp + Math.ceil(mx * (nourri ? 0.4 : 0.2)) + R.soin); c.mp = R.magie && c.cls === 'sorcier' ? mm : Math.max(c.mp, Math.ceil(mm * (nourri ? 0.6 : 0.3))); if (c.prog) reposLongCarriere(c.prog); /* un repos long permet de retenter une épreuve d'admission */ }
+  log(`La compagnie bivouaque ${R.heures} heures (${R.site.dit.toLowerCase()}${nourri ? `, ${R.rationsMangees} ration${R.rationsMangees > 1 ? 's' : ''}` : ', sans vivres'}).`, nourri ? 'good' : 'bad'); if (k) log(`Carte jouée : ${CARTES[k].nom}.`, 'info');
+  panser(false); if (R.panser) panser(false); /* soins du soir : les blessures se referment plus vite */
+  if (R.rationsTrouvees) log(`On rapporte de quoi manger : ${R.rationsTrouvees} ration${R.rationsTrouvees > 1 ? 's' : ''}.`, 'good');
+  for (const c of G.party) { if (c.mort) continue; const n = (R.etudiants.includes(c.name) ? 2 : 0) + (k && CARTES[k].effet.etude && c.cls === 'sorcier' ? CARTES[k].effet.etude : 0); if (n) { gagner(c, n); log(`${c.name} a étudié : +${n} d'expérience.`, 'info'); } }
+  if (R.piste) { const z = G.zone, wx = (z.place?.gx ?? 0) + G.pos.x, wz = (z.place?.gz ?? 0) + G.pos.z, pres = z.place ? LIEUX.filter((s) => !G.flags.lieuxRemarquables?.[s.id]).map((s) => [Math.hypot(s.gx - wx, s.gz - wz), s]).filter((x) => x[0] < 9000).sort((a, b) => a[0] - b[0])[0] : null; if (pres && decouvrirLieu(G.flags, pres[1].id, jour)) log(`Pistes relevées : ${pres[1].name}, à ${(pres[0] / 1000).toFixed(1)} km. Le lieu est porté sur la carte.`, 'good'); else log('Les pistes alentour ne mènent nulle part de remarquable.', 'dim'); }
+  if (R.xp) log(`Expérience de bivouac : +${R.xp} (${B.xp}).`, 'info'); if (R.monte) { log(`La compagnie a du métier : la voilà « ${RANGS[R.rang].nom} ». ${RANGS[R.rang].dit}`, 'good'); sfx('level'); }
+  const J = R.bonus, dits = [J.toucher ? `${J.toucher > 0 ? '+' : ''}${J.toucher} pour toucher` : '', J.degats ? `+${J.degats} aux dégâts du premier coup de chacun` : ''].filter(Boolean); if (dits.length) log(`Pour la journée : ${dits.join(', ')}.`, J.toucher < 0 ? 'bad' : 'info'); if (R.fatigue >= 2) log('La compagnie est fatiguée : il lui faut une bonne nuit.', 'bad');
+  if (R.attaque) { const pres = G.monsters.filter((m) => !m.dying && (G.zone.indoor || distTo(m) < 120)).sort((a, b) => distTo(a) - distTo(b)).slice(0, 4); for (const m of pres) m.state = 'chase'; if (R.surpris) for (const c of G.party) c.rec = Math.max(c.rec || 0, 2.5); log(pres.length ? (R.surpris ? 'On vous tombe dessus en plein sommeil ! Le temps de saisir les armes, ils sont là.' : 'Le guetteur donne l’alerte : on approche du camp. Aux armes !') : 'Des bruits dans la nuit ; au matin, des traces autour du camp.', 'bad'); }
+  G.ui.party?.(); save(true); return R;
+}
+// Ce qu'on apprend en payant à boire : l'état réel des localités voisines (pénurie, dégâts, convoi attendu), ou rien
+function rumeurAuberge(sid) { const e = economieState(), ici = settlement(sid), pres = ici ? api.province.nearest(ici, 6).map((n) => e?.settlements.find((t) => t.id === n.s.id)).filter(Boolean) : [];
+  const faim = pres.find((t) => t.shortageDays > 2), ruine = pres.find((t) => t.damage > 0.1), convoi = (e?.convoys || []).find((c) => c.to === sid), nom = (id) => e.settlements.find((t) => t.id === id)?.nom || 'la province';
+  return faim ? `« À ${faim.nom}, on manque de pain depuis ${faim.shortageDays} jours, à ce qu’on raconte. »` : ruine ? `« ${ruine.nom} a souffert ; on y rebâtit encore, m’a dit un charretier. »` : convoi ? `« On attend un convoi de ${nom(convoi.from)}, ces jours-ci. »` : '« Rien de neuf par ici, que je sache. Mais merci pour la chope. »'; }
 
 // --------------------------------------------------------------------------- Commandes
 const keys = new Set();

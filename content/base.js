@@ -221,7 +221,7 @@ const roles = {
     const here = api.here(), near = here ? api.province.nearest(here, 3) : [];
     return { text: `« Bienvenue. Une chambre, un repas chaud, et des nouvelles si vous payez à boire. »`, options: [
       { label: 'Louer une chambre pour la nuit (8 co)', go: () => api.inn(8) },
-      { label: api.foodOffer?.(4) ?? 'Acheter une ration (4 co)', go: () => api.buyFood(4) },
+      api.services ? { label: 'Les services de la maison…', go: () => api.services() } : { label: api.foodOffer?.(4) ?? 'Acheter une ration (4 co)', go: () => api.buyFood(4) },
       { label: 'Où mènent les routes ?', go: () => ({ text: near.length ? '« ' + near.map((n) => `${n.s.name} est à ${Math.round(n.km)} km`).join(', ') + '. Regardez votre carte avant de partir, et emportez des vivres. »' : '« Nulle part où j\'irais. »' }) },
     ] };
   } },

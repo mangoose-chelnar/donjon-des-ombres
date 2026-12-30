@@ -31,6 +31,7 @@ const DEGRE_METIER = { 'L-OCC': 0, 'L-SO1': 1, 'L-SO2': 2, 'L-MYS': 3, 'L-SO4': 
 export const RESERVE = [6, 12, 24, 40, 60];
 export function cercleDe(ch) { const p = progressionDe(ch), arc = p.knowHowIds.includes('FORMATION_ARCANIQUE'), rel = p.knowHowIds.includes('FORMATION_RELIGIEUSE'); if (!arc && !rel) return ch.degreAcquis ?? -1;
   const r = Math.max(arc ? M.rang(p, 'L-MAG') : 0, rel ? M.rang(p, 'L-THE') : 0), max = DEGRE_METIER[p.currentCareerId] ?? 0; let d = 0; while (d < 4 && d < max && r >= RANG_DEGRE[d + 1]) d++; return Math.max(d, ch.degreAcquis ?? 0); }
+export const vocationDe = (ch) => M.carriere(progressionDe(ch))?.vocationId; /* G guerrier, F forestier, R filou, L lettré */
 export function gagner(ch, n) { const p = progressionDe(ch); M.recompenser(p, null, n * GAIN.xp, n * GAIN.ps); }
 export function jalon(ch, id) { return M.recompenser(progressionDe(ch), id, GAIN.quete[0], GAIN.quete[1], true); }
 

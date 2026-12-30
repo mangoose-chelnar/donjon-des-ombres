@@ -394,3 +394,11 @@ le lieu évoqué. Seuls gardes, artisans, forestiers et érudits peuvent rapport
 tradition de passages plus longs, sans certitude, coordonnées, débouché, occupation,
 ni information omnisciente. Aucun choix supplémentaire. Aucun renseignement en dehors
 des sites fournis à l'horizon du PNJ. Tests : `test:reseaux` et suites dialogue.
+
+## Bivouac et services d'auberge
+
+L'aubergiste propose « Les services de la maison… » : ration, repas, bain, tournée, armes, et
+parfois un vieux routier. La tournée ne dit que l'état réel des localités voisines connu par les
+charretiers (pénurie de plus de deux jours, dégâts, convoi attendu vers ici) ; sinon l'aubergiste
+dit ne rien savoir. Aucun secret de donjon, de PNJ ou de quête. Le bivouac lui-même n'a pas
+d'effet sur les conversations. Test : `tools/test-bivouac.mjs` (B11).
