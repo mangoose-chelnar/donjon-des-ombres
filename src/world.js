@@ -7,6 +7,10 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { SOLDAT_MODELS } from './soldats.js';
 import { PNJ_MODELS } from './people.js';
 import { appliquer } from './foyers.js';
+import { habiller, apparenceMetier } from './metiers.js';
+/* Un personnage particulier (ni habitant d'un foyer, ni compagnon à recruter, ni créature) prend l'allure de sa fonction ; son ancien modèle est gardé en secours */
+function vetir(n) { if (n.membre || n.recrue || n.vetu || n.role === 'traveller' || n.art?.kind === 'perso') return; const v = habiller(n); n.vetu = true; if (!v) return; n.artAncien = n.art; n.art = v.art; n.face = v.face; n.h = v.h; n.geste = v.geste; n.fonction = v.fonction; }
+const sentinelle = (cle, fonction) => ({ kind: 'perso', spec: apparenceMetier(cle, fonction, { sexe: 'homme' }) });
 import { ROLES, settlement, localRoads, roadExits, roadKm, crossroadsNear } from './province.js';
 import { createStreamer, FLORA_ALL, ROCK_MODELS, HYDRO_MODELS } from './terrain.js';
 import { buildBuilding } from './buildings.js';
@@ -284,7 +288,7 @@ function buildOutdoor(id, cfg, flags) {
     const gate = { x: gx, z: gz, nx, nz, w: dw, main: grand, old: !!old, leaf, ouverts, solid, openUntil: 0 }; townGates.push(gate);
     if (grand) interactables.push({ kind: 'gate', gate, x: gx, z: gz, r: 5.5, label: 'Frapper à la porte', hidden: true });
     if (guet) for (const s of [-1, 1]) { const px = gx + ux * s * (dw / 2 - 0.45) - nx * 2.6, pz = gz + uz * s * (dw / 2 - 0.45) - nz * 2.6; // deux gardes en faction, juste derrière la porte
-        const a = createActor(soldat(s < 0 ? 'garde' : 'hallebardier', true), s < 0 ? 2.0 : 2.0, 'garde:' + townGates.length + s); a.obj.position.set(px, heightAt(px, pz), pz); a.face(Math.atan2(nx, nz)); a.pose('idle'); group.add(a.obj); gardes.push(a); addCircle(px, pz, 0.45);
+        const a = createActor(sentinelle(`${id}:porte${townGates.length}:${s}`, s < 0 ? 'garde' : grand ? 'veteran' : 'garde'), 1.8, 'garde:' + townGates.length + s); a.activite?.('garde'); a.obj.position.set(px, heightAt(px, pz), pz); a.face(Math.atan2(nx, nz)); a.pose('idle'); group.add(a.obj); gardes.push(a); addCircle(px, pz, 0.45);
         interactables.push({ kind: 'parole', x: px, z: pz, r: 2.6, label: 'Parler au garde', text: old ? '« Poterne de la vieille ville. On ferme à la nuit. »' : '« On ferme les portes à la nuit tombée, et plus tôt les jours de crainte. Après, il faut frapper et payer le guet. Circulez. »' }); }
     return gate; };
   // Chemin de ronde : une galerie de bois accrochée au côté intérieur du mur, où l'on marche ; on y monte par un escalier.
@@ -298,7 +302,7 @@ function buildOutdoor(id, cfg, flags) {
       surfaces.push({ x: ex, z: ez, hw: 1.0, hd: L / 2, rot: r2, c: Math.cos(r2), s: Math.sin(r2), y0, y1: Y });
       const n = Math.max(6, Math.round((Y - y0) / 0.32)); for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, sx = xa + dx / len * (0.3 + L * f) + nx * (ep + 3.4), sz = za + dz / len * (0.3 + L * f) + nz * (ep + 3.4), st = box(M.timber, L / n + 0.05, 0.12, 1.9, sx, y0 + (Y - y0) * f, sz); st.rotation.y = rot; } // marches
       const lim = box(M.timber, 0.14, Y - y0 + 0.2, 0.14, xa + dx / len * (0.3 + L) + nx * (ep + 4.3), (Y + y0) / 2, za + dz / len * (0.3 + L) + nz * (ep + 4.3)); lim.rotation.y = rot; }
-    if (garde) { const a = createActor(soldat('arbaletrier', true), 1.9, 'ronde:' + surfaces.length); a.obj.position.set(cx, Y, cz); a.face(Math.atan2(-nx, -nz)); a.pose('idle'); group.add(a.obj); gardes.push(a); }
+    if (garde) { const a = createActor(sentinelle(`${id}:ronde${surfaces.length}`, 'garde'), 1.8, 'ronde:' + surfaces.length); a.activite?.('garde'); a.obj.position.set(cx, Y, cz); a.face(Math.atan2(-nx, -nz)); a.pose('idle'); group.add(a.obj); gardes.push(a); }
     void sg; };
   if (cfg.enclosure) {
     const e = cfg.enclosure, x0 = e.x - e.w / 2, x1 = e.x + e.w / 2, z0 = e.z - e.d / 2, z1 = e.z + e.d / 2;
@@ -571,7 +575,8 @@ function buildOutdoor(id, cfg, flags) {
   // PNJ
   for (const n of cfg.npcs || []) {
     if (n.membre) { appliquer(n); if (n.absent) continue; } // habitant d'un foyer : son âge du jour ; pas encore né, trop petit ou mort : absent
-    if (n.recrue && flags.compagnie?.[n.recrue]) continue; // ce compagnon a déjà rejoint la compagnie (ou c'est le personnage du joueur)
+    if (n.recrue && flags.compagnie?.[n.recrue]) continue;
+    vetir(n); /* personnage particulier : l'allure de sa fonction (aubergiste, forgeron, prêtre, garde…) */ // ce compagnon a déjà rejoint la compagnie (ou c'est le personnage du joueur)
     const actor = createActor(n.artSecours && n.art?.kind === 'model' && !hasModel(n.art.model) ? n.artSecours : n.art || n.face, n.artSecours && n.art?.kind === 'model' && !hasModel(n.art.model) ? 1.85 : n.h || 1.85, 'npc:' + n.id); // (modèle du pack absent : l'ancienne allure)
     actor.obj.position.set(n.x, heightAt(n.x, n.z), n.z); actor.face(Math.atan2(-n.x, -n.z)); group.add(actor.obj);
     const walker = n.home && n.role === 'villager'; // un habitant qui va et vient : pas d'obstacle fixe, et son repère le suit
@@ -619,9 +624,9 @@ function buildOutdoor(id, cfg, flags) {
         g.position.set(x, y, z); g.rotation.y = -a + Math.PI / 2; group.add(g); addCircle(x, z, 1.2);
         if (vide) speak(x - Math.cos(a) * 1.6, z - Math.sin(a) * 1.6, "Regarder l'étal", `L'étal est vide. On dit que le pain manque depuis ${etat.jours} jour${etat.jours > 1 ? 's' : ''}.`); }
       // réfugiés des localités voisines, assis autour d'un feu avec leurs ballots ; soldats blessés
-      const who = (k, n, art, h2, label, text) => { const a = 2.2 + k * 0.8 + (n ? 3 : 0), d = pz.r * 0.8, x = pz.x + Math.cos(a) * d, z = pz.z + Math.sin(a) * d; if (solidAt(x, z)) return; const actor = createActor(art, h2, 'conseq:' + n + k); actor.obj.position.set(x, heightAt(x, z), z); actor.face(Math.atan2(pz.x - x, pz.z - z)); actor.pose('idle'); group.add(actor.obj); conseqActors.push(actor); addCircle(x, z, 0.5);
+      const who = (k, n, art, h2, label, text) => { const a = 2.2 + k * 0.8 + (n ? 3 : 0), d = pz.r * 0.8, x = pz.x + Math.cos(a) * d, z = pz.z + Math.sin(a) * d; if (solidAt(x, z)) return; const actor = createActor(art, h2, 'conseq:' + n + k); actor.obj.position.set(x, heightAt(x, z), z); actor.face(Math.atan2(pz.x - x, pz.z - z)); actor.pose('idle'); actor.activite?.(n ? 'repos' : 'assis'); group.add(actor.obj); conseqActors.push(actor); addCircle(x, z, 0.5);
         box(Msack, 0.5, 0.4, 0.5, x + 0.7, heightAt(x, z) + 0.2, z + 0.3); speak(x, z, label, text); };
-      for (let k = 0; k < etat.refugies; k++) who(k, 0, { kind: 'model', model: k % 2 ? 'rogue_hooded' : 'mage', hide: ['Mage_Hat'], tint: ['#8a7a66', '#77705e', '#9a8468'][k % 3] }, 1.7 + (k % 3) * 0.06, 'Parler au réfugié', [`« Nous venons de ${etat.origine}. Ils ont tout brûlé ; nous n'avons sauvé que ce que nous portions. »`, `« À ${etat.origine}, il ne reste que des murs noirs. On rebâtira, si on nous laisse le temps. »`, `« Vous allez vers ${etat.origine} ? N'y allez pas seul. »`][k % 3]);
+      for (let k = 0; k < etat.refugies; k++) who(k, 0, { kind: 'perso', spec: apparenceMetier(`${id}:refugie${k}`, 'refugie', { sexe: k % 2 ? 'femme' : 'homme' }) }, 1.7 + (k % 3) * 0.04, 'Parler au réfugié', [`« Nous venons de ${etat.origine}. Ils ont tout brûlé ; nous n'avons sauvé que ce que nous portions. »`, `« À ${etat.origine}, il ne reste que des murs noirs. On rebâtira, si on nous laisse le temps. »`, `« Vous allez vers ${etat.origine} ? N'y allez pas seul. »`][k % 3]);
       for (let k = 0; k < etat.blesses; k++) who(k, 1, soldat(k % 2 ? 'milicien' : 'hallebardier'), 1.85, 'Parler au soldat blessé', [`« Ils sont venus à la tombée du jour. On a tenu la porte tant qu'on a pu. »`, `« La moitié de la milice est au lit ou en terre. Si vous savez vous battre, le bailli vous écoutera. »`][k % 2]); } }
   return { group, indoor: false, conseq: etat ? { etat, ...conseq } : null, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); } };
@@ -756,8 +761,8 @@ function buildDungeon(id, cfg, flags) {
     o.position.set(f.x * CS, f.y || 0, f.z * CS); o.rotation.y = f.ry || 0; group.add(o);
     if (f.solid) circles.push({ x: f.x * CS, z: f.z * CS, r: f.solid * CS });
   }
-  for (const n of cfg.npcs || []) {
-    const actor = createActor(n.art || n.face, n.h || 1.85, 'npc:' + n.id), x = n.x * CS, z = n.z * CS;
+  for (const n of cfg.npcs || []) { vetir(n);
+    const actor = createActor(n.art || n.face, n.h || 1.85, 'npc:' + n.id), x = n.x * CS, z = n.z * CS; if (n.geste) actor.activite?.(n.geste);
     actor.obj.position.set(x, 0, z); actor.face(n.yaw || 0); group.add(actor.obj);
     circles.push({ x, z, r: 0.5 });
     npcs.push({ ...n, x, z, actor, sprite: actor.obj });

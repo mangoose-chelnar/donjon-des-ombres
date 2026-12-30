@@ -31,7 +31,7 @@ export const ACCESSOIRE = { berger: 'baton_berger', lavandiere: 'linge', porteur
 const V1 = ['civil', 'paysan', 'bucheron', 'mineur', 'marchand', 'boulanger', 'boucher', 'forgeron', 'herboriste', 'cartographe', 'pretre', 'garde', 'lancier', 'officier'], V2 = ['sergent', 'patrouilleur', 'lavandiere', 'tailleur', 'pecheur', 'hallebardier', 'arbaletrier', 'servante', 'aubergiste', 'milicien', 'berger', 'potier', 'porteur_eau', 'scribe', 'charretier', 'cordonnier'];
 // Tous les modèles des deux packs (pn_<âge>_<sexe>_<condition>_<tenue>), leurs accessoires (pa_) et pièces de tenue (pt_)
 /* Seuls les accessoires viennent encore de fichiers (pack V2) ; les personnages sont construits par src/personnages.js */
-export const PNJ_MODELS = ['houe', 'fourche', 'panier', 'baton_berger', 'hache', 'pioche', 'marteau', 'etoffe', 'pelote', 'pain', 'balai', 'linge', 'seau', 'registre', 'bourse', 'sacoche', 'rame', 'canne', 'jouet_cheval', 'lance', 'hallebarde', 'chope', 'lanterne', 'livre'].map((a) => `pa_${a}`);
+export const PNJ_MODELS = ['houe', 'fourche', 'panier', 'baton_berger', 'hache', 'pioche', 'marteau', 'etoffe', 'pelote', 'pain', 'balai', 'linge', 'seau', 'registre', 'bourse', 'sacoche', 'rame', 'canne', 'jouet_cheval', 'chope', 'lanterne', 'livre', 'fiole', 'fagot', 'faux'].map((a) => `pa_${a}`);
 
 const pris = (liste, cle, k, deja) => { const d = Math.floor(hsh(cle, k) * liste.length); for (let i = 0; i < liste.length; i++) { const v = liste[(d + i) % liste.length]; if (!deja.includes(v)) return v; } return liste[d]; };
 

@@ -716,6 +716,27 @@ d'une description. Deux modules :
 
 Les 264 modèles `pn_` des packs V1 et V2 ne sont plus utilisés par les habitants.
 
+#### V3.1 — Métiers et fonctions (`src/metiers.js`, `npm run test:metiers`)
+
+Quarante-six fonctions en onze familles (auberge, artisanat, commerce, religion, administration,
+armée, noblesse, marginalité, transports, santé, campagne). Chacune relie quatre choses :
+
+- une **allure** reconnaissable sans lire le nom — deux fonctions n'ont jamais la même silhouette
+  (tenue, coiffe, accessoire, bras nus, emblème) : tablier de cuir et marteau du forgeron, toque du
+  cuisinier, chope de l'aubergiste, robe et emblème du prêtre, bure et capuchon du moine, chaîne du
+  bourgmestre, plumet du capitaine, haillons du mendiant, bandage et ballot du réfugié ;
+- un **geste** de travail ; un **lieu** de travail ;
+- un **profil de connaissances** pour les dialogues (`profession` lit `npc.fonction`).
+
+`fonctionDe(npc)` trouve la fonction d'un personnage du jeu d'après son rôle ou son titre ;
+`habiller(npc)` lui donne son allure, son portrait, sa taille et son geste. Sont ainsi vêtus : les
+tenanciers (aubergistes, boutiquiers par commerce, forgerons, prêtres, meuniers, fermiers,
+intendants, abbés, bateliers, maîtres de relais), les moines, les gardes des châteaux et des
+frontières, la milice, les gardes des portes et du chemin de ronde, les réfugiés. Les compagnons à
+recruter gardent leur modèle d'origine. Nouvelles pièces : robe, toque, calotte, feutre, plumet,
+chaîne de charge, corde, ballot, sacoche, haillons, bandage, emblème.
+
+
 ### Allure des habitants
 
 Sous les yeux de la compagnie, chacun marche à son pas. Hors du champ de vue (derrière elle, ou à

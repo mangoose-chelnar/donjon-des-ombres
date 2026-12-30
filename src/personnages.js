@@ -27,7 +27,7 @@ export function creerPersonnage(S, h = 1.76, prop = null) { compteur.construits+
   const ht = 0.135 * kTete * (V.hauteur || 1), lt = 0.115 * kTete * (V.largeur || 1), pt = 0.125 * kTete, cou = enfant ? 0.018 : 0.028, yCou = 1 - ht - cou, yHanche = enfant ? 0.455 : 0.5, torse = yCou - yHanche;
   const lEp = 0.27 * carrure, lTa = 0.2 * (carrure * 0.55 + hanches * 0.45) + ventre * 0.035, lHa = 0.225 * hanches, pTo = 0.125 + ventre * 0.05, lc = 0.088 * membres, lj = 0.07 * membres, lb = 0.062 * membres, la = 0.052 * membres;
   const Lc = yHanche * 0.47, Lj = yHanche * 0.45, Lp = yHanche * 0.08, Lb = torse * 0.47, La = torse * 0.42, hB = torse * 0.2, hA = torse * 0.36, hP = torse * 0.44;
-  const peau = S.peau, haut = T.haut || '#7a6a52', bas = T.bas || '#5e5444', jupe = (T.pieces || []).find((p) => /^jupe/.test(p)), jambes = jupe ? (T.chemise || '#cfc6ae') : bas, chauss = T.chaussures === 'nus' ? peau : T.chaussures === 'sabots' ? '#8a6a44' : T.cuir || '#3a2a1c', manches = (T.pieces || []).includes('tablier') ? (T.chemise || haut) : haut;
+  const peau = S.peau, haut = T.haut || '#7a6a52', bas = T.bas || '#5e5444', jupe0 = (T.pieces || []).find((p) => /^(jupe|robe)/.test(p)), jupe = jupe0 === 'robe' ? 'jupe' : jupe0, /* une robe d'homme (prêtre, moine, greffier) se taille comme une jupe longue */ jambes = jupe ? (T.chemise || '#cfc6ae') : bas, chauss = T.chaussures === 'nus' ? peau : T.chaussures === 'sabots' ? '#8a6a44' : T.cuir || '#3a2a1c', manches = T.brasNus ? peau : (T.pieces || []).includes('tablier') ? (T.chemise || haut) : haut;
   // --- squelette et corps
   const B = {}; B.bassin = os(corps, 0, yHanche, 0); piece(B.bassin, tronc(lHa, pTo * 0.95, lTa, pTo * 0.9, hB), jupe ? bas : (T.pieces || []).includes('tunique') ? haut : bas);
   B.colonne = os(B.bassin, 0, hB, 0); piece(B.colonne, tronc(lTa, pTo * 0.9 + ventre * 0.03, (lTa + lEp) / 2, pTo, hA), haut);
@@ -50,7 +50,8 @@ export function creerPersonnage(S, h = 1.76, prop = null) { compteur.construits+
     if (b === 'pleine' || b === 'longue') piece(B.tete, tronc(lt * 0.6, pt * 0.5, lt * 0.96, pt * 0.72, ht * (b === 'longue' ? 0.62 : 0.36)), cb, 0, -ht * (b === 'longue' ? 0.36 : 0.12), pt * 0.2, 0);
     if (b === 'favoris') for (const sx of [-1, 1]) piece(B.tete, tronc(0.012, pt * 0.3, 0.012, pt * 0.3, ht * 0.4), cb, sx * lt * 0.5, ht * 0.1, pt * 0.1, 1); }
   // --- cheveux et coiffe
-  { const c = S.cheveux, co = T.coiffe, cache = co === 'capuchon' || co === 'casque', voile = co === 'coiffe' || co === 'atour', st = S.coiffure, e = 0.012;
+  { const c = S.cheveux, co = T.coiffe, cache = co === 'capuchon' || co === 'casque' || co === 'plumet', voile = co === 'coiffe' || co === 'atour', st = S.coiffure, e = 0.012;
+    if (T.bandage) piece(B.tete, tronc(lt + 0.02, pt + 0.02, lt + 0.02, pt + 0.02, ht * 0.16), '#e4dcc8', 0, ht * 0.62, 0, 0);
     const calotte = (hh, col = c, d = 0) => piece(B.tete, tronc(lt + e * 2, pt + e * 2, lt * 0.94 + e, pt * 0.94 + e, ht * hh), col, 0, ht * (1 - hh) + 0.004, -e * 0.3, d), nuque = (bas, col = c, lz = 1) => piece(B.tete, tronc(lt * 0.9 * lz, 0.03, lt + e * 2, 0.034, ht * (1 - bas) - ht * 0.2), col, 0, ht * bas, -pt / 2 - 0.004, 0);
     if (!cache && !voile) { if (st === 'calvitie' || st === 'tonsure') { nuque(0.25); for (const sx of [-1, 1]) piece(B.tete, tronc(0.014, pt * 0.7, 0.014, pt * 0.8, ht * 0.3), c, sx * (lt / 2 + 0.004), ht * 0.42, -pt * 0.08, 1); if (st === 'tonsure') piece(B.tete, tronc(lt * 0.9, 0.014, lt * 0.9, 0.014, ht * 0.14), c, 0, ht * 0.84, pt / 2, 1); }
       else { calotte(st === 'ras' ? 0.2 : 0.34); if (st !== 'ras') nuque(st === 'court' || st === 'bol' || st === 'chignon' || st === 'couronne' ? 0.34 : st === 'long' ? -0.75 : -0.1); if (st === 'bol') piece(B.tete, tronc(lt * 0.96, 0.014, lt * 0.96, 0.014, ht * 0.16), c, 0, ht * 0.7, pt / 2 + 0.002, 1); } }
@@ -59,6 +60,10 @@ export function creerPersonnage(S, h = 1.76, prop = null) { compteur.construits+
     const cc = T.coiffeCouleur || '#b8ae94';
     if (co === 'coiffe') { calotte(0.44, cc); nuque(0.2, cc); for (const sx of [-1, 1]) piece(B.tete, tronc(0.012, pt * 0.8, 0.012, pt * 0.9, ht * 0.5), cc, sx * (lt / 2 + 0.008), ht * 0.3, -pt * 0.04, 1); }
     if (co === 'bonnet') calotte(0.4, cc);
+    if (co === 'calotte') calotte(0.24, cc);
+    if (co === 'toque') { calotte(0.3, cc); piece(B.tete, tronc(lt * 0.9, pt * 0.9, lt * 1.25, pt * 1.25, ht * 0.62), cc, 0, ht * 0.96, 0, 0); }
+    if (co === 'feutre') { piece(B.tete, tronc(lt * 2.0, pt * 1.9, lt * 2.0, pt * 1.9, 0.014), cc, 0, ht * 0.84, 0, 0); piece(B.tete, tronc(lt * 1.04, pt * 1.04, lt * 0.86, pt * 0.86, ht * 0.42), cc, 0, ht * 0.85, 0, 0); }
+    if (co === 'plumet') { piece(B.tete, tronc(lt + 0.03, pt + 0.03, lt * 0.7, pt * 0.7, ht * 0.5), cc, 0, ht * 0.58, 0, 0); piece(B.tete, tronc(lt + 0.07, pt + 0.07, lt + 0.07, pt + 0.07, 0.012), cc, 0, ht * 0.58, 0, 0); piece(B.tete, tronc(0.02, 0.05, 0.05, 0.1, ht * 0.7), '#a02a2a', 0, ht * 1.05, -pt * 0.1, 0); }
     if (co === 'paille') { piece(B.tete, tronc(lt * 2.2, pt * 2.1, lt * 2.2, pt * 2.1, 0.014), cc, 0, ht * 0.86, 0, 0); piece(B.tete, tronc(lt * 1.02, pt * 1.02, lt * 0.8, pt * 0.8, ht * 0.34), cc, 0, ht * 0.87, 0, 0); }
     if (co === 'capuchon') { piece(B.tete, tronc(lt + 0.05, pt + 0.04, lt * 0.8, pt * 0.8, ht * 1.12), cc, 0, -0.01, -0.02, 0); piece(B.tete, tronc(lEp * 1.08, pTo * 1.25, lt * 1.2, pt * 1.1, 0.07), cc, 0, -cou - 0.05, 0, 0); piece(B.tete, tronc(lt * 0.86, 0.01, lt * 0.8, 0.01, ht * 0.62), fonce(peau, 0.9), 0, ht * 0.16, pt / 2 + 0.012, 1); }
     if (co === 'casque') { piece(B.tete, tronc(lt + 0.03, pt + 0.03, lt * 0.7, pt * 0.7, ht * 0.5), cc, 0, ht * 0.58, 0, 0); piece(B.tete, tronc(lt + 0.07, pt + 0.07, lt + 0.07, pt + 0.07, 0.012), cc, 0, ht * 0.58, 0, 0); piece(B.tete, tronc(0.014, 0.012, 0.014, 0.012, ht * 0.3), cc, 0, ht * 0.3, pt / 2 + 0.008, 1); }
@@ -77,6 +82,13 @@ export function creerPersonnage(S, h = 1.76, prop = null) { compteur.construits+
   if (P.includes('cuirasse')) piece(B.poitrine, tronc((lTa + lEp) / 2 * 1.06, pTo * 1.16, lEp * 1.04, pTo * 1.12, hP * 0.92), LIVREE.acier, 0, 0.004, 0, 0);
   if (P.includes('echarpe')) piece(B.colonne, tronc(lTa * 1.1, pTo * 1.06, lTa * 1.1, pTo * 1.06, 0.035), '#9a2a2a', 0, 0.03, 0, 1);
   if (P.includes('galon')) piece(B.poitrine, tronc(lEp * 0.7, pTo * 1.02, lEp * 0.76, pTo * 1.02, 0.016), '#c8a040', 0, hP - 0.02, 0, 1);
+  if (T.embleme) piece(B.poitrine, tronc(0.05, 0.006, 0.05, 0.006, 0.06), T.embleme, 0, hP * 0.4, pTo / 2 + (P.includes('cuirasse') ? 0.022 : 0.008), 0); /* emblème sur la poitrine (marteau de Sigmar, marque de guilde) */
+  if (P.includes('chaine')) { piece(B.poitrine, tronc(lEp * 0.5, 0.006, lEp * 0.82, 0.006, hP * 0.42), '#c8a040', 0, hP * 0.5, pTo / 2 + 0.007, 0); piece(B.poitrine, tronc(lEp * 0.38, 0.008, lEp * 0.7, 0.008, hP * 0.36), haut, 0, hP * 0.58, pTo / 2 + 0.009, 1); } /* chaîne de charge */
+  if (P.includes('corde')) piece(B.colonne, tronc(0.014, 0.014, 0.014, 0.014, 0.2, true), '#d8cca8', lTa * 0.3, 0.01, pTo * 0.52, 1);
+  if (P.includes('baluchon')) piece(B.poitrine, tronc(lEp * 0.8, pTo * 0.9, lEp * 0.66, pTo * 0.7, hP * 0.95), '#8a7a5c', 0, -hP * 0.1, -pTo * 0.95, 0); /* ballot sur le dos */
+  if (P.includes('sacoche')) piece(B.colonne, tronc(0.07, 0.03, 0.07, 0.03, 0.08, true), '#5a4028', -lTa * 0.55, 0.0, pTo * 0.1, 1);
+  if (P.includes('haillons')) for (const sx of [-1, 1]) piece(B.bassin, tronc(0.03, 0.006, 0.05, 0.006, 0.09, true), fonce(haut, 0.7), sx * lHa * 0.3, -0.02, pTo * 0.55, 1);
+  if (T.suie) piece(B.tete, tronc(lt * 0.5, 0.004, lt * 0.5, 0.004, ht * 0.12), '#4a4038', -lt * 0.12, ht * 0.4, pt / 2 + 0.002, 1);
   if (T.rapiece) piece(B.colonne, tronc(0.04, 0.004, 0.04, 0.004, 0.045), fonce(haut, 0.72), lTa * 0.18, hA * 0.3, pTo / 2 + 0.006, 1);
   if (T.bouclier) { const bo = piece(B.avant_g, tronc(0.13, 0.012, 0.17, 0.012, 0.22, true), LIVREE.tunique, -la * 0.75, 0.05, 0, 0); bo.rotation.y = Math.PI / 2; piece(bo, tronc(0.05, 0.006, 0.05, 0.006, 0.05), LIVREE.parement, 0, -0.13, 0.008, 1); }
   let hampe = null, droite = false;

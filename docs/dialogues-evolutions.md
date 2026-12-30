@@ -279,3 +279,13 @@ contenu ni d'accès aux sujets.
 ## Architecture V2 — volumes de maisons et toitures
 
 Aucun impact dialogue : les formes, pignons et détails de granges sont uniquement visuels ; aucun métier, service, lieu, événement, propriétaire ni secret nouveau. Les accès et identités demeurent ceux du plan existant ; les sujets locaux, de production et de reconstruction gardent leurs sources.
+
+## Pack PNJ V3.1 : métiers et fonctions
+
+Impact dialogue : un personnage particulier porte désormais une fonction (`npc.fonction`), d'où
+`profession()` tire son profil de connaissances : l'aubergiste sait les rumeurs et les routes,
+l'apothicaire et le libraire répondent en érudits, le garde et le capitaine sur la sécurité, le
+colporteur et le changeur sur le commerce, le batelier et le débardeur sur l'eau. Les fonctions
+déjà reconnues par leur titre gardent leur profil ; aucune connaissance nouvelle n'est créée, seuls
+les profils existants sont attribués. Test : `tools/test-metiers.mjs` (M09). Le portrait de
+dialogue suit l'allure de la fonction.

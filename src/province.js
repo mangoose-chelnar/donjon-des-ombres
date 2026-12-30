@@ -990,7 +990,7 @@ function populate(zid, cfg, s) {
       if (big) {
         b.sign = use === 'tavern' ? (s.relay && !relayNamed ? (relayNamed = true, `Relais de poste « ${innNames[k % innNames.length]} »`) : innNames[k % innNames.length]) : use === 'temple' ? 'Chapelle de Sigmar' : use === 'shop' ? `${craft ? pick(R, CRAFTS[eco.res]) : trades[k]?.nom || 'Échoppe'} ${pick(R, LAST)}` : use === 'forge' ? `Forge ${pick(R, LAST)}` : use === 'mill' ? `Moulin ${pick(R, LAST)}` : town ? 'Relais de diligence' : 'Écurie';
         b.keeper = keeperOf(cfg, zid, k, use, R);
-        if (use === 'shop' && !craft && trades[k]) { b.trade = trades[k].id; const kn = cfg.npcs[cfg.npcs.length - 1]; kn.trade = trades[k].id; kn.title = trades[k].nom === 'Tailleur' ? 'Tailleur' : trades[k].nom.replace(/erie$/, 'er').replace('Épicer', 'Épicier').replace('Librair', 'Libraire').replace('Armurer', 'Armurier'); }
+        if (use === 'shop' && !craft && trades[k]) { b.trade = trades[k].id; const kn = cfg.npcs[cfg.npcs.length - 1]; kn.trade = trades[k].id; kn.title = trades[k].nom === 'Tailleur' ? 'Tailleur' : trades[k].nom.replace(/erie$/, 'er').replace('Épicer', 'Épicier').replace(/^Librairie$/, 'Libraire').replace('Armurer', 'Armurier'); }
       }
       cfg.buildings.push(b);
     });
