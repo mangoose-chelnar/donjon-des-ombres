@@ -259,6 +259,7 @@ function route(g, x0, z0, x1, z1) {
 function spotOf(n, at, z, geste = 'repos', jour = 0, poste = null) {
   /* au marché : le vendeur derrière un étal, le client devant, tournés l'un vers l'autre */
   if (poste && z.etals?.length && (at === 'plaza' || !at)) { const e = z.etals[Math.floor(hsh(n.id, 61 + (poste === 'client' ? jour : 0)) * z.etals.length)], k = (hsh(n.id, 62) - 0.5) * 1.6, tx = -Math.sin(e.a), tz = Math.cos(e.a); return poste === 'vendeur' ? { x: e.vx + tx * k, z: e.vz + tz * k, face: { x: e.cx, z: e.cz } } : { x: e.cx + tx * k * 1.3 - Math.cos(e.a) * hsh(n.id, 63) * 1.2, z: e.cz + tz * k * 1.3 - Math.sin(e.a) * hsh(n.id, 63) * 1.2, face: { x: e.x, z: e.z } }; }
+  if(at==='plaza' && z.ateliers?.[n.id]) return z.ateliers[n.id];
   const cfg = z.cfg, j = (k, r) => (hsh(n.id, k) - 0.5) * 2 * r, P = z.people;
   const front = (b, d = 2.2) => { const fx = b.rot != null ? Math.sin(b.rot) : { e: 1, w: -1 }[b.door] || 0, fz = b.rot != null ? Math.cos(b.rot) : { s: 1, n: -1 }[b.door] || 0, dd = (b.rot != null ? b.d : fx ? b.w : b.d) / 2; return { x: b.x + fx * (dd + d) + j(21, 2.2) * fz, z: b.z + fz * (dd + d) - j(21, 2.2) * fx }; };
   const nearestB = (list) => list.slice().sort((a, b) => Math.hypot(a.x - n.home.x, a.z - n.home.z) - Math.hypot(b.x - n.home.x, b.z - n.home.z))[0];

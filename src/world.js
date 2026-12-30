@@ -1,3 +1,6 @@
+import { MODULES, STATIONS, MOBILIER } from './atelier-metiers-recettes.js';
+import { modeleAtelier } from './atelier-metiers-modeles.js';
+import { METIERS } from './metiers.js';
 import {RURAL_RECIPES} from './sites-ruraux-interieurs.js';
 // Monde : registre des zones (extensible) et construction 3D des zones extérieures et des donjons.
 import * as THREE from '../vendor/three.module.min.js';
@@ -633,7 +636,26 @@ function buildOutdoor(id, cfg, flags) {
         box(Msack, 0.5, 0.4, 0.5, x + 0.7, heightAt(x, z) + 0.2, z + 0.3); speak(x, z, label, text); };
       for (let k = 0; k < etat.refugies; k++) who(k, 0, { kind: 'perso', spec: apparenceMetier(`${id}:refugie${k}`, 'refugie', { sexe: k % 2 ? 'femme' : 'homme' }) }, 1.7 + (k % 3) * 0.04, 'Parler au réfugié', [`« Nous venons de ${etat.origine}. Ils ont tout brûlé ; nous n'avons sauvé que ce que nous portions. »`, `« À ${etat.origine}, il ne reste que des murs noirs. On rebâtira, si on nous laisse le temps. »`, `« Vous allez vers ${etat.origine} ? N'y allez pas seul. »`][k % 3]);
       for (let k = 0; k < etat.blesses; k++) who(k, 1, soldat(k % 2 ? 'milicien' : 'hallebardier'), 1.85, 'Parler au soldat blessé', [`« Ils sont venus à la tombée du jour. On a tenu la porte tant qu'on a pu. »`, `« La moitié de la milice est au lit ou en terre. Si vous savez vous battre, le bailli vous écoutera. »`][k % 2]); } }
-  return { group, indoor: false, conseq: etat ? { etat, ...conseq } : null, etals, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
+  // Postes publics : seuls les postes déjà prévus sur la place. Aucun nouveau PNJ ou stock.
+  // Les grands axes, portes et étals gardent leur passage ; si aucun emplacement ne convient, on renonce.
+  const ateliers = {};
+  if (cfg.plaza?.r >= 8) for (const n of npcs) {
+    const module = STATIONS[n.fonction], p = cfg.plaza;
+    if (!module || n.membre || !n.home || METIERS[n.fonction]?.ou !== 'place' || Object.keys(ateliers).length >= 7) continue;
+    const a0 = Math.atan2(n.z-p.z,n.x-p.x);
+    for(let i=0;i<32;i++){
+      const a=a0+i*2.399963, d=p.r*.84, ux=Math.cos(a),uz=Math.sin(a),x=p.x+d*ux,z=p.z+d*uz;
+      const tx=x+ux*1.35,tz=z+uz*1.35;
+      if ([...Array.from({length:12},(_,k)=>[x+Math.cos(k*Math.PI/6)*1.25,z+Math.sin(k*Math.PI/6)*1.25]),[x,z],[tx,tz]].some(([u,v])=>solidAt(u,v))) continue;
+      if (interactables.some(q=>['exit','door','sign','etal','link'].includes(q.kind)&&Math.hypot(q.x-x,q.z-z)<4)) continue;
+      if ((cfg.streets||[]).some(q=>distSeg(x,z,q.a,q.b)<(q.w||3)/2+1.6) || roadsOut.some(q=>distSeg(x,z,[p.x,p.z],[q.fx,q.fz])<(q.w||3)/2+1.6)) continue;
+      const g=modeleAtelier(module);g.position.set(x,heightAt(x,z),z);g.rotation.y=Math.PI/2-a; group.add(g);addCircle(x,z,.72);
+      n.atelierNom=MODULES[module].nom; ateliers[n.id]={x:tx,z:tz,face:{x,z},module};
+      interactables.push({kind:'parole',x:x-ux*.85,z:z-uz*.85,r:2.7,label:'Examiner : '+n.atelierNom,text:n.atelierNom+' — poste de '+n.name+'. Consultez cette personne pendant ses heures de travail.'});
+      break;
+    }
+  }
+  return { group, indoor: false, ateliers, conseq: etat ? { etat, ...conseq } : null, etals, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); } };
 }
 
@@ -739,7 +761,8 @@ function buildDungeon(id, cfg, flags) {
     const wx = at(c - 1, r) === '#' ? -1 : at(c + 1, r) === '#' ? 1 : 0, wz = at(c, r - 1) === '#' ? -1 : at(c, r + 1) === '#' ? 1 : 0;
     const corner = wx && wz, alongWall = cfg.cell && (wx || wz) && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => '<+-'.includes(at(c + i, r + j)));
     if (ch === '.' && cfg.decor && !cfg.furniture && ((corner && hash(c * 3.1 + id.length, r * 7.7) < (cfg.cell ? 0.9 : 0.55)) || (alongWall && hash(c * 5.3 + id.length, r * 2.9) < 0.45))) {
-      const o = prop(cfg.decor[Math.floor(hash(c + id.length, r * 1.7) * cfg.decor.length)], cfg.cell ? 1 : 1.25);
+      const o = cfg.ruralSupports && corner ? modeleAtelier(['minerai','berline','pierres'][Math.floor(hash(c+id.length,r*1.7)*3)]) : prop(cfg.decor[Math.floor(hash(c + id.length, r * 1.7) * cfg.decor.length)], cfg.cell ? 1 : 1.25);
+      if(cfg.ruralSupports&&corner&&o)o.scale.setScalar(.66);
       if (o) { o.position.set(cx + wx * CS * 0.27, 0, cz + wz * CS * 0.27); o.rotation.y = cfg.cell ? (wz > 0 ? Math.PI : 0) : hash(r, c) * 6.28; group.add(o); }
     }
   }
@@ -768,7 +791,10 @@ function buildDungeon(id, cfg, flags) {
     surfaces.push({ x: cx, z: cz, hw: wd / 2, hd: dp / 2, c: 1, s: 0, y0: q.y, y1: q.y });
   }
   for (const f of cfg.furniture || []) {
-    const o = prop(f.model, f.s || 1); if (!o) continue;
+    const module= f.atelier || (cfg.sub==='Dépendance rurale' ? MOBILIER[f.model] : f.model==='workbench' ? 'etabli' : null);
+    // Garder le gabarit et la collision du mobilier prévu par le plan.
+    const o = module ? modeleAtelier(module) : prop(f.model, f.s || 1); if (!o) continue;
+    if(module){const size=new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()),limit=(f.solid||.2)*CS*2; o.scale.setScalar(Math.min(1,limit/Math.hypot(size.x,size.z)));}
     o.position.set(f.x * CS, f.y || 0, f.z * CS); o.rotation.y = f.ry || 0; group.add(o);
     if (f.solid) circles.push({ x: f.x * CS, z: f.z * CS, r: f.solid * CS });
   }

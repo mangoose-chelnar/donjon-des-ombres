@@ -368,3 +368,10 @@ parti — tirés des stocks, des prix et des convois réels de la localité. Ce 
 publiques de marché (ce que tout client voit et entend) ; aucun secret n'y entre. L'étal parle par
 le journal, pas par les sujets des habitants ; les marchands présents gardent leur profil de
 dialogue. Test : `tools/test-marches.mjs` (C05, C06).
+
+### Ateliers modulaires V4
+Le mobilier n'ajoute ni marchandises ni services fictifs. Lorsqu'un poste public a effectivement
+été placé, son titulaire connaît le nom de son poste dans le sujet **métier** (aucun choix ajouté).
+L'examen donne le nom du titulaire, mais pas sa présence ni des prix inventés. Le poste reste
+soumis aux horaires et alertes de la fonction existante. Les stations dont le placement échoue
+ne sont pas annoncées ; aucun nouveau fait provincial. Tests : `npm run test:ateliers`.
