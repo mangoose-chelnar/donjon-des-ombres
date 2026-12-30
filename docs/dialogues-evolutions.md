@@ -317,3 +317,13 @@ Un enfant n'ouvre plus la conversation comme un adulte (« Que puis-je pour vous
 ## Pack PNJ V3.2 : tenues dynamiques
 
 Aucun impact dialogue sur le contenu : la tenue suit le moment (travail, maison, office, fête, pluie, froid, nuit, deuil, alerte, faim). Le portrait de dialogue suit la tenue du moment. Le deuil et la faim affichés viennent du registre et de l'économie du foyer, que les sujets « Vos proches » et « Le quotidien » disent déjà.
+
+
+### Densification rurale V1
+Le pack `ruraux` propose « Fermes et ateliers isolés » : métier et rayon
+de connaissance, modulé par la hardiesse, limitent l'accès aux sites publics.
+Un travailleur local connaît sa dépendance et le prix du marché de rattachement
+si le simulateur existe. Aucun secret ni événement inventé. Les enfants n'ont
+pas accès au sujet ; les autres peuvent ignorer, déformer ou refuser via le
+moteur existant. Les sites ne sont cartographiés qu'après découverte sur place.
+Tests : `npm run test:sites-ruraux`.

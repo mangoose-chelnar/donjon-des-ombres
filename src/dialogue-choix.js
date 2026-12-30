@@ -6,9 +6,9 @@ export const TAILLE_PAGE = 6;
 const PRIORITES = {
   aubergiste:['rumeurs','commerce','routes','localite','metier','convois'],
   marchand:['commerce','convois','production','routes','metier','rumeurs'],
-  paysan:['nature','metier','production','famille','commerce'],
-  forestier:['nature','lieux','relief','routes','metier','securite'],
-  artisan:['metier','artisanat','commerce','production','localite'],
+  paysan:['nature','metier','sites_ruraux','production','famille','commerce'],
+  forestier:['nature','sites_ruraux','lieux','relief','routes','metier','securite'],
+  artisan:['metier','sites_ruraux','artisanat','commerce','production','localite'],
   garde:['securite','garnison','routes','metier','tactiques'],
   pretre:['religion','refugies','traditions','magie','metier'],
   batelier:['navigation','routes','relief','metier','commerce'],
@@ -38,12 +38,12 @@ const LIBELLES={
   relation:'Vous souvenez-vous de nous ?',production:'Que produit-on ici ?',artisanat:'Les matières et les outils',
   convois:'Les arrivages',diligence:'Les prochaines diligences',navigation:'Les traversées en bateau',
   lieux:'Que voir dans les environs ?',garnison:'La garde du bourg',localite:'Parlez-moi du bourg.',
-  orientation:'Où mènent les chemins ?'
+  orientation:'Où mènent les chemins ?',sites_ruraux:'Les fermes et ateliers proches'
 };
 const CATEGORIES=[
   {id:'vie',label:'Vie quotidienne',ids:['quotidien','famille','metier','aide','relation','localite','relations_locales','reputation_locale']},
   {id:'travail',label:'Métiers et commerce',ids:['commerce','production','artisanat','convois','reconstruction']},
-  {id:'voyage',label:'Routes et environs',ids:['routes','orientation','diligence','navigation','nature','relief','lieux']},
+  {id:'voyage',label:'Routes et environs',ids:['routes','orientation','diligence','navigation','nature','relief','lieux','sites_ruraux']},
   {id:'danger',label:'Nouvelles et sécurité',ids:['rumeurs','securite','garnison','tactiques','refugies']},
   {id:'croyances',label:'Croyances et mystères',ids:['religion','magie','traditions','souterrains']},
   {id:'autres',label:'Autres connaissances',ids:[]}
@@ -84,6 +84,7 @@ export function choixDialogue(npc,m={},ctx={},options={}) {
     const id=t.id,p=ord.indexOf(id),skill=skillFor(npc,id),memo=known.some(f=>f.topic===id);
     let score=skill*2.5+(memo?2:0)+(p<0?0:10-p*.85);
     if(id==='quotidien')score=15;
+    if(id==='sites_ruraux'&&npc.siteRural)score=14;
     if(id==='metier')score=Math.max(score,7);
     if(id==='aide')score=30;
     if(id==='commerce'&&ctx.shortage)score+=5;

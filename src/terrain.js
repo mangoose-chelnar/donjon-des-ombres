@@ -1,3 +1,5 @@
+import {rurauxParcelle,rurauxEmprise,cheminsRuraux} from './sites-ruraux.js';
+import {modeleRural} from './sites-ruraux-modeles.js';
 // Terrain continu de la province. Le relief, les milieux (plaine, forêt, collines, marais), les
 // arbres, les mares et les routes dépendent de la position absolue sur la carte : on retrouve donc
 // exactement le même paysage d'où qu'on vienne. Le terrain est construit par carrés (« parcelles »
@@ -132,6 +134,7 @@ const DEEP_TREES = ['hetre', 'chene', 'sapin', 'epicea', 'hetre', 'chene', 'fren
 export const FLORA_ALL = [...new Set(Object.values(FLORA).flat().concat(['cerisier', 'prunier']))];
 // veg : { geo(espece, saison) → géométrie ou null, season } ; sans lui (ou sans modèles), on retombe sur des cônes
 export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg = null) {
+  roads = [...roads, ...cheminsRuraux(anchor)];
   const ax = anchor.gx, az = anchor.gz, chunks = new Map(), fresh = [], freshSites = [];
   const CAP = 5000;
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.34, 3, 6), mats.bark, CAP);
@@ -277,8 +280,8 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     const dry = (x, z, m) => { const r = riverNear(x + ax, z + az); return (!r || r.d > r.w + m) && !(wet && tcut(x, z) > 0.15) && !tlakes.some((l) => Math.hypot(x - l.x, z - l.z) < l.r + 3); };
     const offRoad = (x, z, m) => !near.some((s) => segDist(x, z, s) < s.w / 2 + m);
     const csites = ecology.sites ? ecology.sites(gx0, gz0).map((s) => ({ ...s, x: s.gx - ax, z: s.gz - az })) : [];
-    const remarquables=lieuxParcelle(gx0,gz0);
-    const clear = (x, z, m) => !remarquables.some(s=>Math.hypot(x+ax-s.gx,z+az-s.gz)<s.r+Math.min(m,8)) && !places.some((p) => Math.hypot(x + ax - p.gx, z + az - p.gz) < layoutOf(p).flat + m) && !csites.some((s) => Math.hypot(x - s.x, z - s.z) < 17 + Math.min(m, 6));
+    const remarquables=lieuxParcelle(gx0,gz0), ruraux=rurauxParcelle(gx0,gz0), empriseRurale=rurauxEmprise(gx0,gz0);
+    const clear = (x, z, m) => !empriseRurale.some(s=>Math.hypot(x+ax-s.gx,z+az-s.gz)<s.r+Math.min(m,8)) && !remarquables.some(s=>Math.hypot(x+ax-s.gx,z+az-s.gz)<s.r+Math.min(m,8)) && !places.some((p) => Math.hypot(x + ax - p.gx, z + az - p.gz) < layoutOf(p).flat + m) && !csites.some((s) => Math.hypot(x - s.x, z - s.z) < 17 + Math.min(m, 6));
     // arbres
     for (let j = 0; j < CHUNK / 8; j++) for (let i = 0; i < CHUNK / 8; i++) {
       const gi = cx * 12 + i, gj = cz * 12 + j, x = lx0 + (i + hash(gi, gj * 1.7)) * 8, z = lz0 + (j + hash(gi * 2.3, gj)) * 8, b = biomeAt(x + ax, z + az);
@@ -344,13 +347,13 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         if (l.terr) tcell[j * 32 + i] = 1;
         if (l.edge === 'haie' && l.d < 1.7) { if (r < 0.72 && offRoad(x, z, 1.2)) { const big = r < 0.05; c.trees.push({ x: x + (r - 0.4) * 1.5, z: z + (hash(gi, gj) - 0.5) * 1.5, y: H(x, z), s: big ? 1.6 : 1 + r * 0.5, k: hash(gi + 9, gj), sp: big ? (r < 0.025 ? 'chene' : 'frene') : BUSH[Math.floor(hash(gi * 5, gj * 3) * 4)], soft: !big }); } continue; }
         if (l.d < 1.6 && l.edge !== 'none' && l.edge !== 'haie') { const px = l.ex - ax, pz = l.ez - az, o = hash(Math.round(l.ex / 3.3) * 1.1 + 5, Math.round(l.ez / 3.3) * 0.7);
-          if (o > 0.06 && offRoad(px, pz, 1.6) && dry(px, pz, 4)) { const y = H(px, pz); // (une lacune de loin en loin : l'entrée du champ)
+          if (o > 0.06 && clear(px,pz,2) && offRoad(px, pz, 1.6) && dry(px, pz, 4)) { const y = H(px, pz); // (une lacune de loin en loin : l'entrée du champ)
             if (l.edge === 'muret') piece(walls, 3.7, 0.95 + o * 0.25, 0.5, px, y + 0.35, pz, l.ea); // muret de pierres sèches
             else if (l.edge === 'cloture') { piece(props, 3.7, 0.08, 0.06, px, y + 0.5, pz, l.ea); piece(props, 3.7, 0.08, 0.06, px, y + 0.9, pz, l.ea); piece(props, 0.12, 1.1, 0.12, px, y + 0.5, pz, l.ea); } // lisses et piquet
             else if (l.edge === 'fosse') piece(ditch, 3.7, 0.06, 1.1, px, y + 0.05, pz, l.ea); // fossé de drainage
             else if (l.edge === 'chemin') piece(track, 3.7, 0.06, 2.3, px, y + 0.06, pz, l.ea); } // chemin de desserte entre deux lanières
           continue; }
-        if (l.d < 3.5 || !offRoad(x, z, 2)) continue;
+        if (l.d < 3.5 || !offRoad(x, z, 2) || !clear(x,z,2)) continue;
         if (['cereale', 'legumineuse', 'textile', 'legume', 'potager'].includes(l.kind)) { const y = H(x, z) + 0.07, ux = Math.cos(l.th + Math.PI / 2), uz = Math.sin(l.th + Math.PI / 2); // sillons, dans le sens de la lanière
           for (const s of [-0.75, 0.75]) { const ox = x + uz * s, oz = z - ux * s; fur.push(ox - ux * 1.7, H(ox - ux * 1.7, oz - uz * 1.7) + 0.07, oz - uz * 1.7, ox + ux * 1.7, H(ox + ux * 1.7, oz + uz * 1.7) + 0.07, oz + uz * 1.7); } }
         if (l.kind === 'verger' && gi % 3 === 0 && gj % 3 === 0) c.trees.push({ x, z, y: H(x, z), s: 1.1 + r * 0.5, k: hash(gi + 9, gj), sp: l.crop });
@@ -361,7 +364,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { if (!tcell[j * 32 + i]) continue; const q = [hv[j * 33 + i], hv[j * 33 + i + 1], hv[(j + 1) * 33 + i + 1], hv[(j + 1) * 33 + i]], P = [[0, 0], [1, 0], [1, 1], [0, 1]];
           for (let k = Math.ceil(Math.min(...q)); k < Math.max(...q); k++) { const pts = []; for (let e = 0; e < 4; e++) { const a = q[e] - k, b = q[(e + 1) % 4] - k; if ((a < 0) !== (b < 0)) { const s = a / (a - b); pts.push([lx0 + (i + P[e][0] + (P[(e + 1) % 4][0] - P[e][0]) * s) * 3, lz0 + (j + P[e][1] + (P[(e + 1) % 4][1] - P[e][1]) * s) * 3]); } }
             for (let e = 0; e + 1 < pts.length; e += 2) { const [a, b] = [pts[e], pts[e + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.05) continue; piece(walls, len + 0.35, TB * 0.92, 0.7, (a[0] + b[0]) / 2, (k + 0.56) * TB, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0])); } } } }
-      for (const l of parcels.values()) { const x = l.cx - ax, z = l.cz - az; if (x < lx0 || x >= lx0 + CHUNK || z < lz0 || z >= lz0 + CHUNK || !offRoad(x, z, 4) || !dry(x, z, 8) || !landOf(x, z)) continue; const y = H(x, z), at = (g, dx, dy, dz) => { g.translate(x + dx, y + dy, z + dz); return g; };
+      for (const l of parcels.values()) { const x = l.cx - ax, z = l.cz - az; if (x < lx0 || x >= lx0 + CHUNK || z < lz0 || z >= lz0 + CHUNK || !clear(x,z,13) || !offRoad(x, z, 4) || !dry(x, z, 8) || !landOf(x, z)) continue; const y = H(x, z), at = (g, dx, dy, dz) => { g.translate(x + dx, y + dy, z + dz); return g; };
         // meules : une rangée dans le sens de la lanière, sur un sol à peu près plat, le pied enfoncé dans le chaume
         if ((l.kind === 'cereale' || l.kind === 'fauche') && l.h2 > 0.35) { const ux = Math.cos(l.th + Math.PI / 2), uz = Math.sin(l.th + Math.PI / 2), nb = 2 + Math.floor(l.h * 3);
           for (let q = 0; q < nb; q++) { const o = (q - (nb - 1) / 2) * 6.5, hx = x + ux * o, hz = z + uz * o, hy = H(hx, hz); if (Math.abs(H(hx + 1.5, hz) - H(hx - 1.5, hz)) + Math.abs(H(hx, hz + 1.5) - H(hx, hz - 1.5)) > 0.45 || !landOf(hx, hz) || !offRoad(hx, hz, 3)) continue;
@@ -437,6 +440,8 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     // Les lieux remarquables sont centrés dans leur parcelle absolue : mêmes objets depuis chaque ancre.
     c.remarquables=[];
     for(const s of remarquables){const model=modeleDuLieu(s,s.gx-ax,s.gz-az,H,biomeAt(s.gx,s.gz));c.objs.push(...model.objects);c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point});}
+    c.ruraux=[];
+    for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H);c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor});group.add(model.actor.obj)}
     for (const o of c.objs) group.add(o);
     return c;
   }
@@ -512,6 +517,8 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     // Les rivières barrent le passage hors des ponts ; les ruisseaux se passent à gué
     solidAt(lx, lz, los) {
       const c = chunkAt(lx, lz); if (!c) return false;
+      const cx=Math.floor((lx+ax)/CHUNK),cz=Math.floor((lz+az)/CHUNK);
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const b=chunks.get(key(cx+i,cz+j))?.ruralBlocks;if(b?.some(q=>(!los||q.los)&&(lx-q.x)**2+(lz-q.z)**2<q.r*q.r))return true}
       if(los)return c.blocks.some(q=>q.remarkable&&q.los&&(lx-q.x)**2+(lz-q.z)**2<q.r*q.r);
       for (const q of c.blocks) if ((lx - q.x) ** 2 + (lz - q.z) ** 2 < q.r * q.r) return true; // granges des champs
       for (const t of c.trees) if (!t.soft && (lx - t.x) ** 2 + (lz - t.z) ** 2 < 0.2) return true; // les buissons du sous-bois ne barrent pas le passage
@@ -530,11 +537,13 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       }
       for (const [k, c] of chunks) if (Math.abs(c.cx - cx0) > RADIUS + 1 || Math.abs(c.cz - cz0) > RADIUS + 1) {
         for (const o of c.objs) { group.remove(o); o.geometry.dispose(); }
+        for(const s of c.ruraux||[])group.remove(s.actor.obj);
         chunks.delete(k); changed = true;
       }
       if (changed || !plantAt || (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 49) { plantAt = [px, pz]; plant(); } // on replante tous les 12 m : ce qui s'approche redevient un vrai modèle
     },
     grangesActives() { return [...chunks.values()].flatMap((c) => c.granges || []); },
+    rurauxActifs(){return [...chunks.values()].flatMap(c=>c.ruraux||[]);},
     remarquablesActifs(){return [...chunks.values()].flatMap(c=>c.remarquables||[]);},
     takeSpawns() { return fresh.splice(0); },
     takeSites() { return freshSites.splice(0); }, // campements et bivouacs des parcelles nouvellement construites
