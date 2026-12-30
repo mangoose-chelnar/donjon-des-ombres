@@ -1,3 +1,4 @@
+import {assurerGuerre,creerGuerreSouterraine,decorerGuerre,tuerSousSol,seuilCondamne,rapportGuerre} from './guerre-souterraine.js';
 import {defenseLocale} from './defense-localites.js';
 import {citeSouterraine,zoneDeCite,raccorderCite} from './cites-souterraines.js';
 import {apparenceDe as apparenceRurale} from './apparence.js';
@@ -46,7 +47,7 @@ import { ecology } from './terrain.js';
 import { VueTactique } from './vue-tactique.js';
 import { etatLocalite, constat } from './consequences.js';
 import { applyRaid } from './economie.js';
-import { reseau, zoneDuReseau, raccorderDonjon, entrerReseau, quitterReseau, occupationReseau } from './reseaux-souterrains.js';
+import { reseau, zoneDuReseau, raccorderDonjon, entrerReseau, quitterReseau } from './reseaux-souterrains.js';
 import { descriptionSouterrain, traiterDanger, zonesDuDonjon, idDonjon, petitInterieur, graine } from './donjons.js';
 import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
 import { mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
@@ -244,12 +245,12 @@ function updatePopulations(dt) {
     // le disque fait référence : sa copie est prise avant celle du navigateur, qui peut être périmée
     if (!G.flags.popFresh && popWait === null) { popWait = hasServer().then((ok) => (ok ? fetch('/__sauvegarde/populations').then((r) => (r.ok ? r.text() : null), () => null) : null)).then((t) => { if (t) popDisk = t; popWait = false; }); popTick = 0.2; return; }
     if (popWait) { popTick = 0.2; return; } // réponse du serveur attendue : on repasse vite
-    initPopulations(G.flags.popFresh ? null : popDisk || loadPop()); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport()?.jour ?? 0; /* (nulle un instant quand on recommence une partie) */ ecology.sites = sitesIn; }
+    initPopulations(G.flags.popFresh ? null : popDisk || loadPop()); const w=assurerGuerre(populationsState(),G.flags);for(const a of G.flags.guerreActions||[])tuerSousSol(w,a.node,a.slot,a.token); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport()?.jour ?? 0; /* (nulle un instant quand on recommence une partie) */ ecology.sites = sitesIn; if(G.zone?.cfg?.guerre&&!tactical.active&&!G.monsters.some(m=>m.state==='chase'&&!m.dying)){enterZone(G.zone.id,{...G.pos,yaw:G.yaw},true);} }
   const rural=siteRural(G.zone.cfg?.ruralSite),day=Math.floor(G.time/1440),gx=G.zone.indoor?(rural?.gx??anchor.gx):anchor.gx+G.pos.x,gz=G.zone.indoor?(rural?.gz??anchor.gz):anchor.gz+G.pos.z;
   // La journée de la province se calcule par étapes, étalées entre 2 % et 90 % de la journée de jeu : aucune image ne
   // porte plus d'une étape, et le changement de jour ne fait pas d'à-coup. En retard de plus d'un jour (voyage, repos),
   // les étapes s'enchaînent, toujours une par image.
-  if (!dayPlan) { const a = daySteps(day, gx, gz, G.time); if (a.length) { const b = economieEtapes(); dayPlan = { steps: [a[0], b[0], ...a.slice(1), ...b.slice(1), () => { advanceProvinceNews(G.flags); }, () => { jourFoyers(day); }], i: 0, nNews: a.length, news: [], eco: null }; } /* le pas des convois suit aussitôt le changement de jour : leur position à l'écran en dépend */ else if (!updatePopulations.eco0) { updatePopulations.eco0 = true; for (const s of economieEtapes()) s(); advanceProvinceNews(G.flags); } } // (première fois : l'économie s'installe)
+  if (!dayPlan) { const a = daySteps(day, gx, gz, G.time,()=>G.zone?.cfg?.guerre?.node); if (a.length) { const b = economieEtapes(); dayPlan = { steps: [a[0], b[0], ...a.slice(1), ...b.slice(1), () => { advanceProvinceNews(G.flags); }, () => { jourFoyers(day); }], i: 0, nNews: a.length, news: [], eco: null }; } /* le pas des convois suit aussitôt le changement de jour : leur position à l'écran en dépend */ else if (!updatePopulations.eco0) { updatePopulations.eco0 = true; for (const s of economieEtapes()) s(); advanceProvinceNews(G.flags); } } // (première fois : l'économie s'installe)
   if (!dayPlan) return;
   const frac = (G.time % 1440) / 1440, due = dayPlan.i < 2 ? 0 : 0.02 + 0.88 * dayPlan.i / dayPlan.steps.length, rush = populationsLate(day) && dayPlan.i > 0 || populationsLate(day - 1);
   if (!rush && !saveWanted && frac < due) { popTick = 1; return; }
@@ -274,6 +275,7 @@ function flushDay() { const day = Math.floor(G.time / 1440); let n = 0; while (d
 export function save(silent, quick) {
   if (!G.started) return;
   const partial = quick && !!dayPlan; if (!partial) { flushDay(); saveWanted = false; } // jamais de province à moitié calculée dans une sauvegarde
+  if(!partial&&populationsReady())G.flags.guerreCache=JSON.parse(JSON.stringify(assurerGuerre(populationsState(),G.flags)));
   const donnees = serialize(); memSave = JSON.stringify(donnees);
   try { const old = localStorage.getItem(SAVE_KEY); if (old && old !== memSave) localStorage.setItem(SAVE_KEY + '-prec', old); localStorage.setItem(SAVE_KEY, memSave); }
   catch (e) { /* stockage local plein ou indisponible : on y garde la partie sans les registres des lieux (ils sont dans IndexedDB) */ try { localStorage.removeItem(SAVE_KEY + '-prec'); localStorage.setItem(SAVE_KEY, JSON.stringify(decouper(donnees).partie)); } catch (e2) { /* rien à faire de plus */ } }
@@ -395,6 +397,7 @@ export const api = {
   foyers: (zid = G.zone?.id) => { const reg = dyn().lieux[zid]; return reg ? { jour: reg.jour, detresse: detresseDuLieu(zid), mesures: mesures(reg, anDe(G.time / 1440)), journal: reg.journal, domaine: reg.domaine, foyers: reg.foyers.map((F) => ({ id: F.id, nom: F.nom, rang: F.rang, metier: F.metier, membres: F.membres.map((m) => ({ pid: m.pid, prenom: m.prenom, nom: m.nom, sexe: m.sexe, age: Math.floor(anDe(G.time / 1440) - m.ne), lien: m.lien, conj: m.conj, pere: m.pere, mere: m.mere })), ...(F.eco || {}) })) } : null; }, // foyers du lieu : familles, économie, journal
   dynasties: () => { const D = dyn(); return { lieux: Object.keys(D.lieux), enRoute: D.route.map((v) => ({ foyer: v.F.nom, de: v.de, vers: v.vers, arrivee: v.arrivee, membres: v.F.membres.length })), attente: Object.fromEntries(Object.entries(D.attente).map(([k, v]) => [k, v.length])), agrege: D.agg, erreurs: verifierDynasties(D) }; },
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
+  guerreSouterraine: () => rapportGuerre(populationsState()?.guerreSouterraine), // contrôle hors dialogue
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
   mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
   here: () => currentSettlement(),
@@ -689,9 +692,10 @@ function preparerIssueReseau(id){
  visites[id]={version:3,description:d,exitTo:zoneOf(p),exitPos:{x:site.gx-p.gx,z:site.gz-p.gz,yaw:0,reseauSurface:true}};
  return ouvrirDonjon(id);
 }
+function guerreActuelle(){if(populationsReady())return assurerGuerre(populationsState(),G.flags);if(G.flags.guerreCache?.version===1)return G.flags.guerreCache;const tmp={day:0,guerreSouterraine:creerGuerreSouterraine(0)};return G.flags.guerreCache=assurerGuerre(tmp,G.flags);}
 function ouvrirReseau(id){
  const e=reseau(id.split(':')[1]);if(!e)return false;
- const cfg=raccorderCite(zoneDuReseau(e),e),o=occupationReseau(e,G.flags);cfg.sub+=(o.vivants?' · '+o.faction:' · galerie sécurisée');DB.zones[id]=cfg;return true;
+ const cfg=raccorderCite(zoneDuReseau(e),e);DB.zones[id]=decorerGuerre(cfg,id,guerreActuelle());return true;
 }
 // L'entrée, à la surface : une trappe de pierre près du lieu, à un endroit libre
 function descente(z, id, x0, z0) { z.descentes = z.descentes || new Map(); let o = z.descentes.get(id); if (o) return [o.x, o.z];
@@ -700,7 +704,7 @@ function descente(z, id, x0, z0) { z.descentes = z.descentes || new Map(); let o
   const b = (mat, w, h, d, px, py, pz) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); q.position.set(px, py, pz); m.add(q); };
   b(stone, 2.6, 0.3, 0.4, 0, 0.15, -1.1); b(stone, 2.6, 0.3, 0.4, 0, 0.15, 1.1); b(stone, 0.4, 0.3, 2.6, -1.1, 0.15, 0); b(stone, 0.4, 0.3, 2.6, 1.1, 0.15, 0); b(dark, 1.8, 0.04, 1.8, 0, 0.06, 0); for (let i = 0; i < 3; i++) b(stone, 1.7, 0.12, 0.45, 0, 0.02 - i * 0.02, 0.6 - i * 0.5);
   m.position.set(x, z.heightAt(x, zz), zz); z.group.add(m); z.descentes.set(id, { mesh: m, x, z: zz }); return [x, zz]; }
-function ouvrirCite(id){const [,key,n]=id.split(':'),cfg=zoneDeCite(citeSouterraine(key),+n);if(!cfg)return false;DB.zones[id]=cfg;return true;}
+function ouvrirCite(id){const [,key,n]=id.split(':'),cfg=zoneDeCite(citeSouterraine(key),+n);if(!cfg)return false;DB.zones[id]=decorerGuerre(cfg,id,guerreActuelle());return true;}
 export function enterZone(id, at, quiet) {
   if(id?.startsWith('cite:'))ouvrirCite(id);
   if(id?.startsWith('reseau:'))ouvrirReseau(id);
@@ -906,6 +910,7 @@ function hurtMonster(m, dmg, ch, how) {
 }
 function kill(m) {
   m.dying = m.actor.deathTime; m.actor.die(); G.flags.dead[m.id] = 1; shaken(m);
+  const perte=G.zone.cfg?.guerreSpawns?.[m.id];if(perte){const w=guerreActuelle();if(tuerSousSol(w,perte.node,perte.slot,perte.token)){const a=G.flags.guerreActions??=[];a.push(perte);if(a.length>256)a.shift();if(w.nodes[perte.node].owner==='libre')log('La garnison souterraine est anéantie. Le passage est libre pour le moment.','info');}}
   const gold = rand(m.def.gold[0], m.def.gold[1]);
   let msg = `${m.def.name} est terrassé`;
   if (gold) { G.gold += gold; msg += ` (${gold} co)`; }
@@ -1126,7 +1131,7 @@ export function interact() {
     case 'link': {
       if(!it.reseau){enterZone(it.to,{link:it.link});break;}
       const e=reseau(it.reseau);if(!e)break;
-      if(it.depuis){entrerReseau(G.flags,e,it.depuis);enterZone(it.to,{link:it.link});break;}
+      if(it.depuis){if(seuilCondamne(guerreActuelle(),e.id,it.depuis)){log('Le guet a condamné ce seuil. Cherchez une autre entrée ou revenez après la levée de l’alerte.','info');break;}entrerReseau(G.flags,e,it.depuis);enterZone(it.to,{link:it.link});break;}
       if(!it.vers||!preparerIssueReseau(it.vers)){log('Le débouché est impraticable.','bad');break;}
       const minutes=quitterReseau(G.flags,e,it.vers);G.time+=minutes;
       if(minutes)log('Vous avez parcouru '+e.km.toFixed(1)+' km de souterrains ('+Math.round(minutes/60*10)/10+' h).','info');

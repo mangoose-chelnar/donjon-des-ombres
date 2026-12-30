@@ -1,3 +1,5 @@
+import {lieuRemarquable} from './lieux-remarquables.js';
+import {assurerGuerre,avancerGuerre,surveillerSouterrains,incursionsSouterraines} from './guerre-souterraine.js';
 import {cibleLocaleRaid} from './defense-localites.js';
 import {SITES_RURAUX,siteRural} from './sites-ruraux.js';
 import {choisirCibleRurale,visitePatrouille,ruralRecord} from './sites-ruraux-vie.js';
@@ -15,7 +17,7 @@ import { biomeAt, height } from './terrain.js';
 import { riverNear, FORD } from './rivers.js';
 import { placesNear, allRoads } from './province.js';
 import { faunaFor, SPECIES } from './fauna.js';
-import { createWorld, advanceDay, dayParts, regulate, patrolReport, patrolSkirmish, patrolLoss, applyEvent, snapshot, saveState, loadState } from './strategie/monde.js';
+import { createWorld, advanceDay, dayParts, regulate, patrolReport, patrolSkirmish, patrolLoss, signalSouterrain, raidSouterrain, applyEvent, snapshot, saveState, loadState } from './strategie/monde.js';
 import WEIGHTS from './strategie/poids.js';
 
 const CELL = 4000, SECTOR = 16000;
@@ -53,7 +55,7 @@ export function initPopulations(saved, opts) {
   if (S) return S;
   if (saved) { try { S = loadState(saved); origin = S.origin; S.learn = !!opts?.learn; } catch (e) { S = null; } }
   if (!S) S = build(opts);
-  index(); if (!S.pos) march(); return S;
+  index(); assurerGuerre(S); if (!S.pos) march(); return S;
 }
 export const populationsReady = () => !!S;
 export const populationsState = () => S;
@@ -222,18 +224,19 @@ export function playerKill(type, gx, gz) {
 }
 // Fait vivre la province d'un jour vers le jour donné ; rend les nouvelles des environs du joueur. À rappeler tant que
 // populationsLate(day) est vrai.
-const LABEL = { orques: 'orques', gobelins: 'gobelins', morts_vivants: 'morts-vivants', brigands: 'brigands', hommes_betes: 'hommes-bêtes', empire: "l'Empire" };
+const LABEL = { hommes_rats:'hommes-rats', orques: 'orques', gobelins: 'gobelins', morts_vivants: 'morts-vivants', brigands: 'brigands', hommes_betes: 'hommes-bêtes', empire: "l'Empire" };
 // La journée de la province, en étapes. Faites d'une traite, elles coûtent près d'un dixième de seconde ; le jeu les
 // étale donc sur la journée (une étape à la fois, à des heures différentes), et les outils les enchaînent.
 //   1. le simulateur avance d'un jour   2. pressions démographiques   3. marche des groupes, par paquets de douze
 //   4. influence territoriale           5. nouvelles des environs (la dernière étape rend la liste)
-export function daySteps(day, gx, gz, now) {
+export function daySteps(day, gx, gz, now, actifSousSol=null) {
   if (!S) return []; if (S.day0 === undefined) S.day0 = day - S.day; // day0 : jour du calendrier où la simulation a commencé
   const late = day - (S.day0 + S.day); if (late < 1) return [];
   let from = 0, before; const parts = dayParts(S), steps = [() => { from = S.day; before = controlAt(gx, gz)?.dominant; parts[0](); if (late > 40) S.day0 = day - S.day; }, ...parts.slice(1), () => { regulate(S);for(const p of mobiles()){p.ruralTarget=null;p.localTarget=null;}for(const evt of S.events)if(evt.jour===S.day&&['raid_reussi','raid_repousse'].includes(evt.type)){const site=choisirCibleRurale(S,evt,sectorAt),p=S.spots.find(p=>p.id===evt.id&&p.kind==='horde');if(site){if(p){p.ruralTarget=site.id;p.localTarget=null;}}else{const id=cibleLocaleRaid(S,evt,S.economie?.settlements?.filter(t=>sectorAt(t.x,t.z)?.id===evt.secteur));if(p){p.localTarget=id;p.ruralTarget=null;}}} }]; // (au-delà de 40 jours de retard, on ne rattrape pas)
   const n = Math.max(1, Math.ceil(mobiles().length / 12) + 1); for (let k = 0; k < n; k++) steps.push(() => { const l = mobiles(); march(l.slice(k * 12, k === n - 1 ? undefined : (k + 1) * 12), now, k === n - 1); });
   steps.push(() => { patrols(now); });
   steps.push(() => { influence(); });
+  steps.push(() => {const w=assurerGuerre(S),active=typeof actifSousSol==='function'?actifSousSol():actifSousSol;if(avancerGuerre(w,S.day,undefined,active)){surveillerSouterrains(w,sectorAt,(sec,amount,f)=>signalSouterrain(S,sec,amount,f));if(S.economie)incursionsSouterraines(w,id=>{const loc=lieuRemarquable(id),p=DB.province.byId?.[loc?.proche];if(!loc||!p||!S.economie.settlements.some(t=>t.id===p.id))return null;const q=sectorAt(p.gx,p.gz);if(!q)return null;return {id:p.id,secteur:q.id,garrison:q.garrison,distance:Math.hypot(p.gx-loc.gx,p.gz-loc.gz)};},e=>raidSouterrain(S,e),undefined,active);}});
   steps.push(() => {
     const q = sectorAt(gx, gz), news = []; if (!q) return news;
     const place = (sec) => { const t = S.sectors[sec]; return t?.settlements?.[0]?.nom ? 'près de ' + t.settlements[0].nom : 'dans les terres sauvages'; }, close = (sec) => sec === q.id || q.neighbors.includes(sec) || S.sectors[sec]?.neighbors.some((k) => q.neighbors.includes(k));
