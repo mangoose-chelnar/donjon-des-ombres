@@ -15,6 +15,6 @@ export const rurauxConnus=flags=>DATA.filter(s=>flags?.sitesRuraux?.[s.id]!==und
 export const carteRurale=flags=>rurauxConnus(flags).map(s=>({...s,rural:true}));
 const prenoms=['Hans','Elsa','Marta','Otto','Grete','Lukas','Berta','Konrad'];
 export function pnjRural(s){let n=0;for(const c of s.id)n=(n*31+c.charCodeAt(0))>>>0;return {id:s.id+':ouvrier',siteRural:s.id,name:prenoms[n%prenoms.length],title:TYPES_RURAUX[s.type].metier,metier:TYPES_RURAUX[s.type].metier,role:'villager',age:'adulte',hardiesse:.35+(n%50)/100,sexe:[1,2,4,6].includes(n%8)?'femme':'homme'}}
-const CAPACITE={hameau:"champs",ferme:"champs",verger:"champs",moulin:"moulin",mine:"mine",carriere:"mine",charbonniere:"foret",scierie:"foret",bergerie:"elevage"};
+const CAPACITE={hameau:"champs",ferme:"champs",verger:"champs",moulin:"moulin",mine:"mine",carriere:"mine",charbonniere:"foret",scierie:"foret",bergerie:"elevage",etable:"elevage",porcherie:"elevage"};
 const groupes=new Map();for(const s of DATA){const key=s.parent+":"+CAPACITE[s.type];groupes.set(key,(groupes.get(key)||0)+1)}
 export function contexteRural(s,economie){const parent=economie?.settlements?.find(t=>t.id===s.parent),bien=TYPES_RURAUX[s.type].bien;const champ=CAPACITE[s.type],n=groupes.get(s.parent+":"+champ)||1;return {parent:s.parent,bien,champ,partCapacite:champ&&Number.isFinite(parent?.[champ])?parent[champ]*.3/n:undefined,prix:bien&&parent?.prix?.[bien],couverture:parent?.foodCoverage,degats:parent?.damage}}

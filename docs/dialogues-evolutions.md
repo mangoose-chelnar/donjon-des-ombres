@@ -410,3 +410,9 @@ d'effet sur les conversations. Test : `tools/test-bivouac.mjs` (B11).
 - Dix cités (cinq naines habitées, trois repaires d'hommes-rats, une nécropole, une citadelle de brigands), deux niveaux chacune, branchées sur des galeries existantes. Géométrie, modules, personnages et monstres déjà présents dans le projet ; aucune nouvelle économie ni population provinciale. Pas de nouveau chemin dans les donjons déjà générés. Les ennemis tués restent morts au repos ; les zones se reconstruisent à la lecture par identifiant stable. Le temps provincial suit le lieu de rattachement lorsque disponible.
 - Limites : plans de base réutilisés, pas de commerce souterrain, pas de sièges ni de guerre entre cités, pas de nouveaux modèles, pas de carte ou d'indication publique des accès. Seuil d'alerte 40 et durée deux jours : choix de réglage V1.
 - Tests : `npm run test:defense-cites`, vérification des seuils, destinations, accès réciproques, construction 3D, PNJ et types de monstres.
+
+## Animaux domestiques et enclos en murets (étables, porcheries)
+- Deux nouveaux types de sites ruraux : `etable` (Bouvier) et `porcherie` (Porcher), avec enclos en murets de pierre sèche. La `bergerie` existante est ré-enclosée en murets (au lieu de clôtures bois).
+- Le sujet existant `sites_ruraux` connaît les nouveaux mots (« étable », « porcherie ») ; les filtres par rôle (paysan, forestier) incluent les nouveaux types. Aucun nouveau sujet au menu.
+- Le bétail (moutons, cochons, vaches, taureau + jeunes au printemps) est matérielisé autour des sites d'élevage ; le PNJ du site peut en parler via le sujet existant, sans fait inventé : seuls l'état réel du site (actif/sinistré) et sa localisation sont exposés.
+- Tests : `test:sites-ruraux`, `test:vie-rurale`, `test:vie-rurale-rendu`, `test:dialogues`, `verifier:dialogues`.

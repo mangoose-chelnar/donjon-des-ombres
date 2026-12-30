@@ -12,6 +12,8 @@ export const RURAL_RECIPES={
  charbonniere:['t_bed','t_woodpile','t_bucket','t_sack','t_stool_three'],
  scierie:['workbench','t_woodpile','t_crate_large','t_bed','t_stool_square'],
  bergerie:['hay_pile','t_bucket','t_bed','t_chest','t_table_long'],
+ etable:['hay_pile','hay_pile','t_bucket','t_bed','t_chest'],
+ porcherie:['t_bucket','t_sack_pile','t_bed','t_stool_three','t_chest'],
  verger:['t_crate_produce','q_farmcrate_apple','t_bed','t_table_long','t_sack'],
  relais:['t_bed','t_bed','t_table_long','t_chair_slat','t_barrel']
 };
@@ -21,7 +23,7 @@ export function planLogisRural(s,door,ruin=false){
  const seed=graine(s.id+':'+door),R=alea(seed),W=7+Math.floor(R()*2),H=6+Math.floor(R()*2),g=Array.from({length:H+2},(_,z)=>Array.from({length:W+2},(_,x)=>x===0||z===0||x===W+1||z===H+1?'#':'.'));
  const mid=Math.floor(W/2)+1,split=Math.floor(H/2);for(let x=1;x<=W;x++)if(x!==mid)g[split][x]='#';g[H][mid]='<';
  const positions=[[1.5,1.5],[W+.5,1.5],[1.5,H-.5],[W+.5,H-.5],[1.5,split-1+.5]],items=ruin?['rubble_half','rubble_large','t_table_medium_broken','rubble_half','rubble_half']:RURAL_RECIPES[s.type]||RURAL_RECIPES.hameau;
- const atelier={ferme:'charrue',moulin:'moulin_meule',mine:'minerai',carriere:'bloc_taille',charbonniere:'bois_debite',scierie:'etabli',bergerie:'baquet',verger:'caisse_recolte',relais:'cargaison'}[s.type];
+ const atelier={ferme:'charrue',moulin:'moulin_meule',mine:'minerai',carriere:'bloc_taille',charbonniere:'bois_debite',scierie:'etabli',bergerie:'baquet',etable:'baquet',porcherie:'baquet',verger:'caisse_recolte',relais:'cargaison'}[s.type];
  const furniture=items.map((model,i)=>({model,atelier:!ruin&&i===4?atelier:undefined,x:positions[i][0],z:positions[i][1],ry:i%2?Math.PI/2:0,solid:.23}));
  return {kind:'dungeon',skin:'house',name:s.name+' — '+(ruin?'Logis sinistré':'Logis et atelier'),sub:'Dépendance rurale',cell:1.55,wallH:3.2,ambient:.55,map:g.map(r=>r.join('')),letters:{},chests:[],furniture,exitSide:[0,1],exitLabel:'Sortir',startYaw:0,rooms:[{name:'Logis et réserve',box:[1,1,W+1,split]},{name:'Atelier / pièce commune',box:[1,split+1,W+1,H+1]}],
  look:{wall:['plaster',1,ruin?0x5c5143:0xa99a83],floor:['planks',1,0x8c7657],ceil:['planks',1,0x574738]}};

@@ -446,7 +446,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     // un site sinistré perd son troupeau. Le taureau est le seul agressif.
     // Au printemps, les jeunes (agneaux, porcelets, veaux) accompagnent les adultes.
     const printemps = season === 'printemps';
-    const BETAIL = { bergerie: [['mouton', 4, 7], ...(printemps ? [['agneau', 1, 3]] : [])], ferme: [['cochon', 2, 3], ['vache', 1, 2], ['taureau', 0, 1], ...(printemps ? [['porcelet', 1, 2], ['veau', 0, 1]] : [])], hameau: [['cochon', 1, 2], ['vache', 0, 1], ...(printemps ? [['porcelet', 0, 1]] : [])] };
+    const BETAIL = { bergerie: [['mouton', 4, 7], ...(printemps ? [['agneau', 1, 3]] : [])], etable: [['vache', 2, 4], ['taureau', 0, 1], ...(printemps ? [['veau', 1, 2]] : [])], porcherie: [['cochon', 3, 5], ...(printemps ? [['porcelet', 1, 3]] : [])], ferme: [['cochon', 2, 3], ['vache', 1, 2], ['taureau', 0, 1], ...(printemps ? [['porcelet', 1, 2], ['veau', 0, 1]] : [])], hameau: [['cochon', 1, 2], ['vache', 0, 1], ...(printemps ? [['porcelet', 0, 1]] : [])] };
     for (const s of ruraux) {
       const betail = BETAIL[s.type]; if (!betail) continue;
       const sx = s.gx - ax, sz = s.gz - az;

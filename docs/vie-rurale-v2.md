@@ -42,7 +42,7 @@ Les horaires ne tournent pas individuellement hors écran.
 
 ## Intérieurs
 Chaque façade de logis générée par les recettes rurales reçoit une interaction
-d'entrée. Les dix types de site utilisent un plan de logis/atelier de deux
+d'entrée. Les douze types de site utilisent un plan de logis/atelier de deux
 pièces, avec meubles propres au métier et état sinistré. La mine a en plus
 un accès à deux niveaux de galeries reliées, avec étais et rails décoratifs.
 La mine active ne crée aucun monstre/coffre. Les profils génériques
