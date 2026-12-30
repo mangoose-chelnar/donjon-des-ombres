@@ -278,7 +278,7 @@ export default {
   zones: ZONES,
   npcs, quests,
   roles,
-  shops: { general: SHOP_STOCK, greta: SHOP_STOCK, tailleur: ['cuir', 'robe'], apothicaire: ['potion_soin', 'potion_magie', 'grimoire_soin', 'grimoire_marteau_sigmar'], libraire: ['grimoire_trait', 'grimoire_soin', 'grimoire_marteau_sigmar', 'grimoire_boule', 'grimoire_bouclier', 'grimoire_benediction', 'grimoire_guerison'], forge: ['epee_reik', 'hallebarde', 'hache_runique', 'marteau', 'marteau_beni', 'dague', 'cuir', 'mailles', 'plaques'] },
+  shops: { general: SHOP_STOCK, greta: SHOP_STOCK, tailleur: ['cuir', 'robe'], apothicaire: ['pansement', 'potion_soin', 'potion_magie', 'grimoire_soin', 'grimoire_marteau_sigmar'], libraire: ['grimoire_trait', 'grimoire_soin', 'grimoire_marteau_sigmar', 'grimoire_boule', 'grimoire_bouclier', 'grimoire_benediction', 'grimoire_guerison'], forge: ['epee_reik', 'hallebarde', 'hache_runique', 'marteau', 'marteau_beni', 'dague', 'cuir', 'mailles', 'plaques'] },
   hooks: {
     kill(api, m) {
       const q = api.quest('patrouille');

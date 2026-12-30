@@ -10,6 +10,7 @@ import { reparer, creerDynasties, creerRegistre, doter, relier, jourDuLieu, jour
 import { stateOf } from './dialogues.js';
 import { regard } from './personnages.js';
 import { etatEtal } from './marches.js';
+import { REGLES_MEDECINE, etatDe, recuperation, premiersSoins as testSoins, operer, nuitBlessures, PRATICIENS, saitOperer, prixOperation, prieres, soigneurDe } from './medecine.js';
 import { creerBivouac, nuit as nuitBivouac, tirer, rangDe, RANGS, CARTES, tacheParDefaut, TACHES, qualiteSite, bonusToucher, bonusDegats, SERVICES, prixService, service as serviceAuberge, routierDe, nuitAuberge, jouable } from './bivouac.js';
 import { fonctionsPubliques } from './metiers.js';
 import { appliquerDemographie } from './demographie-province.js';
@@ -365,14 +366,15 @@ export const api = {
     return r.appris ? `Un vieux routier vide sa chope et vous montre son tour : la compagnie apprend « ${CARTES[routierDe(sid)].nom} ». ${CARTES[routierDe(sid)].texte}` : '« Vous en savez déjà autant que moi », dit le vieux routier.'; },
   inn(cost) {
     if (!api.pay(cost)) return;
-    restore(1); nuitAuberge(bivouacDe()); /* un lit : la fatigue de la route s'efface */
+    for (const c of G.party) if (!c.mort) { c.mp = maxMp(c); c.soignePro = false; } nuitMedicale({ nourri: true, lit: true, veille: true }); nuitAuberge(bivouacDe()); /* un lit : on s'y remet mieux qu'au bivouac, mais pas en une nuit ; la fatigue s'efface */
     G.time = (Math.floor(G.time / 1440) + 1) * 1440 + 8 * 60;
     for (const k in G.flags.dead) if (!k.startsWith('cite:') && !k.startsWith('reseau:') && !k.startsWith('donjon:') && !k.startsWith('rural-interior:') && (!DB.zones[k.split(':')[0]] || DB.zones[k.split(':')[0]].kind === 'outdoor')) delete G.flags.dead[k];
     enterZone(G.zone.id, { x: G.pos.x, z: G.pos.z, yaw: G.yaw }, true);
-    log('Une nuit de repos. La compagnie est fraîche et dispose.', 'good');
+    log(G.party.some((c) => !c.mort && c.hp < maxHp(c)) ? 'Une nuit dans un lit. Les blessés vont mieux, sans être remis.' : 'Une nuit de repos. La compagnie est fraîche et dispose.', 'good');
     return 'close';
   },
-  heal(cost) { if (api.pay(cost)) { restore(1); panser(true); log('Les prières du prêtre referment vos plaies.', 'good'); } },
+  heal(cost) { if (api.pay(cost)) { restore(1); let reste = 0; for (const c of G.party) if (!c.mort) { c.hemo = 0; reste += prieres(c.blessures = c.blessures || []); } log(reste ? 'Les prières du prêtre referment vos plaies. Les blessures les plus graves guériront, avec du repos.' : 'Les prières du prêtre referment vos plaies.', 'good'); G.ui.party?.(); } },
+  soinsDe: (npc) => soinsDe(npc),
   travel: (zone, at) => enterZone(zone, at),
   // Impose un temps ou une saison (essais, scènes d'extension) : api.weather('neige'), api.weather(null, 'hiver'), api.weather() pour revenir au temps du pays
   // Donne ou lève l'alerte sur un lieu : api.alert('wurtbad', 180) ferme ses portes trois heures ; api.alert('wurtbad', 0) la lève
@@ -579,7 +581,7 @@ export function giveXp(n) { for (const c of G.party) { if (!alive(c)) continue; 
 function soigner(c, n) { if (c.mort) return 0; const was = c.hp; c.hp = Math.min(maxHp(c), Math.max(0, c.hp) + n); if (c.hemo) { c.hemo = 0; log(`L'hémorragie de ${c.name} est arrêtée.`, 'good'); } return c.hp - was; }
 // Un héros encaisse des dégâts. Tomber à zéro Blessure ne tue pas d'office : on tire une blessure critique, dont la
 // gravité dépend des dégâts en trop et des blessures déjà portées. La mort se rachète par un point de Destin.
-function blesser(ch, dmg, par) { ch.hp -= dmg; if (ch.hp > 0) return null; const exces = -ch.hp, gr = gravite(rand(1, 100), exces, (ch.blessures = ch.blessures || []).length);
+function blesser(ch, dmg, par) { ch.hp -= dmg; if (dmg > 0) ch.soigne = false; /* une nouvelle plaie : on pourra de nouveau le panser */ if (ch.hp > 0) return null; const exces = -ch.hp, gr = gravite(rand(1, 100), exces, (ch.blessures = ch.blessures || []).length);
   let mortelle = !!gr.mortelle, sauve = false; if (mortelle && ch.destin > 0) { ch.destin--; mortelle = false; sauve = true; }
   ch.blessures.push({ g: gr.id, nom: gr.nom, malus: gr.malus, repos: gr.repos }); ch.hp = gr.debout ? 1 : 0;
   if (mortelle) { ch.mort = true; ch.hp = 0; log(`${ch.name} est tué par ${par}.`, 'bad'); }
@@ -589,12 +591,36 @@ function blesser(ch, dmg, par) { ch.hp -= dmg; if (ch.hp > 0) return null; const
 // Une hémorragie non soignée finit mal
 function updateWounds(dt) { for (const c of G.party) { if (!(c.hemo > 0) || c.mort) continue; c.hemo -= dt; if (c.hemo > 0) continue; c.hemo = 0;
     if (c.destin > 0) { c.destin--; log(`${c.name} cesse de saigner, par miracle (Destin : ${c.destin}).`, 'bad'); } else { c.mort = true; c.hp = 0; log(`${c.name} meurt de ses blessures.`, 'bad'); if (!G.party.some(alive)) wipe(); } } }
+// --------------------------------------------------------------------------- Médecine
+// Le soigneur d'un compagnon : son Intelligence et ses talents de médecine ; la prêtresse est formée aux soins.
+const soigneur = (c) => soigneurDe(stat(c, 'Int'), progressionDe(c).learnedTalentIds || [], c.cls === 'pretresse');
+const cibleSoins = (c, soiMeme) => { const s = soigneur(c); return s.competence + (s.forme ? 0 : REGLES_MEDECINE.nonForme) + s.bonus + (soiMeme ? REGLES_MEDECINE.soiMeme : 0) + s.plus * 20; };
+const meilleurSoigneur = (patient) => G.party.filter((c) => alive(c)).map((c) => [cibleSoins(c, c === patient), c]).sort((a, b) => b[0] - a[0])[0]?.[1] || null;
+export const etatBlesse = (c) => etatDe(c.hp, maxHp(c), c.blessures || []);
+// Panser un compagnon : un test du meilleur soigneur de la compagnie. Une fois par plaie : ensuite, il faut du repos.
+function panserUn(p, qui, gratuit) { const s = soigneur(qui), i = G.bag.indexOf('pansement'), r = testSoins({ ...s, pansement: i >= 0, soiMeme: qui === p }, rand(1, 100)); if (i >= 0) G.bag.splice(i, 1); p.soigne = true; if (!gratuit) G.time += REGLES_MEDECINE.minutes;
+  if (r.reussi) { const was = p.hp; p.hp = Math.min(maxHp(p), Math.max(0, p.hp) + r.rend); if (p.hemo) { p.hemo = 0; log(`${qui.name} arrête l'hémorragie de ${p.name}.`, 'good'); } log(`${qui.name} panse ${qui === p ? 'ses propres plaies' : p.name} (${r.cible} % de chances) : ${p.hp - was} Blessure${p.hp - was > 1 ? 's' : ''} rendue${p.hp - was > 1 ? 's' : ''}.`, 'good'); }
+  else { if (r.maladresse) p.hp = Math.max(p.hp > 0 ? 1 : 0, p.hp - 1); log(`${qui.name} ${r.maladresse ? 's’y prend mal et aggrave les plaies de' : 'ne parvient pas à soigner'} ${qui === p ? 'lui-même' : p.name} (${r.cible} % de chances)${i < 0 ? ', faute de pansements' : ''}.`, 'bad'); } return r; }
+export function premiersSoins(ci) { const p = G.party[ci]; if (!p || p.mort) return; if (G.monsters.some((m) => !m.dying && (m.state === 'chase' || distTo(m) < 24))) return log('Impossible de soigner : des ennemis rôdent.', 'bad');
+  if (p.hp >= maxHp(p) && !p.hemo) return log(`${p.name} n'a pas besoin de soins.`, 'dim'); if (p.soigne && !p.hemo) return log(`${p.name} est déjà pansé : il lui faut du repos, ou quelqu'un du métier.`, 'dim'); const qui = meilleurSoigneur(p); if (!qui) return log("Personne n'est en état de soigner.", 'bad'); panserUn(p, qui); G.ui.party?.(); save(true); }
+// Une nuit pour toute la compagnie : Blessures rendues selon l'état de chacun, blessures critiques selon qu'elles sont soignées
+function nuitMedicale({ nourri, lit = false, veille = false, plus = 0 }) { for (const c of G.party) { if (c.mort) continue; c.blessures = c.blessures || []; c.hemo = 0; const etat = etatBlesse(c), n = recuperation(etat, { nourri, lit, veille }) + (etat === 'indemne' ? 0 : plus); c.hp = Math.min(maxHp(c), Math.max(0, c.hp) + Math.max(0, n));
+    const n0 = c.blessures.length, r = nuitBlessures(c.blessures, { lit, soigne: veille }); if (r.gueries) log(`${c.name} se remet d'une blessure${r.restent ? ' ; il en garde ' + r.restent : ''}.`, 'good'); if (r.bloquees) log(`${c.name} porte ${r.bloquees > 1 ? 'des blessures qui ne guériront' : 'une blessure qui ne guérira'} pas seule${r.bloquees > 1 ? 's' : ''} : il faut un chirurgien, ou un prêtre.`, 'bad'); if (etat === 'grave' && !n && n0 === c.blessures.length) log(`${c.name} est gravement blessé : sans soins${nourri ? '' : ' ni vivres'}, la nuit ne lui rend rien.`, 'bad'); } }
+// Ce que propose celui qui soigne en ville (rebouteux, sage-femme, herboriste, apothicaire, chirurgien) : panser, opérer, vendre
+function soinsDe(npc, dit) { const P = PRATICIENS[npc?.fonction]; if (!P) return null; const retour = (t) => soinsDe(npc, t), blesses = G.party.filter((c) => !c.mort && (c.hp < maxHp(c) || c.hemo) && !c.soignePro), O = [];
+  if (blesses.length) O.push({ label: `Faire panser ${blesses.length > 1 ? 'les blessés' : blesses[0].name} (${P.soins * blesses.length} co)`, go: () => { if (!api.pay(P.soins * blesses.length)) return retour('« Je ne travaille pas pour rien. »'); const L = []; for (const c of blesses) { const r = testSoins({ competence: P.competence, forme: true, pansement: true, plus: P.plus }, rand(1, 100)), was = c.hp; c.soignePro = true; c.soigne = true; c.hemo = 0; if (r.reussi) c.hp = Math.min(maxHp(c), Math.max(0, c.hp) + r.rend); L.push(`${c.name} : ${r.reussi ? '+' + (c.hp - was) : 'rien de mieux'}`); } G.ui.party?.(); save(true); return retour(`Le ${P.nom} nettoie, recoud et bande. ${L.join(' ; ')}.`); } });
+  for (const c of G.party) for (const b of c.mort ? [] : c.blessures || []) { if (b.traitee) continue; const prix = prixOperation(P, b.g); if (!saitOperer(P, b.g)) { O.push({ label: `${c.name} : ${b.nom.toLowerCase()} — au-delà de son art`, go: () => retour('« Ça, ce n’est pas pour moi. Il vous faut un chirurgien, à la ville, ou un prêtre. »') }); continue; }
+    if (b.essai === Math.floor(G.time / 1440)) { O.push({ label: `${c.name} : ${b.nom.toLowerCase()} — à retenter demain`, go: () => retour('« Laissez la plaie reposer. Revenez demain. »') }); continue; }
+    O.push({ label: `Faire opérer ${c.name} : ${b.nom.toLowerCase()} (${prix} co)`, go: () => { if (!api.pay(prix)) return retour('« Je ne travaille pas pour rien. »'); const r = operer(b, { competence: P.competence, forme: true, chirurgie: true, equipe: true }, rand(1, 100)); if (!r.reussi) b.essai = Math.floor(G.time / 1440); save(true); return retour(r.reussi ? `L'opération réussit. ${c.name} guérira en ${b.repos} nuit${b.repos > 1 ? 's' : ''} de repos, et souffre déjà moins.` : r.rate ? `L'opération tourne mal : la plaie de ${c.name} mettra plus longtemps à guérir. « Je vous l’avais dit, c’était vilain. »` : `« Je n’ai rien pu faire de mieux aujourd’hui. Revenez demain. » ${c.name} reste comme il était.`); } }); }
+  if (P.pansements) O.push({ label: `Acheter des pansements (${P.pansements} co)`, go: () => { if (api.pay(P.pansements)) G.bag.push('pansement'); return retour('« Gardez-les au sec. »'); } });
+  return { text: dit || P.dit, options: O.slice(0, 6) }; }
 // Le repos referme les plaies : chaque blessure demande un certain nombre de nuits
 function panser(tout) { for (const c of G.party) { if (c.mort || !c.blessures?.length) continue; c.hemo = 0; const n0 = c.blessures.length; c.blessures = tout ? [] : c.blessures.filter((b) => --b.repos > 0); if (c.blessures.length < n0) log(`${c.name} se remet d'une blessure${c.blessures.length ? ' ; il en garde ' + c.blessures.length : ''}.`, 'good'); } }
 
 export function useItem(idx, ci) {
   const id = G.bag[idx], it = item(id), ch = G.party[ci];
   if (!it || !ch) return;
+  if (it.type === 'soin') return premiersSoins(ci);
   if (it.type === 'potion') {
     if (ch.mort) return log(`${ch.name} est mort.`, 'bad'); if (!alive(ch) && !G.party.some(alive)) return log(`${ch.name} est inconscient, et personne n'est là pour le soigner.`, 'bad'); // un compagnon debout peut faire boire un blessé
     if (it.heal) soigner(ch, it.heal);
@@ -1153,9 +1179,10 @@ export function bivouacNuit(k) {
   const B = bivouacDe(), cie = compagnieBivouac(), T = terrainBivouac(), jour = Math.floor(G.time / 1440); if (k && (!tirer(B, cie, B.nuits + ':' + jour).includes(k) || jouable(k, { rations: G.food }))) k = null;
   const R = nuitBivouac(B, k, { compagnie: cie, terrain: T.terrain, menace: T.menace, rations: G.food, graine: B.nuits + ':' + jour + ':' + G.zone.id, maintenant: G.time }), nourri = R.rationsMangees > 0;
   G.food += R.rationsTrouvees - R.rationsMangees; G.time += R.heures * 60;
-  for (const c of G.party) { if (c.mort) continue; const mx = maxHp(c), mm = maxMp(c); c.hp = Math.min(mx, c.hp + Math.ceil(mx * (nourri ? 0.4 : 0.2)) + R.soin); c.mp = R.magie && c.cls === 'sorcier' ? mm : Math.max(c.mp, Math.ceil(mm * (nourri ? 0.6 : 0.3))); if (c.prog) reposLongCarriere(c.prog); /* un repos long permet de retenter une épreuve d'admission */ }
+  if (R.panser) { const qui = G.party.filter(alive).sort((a, b) => cibleSoins(b) - cibleSoins(a))[0]; if (qui) for (const c of G.party) if (!c.mort && !c.soigne && (c.hp < maxHp(c) || c.hemo)) panserUn(c, qui, true); } /* celui qui tient les soins panse chacun avant la nuit */
+  for (const c of G.party) { if (c.mort) continue; const mm = maxMp(c); c.mp = R.magie && c.cls === 'sorcier' ? mm : Math.max(c.mp, Math.ceil(mm * (nourri ? 0.6 : 0.3))); if (c.prog) reposLongCarriere(c.prog); /* un repos long permet de retenter une épreuve d'admission */ }
   log(`La compagnie bivouaque ${R.heures} heures (${R.site.dit.toLowerCase()}${nourri ? `, ${R.rationsMangees} ration${R.rationsMangees > 1 ? 's' : ''}` : ', sans vivres'}).`, nourri ? 'good' : 'bad'); if (k) log(`Carte jouée : ${CARTES[k].nom}.`, 'info');
-  panser(false); if (R.panser) panser(false); /* soins du soir : les blessures se referment plus vite */
+  nuitMedicale({ nourri, veille: R.panser, plus: R.soin }); for (const c of G.party) c.soignePro = false;
   if (R.rationsTrouvees) log(`On rapporte de quoi manger : ${R.rationsTrouvees} ration${R.rationsTrouvees > 1 ? 's' : ''}.`, 'good');
   for (const c of G.party) { if (c.mort) continue; const n = (R.etudiants.includes(c.name) ? 2 : 0) + (k && CARTES[k].effet.etude && c.cls === 'sorcier' ? CARTES[k].effet.etude : 0); if (n) { gagner(c, n); log(`${c.name} a étudié : +${n} d'expérience.`, 'info'); } }
   if (R.piste) { const z = G.zone, wx = (z.place?.gx ?? 0) + G.pos.x, wz = (z.place?.gz ?? 0) + G.pos.z, pres = z.place ? LIEUX.filter((s) => !G.flags.lieuxRemarquables?.[s.id]).map((s) => [Math.hypot(s.gx - wx, s.gz - wz), s]).filter((x) => x[0] < 9000).sort((a, b) => a[0] - b[0])[0] : null; if (pres && decouvrirLieu(G.flags, pres[1].id, jour)) log(`Pistes relevées : ${pres[1].name}, à ${(pres[0] / 1000).toFixed(1)} km. Le lieu est porté sur la carte.`, 'good'); else log('Les pistes alentour ne mènent nulle part de remarquable.', 'dim'); }
@@ -1364,7 +1391,7 @@ function controleAuxPortes() { const z = G.zone; if (!z?.gates?.length || tactic
     const pop = z.place ? gamePop(z.place) : 0, ville = pop >= 1000; if (Math.random() > (ville ? 0.45 : 0.3)) continue;
     const blesse = G.party.find((c) => !c.mort && c.blessures?.length), nom = z.place?.name || 'la ville'; sfx('door');
     log(`« Halte ! » Le guet de ${nom} arrête la compagnie${G.party.length > 1 ? ' et dévisage chacun' : ''} : d'où venez-vous, qu'apportez-vous ?`, 'info');
-    if (blesse) log(`« ${blesse.name} est mal en point. Voyez le prêtre${ville ? ', à la chapelle' : ''}. »`, 'dim');
+    if (blesse) log(`« ${blesse.name} est mal en point. Voyez ${ville ? 'le chirurgien-barbier, sur la place, ou le prêtre' : 'le prêtre'}. »`, 'dim');
     if (ville && G.gold >= 1) { G.gold -= 1; log("« C'est une couronne d'octroi. Passez. »", 'dim'); } else log(ville ? '« Pas un sou ? Passez, mais on vous aura à l\'œil. »' : '« Rien à signaler. Passez. »', 'dim'); } }
 function updateGates(force) {
   const z = G.zone; if (!z?.gates?.length) return;

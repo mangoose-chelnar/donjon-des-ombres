@@ -50,6 +50,7 @@ const ACTIONS = {
   tactical: () => Game.toggleTactical(),
   attack: () => Game.attack(), cast: () => Game.quickCast(), use: () => Game.interact(), rest: () => Game.rest(),
   open: (v) => open(v), close: () => close(),
+  soigner: () => { Game.premiersSoins(tab); render(); },
   bivTache: (v) => { Game.bivouacTache(+v); render(); }, bivGarder: (v) => { Game.bivouacGarder(v); render(); },
   bivCarte: (v) => { close(); Game.bivouacNuit(v); }, bivDormir: () => { close(); Game.bivouacNuit(null); },
   tab: (v) => { tab = +v; render(); },
@@ -209,10 +210,10 @@ function charPanel() {
   const studies=Game.magicStudies(ch), study=Game.magicTradition(ch);
   const studyPanel=study?'<p>Études complémentaires : '+esc(study)+'</p>':studies.length?'<details><summary>Choisir une tradition complémentaire (choix définitif)</summary><div class="opts">'+studies.map(t=>'<button data-a="magicstudy" data-v="'+esc(t.id)+'">'+esc(t.name)+'</button>').join('')+'</div></details>':'';
   const spells = cercle >= 0 ? `<h3>Sorts <small>· ${CERCLE[cercle]}</small></h3>${studyPanel}<ul class="spells">${all.map((id) => { const s = DB.spells[id], ok = known.includes(id); return `<li class="${ok ? '' : 'locked'}"><b>${esc(s.name)}</b> <small>${Game.spellTradition(id)?esc(Game.spellTradition(id))+' · ':''}${CERCLE[s.cercle]} · ${s.cost} PM${s.channel ? ` · incantation ${String(s.channel).replace('.', ',')} s` : ''}${ok ? '' : ' · cercle pas encore ouvert'}</small><p>${esc(s.desc)}</p>${ok ? `<button data-a="castnow" data-v="${id}">Lancer</button> <button data-a="quick" data-v="${id}" class="${ch.quick === id ? 'on' : ''}">${ch.quick === id ? 'Sort rapide ✓' : 'Sort rapide'}</button>` : ''}</li>`; }).join('')}</ul><p class="hint">Les autres sorts s'apprennent dans des grimoires, rares.</p>` : '';
-  const bag = G.bag.length ? G.bag.map((id, i) => { const it = DB.items[id]; const can = it.type === 'potion' || (it.type === 'grimoire' ? Game.allowedSpells(ch).includes(it.spell) && !Game.knownSpells(ch).includes(it.spell) : it.type !== 'quest' && Game.canUse(ch, it)); return `<li><button data-a="item" data-v="${i}" ${can ? '' : 'disabled'}>${esc(it.name)} <small>${itemDesc(it)}</small></button></li>`; }).join('') : '<li><em>Le sac est vide.</em></li>';
+  const bag = G.bag.length ? G.bag.map((id, i) => { const it = DB.items[id]; const can = it.type === 'potion' || it.type === 'soin' || (it.type === 'grimoire' ? Game.allowedSpells(ch).includes(it.spell) && !Game.knownSpells(ch).includes(it.spell) : it.type !== 'quest' && Game.canUse(ch, it)); return `<li><button data-a="item" data-v="${i}" ${can ? '' : 'disabled'}>${esc(it.name)} <small>${itemDesc(it)}</small></button></li>`; }).join('') : '<li><em>Le sac est vide.</em></li>';
   return `${head('Compagnie')}<nav>${tabs}</nav><div class="cols"><section>
     <div class="who"><div id="bigface"></div><div><b>${esc(ch.name)}</b><br>${esc(ch.race)}, ${esc(ch.prog ? CARRIERES.find((q) => q.id === ch.prog.currentCareerId)?.name || cls.name : cls.name)}<br>Expérience ${ch.xp} · puissance ${Game.puissance(ch)} <button data-a="open" data-v="carriere">Carrière</button><br>${ch.mort ? '<b>Mort</b>' : `Blessures ${Math.max(0, ch.hp)}/${Game.maxHp(ch)}`} · Destin ${ch.destin ?? 0}${Game.maxMp(ch) ? ` · PM ${ch.mp}/${Game.maxMp(ch)}` : ''} · Armure ${Game.armorOf(ch)}</div></div>
-    ${ch.blessures?.length ? `<p class="hint"><b>Blessé :</b> ${ch.blessures.map((b) => `${esc(b.nom.toLowerCase())} (−${b.malus} en CC, CT et Ag ; ${b.repos} nuit${b.repos > 1 ? 's' : ''} de repos, ou les soins d'un prêtre)`).join(' ; ')}${ch.hemo > 0 ? ' — <b>il saigne : soignez-le</b>' : ''}</p>` : ''}<table class="stats"><tbody>${stats}</tbody></table><h3>Équipement</h3><ul class="eq">${eq}</ul>${spells}</section>
+    ${Game.etatBlesse(ch) !== 'indemne' && !ch.mort ? `<p class="hint"><b>${Game.etatBlesse(ch) === 'grave' ? 'Gravement blessé' : 'Légèrement blessé'}</b> : ${Game.etatBlesse(ch) === 'grave' ? 'la nuit ne lui rend rien sans soins' : 'il se remet seul, une ou deux Blessures par nuit'}.${ch.blessures?.length ? ' ' + ch.blessures.map((b) => `${esc(b.nom)} (−${b.malus} en CC, CT et Ag ; ${b.traitee || ['mineure', 'moderee'].includes(b.g) ? `${b.repos} nuit${b.repos > 1 ? 's' : ''} de repos` : 'ne guérira pas sans chirurgien ni prêtre'})`).join(' ; ') + '.' : ''}${ch.hemo > 0 ? ' <b>Il saigne : soignez-le.</b>' : ''} <button data-a="soigner"${ch.soigne && !(ch.hemo > 0) ? ' disabled title="Déjà pansé : il lui faut du repos, ou quelqu’un du métier"' : ''}>Premiers soins</button></p>` : ''}<table class="stats"><tbody>${stats}</tbody></table><h3>Équipement</h3><ul class="eq">${eq}</ul>${spells}</section>
     <section><h3>Sac commun <small>${G.gold} co · ${G.food} rations</small></h3><p class="hint">Cliquez un objet pour que ${esc(ch.name)} l'utilise ou s'en équipe.</p><ul class="bag">${bag}</ul></section></div>`;
 }
 const toneOf = action => ({franc:'Témoignage affirmé',prudent:'Propos prudents',rumeur:'Rumeur',deforme:'Propos incertains'}[action]||'Information rapportée');
@@ -279,7 +280,8 @@ function dialogue(npc) {
   const ctx=makeDialogueContext(G,api,npc,'quotidien'),session=dialogueBegin(dialogueState(G.flags),npc,ctx);
   const original=talkNode(npc);
   // Les dialogues scénarisés et leurs services restent intacts.
-  const node=npc.role==='villager'&&!DB.npcs[npc.id]?{text:session.text,options:[]}:original;
+  const soins=npc.role==='villager'&&!DB.npcs[npc.id]?api.soinsDe?.(npc):null; /* celui qui soigne propose ses services, en plus de la conversation */
+  const node=npc.role==='villager'&&!DB.npcs[npc.id]?{text:session.text,options:soins?.options.length?[{label:'Demander des soins…',go:()=>api.soinsDe(npc)}]:[]}:original;
   dlg={npc,node,response:null,memory:session.m,context:ctx,menu:'main',page:0,lastTopic:null};panel=null;open('dialogue');
 }
 function askDialogue(topic) {

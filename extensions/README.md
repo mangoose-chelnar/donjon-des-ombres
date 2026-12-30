@@ -716,6 +716,29 @@ d'une description. Deux modules :
 
 Les 264 modèles `pn_` des packs V1 et V2 ne sont plus utilisés par les habitants.
 
+#### Médecine (`src/medecine.js`, `npm run test:medecine`)
+
+Dans l'esprit du jeu de rôle sur table, avec des chiffres propres au projet : on ne guérit pas en
+dormant une nuit.
+
+- **États** : légèrement blessé (se remet seul, deux Blessures par nuit s'il a mangé) ; gravement
+  blessé, au tiers de ses Blessures ou porteur d'une blessure critique sérieuse non soignée (la
+  nuit ne lui rend rien sans quelqu'un qui veille sur lui, ou un lit).
+- **Premiers soins** (bouton sur la fiche, ou objet « Pansements ») : test sous l'Intelligence du
+  meilleur soigneur, +20 (tâche courante), −20 sans formation, −10 sans pansements, −10 sur
+  soi-même. Réussi : une à trois Blessures selon la marge, hémorragie arrêtée. Une fois par plaie.
+  Un profane qui tire 91 ou plus aggrave.
+- **Talents** : Premiers soins (formation), Traumatologie et Maître médecin (+1 Blessure),
+  Chirurgie (opérer), Chirurgie complexe. La prêtresse est formée.
+- **Blessures critiques** : mineures et sérieuses se referment avec le repos ; graves et au-delà
+  ne guérissent qu'une fois opérées (temps de repos et malus divisés par deux).
+- **En ville** (`PRATICIENS`, « Demander des soins… ») : rebouteux, sage-femme, herboriste,
+  apothicaire, chirurgien-barbier — chacun panse à son prix et opère jusqu'où il sait ; seul le
+  chirurgien fait tout. Une opération ratée se retente le lendemain. Le prêtre referme les plaies
+  et rend les blessures graves guérissables.
+- **Nuits** : au bivouac, celui qui tient les soins panse chacun ; à l'auberge, un lit rend une
+  Blessure de plus et hâte les blessures soignées, sans tout remettre.
+
 #### Bivouac et services d'auberge (`src/bivouac.js`, `npm run test:bivouac`)
 
 Le bivouac est un savoir-faire **de la compagnie** (gardé dans `G.flags.bivouac`), pas d'un
