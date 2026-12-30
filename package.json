@@ -61,7 +61,9 @@
     "verifier:assets": "node tools/verifier-assets.mjs --rapport",
     "test:tout": "node tools/tout-tester.mjs",
     "test:sauvegarde": "node tools/test-sauvegarde.mjs",
-    "test:effectifs": "node tools/test-effectifs.mjs"
+    "test:effectifs": "node tools/test-effectifs.mjs",
+    "test:territoire": "node tools/test-territoire.mjs",
+    "verifier:territoire": "node tools/verifier-territoire.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

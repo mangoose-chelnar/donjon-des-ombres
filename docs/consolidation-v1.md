@@ -16,7 +16,7 @@ visée. **Travaux** = ce qu'il faut faire, du plus sûr au plus risqué. Les poi
 | Sauvegardes | Format commun fait ; restent `foyersEco`, `guerreCache`, inventaire des clés | moyenne | 2 (fait en grande partie) |
 | Populations et effectifs | Combattants : une source, transferts ; habitants à rapprocher | moyenne | 2 (fait pour les combattants) |
 | PNJ | Cinq fabriques d'habitants, cinq listes de noms | forte | 3 |
-| Localités et sites | Cinq registres de lieux sans index commun | moyenne | 3 |
+| Localités et sites | Registre commun fait ; recettes de fermes, hameaux et moulins à fusionner | moyenne | 3A fait, 3B commencé |
 | Souterrains | Trois générateurs de plans, deux systèmes de morts | moyenne | 4 |
 | Intérieurs | Quatre générateurs | moyenne | 4 |
 | Bâtiments | Six fabriques de pièces, deux palettes | moyenne | 4 |
@@ -147,20 +147,53 @@ commune (`apparenceDe`), un emploi du temps commun paramétré par la fonction.
 - Bouvier et porcher : fonctions à ajouter à `METIERS` (aujourd'hui seulement dans les
   recettes rurales).
 
-## 6. Localités et sites isolés
+## 6. Localités et sites isolés (lot 3A — fait ; 3B — commencé)
 
-**Constat.** Cinq registres : localités (`content/stirland-localites.js`, `DB.province`),
-sites ruraux (1 671+ sites, `sites-ruraux.js`), lieux remarquables (`lieux-remarquables.js`),
-cités souterraines (`cites-souterraines.js`), camps et sites de campagne (`populations.js`).
-Chacun a sa recherche (`settlement`, `siteRural`, `lieuRemarquable`, `citeSouterraine`,
-`sitesIn`) et son test d'emprise ; `terrain.js` les interroge un par un (c'est ce cumul qui
-a empêché le bétail d'apparaître).
+**Registre territorial commun** (`src/territoire.js`, `npm run test:territoire`). Il référence
+les 2 867 lieux existants **sans les recréer** : 813 localités et lieux-dits, 1 671 sites ruraux,
+300 lieux remarquables, 73 galeries, 10 cités. Les identifiants sont ceux des registres
+d'origine, inchangés ; la fiche renvoie au lieu d'origine (`ref`) sans le copier.
 
-**Cible.** Un registre territorial : identifiant, type, position, rayon d'emprise, parent ;
-une seule recherche spatiale et un seul test d'emprise.
+| Champ | Contenu | Source |
+| --- | --- | --- |
+| `id`, `source` | identifiant permanent, registre d'origine | registres existants |
+| `type`, `sousType`, `famille` | catalogue `TYPES_LIEUX`, huit familles | registre |
+| `gx`, `gz`, `alt`, `r` | position, altitude (quand elle est connue), emprise | registres ; plan de la localité |
+| `rattachement` | localité dont dépend le lieu | `parent`, `proche`, `anchor` |
+| `acces` | route ou chemin, nombre de voies, cours d'eau, passages souterrains | graphe des routes, rivières, réseau |
+| `activite` | nœud économique, bien produit, métier | économie, recettes rurales |
+| `profil` | peuple (humain, nain, skaven) | architecture naine, profils du réseau |
+| `decouverte` | mode et clé de l'état de la partie | clés existantes de `G.flags` |
 
-**Travaux.** `src/territoire.js` en façade au-dessus des cinq registres (sans les fusionner),
-puis remplacement progressif des tests d'emprise de `terrain.js`.
+L'**état** (actif, menacé, endommagé, abandonné, détruit) n'est pas stocké : `etatLieu` le lit
+dans la simulation (dégâts de l'économie et des sites ruraux, alerte du secteur, guerre
+souterraine). `lieuConnuDuJoueur` lit les clés existantes ; `lieuConnuDe` dit ce qu'un habitant
+peut savoir (dans son horizon, jamais les souterrains). Une seule recherche spatiale
+(`lieuxProches`) et un seul test d'emprise (`lieuxSurPoint`) pour tous les registres.
+En jeu : `api.territoire()`, `api.lieuDuTerritoire(id)`.
+
+**Catalogue des générateurs** (`TYPES_LIEUX[type].generateur`). Trois types sont construits
+par deux générateurs : ferme, hameau et moulin (`province.js` pour les lieux-dits habités,
+nœuds de l'économie avec leur zone ; `sites-ruraux` pour les dépendances d'une localité,
+posées dans le terrain). Le contrôle géographique montre qu'ils ne se marchent pas dessus :
+aucune superposition, sept paires du même type à moins de 400 m.
+
+**Moulins** (`src/moulins.js`). Une règle unique pour tous les générateurs : à eau si un cours
+d'eau d'au moins 2 m de large est à portée de bief (160 m de la berge), à vent sinon. Aucun
+moulin n'est déplacé et aucune capacité de mouture n'est changée. Résultat : 8 à eau, 85 à
+vent (les quatre moulins ruraux et quatre lieux-dits). Le moulin à eau a sa bâtisse, sa roue
+du côté de l'eau et son bief ; le meunier parle de son cours d'eau.
+
+**Contrôle géographique** (`npm run verifier:territoire`) : identifiants en double,
+rattachements, superpositions, doublons entre générateurs, centres dans l'eau, accès,
+distances, correspondances surface / souterrains, métiers de sites absents du référentiel.
+Aujourd'hui : aucun défaut dur ; quatre métiers ruraux hors référentiel (Paysan, Bouvier,
+Maraîcher, Porcher : 594 sites) ; trois vigies naines sans passage souterrain.
+
+**Reste à faire (3B).** Faire construire fermes, hameaux et moulins des deux générateurs par
+les mêmes recettes ; remplacer les cinq tests d'emprise de `terrain.js` par `lieuxSurPoint` ;
+pentes et altitudes (le registre ne connaît l'altitude que des lieux remarquables) ; camps et
+sites de campagne (mobiles, tenus par les populations) à référencer.
 
 ## 7. Souterrains
 
@@ -270,3 +303,7 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   à jour. `npm run verifier:assets` ajouté.
 - Lot 2 : format commun des sauvegardes (marque partagée, transaction unique, enveloppe, import),
   restauration de la dernière copie valide, patrouilles en transfert, `src/effectifs.js`.
+- Lot 2 (clôture) : sauvegarde sur disque essayée avec `node serveur.js --sans-maj` et durcie ;
+  quatre vues des habitants rapprochées (`rapprocherHabitants`).
+- Lot 3A : registre territorial commun, état lu dans la simulation, contrôle géographique.
+- Lot 3B (début) : catalogue des types et des générateurs ; règle unique des moulins, moulin à eau.

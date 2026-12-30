@@ -463,3 +463,11 @@ Aucun impact dialogue : retrait de modèles et de code inutilisés, prix de base
 ## Consolidation V1, lot 2 : sauvegardes et effectifs
 
 Aucun impact dialogue : format de sauvegarde et comptabilité des combattants. La garnison annoncée par les habitants est un peu plus faible quand une patrouille est dehors, ce qui est exact.
+
+## Registre territorial et moulins (lot 3A, début du 3B)
+
+Le meunier parle de son moulin tel qu'il est : « tant que la Stir coule » près d'un cours d'eau,
+« tant que le vent souffle » ailleurs — d'après la règle commune (`src/moulins.js`), qui lit la
+géographie réelle. Le registre territorial (`lieuConnuDe`) dit ce qu'un habitant peut savoir
+d'un lieu : dans son horizon, jamais les souterrains. Il n'ajoute aucun fait aux dialogues
+existants. Tests : `tools/test-territoire.mjs` (T08, T09).

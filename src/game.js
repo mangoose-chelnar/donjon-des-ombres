@@ -14,6 +14,8 @@ import { etatEtal } from './marches.js';
 import { nouvelId, enveloppe, ouvrir, choisirPartie, choisirProvince, provinceDe } from './sauvegarde.js';
 import { bilanEffectifs, verifierEffectifs, rapprocherHabitants } from './effectifs.js';
 import { SCALE } from './scale.js';
+import { moulinEn } from './moulins.js';
+import { bilanTerritoire, lieu as lieuDuRegistre, etatLieu, lieuConnuDuJoueur } from './territoire.js';
 import { REGLES_MEDECINE, etatDe, recuperation, premiersSoins as testSoins, operer, nuitBlessures, PRATICIENS, saitOperer, prixOperation, prieres, soigneurDe } from './medecine.js';
 import { creerBivouac, nuit as nuitBivouac, tirer, rangDe, RANGS, CARTES, tacheParDefaut, TACHES, qualiteSite, bonusToucher, bonusDegats, SERVICES, prixService, service as serviceAuberge, routierDe, nuitAuberge, jouable } from './bivouac.js';
 import { fonctionsPubliques } from './metiers.js';
@@ -416,6 +418,8 @@ export const api = {
   dynasties: () => { const D = dyn(); return { lieux: Object.keys(D.lieux), enRoute: D.route.map((v) => ({ foyer: v.F.nom, de: v.de, vers: v.vers, arrivee: v.arrivee, membres: v.F.membres.length })), attente: Object.fromEntries(Object.entries(D.attente).map(([k, v]) => [k, v.length])), agrege: D.agg, erreurs: verifierDynasties(D) }; },
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   guerreSouterraine: () => rapportGuerre(populationsState()?.guerreSouterraine), // contrôle hors dialogue
+  moulinIci: () => { const z = G.zone, b = z?.cfg?.buildings?.find((q) => q.mill); return b && z.place ? moulinEn(z.place.gx + b.x, z.place.gz + b.z) : null; }, /* la nature réelle du moulin du lieu (règle commune, moulins.js) */
+  territoire: () => bilanTerritoire(), lieuDuTerritoire: (id) => { const r = lieuDuRegistre(id); return r ? { ...r, ref: undefined, etat: etatLieu(r, { province: populationsState(), alerte: (gx, gz) => sectorAt(gx, gz)?.alert ?? 0 }), connu: lieuConnuDuJoueur(r, G.flags) } : null; },
   effectifs: () => ({ bilan: bilanEffectifs({ province: populationsState(), dynasties: G.flags.dyn, localites: DB.province.list }), defauts: verifierEffectifs({ province: populationsState(), dynasties: G.flags.dyn }), habitants: rapprocherHabitants({ localites: DB.province.list, economie: economieState(), dynasties: G.flags.dyn, echelle: SCALE, visibles: G.zone?.npcs && G.flags.dyn?.lieux?.[G.zone.id] ? { lieu: G.zone.id, nommes: G.zone.npcs.filter((n) => n.membre && !n.inside).length, dehors: G.zone.npcs.filter((n) => !n.inside).length, echantillon: (G.flags.dyn.lieux[G.zone.id].foyers || []).reduce((a, f) => a + (f.membres || []).length, 0) } : null }) }), /* contrôle : qui compte quoi, et les doubles comptes */
   sauvegardes: () => ({ partie: G.flags.sauvegarde || null, province: populationsState()?.sauvegarde || null, lue: preparerSauvegardes.rapport || null, provinceLue: updatePopulations.source || null }), /* contrôle : marques et provenance */
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur

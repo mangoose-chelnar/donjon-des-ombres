@@ -14,6 +14,7 @@ import { PNJ_MODELS } from './people.js';
 import { appliquer } from './foyers.js';
 import { habiller, apparenceMetier, FONCTION_DU_METIER } from './metiers.js';
 import { BIENS, composerMarche, nombreEtals } from './marches.js';
+import { moulinEn } from './moulins.js';
 /* Un personnage particulier (ni habitant d'un foyer, ni compagnon à recruter, ni créature) prend l'allure de sa fonction ; son ancien modèle est gardé en secours */
 function vetir(n) { if (n.membre || n.recrue || n.vetu || n.role === 'traveller' || n.art?.kind === 'perso') return; const v = habiller(n, { peuples: /^bourg:/.test(String(n.id)) }); n.vetu = true; if (!v) return; n.artAncien = n.art; n.art = v.art; n.face = v.face; n.h = v.h; n.geste = v.geste; n.fonction = v.fonction; if (v.nom) { n.race = v.race; n.name = v.nom; n.title = v.titre; } } /* dans les lieux générés, certains tenanciers sont d'un autre peuple : ils en portent le nom */
 const sentinelle = (cle, fonction) => ({ kind: 'perso', spec: apparenceMetier(cle, fonction, { sexe: 'homme' }) });
@@ -228,7 +229,18 @@ function buildOutdoor(id, cfg, flags) {
   for (const b of cfg.buildings) {
     const y0 = heightAt(b.x, b.z);
     const ds = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] }[b.door || 's'];
-    if (b.mill) { // moulin à vent : tour de pierre, toit conique, ailes qui tournent
+    const eauDuMoulin = b.mill && place ? moulinEn(place.gx + b.x, place.gz + b.z) : null, eauBief = eauDuMoulin ? new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.9 }) : null;
+    if (b.mill && eauDuMoulin?.nature === 'eau') { // moulin à eau : bâtisse de pierre et de bois, roue à aubes du côté de l'eau, bief jusqu'à la rivière
+      const vx = eauDuMoulin.vers[0] - place.gx - b.x, vz = eauDuMoulin.vers[1] - place.gz - b.z, L = Math.hypot(vx, vz) || 1, ux = vx / L, uz = vz / L, ang = Math.atan2(ux, uz);
+      box(M.stone, b.w, 3.4, b.d, b.x, y0 + 1.7, b.z); box(M.plaster, b.w + 0.3, 2.4, b.d + 0.3, b.x, y0 + 4.6, b.z); box(M.timber, b.w + 0.5, 0.25, b.d + 0.5, b.x, y0 + 3.45, b.z); /* pierre en bas, torchis en encorbellement au-dessus */ const toit = new THREE.Mesh(new THREE.ConeGeometry(Math.max(b.w, b.d) * 0.78, 3, 4), M.roof); toit.position.set(b.x, y0 + 7.3, b.z); toit.rotation.y = Math.PI / 4; group.add(toit);
+      const d = doorAt(b, -0.15); box(M.door, d.ax ? 0.3 : 1.5, 2.5, d.ax ? 1.5 : 0.3, d.x, y0 + 1.25, d.z);
+      const cote = Math.abs(ux) > Math.abs(uz) ? [Math.sign(ux), 0] : [0, Math.sign(uz)], rx = b.x + cote[0] * (b.w / 2 + 0.55), rz = b.z + cote[1] * (b.d / 2 + 0.55), axe = new THREE.Group(), roue = new THREE.Group(); /* la roue contre le mur qui regarde l'eau */
+      axe.position.set(rx, y0 + 1.5, rz); axe.rotation.y = Math.atan2(cote[0], cote[1]); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, aube = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.3, 0.9), M.timber); aube.position.set(Math.sin(a) * 1.15, Math.cos(a) * 1.15, 0); aube.rotation.z = -a; roue.add(aube); const pale = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.1, 0.95), M.timber); pale.position.set(Math.sin(a) * 2.25, Math.cos(a) * 2.25, 0); pale.rotation.z = -a; roue.add(pale); }
+      roue.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 1.3), M.timber)); axe.add(roue); group.add(axe); spinners.push(roue);
+      for (let t = 0; t < L - 1; t += 3) { const px = rx + ux * (t + 1.5), pz = rz + uz * (t + 1.5), py = heightAt(px, pz); if (py > y0 + 1.2) continue; /* le bief ne monte pas : là où le sol s'élève, il passe couvert */ const q = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 3.3), eauBief); q.position.set(px, Math.min(py, y0) + 0.06, pz); q.rotation.y = ang; group.add(q); }
+      if (b.interiorId) { const e = doorAt(b, 1.3); interactables.push({ kind: 'enter', to: b.interiorId, x: e.x, z: e.z, r: 2.8, label: `Entrer : ${b.sign || 'le moulin'}` }); }
+      aabbs.push({ x0: b.x - b.w / 2 - 0.2, x1: b.x + b.w / 2 + 0.2, z0: b.z - b.d / 2 - 0.2, z1: b.z + b.d / 2 + 0.2 }); aabbs.push({ x0: rx - 1.4, x1: rx + 1.4, z0: rz - 1.4, z1: rz + 1.4 });
+    } else if (b.mill) { // moulin à vent : tour de pierre, toit conique, ailes qui tournent
       const tw = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.5, b.h, 12), M.stone); tw.position.set(b.x, y0 + b.h / 2, b.z); group.add(tw);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(3.1, 2.6, 12), M.roof); cap.position.set(b.x, y0 + b.h + 1.3, b.z); group.add(cap);
       const d = doorAt(b, -0.15); box(M.door, d.ax ? 0.3 : 1.5, 2.5, d.ax ? 1.5 : 0.3, d.x, y0 + 1.25, d.z);
