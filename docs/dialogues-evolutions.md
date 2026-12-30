@@ -383,3 +383,7 @@ passages étroits ; ils ne connaissent ni le tracé, ni la présence réelle d'u
 l'occupant ou le trésor. Aucun lieu nouveau n'est annoncé. Les états des pièges sont
 privés au joueur. Les anciennes visites gardent leur description. Tests :
 `npm run test:souterrains-v3`, suites de dialogue existantes.
+
+## Souterrains V3 : dégâts des dalles à l'échelle des Blessures
+
+Aucun impact dialogue : les dégâts d'une dalle instable sont ramenés à l'échelle des Blessures (1 à 3 au lieu de 4 à 8), comme les sorts.

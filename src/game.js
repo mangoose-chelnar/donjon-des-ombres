@@ -1371,7 +1371,7 @@ export function frame(now) {
       if(G.flags.dangersSouterrains?.[d.key])continue;
       const units=tactical.active&&TH?TH.units:[{x:G.pos.x,z:G.pos.z,i:G.sel}];
       const u=units.find(q=>Math.hypot(q.x-d.x,q.z-d.z)<.65&&G.party[q.i]&&alive(G.party[q.i]));
-      if(u&&traiterDanger(G.flags,d.key,'declenche',G.party[u.i],d.degats)){
+      if(u&&traiterDanger(G.flags,d.key,'declenche',G.party[u.i],Math.max(1,Math.round(d.degats/3)))/* à l'échelle des Blessures (un personnage en a six à neuf) : 4 à 8 points de l'ancienne échelle font 1 à 3 */){
         d.mesh.visible=false;const i=G.zone.interactables.indexOf(d);if(i>=0)G.zone.interactables.splice(i,1);
         G.ui.hurt?.(u.i);log('Une dalle s’effondre ! '+G.party[u.i].name+' perd des points de vie.','bad');save(true,true);
       }
