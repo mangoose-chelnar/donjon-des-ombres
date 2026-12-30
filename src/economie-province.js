@@ -1,3 +1,4 @@
+import {cibleLocaleRaid,consignerRaidLocal} from './defense-localites.js';
 import {attribuerRaidRural,reparerRuraux} from './sites-ruraux-vie.js';
 // Adaptateur pour le Stirland. L'état économique voyage avec la sauvegarde des populations.
 import { DB } from './registry.js';
@@ -37,7 +38,7 @@ function refreshRisk(econ) {
 export function raidsRurauxEtUrbains(p,e,locate=sectorAt){
  const from=e.lastRaidDay??e.day;for(const evt of p.events||[]){if(!['raid_reussi','raid_repousse'].includes(evt.type)||evt.jour<=from||evt.jour>p.day)continue;
   const rural=attribuerRaidRural(p,evt,locate);if(rural){if(rural.severity>0&&e.settlements.some(t=>t.id===rural.site.parent))applyRaid(e,rural.site.parent,rural.severity);continue}
-  if(evt.type==='raid_reussi'){const t=e.settlements.filter(t=>locate(t.x,t.z)?.id===evt.secteur).sort((a,b)=>b.pop-a.pop||a.id.localeCompare(b.id))[0];if(t)applyRaid(e,t.id,.12)}
+  const id=cibleLocaleRaid(p,evt,e.settlements.filter(t=>locate(t.x,t.z)?.id===evt.secteur));if(id&&e.settlements.some(t=>t.id===id)&&consignerRaidLocal(p,evt,id)&&evt.type==='raid_reussi')applyRaid(e,id,.12);
  }
  e.lastRaidDay=p.day;
 }
