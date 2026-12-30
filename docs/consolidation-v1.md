@@ -400,3 +400,12 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   Tests : `test-rendu-vegetation.mjs`, `test-rendu-stream.mjs`. À vérifier en jeu :
   transitions visuelles, textures/imposteurs réels, mémoire GPU et performance sur matériel
   réel ; le fondu entre niveaux n'est pas encore implémenté.
+- Rendu végétation V2 : fondu spatial des trois niveaux complets par masque ordonné
+  complémentaire dans le shader (sans transparence triée), mis à jour à chaque image ;
+  marge de préchargement de 7 m entre reconstructions des lots. Repli exclusif V1
+  conservé pour les espèces incomplètes ; roches inchangées. Images lointaines :
+  dilatation des couleurs sous l'alpha, marge d'atlas, filtrage linéaire et mipmaps,
+  alpha-to-coverage quand l'anticrénelage matériel est disponible. L'atelier compte
+  séparément les instances réservées et les arbres logiques. Tests mathématiques,
+  injection dans les shaders Three et terrain ; compilation GPU et aspect en jeu
+  à vérifier sur un navigateur WebGL. Pas de modification des sauvegardes.

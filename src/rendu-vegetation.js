@@ -15,6 +15,73 @@ export function niveauVegetation(distance, ancien, seuils) {
   return 1;
 }
 
+// Zones de fondu en mètres, et marge correspondant aux 7 m entre reconstructions.
+export const MARGE_VEGETATION = 7;
+export function bandesVegetation(q = 1) {
+  const {proche,image}=seuilsVegetation(q);
+  const a=Math.max(3,proche*.16), b=Math.max(10,image*.12);
+  return [proche-a,proche+a,image-b,image+b];
+}
+export function candidatsVegetation(distance, bandes, marge=MARGE_VEGETATION) {
+  const [a,b,c,d]=bandes;
+  return [distance<=b+marge?0:null, distance>=a-marge&&distance<=d+marge?1:null, distance>=c-marge?2:null].filter(v=>v!==null);
+}
+const smooth = (a,b,x) => {const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+export function poidsVegetation(distance,[a,b,c,d]) {
+  const p=1-smooth(a,b,distance),r=1-smooth(c,d,distance);
+  return [p,r-p,1-r];
+}
+
+// Le même motif ordonné est utilisé par les deux représentations : au même
+// pixel leurs masques sont complémentaires, sans transparence triée ni bruit temporel.
+export function materialTransition(base,n,uniformes) {
+  const material=base.clone();
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.lodPosition=uniformes.position;
+    shader.uniforms.lodBandes=uniformes.bandes;
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vLodCentre;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLodCentre=instanceMatrix[3].xz;');
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
+varying vec2 vLodCentre;
+uniform vec2 lodPosition;
+uniform vec4 lodBandes;
+float lodBayer2(vec2 p) { return mod(p.x+p.y,2.0)*2.0+p.y; }
+float lodBayer4(vec2 p) { p=mod(floor(p),4.0);return (4.0*lodBayer2(mod(p,2.0))+lodBayer2(floor(p/2.0))+.5)/16.0; }
+`).replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+float lodD=distance(lodPosition,vLodCentre);
+float lodA=1.0-smoothstep(lodBandes.x,lodBandes.y,lodD);
+float lodB=1.0-smoothstep(lodBandes.z,lodBandes.w,lodD);
+float lodR=lodBayer4(gl_FragCoord.xy);
+${['if(lodR>=lodA) discard;','if(lodR<lodA || lodR>=lodB) discard;','if(lodR<lodB) discard;'][n]}
+`);
+  };
+  material.customProgramCacheKey=()=> 'vegetation-fondu-v2-'+n;
+  return material;
+}
+
+// Extension des couleurs sous les pixels transparents : évite le halo noir
+// au filtrage linéaire et aux mipmaps. Les deux vues ne se contaminent pas.
+export function dilaterImposteur(rgba,w,h) {
+  const out=new Uint8Array(rgba), seen=new Uint8Array(w*h), queue=new Int32Array(w*h);
+  let head=0,tail=0;
+  for(let i=0;i<w*h;i++) if(out[i*4+3]>0){seen[i]=1;queue[tail++]=i;}
+  const mid=Math.floor(w/2);
+  while(head<tail){
+    const i=queue[head++],x=i%w,y=Math.floor(i/w),k=i*4;
+    for(const j of [x>0&&x!==mid?i-1:-1,x<w-1&&x!==mid-1?i+1:-1,y>0?i-w:-1,y<h-1?i+w:-1]){
+      if(j<0||seen[j])continue;
+      seen[j]=1;queue[tail++]=j;out[j*4]=out[k];out[j*4+1]=out[k+1];out[j*4+2]=out[k+2];
+    }
+  }
+  return out;
+}
+export function textureImposteur(canvas) {
+  const w=canvas.width,h=canvas.height,rgba=canvas.getContext('2d').getImageData(0,0,w,h).data;
+  const tex=new THREE.DataTexture(dilaterImposteur(rgba,w,h),w,h,THREE.RGBAFormat);
+  tex.colorSpace=THREE.SRGBColorSpace;tex.flipY=true;tex.magFilter=THREE.LinearFilter;
+  tex.minFilter=THREE.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true;
+  return tex;
+}
+
 // La qualité automatique ne remonte pas pendant la session. Une baisse demande
 // six secondes de ralentissement soutenu, puis un délai de récupération de 12 s.
 // Revenir en auto ou imposer une qualité est explicite (pas de va-et-vient).
@@ -69,6 +136,12 @@ export function creerVegetation(group, mats, veg = null) {
   const m4 = new THREE.Matrix4(), rot = new THREE.Quaternion(), up = new THREE.Vector3(0,1,0),
     pos = new THREE.Vector3(), scale = new THREE.Vector3(), color = new THREE.Color();
   let season = veg?.season || 'ete', qualite = 1, result = {}, disposed = false;
+  const uniformes={position:{value:new THREE.Vector2()},bandes:{value:new THREE.Vector4(...bandesVegetation(1))}};
+  const transitions=new Map(), descriptions=new Map();
+  function transition(sp,n,desc) {
+    return lot('fondu:'+n+':'+sp,()=>({g:desc.g,im:desc.im,m:materialTransition(desc.m,n,uniformes),proprietaireMaterial:true}));
+  }
+  function position(px,pz){uniformes.position.value.set(px,pz);}
   const make = (g,m,capacity) => {
     const f = new THREE.InstancedMesh(g,m,capacity);
     f.frustumCulled = false; f.count = 0; f.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(f); return f;
@@ -100,15 +173,25 @@ export function creerVegetation(group, mats, veg = null) {
     if (col) b.mesh.setColorAt(b.n,col);
     b.n++;
   }
+  // Les descriptions testent la disponibilité sans créer de lots GPU vides.
+  // Les matériaux d'image de base appartiennent à ce cache, pas aux lots.
+  function description(sp,n) {
+    const key=n+':'+sp;
+    if(descriptions.has(key))return descriptions.get(key);
+    let cfg;
+    if(n===0)cfg={g:veg.geoHi?.(sp,season),m:mats.veg};
+    else if(n===1)cfg={g:veg.geo?.(sp,season),m:mats.veg};
+    else {const im=veg.image?.(sp,season);if(im)cfg={g:cross,im,m:new THREE.MeshLambertMaterial({map:im.tex,alphaTest:.5,alphaToCoverage:true,side:THREE.FrontSide}),possedeMaterial:true};}
+    const result=cfg?.g?cfg:null;descriptions.set(key,result);return result;
+  }
+  function viderDescriptions(){
+    for(const cfg of descriptions.values())if(cfg?.possedeMaterial)cfg.m.dispose();
+    descriptions.clear();transitions.clear();
+  }
   function get(sp,n) {
     if (!veg) return null;
     if (estMineral(sp)) return lot('fixe:'+sp,()=>({g:veg.rock?.(sp),m:mats.rockProp||mats.veg}));
-    if (n===0) return lot('0:'+sp,()=>({g:veg.geoHi?.(sp,season),m:mats.veg}));
-    if (n===1) return lot('1:'+sp,()=>({g:veg.geo?.(sp,season),m:mats.veg}));
-    return lot('2:'+sp,()=>{
-      const im=veg.image?.(sp,season);
-      return im ? {g:cross,im,m:new THREE.MeshLambertMaterial({map:im.tex,alphaTest:.5,side:THREE.FrontSide}),proprietaireMaterial:true} : null;
-    });
+    return lot(n+':'+sp,()=>description(sp,n));
   }
   function secours(t,sp,s,sy) {
     if (estMineral(sp)) {
@@ -124,16 +207,18 @@ export function creerVegetation(group, mats, veg = null) {
     }
   }
   return {
-    setDetail(q) { qualite=qualiteVegetation(q); return qualite; },
+    setDetail(q) { qualite=qualiteVegetation(q); uniformes.bandes.value.set(...bandesVegetation(qualite)); return qualite; },
+    position,
     setSeason(s) {
       if (s===season) return false; season=s;
-      for (const [key,b] of lots) if (/^[012]:/.test(key)) retirer(key,b);
-      for (const key of absents) if (/^[012]:/.test(key)) absents.delete(key);
-      return true;
+      for (const [key,b] of lots) if (/^(?:fondu:)?[012]:/.test(key)) retirer(key,b);
+      for (const key of absents) if (/^(?:fondu:)?[012]:/.test(key)) absents.delete(key);
+      viderDescriptions(); return true;
     },
     rebuild(items, px, pz) {
       if(disposed) throw new Error('Végétation libérée');
-      const stats={total:0,detaille:0,simplifie:0,image:0,fixe:0,secours:0,invalides:0,changements:0};
+      const stats={total:0,detaille:0,simplifie:0,image:0,fixe:0,secours:0,invalides:0,changements:0,fondu:0,instancesTransition:0};
+      position(px,pz); const bandes=bandesVegetation(qualite);
       const seuils=seuilsVegetation(qualite);
       for (const b of lots.values()) b.n=0;
       for (const t of items) {
@@ -144,6 +229,25 @@ export function creerVegetation(group, mats, veg = null) {
           sy=positif(t.sc,s*(.92+k*.16));
         rot.setFromAxisAngle(up,k*6.28);
         let b=null, n=fixe?1:niveauVegetation(Math.hypot(t.x-px,t.z-pz),ancien,seuils);
+        // L'espèce doit avoir les trois représentations pour que le masque
+        // complémentaire soit sûr. Sinon le repli exclusif V1 reste valable.
+        if (!fixe && veg) {
+          if(!transitions.has(sp)) transitions.set(sp,[0,1,2].map(n=>description(sp,n)).every(Boolean));
+          if(transitions.get(sp)){
+            const distance=Math.hypot(t.x-px,t.z-pz),candidats=candidatsVegetation(distance,bandes);
+            const poids=poidsVegetation(distance,bandes);
+            n=poids.indexOf(Math.max(...poids));
+            for(const v of candidats){
+              const b=transition(sp,v,description(sp,v));
+              if(b.im)scale.set(b.im.w*s,b.im.h*sy,b.im.w*s);else scale.set(s,sy,s);
+              append(b,m4.compose(pos.set(t.x,t.y-.05,t.z),rot,scale));
+            }
+            if(poids.filter(p=>p>0).length>1)stats.fondu++;
+            stats.instancesTransition+=candidats.length-1;
+            stats[['detaille','simplifie','image'][n]]++;if(ancien!=null&&ancien!==n)stats.changements++;
+            t.lv=n;continue;
+          }
+        }
         // Essayer les alternatives une seule fois ; un modèle absent ne crée jamais
         // une seconde représentation. Les roches restent hors des transitions végétales.
         if (fixe) b=get(sp,1);
@@ -169,6 +273,7 @@ export function creerVegetation(group, mats, veg = null) {
     dispose() {
       if(disposed)return;disposed=true;
       for(const [key,b] of lots) retirer(key,b);
+      viderDescriptions();
       for(const g of ownedGeo)g.dispose();
       for(const m of ownedMat)m.dispose();
       absents.clear();

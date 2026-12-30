@@ -2,6 +2,7 @@
 // modèle animé (art.kind === 'model'), soit par un sprite dessiné (art.kind 'humanoid' ou 'beast').
 // Le jeu ne manipule que l'interface commune : obj, pose(), face(), update(), die().
 import * as THREE from '../vendor/three.module.min.js';
+import { textureImposteur } from './rendu-vegetation.js';
 import { creerPersonnage } from './personnages.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { clone as cloneSkinned } from '../vendor/SkeletonUtils.js';
@@ -61,7 +62,7 @@ const impCache = {};
 export function impostor(name) {
   const n = low(name); if (impCache[n] !== undefined) return impCache[n];
   const g = modelGeometry(n); if (!g) return (impCache[n] = null);
-  g.computeBoundingBox(); const bb = g.boundingBox, w = Math.max(0.4, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z)), h = Math.max(0.4, bb.max.y), cx = (bb.max.x + bb.min.x) / 2, cz = (bb.max.z + bb.min.z) / 2;
+  g.computeBoundingBox(); const bb = g.boundingBox, w = Math.max(0.4, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z)) * 1.10, h = Math.max(0.4, bb.max.y) * 1.04, cx = (bb.max.x + bb.min.x) / 2, cz = (bb.max.z + bb.min.z) / 2;
   const W = 96, H = Math.max(32, Math.min(256, Math.round(W * h / w))), cv = document.createElement('canvas'); cv.width = W * 2; cv.height = H;
   const ctx = cv.getContext('2d'), P = g.attributes.position, C = g.attributes.color, N = g.attributes.normal;
   // deux vues, une par plan : de face (moitié gauche de l'image) et de côté (moitié droite). Vu de n'importe où,
@@ -75,7 +76,7 @@ export function impostor(name) {
     ctx.save(); ctx.beginPath(); ctx.rect(side * W, 0, W, H); ctx.clip();
     for (const t of tris) { ctx.fillStyle = t.c; ctx.strokeStyle = t.c; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(t.q[0][0], t.q[0][1]); ctx.lineTo(t.q[1][0], t.q[1][1]); ctx.lineTo(t.q[2][0], t.q[2][1]); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     ctx.restore(); }
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; // pas de lissage : le fond transparent noircirait les bords
+  const tex = textureImposteur(cv); // couleurs dilatées sous l'alpha, mipmaps et filtre linéaire
   return (impCache[n] = { tex, w, h });
 }
 export const hasModel = (n) => !!cache[low(n)];

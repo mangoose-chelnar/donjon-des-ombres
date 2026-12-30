@@ -16,7 +16,7 @@ function check(){
  assert.ok(v.total>0);
  assert.equal(v.total,v.detaille+v.simplifie+v.image+v.fixe+v.secours+v.invalides);
  assert.equal(v.invalides,0);
- assert.equal(v.total,v.instances);
+ assert.equal(v.total+v.instancesTransition,v.instances);
  return v.total;
 }
 for(let i=0;i<5;i++)stream.update(0,0,false);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.min.js';
-import {creerVegetation,creerReglageRendu,reglerRendu,observerRendu,niveauVegetation,seuilsVegetation} from '../src/rendu-vegetation.js';
+import {creerVegetation,creerReglageRendu,reglerRendu,observerRendu,niveauVegetation,seuilsVegetation,bandesVegetation,candidatsVegetation,poidsVegetation,materialTransition,dilaterImposteur,textureImposteur} from '../src/rendu-vegetation.js';
 const tests=[]; const test=(nom,fn)=>{fn();tests.push(nom);console.log('OK',nom);};
 const s=seuilsVegetation(1);
 test('hystérésis aux deux frontières, y compris au retour',()=>{
@@ -32,12 +32,50 @@ test('pas de perte au-delà des anciens plafonds (6501 arbres, 701 roches)',()=>
 });
 test('saison : lots recréés sans éliminer les objets ; géométrie empruntée conservée',()=>{
  let count=0;geo.addEventListener('dispose',()=>count++);
- const items=[a(120,'hetre'),a(10,'sapin'),{x:40,z:0,y:0,sc:1,k:0,sp:'r_bloc'}];v.rebuild(items,0,0);v.setSeason('hiver');const r=v.rebuild(items,0,0);assert.equal(r.instances,3);assert.equal(count,0);
+ const items=[a(120,'hetre'),a(10,'sapin'),{x:40,z:0,y:0,sc:1,k:0,sp:'r_bloc'}];v.rebuild(items,0,0);v.setSeason('hiver');const r=v.rebuild(items,0,0);assert.equal(r.instances,3+r.instancesTransition);assert.equal(count,0);
 });
 test('libération : plus aucun lot, géométrie et matériau du cache non détruits',()=>{
  let count=0;geo.addEventListener('dispose',()=>count++);mat.addEventListener('dispose',()=>count++);v.dispose();v.dispose();assert.equal(group.children.length,0);assert.equal(count,0);
 });
 test('sans assets : 5501 objets de secours, même au-delà de 5000',()=>{
  const a=creerVegetation(group,mats);const r=a.rebuild(Array.from({length:5501},(_,i)=>({x:i,z:0,y:0,k:0,s:1,sp:'chene'})),0,0);assert.equal(r.secours,5501);assert.equal(r.instances,11002);a.dispose();
+});
+test('les masques couvrent chaque pixel exactement une fois et les bandes ne se chevauchent pas',()=>{
+ for(const q of [.5,1,1.5,2,3]){
+  const b=bandesVegetation(q);assert.ok(b[0]<b[1]&&b[1]<b[2]&&b[2]<b[3]);
+  for(let d=0;d<250;d+=.25){
+   const p=poidsVegetation(d,b);assert.ok(p.every(v=>v>=0&&v<=1));assert.ok(Math.abs(p.reduce((a,b)=>a+b,0)-1)<1e-10);
+   for(let i=0;i<16;i++){const r=(i+.5)/16;assert.equal(Number(r<p[0])+Number(r>=p[0]&&r<p[0]+p[1])+Number(r>=p[0]+p[1]),1);}
+  }
+ }
+});
+test('les lots en réserve couvrent tous les niveaux nécessaires même en déplacement de 7 m',()=>{
+ for(const q of [.5,1,1.5,2,3]){
+  const b=bandesVegetation(q);
+  for(let d=0;d<250;d+=.25){
+   const c=candidatsVegetation(d,b);assert.ok(c.length>=1&&c.length<=2);
+   for(let delta=-7;delta<=7;delta+=.5){const p=poidsVegetation(Math.max(0,d+delta),b);for(let n=0;n<3;n++)if(p[n]>0)assert.ok(c.includes(n),q+':'+d+':'+delta+':'+n);}
+  }
+ }
+});
+test('le shader Three reçoit les masques complémentaires et les uniformes partagés',()=>{
+ const u={position:{value:new THREE.Vector2()},bandes:{value:new THREE.Vector4()}};
+ const materials=[0,1,2].map(n=>materialTransition(mat,n,u));
+ for(const m of materials){const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,fragmentShader:THREE.ShaderLib.lambert.fragmentShader};m.onBeforeCompile(shader);assert.ok(shader.vertexShader.includes('instanceMatrix[3].xz'));assert.ok(shader.fragmentShader.includes('lodBayer4(gl_FragCoord.xy)'));assert.ok(shader.fragmentShader.includes('discard;'));assert.equal(shader.uniforms.lodPosition,u.position);assert.equal(shader.uniforms.lodBandes,u.bandes);m.dispose();}
+ assert.equal(new Set(materials.map(m=>m.customProgramCacheKey())).size,3);
+});
+test('le fondu conserve chaque arbre logique, et les roches ne doublent jamais',()=>{
+ const g=new THREE.Group(),v=creerVegetation(g,mats,provider);
+ const items=[a(24,'hetre'),a(105,'hetre'),{x:105,z:0,y:0,sc:1,k:0,sp:'r_bloc'}];
+ const r=v.rebuild(items,0,0);assert.equal(r.total,3);assert.equal(r.fondu,2);assert.equal(r.instancesTransition,2);assert.equal(r.instances,5);assert.equal(r.fixe,1);v.position(3,0);
+ const m=g.children.find(m=>m.count&&m.material.customProgramCacheKey().includes('fondu'));assert.ok(m);
+ const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,fragmentShader:THREE.ShaderLib.lambert.fragmentShader};m.material.onBeforeCompile(shader);assert.equal(shader.uniforms.lodPosition.value.x,3);v.dispose();assert.equal(g.children.length,0);
+});
+test('dilatation des couleurs sans toucher à l’alpha ni mélanger les deux vues',()=>{
+ const pixels=new Uint8Array(8*2*4);pixels.set([180,80,40,255],4);pixels.set([10,130,200,192],6*4);
+ const out=dilaterImposteur(pixels,8,2);
+ for(let i=0;i<16;i++){assert.deepEqual([...out.slice(i*4,i*4+3)],i%8<4?[180,80,40]:[10,130,200]);assert.equal(out[i*4+3],pixels[i*4+3]);}
+ const tex=textureImposteur({width:8,height:2,getContext:()=>({getImageData:()=>({data:pixels})})});
+ assert.equal(tex.generateMipmaps,true);assert.equal(tex.minFilter,THREE.LinearMipmapLinearFilter);assert.equal(tex.magFilter,THREE.LinearFilter);assert.deepEqual(tex.image.data,out);assert.equal(tex.flipY,true);tex.dispose();
 });
 console.log(tests.length,'tests réussis');

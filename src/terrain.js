@@ -486,9 +486,9 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   }
   const BDOOR = new THREE.MeshLambertMaterial({ color: 0x241a12 });
   const STRAW = new THREE.MeshLambertMaterial({ color: 0xcfae55 }), HIDE = new THREE.MeshLambertMaterial({ color: 0x6d5a44 }), CANVAS = new THREE.MeshLambertMaterial({ color: 0xd8d2c0 }), DITCH = new THREE.MeshLambertMaterial({ color: 0x27332c }), TRACK = new THREE.MeshLambertMaterial({ color: 0x74664f }), BARN = new THREE.MeshLambertMaterial({ color: 0x6e5338 }), THATCH = new THREE.MeshLambertMaterial({ color: 0x8f7c48 }), FURROW = new THREE.LineBasicMaterial({ color: 0x3a2a1c, transparent: true, opacity: 0.55 }); let season = veg?.season || 'ete';
-  let plantAt = null;
+  let plantAt = null, vueAt = null;
   function* arbres() { for (const c of chunks.values()) yield* c.trees; }
-  function plant() { if (plantAt) vegetation.rebuild(arbres(),...plantAt); }
+  function plant() { if (plantAt) { vegetation.rebuild(arbres(),...plantAt); if(vueAt)vegetation.position(...vueAt); } }
   function retirerParcelle(c) {
     for (const o of c.objs) { group.remove(o); o.geometry.dispose(); }
     for (const s of c.ruraux || []) group.remove(s.actor.obj);
@@ -539,6 +539,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     roadsNear(lx, lz) { return chunkAt(lx, lz)?.roads || []; },
     // Charge les parcelles autour de (px, pz). `all` : tout d'un coup (à l'arrivée), sinon deux par appel.
     update(px, pz, all) {
+      vueAt=[px,pz]; vegetation.position(px,pz); // le fondu évolue à chaque image, même sans réinstanciation
       const cx0 = Math.floor((px + ax) / CHUNK), cz0 = Math.floor((pz + az) / CHUNK);
       let made = 0, changed = false;
       for (let r = 0; r <= RADIUS && (all || made < 2); r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {

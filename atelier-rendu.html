@@ -12,6 +12,6 @@
 <label for="densite">Nombre d'arbres <output id="densiteValeur">1500</output></label><input id="densite" type="range" min="300" max="8000" step="100" value="1500">
 <label for="saison">Saison</label><select id="saison"><option value="ete">Été</option><option value="automne">Automne</option><option value="hiver">Hiver</option><option value="printemps">Printemps</option></select>
 <label><input id="manquant" type="checkbox"> Simuler un modèle manquant</label>
-<div id="mesures" aria-live="polite"></div><small>Les instances de secours d'un arbre comprennent un tronc et un feuillage ; le nombre logique d'objets reste unique. Les FPS dépendent de la machine.</small><p id="erreur" role="alert"></p>
+<div id="mesures" aria-live="polite"></div><small>Le fondu réserve les deux niveaux de détail autour des seuils. Les instances de secours comprennent le tronc et le feuillage ; le nombre logique d'objets ne change pas. Les FPS dépendent de la machine.</small><p id="erreur" role="alert"></p>
 </aside><section id="viewport"><canvas id="view"></canvas><div id="etat"></div></section></main>
 <script type="module" src="src/atelier-rendu.js"></script></body></html>

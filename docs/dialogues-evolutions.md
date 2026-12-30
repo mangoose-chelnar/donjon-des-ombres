@@ -494,3 +494,8 @@ nouvelle. Test : `tools/test-pnj.mjs` (P05).
 Aucun impact dialogue : seuls les niveaux de détail graphiques, les lots instanciés
 et la qualité adaptative changent. Les espèces, leur position, leurs collisions et
 les informations accessibles aux PNJ restent identiques.
+
+## Rendu végétation V2
+
+Aucun impact dialogue : fondu visuel et filtrage des images uniquement ;
+positions, rencontres, collisions et informations de la province inchangées.
