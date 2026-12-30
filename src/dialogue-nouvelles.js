@@ -1,3 +1,4 @@
+import {siteRural} from './sites-ruraux.js';
 // Courrier et bouche-à-oreille provinciaux. Etat sérialisable dans la province.
 // Les porteurs sont abstraits : ils empruntent les vrais tronçons, pas des PNJ visibles.
 const FACTION={orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
@@ -7,7 +8,7 @@ const upper=s=>s[0].toUpperCase()+s.slice(1);
 export function militaryFact(e,sector,day0){
  if(!EVENT[e.type])return null;
  const place=sector?.settlements?.[0]?.nom;
- const text=upper(EVENT[e.type])+(place?' dans le canton de '+place:' dans les terres sauvages');
+ const rural=siteRural(e.rural),text=upper(EVENT[e.type])+(rural?' au site '+rural.name:place?' dans le canton de '+place:' dans les terres sauvages');
  return {id:'evt:'+e.jour+':'+e.secteur+':'+e.type+':'+(e.id||e.faction||''),topic:'securite',day:day0+e.jour,news:true,hops:0,quality:.94,source:'signalement du canton',ttl:18,secret:e.type==='mobilisation_empire'?.38:.12,urgency:e.type==='raid_reussi'?.9:.55,detail:text+(FACTION[e.faction]?' ; il est question de '+FACTION[e.faction]:'')+'.',short:text+'.',distorted:'Certains disent que tout le canton serait en danger. '+text+'.'};
 }
 function economicFact(e,place,day0){

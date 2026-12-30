@@ -334,3 +334,13 @@ Impact dialogue : l'accueil dépend du peuple (bourru chez les nains, chaleureux
 distant chez les elfes) ; le titre dit le peuple ; les âges cités (« Vos proches », enfants) sont
 ceux du peuple. Les connaissances restent celles du métier et de la fonction : aucun savoir propre
 à un peuple n'est encore attribué. Test : `tools/test-peuples.mjs` (P10).
+
+### Vie rurale V2
+Le sujet existant `sites_ruraux` donne maintenant le rattachement au marché, le
+logement (sur place, village ou chambrée), la phase de la journée, un raid
+récent et une ronde passée. Seul le représentant du site témoigne directement ;
+les autres habitants conservent leur horizon et les nouvelles militaires
+nomment le site effectivement attribué puis suivent le courrier existant.
+La carte conserve uniquement le dernier état observé, pas l'état omniscient.
+Les profils souterrains génériques n'annoncent aucun secret. Tests :
+`test:vie-rurale`, `test:vie-rurale-province`.

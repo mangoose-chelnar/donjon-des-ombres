@@ -441,7 +441,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     c.remarquables=[];
     for(const s of remarquables){const model=modeleDuLieu(s,s.gx-ax,s.gz-az,H,biomeAt(s.gx,s.gz));c.objs.push(...model.objects);c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point});}
     c.ruraux=[];
-    for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H);c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor});group.add(model.actor.obj)}
+    for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H);c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor,doors:model.doors,applyDamage:model.applyDamage});group.add(model.actor.obj)}
     for (const o of c.objs) group.add(o);
     return c;
   }

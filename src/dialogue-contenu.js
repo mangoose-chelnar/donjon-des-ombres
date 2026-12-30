@@ -1,3 +1,4 @@
+import {ruralRecord,horaireRural,etatRural} from './sites-ruraux-vie.js';
 import {siteRural,rurauxProches,contexteRural} from './sites-ruraux.js';
 import {profession} from './dialogues.js';
 import {DB} from './registry.js';
@@ -130,7 +131,7 @@ registerDialoguePack({id:'ruraux',description:'Dépendances rurales et ateliers 
  topics:{sites_ruraux:{label:'Fermes et ateliers isolés',words:'ferme hameau moulin mine carriere charbonniere scierie bergerie verger relais rural',knowledge:'routes',skills:{paysan:.95,forestier:.92,artisan:.9,marchand:.82,voyageur:.75,habitant:.48,notable:.7}}},
  providers:[{id:'sites_proches',topics:['sites_ruraux'],read:c=>{
   const own=siteRural(c.npc?.siteRural);
-  if(own){const a=contexteRural(own,c.economy),parent=DB.province.byId[own.parent];const prix=Number.isFinite(a.prix)?' Au marché de '+parent.name+', le lot vaut environ '+a.prix.toFixed(1)+' couronnes.':'';return ['sites_ruraux'].map(topic=>f(topic,own.id,'Je travaille ici, à '+own.name+'. Nous dépendons de '+(parent?.name||'la localité voisine')+'.'+prix,'Je travaille dans cette dépendance rurale.',{ttl:2,source:'travail sur place',quality:1}));}
+  if(own){const a=contexteRural(own,c.economy),parent=DB.province.byId[own.parent];const prix=Number.isFinite(a.prix)&&parent?' Au marché de '+parent.name+', le lot vaut environ '+a.prix.toFixed(1)+' couronnes.':'';const r=ruralRecord(c.sim,own.id),h=horaireRural(own,c.day*1440+(c.hour??12)*60,r,parent,c.economy?.settlements?.find(t=>t.id===own.parent)),recent=r?.patrolDay!==undefined&&c.sim?.day-r.patrolDay<=7?' Le guet est passé récemment.':'',raid=r?.raidDay!==undefined&&c.sim?.day-r.raidDay<=14?(r.repelled?' Un raid a été repoussé.':' Nous avons subi un raid. Le site est '+etatRural(r)+'.'):'';return ['sites_ruraux'].map(topic=>f(topic,own.id,'Je travaille à '+own.name+'. Nous dépendons de '+(parent?.name||'la localité voisine')+'. Je loge '+h.logement.type+'. '+h.label+'.'+prix+raid+recent,'Je travaille dans cette dépendance rurale.',{ttl:2,source:'témoignage direct',quality:1}));}
   if(!c.here||c.npc?.age==='enfant')return [];
   const role=profession(c.npc||{}),range=({paysan:2000,forestier:3500,artisan:2500,marchand:4000,voyageur:3500,notable:2500,habitant:700})[role]||0;
   if(!range)return [];

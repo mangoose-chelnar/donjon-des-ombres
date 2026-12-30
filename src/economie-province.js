@@ -1,9 +1,10 @@
+import {attribuerRaidRural,reparerRuraux} from './sites-ruraux-vie.js';
 // Adaptateur pour le Stirland. L'état économique voyage avec la sauvegarde des populations.
 import { DB } from './registry.js';
 import { gamePop, stateOf, STATES } from './province.js';
 import { biomeAt } from './terrain.js';
 import { YEAR, START_DOY } from './calendar.js';
-import { createEconomy, tick, dayBegin, dayLocal, tradeBegin, tradeSome, applyRaid, repair, record, validate, rationOffer, sellRation, GOODS } from './economie.js';
+import { createEconomy, dayBegin, dayLocal, tradeBegin, tradeSome, applyRaid, repair, record, validate, rationOffer, sellRation, GOODS } from './economie.js';
 import { sectorAt, populationsState } from './populations.js';
 
 export function construireEconomie(options={}) {
@@ -32,6 +33,15 @@ function refreshRisk(econ) {
     e.risk=qs.reduce((r,q)=>Math.max(r,Math.min(.85,(q.alert||0)/180+(1-(q.security??1))*.42)),0);
   }
 }
+// Une seule perte dans le grand livre : rural OU marché urbain.
+export function raidsRurauxEtUrbains(p,e,locate=sectorAt){
+ const from=e.lastRaidDay??e.day;for(const evt of p.events||[]){if(!['raid_reussi','raid_repousse'].includes(evt.type)||evt.jour<=from||evt.jour>p.day)continue;
+  const rural=attribuerRaidRural(p,evt,locate);if(rural){if(rural.severity>0&&e.settlements.some(t=>t.id===rural.site.parent))applyRaid(e,rural.site.parent,rural.severity);continue}
+  if(evt.type==='raid_reussi'){const t=e.settlements.filter(t=>locate(t.x,t.z)?.id===evt.secteur).sort((a,b)=>b.pop-a.pop||a.id.localeCompare(b.id))[0];if(t)applyRaid(e,t.id,.12)}
+ }
+ e.lastRaidDay=p.day;
+}
+function reconstruction(p,e){if(e.day%7!==0)return;for(const t of e.settlements)if(t.damage>0){const before=t.damage;repair(e,t.id,.015);reparerRuraux(p,t.id,before-t.damage,before)}}
 export function economieState(){return populationsState()?.economie??null}
 // L'appareil militaire est la source de vérité pour le temps ; pas de deuxième horloge.
 export function actualiserEconomie(){
@@ -39,17 +49,10 @@ export function actualiserEconomie(){
   let e=p.economie;
   if(!e){e=p.economie=construireEconomie();e.day=p.day;e.history=[];e.lastRaidDay=p.day;record(e);return e}
   if(e.day>=p.day)return e;
-  // Les raids du simulateur originel concernent un secteur : choisir un marché représentatif,
-  // sans prétendre connaître la localité réellement attaquée.
-  for(const evt of p.events)if(evt.type==='raid_reussi'&&evt.jour>(e.lastRaidDay??e.day)&&evt.jour<=p.day){
-    const t=e.settlements.filter(t=>sectorAt(t.x,t.z)?.id===evt.secteur).sort((a,b)=>b.pop-a.pop||a.id.localeCompare(b.id))[0];
-    if(t)applyRaid(e,t.id,.12);
-  }
-  e.lastRaidDay=p.day;refreshRisk(e);
-  // Rattrapage limité à un jour par appel ; comme pour les populations.
-  tick(e,1);
+  e.lastRaidDay??=e.day;refreshRisk(e);dayBegin(e);raidsRurauxEtUrbains(p,e);refreshRisk(e);
+  dayLocal(e,0,e.settlements.length);const tr=tradeBegin(e);while(!tr.done)tradeSome(e,tr,8);record(e);
   // Reconstruction graduelle, soumise à la présence de bois et d'outils.
-  if(e.day%7===0)for(const t of e.settlements)if(t.damage>0)repair(e,t.id,.015);
+  reconstruction(p,e);
   return e
 }
 // La même journée qu'actualiserEconomie, en étapes à étaler sur la journée de jeu (voir daySteps dans populations.js) :
@@ -58,13 +61,14 @@ export function economieEtapes(){
   let e=null,skip=false;const steps=[()=>{const p=populationsState();if(!p){skip=true;return}e=p.economie;
     if(!e){e=p.economie=construireEconomie();e.day=p.day;e.history=[];e.lastRaidDay=p.day;record(e);skip=true;return}
     if(e.day>=p.day){skip=true;return}
-    for(const evt of p.events)if(evt.type==='raid_reussi'&&evt.jour>(e.lastRaidDay??e.day)&&evt.jour<=p.day){const t=e.settlements.filter(t=>sectorAt(t.x,t.z)?.id===evt.secteur).sort((a,b)=>b.pop-a.pop||a.id.localeCompare(b.id))[0];if(t)applyRaid(e,t.id,.12)}
-    e.lastRaidDay=p.day;refreshRisk(e);dayBegin(e)}];
+    e.lastRaidDay??=e.day;refreshRisk(e);dayBegin(e)}];
+  // Dans game.js, cette étape vient après les actions militaires du jour.
+  steps.push(()=>{if(!skip){raidsRurauxEtUrbains(populationsState(),e);refreshRisk(e)}});
   const n=Math.ceil((populationsState()?.economie?.settlements.length??900)/100);
   for(let k=0;k<n;k++)steps.push(()=>{if(!skip)dayLocal(e,k*100,(k+1)*100)});
   let tr=null;steps.push(()=>{if(!skip)tr=tradeBegin(e)});
   for(let k=0;k<14;k++)steps.push(()=>{if(!skip&&tr&&!tr.done)tradeSome(e,tr,8)}); // commerce : huit demandes à la fois
-  steps.push(()=>{if(skip)return e;while(tr&&!tr.done)tradeSome(e,tr,8);record(e);if(e.day%7===0)for(const t of e.settlements)if(t.damage>0)repair(e,t.id,.015);return e});
+  steps.push(()=>{if(skip)return e;while(tr&&!tr.done)tradeSome(e,tr,8);record(e);reconstruction(populationsState(),e);return e});
   return steps;
 }
 export function economieReport(id){
