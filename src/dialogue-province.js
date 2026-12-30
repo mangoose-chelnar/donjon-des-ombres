@@ -1,3 +1,4 @@
+import {signalLocalSousSol} from './guerre-souterraine.js';
 import {defenseLocale} from './defense-localites.js';
 import {siteRural} from './sites-ruraux.js';
 // Adaptateur du simulateur de province : aucun événement inventé par le réseau.
@@ -13,7 +14,7 @@ import { boatLines } from './province.js';
 import { stateOf as dialogueState, skillFor, profession } from './dialogues.js';
 import { collectDialogueFacts } from './dialogue-registre.js';
 import './dialogue-contenu.js';
-const FACTION={orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
+const FACTION={hommes_rats:'hommes-rats',orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
 const EVENT={
  raid_reussi:'un raid a ravagé les environs',
  raid_repousse:'une attaque a été repoussée',
@@ -38,8 +39,8 @@ export function eventFacts(state,sector,day){
   const hops=distances.get(e.secteur);if(hops===undefined||!EVENT[e.type])continue;
   // Propagation à raison d'environ deux jours par canton routier.
   const age=state.day-e.jour;if(age<2*hops||age>30)continue;
-  const place=state.sectors[e.secteur]?.settlements?.[0]?.nom;
-  const location=siteRural(e.rural)?' au site '+siteRural(e.rural).name:place?' près de '+place:' dans les terres sauvages';
+  const place=state.sectors[e.secteur]?.settlements?.[0]?.nom,target=e.localite&&state.sectors[e.secteur]?.settlements?.find(t=>t.id===e.localite)?.nom;
+  const location=siteRural(e.rural)?' au site '+siteRural(e.rural).name:target?' à '+target:place?' près de '+place:' dans les terres sauvages';
   const f=FACTION[e.faction],descr=EVENT[e.type]+location;
   out.push({id:'evt:'+e.jour+':'+e.secteur+':'+e.type+':'+(e.id||e.faction||''),topic:'securite',day:(state.day0??(day-state.day))+e.jour,news:true,hops,quality:Math.max(.35,.98-.19*hops),source:hops?'relais routiers':'nouvelles du canton',ttl:18,secret:e.type==='mobilisation_empire'?.38:.12,urgency:e.type==='raid_reussi'?.9:.55,
    detail:descr.charAt(0).toUpperCase()+descr.slice(1)+(f?' ; il est question de '+f:'')+'.',
@@ -67,7 +68,7 @@ export function advanceProvinceNews(flags){
 }
 export function makeDialogueContext(G,api,npc,requested=null){
  const here=api.here?.(),day=Math.floor(G.time/1440),hour=(G.time%1440)/60,placeId=here?.id||G.zone?.id||'inconnu',placeName=here?.name||G.zone?.cfg?.name||'les environs';
- let sector=null,sim=null,sites=[],threat=null;
+ let sector=null,sim=populationsState(),sites=[],threat=null;
  const facts=[],add=(topic,id,detail,short,opts={})=>facts.push({id:topic+':'+placeId+':'+id,topic,day,detail,short:short||detail,quality:.94,ttl:7,source:'observation locale',hops:0,...opts});
  const economy=economieState(),market=here&&economy?.settlements?.find(t=>t.id===here.id);
  const shortage=!!market&&(market.shortageDays>0||market.foodCoverage<.85);
@@ -82,6 +83,7 @@ export function makeDialogueContext(G,api,npc,requested=null){
  if(here){
   
   const h=sector=sectorAt(here.gx,here.gz),s=sim=populationsState(),th=threat=threatAt(here.gx,here.gz);
+  const signal=signalLocalSousSol(s?.guerreSouterraine,here.id);if(signal)add('securite','sous-sol:'+signal.last,'Le guet a signalé de l’activité inquiétante près d’un débouché souterrain.','Le guet surveille un passage ancien.',{news:true,ttl:3,source:'signalement du guet',quality:.72,urgency:.7});
   const defense=defenseLocale(s,here.id,h);const msg={pillee:'Le bourg a subi un pillage récent.',repoussee:'La garde a repoussé un raid ici.',alerte:'Le guet a donné l’alerte.'}[defense.etat];if(msg)add('securite','defense:'+defense.etat+':'+defense.dernier,msg,msg,{news:true,urgency:.85,ttl:2,source:'observation locale'});
   if(th?.faction&&th.level>.25)add('securite','menace:'+day,'Des signes de présence de '+(FACTION[th.faction]||'bandes armées')+' ont été relevés dans le canton.','La garde signale des mouvements inquiétants.',{quality:.7,source:'signalements locaux',news:true,urgency:th.level,ttl:4});
   // Pas de téléportation par distance : seuls les courriers arrivés sont visibles.
@@ -119,7 +121,7 @@ export function makeDialogueContext(G,api,npc,requested=null){
   if(!requested||requested==='routes')for(const f of orientation.slice(0,6))facts.push({...f,id:'orientation:'+here.id+':'+f.key,topic:'routes',day});
  }
 
- const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,sites,npc,social,orientation,threat},requested);
+ const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,war:sim?.guerreSouterraine||G.flags?.guerreCache,sites,npc,social,orientation,threat},requested);
  // Les nouvelles de voisinage conservent leur identifiant original et leur date.
  facts.push(...social.filter(f=>f.news));
  // Les anciennes sources restent compatibles. Les packs nouveaux ne lisent

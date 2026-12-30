@@ -56,6 +56,13 @@ function move(s,p,target,preferRoad=false){let next=pathStep(s,p.sector,target,p
 function habitat(q,sp){if(!sp)return .3;let h=sum(sp.habitats.map(k=>q.biomes[k]??0));if(sp.aquatique)h=Math.max(h,(q.biomes.water??0)*5+(q.biomes.marsh??0));return CLAMP(h,0,1)}
 function threatScore(q){return q.alert+Math.max(0,1-q.security)*q.economy*.10}
 function report(s,q,amount,cause,faction=null){if(faction&&FACTIONS[faction]&&faction!=='empire')q.intel[faction]=(q.intel[faction]??0)+amount;q.alert=CLAMP(q.alert+amount,0,250);q.lastReport=s.day;if(amount>=10)event(s,'alerte_imperiale',q.id,{intensite:Math.round(q.alert),cause,faction})}
+// Un signal confirmé par le guet, sans créer un raid ni une unité.
+export function signalSouterrain(s,secteur,amount,faction){const q=s.sectors[secteur];if(q)report(s,q,CLAMP(amount,1,20),'souterrain',faction==='peaux-vertes'?'gobelins':faction==='morts-vivants'?'morts_vivants':faction);}
+// Même journal que les raids de surface, avec origine et cible explicites.
+// Pas d'unité ajoutée à spots, ni de pertes imputées à une armée qui n'a pas combattu.
+export function raidSouterrain(s,e){const q=s.sectors[e.secteur];if(!q)return;const faction=e.faction==='peaux-vertes'?'gobelins':e.faction==='morts-vivants'?'morts_vivants':e.faction==='hommes-rats'?'hommes_rats':e.faction;report(s,q,e.succes?16:9,'incursion souterraine',faction);event(s,e.succes?'raid_reussi':'raid_repousse',q.id,{id:e.id,faction,impact:e.succes?1:0,localite:e.localite,rural:null,souterrain:true});}
+
+
 function knownFaction(q){return Object.entries(q.intel??{}).sort((a,b)=>b[1]-a[1])[0]?.[0]??null}
 function bestThreat(s){return [...s.sectors].sort((a,b)=>threatScore(b)-threatScore(a)||a.id-b.id)[0]}
 function dispatch(s,source,target,n){n=Math.min(int(n),source.garrison, Math.floor(s.treasury/1.3));if(n<5)return null;source.garrison-=n;s.treasury-=n*1.3;let p=addSpot(s,{kind:'armee',faction:'empire',mode:'temporaire',sector:source.id,pop:n,capacity:Math.max(180,n*3),home:source.id,target:target.id,menaceConnue:knownFaction(target),supplies:.92,morale:.92});event(s,'mobilisation_empire',source.id,{id:p.id,objectif:target.id,effectif:n,alerte:Math.round(target.alert),menaceConnue:p.menaceConnue});return p}

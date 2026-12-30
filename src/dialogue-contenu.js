@@ -1,3 +1,4 @@
+import {etatSousSol} from './guerre-souterraine.js';
 import {defenseLocale} from './defense-localites.js';
 import {citeSouterraine} from './cites-souterraines.js';
 import {ruralRecord,horaireRural,etatRural} from './sites-ruraux-vie.js';
@@ -110,7 +111,7 @@ registerDialoguePack({id:'institutions',description:'Garnisons, population civil
  ],
  providers:[
   {id:'garnison',topics:['garnison'],read:c=>{
-   const cite=citeSouterraine(c.npc?.citeSouterraine);if(cite)return [f('garnison','cite:'+cite.id,'Le guet garde les seuils de '+cite.name+'.','Le guet veille sur les seuils.',{ttl:3,source:'guet de la cité'})];
+   const cite=citeSouterraine(c.npc?.citeSouterraine),node=cite?.id||c.npc?.souterrainNode;if(node){const d=etatSousSol(c.war||c.sim?.guerreSouterraine,node),msg=d?.siege?'L’accès à la cité est assiégé. Nous rationnons les réserves.':d?.alerte?'Des combats récents ont mis le guet en alerte.':'Le guet veille sur les seuils.';return [f('garnison','sous-sol:'+node+':'+(d?.jour??0),msg,msg,{ttl:2,source:'observation du guet',secret:.2})];}
    const q=c.sector;if(!q)return [];
    const d=defenseLocale(c.sim,c.here?.id,q),message={pillee:'Un pillage récent a touché cette localité.',repoussee:'Un raid a été repoussé ici.',alerte:'Le guet est en alerte.'}[d.etat];
    if(message)return [f('garnison','local:'+c.here?.id+':'+d.etat+':'+d.dernier,message,message,{ttl:2,source:'observation locale'})];
