@@ -9,9 +9,9 @@ import { ageDe, present, vivant } from './foyers.js';
 const hsh = (s, k = 0) => { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return ((h >>> 0) % 100000) / 100000; };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const BASE = { grain: 2, pain: 5, viande: 7, bois: 3, outils: 14 }; // prix de base des denrées (ceux de GOODS)
-const TERRE = ['Fermier', 'Vigneron', 'Maraîchère', 'Bergère'], ATELIER = ['Tisserande', 'Apprenti', 'Cordonnier', 'Tailleur', 'Potier', 'Boulangère'], NEGOCE = ['Marchande', 'Fripier', 'Colporteur'];
+const TERRE = ['Fermier', 'Vigneron', 'Maraîchère', 'Bergère'], ATELIER = ['Tisserande', 'Apprenti', 'Cordonnier', 'Tailleur', 'Potier', 'Boulangère', 'Scieur', 'Tanneur', 'Charpentier', 'Tonnelier'], NEGOCE = ['Marchande', 'Fripier', 'Colporteur', 'Négociant'];
 // Gain d'une journée de travail, en couronnes, aux conditions ordinaires
-const GAIN = { Journalier: 1.0, 'Bûcheron': 1.3, Charbonnier: 1.2, Carrier: 1.3, Mineur: 1.4, Batelier: 1.4, 'Pêcheur': 1.2, Charretier: 1.4, 'Lavandière': 0.9, "Porteuse d'eau": 0.8, Servante: 0.8, Garde: 1.5, Milicien: 1.2, Scribe: 2.6, Palefrenier: 1.1, Postillon: 1.5, Mendiant: 0.3 };
+const GAIN = { Journalier: 1.0, 'Bûcheron': 1.3, Charbonnier: 1.2, Carrier: 1.3, Mineur: 1.4, Batelier: 1.4, 'Pêcheur': 1.2, Charretier: 1.4, 'Lavandière': 0.9, "Porteuse d'eau": 0.8, Servante: 0.8, Garde: 1.5, Milicien: 1.2, Scribe: 2.6, Palefrenier: 1.1, Postillon: 1.5, Mendiant: 0.3, 'Sage-femme': 1.1, Fossoyeur: 0.9 };
 /* Réglages de l'économie des foyers (modifiables) */
 export const REGLES = { gage: 1.1, rapportEmbauche: 0.45, reserveVille: 30, placesParAtelier: 2, arpentsParValet: 8, joursAide: 90 }; /* joursAide : l'aide (travaux, aumône) passe un mauvais moment, elle n'entretient pas la misère à vie — au plus tant de jours par an et par maison */
 export const VALEUR = { betail: 15, outils: 10, terres: 40, atelier: 150 }; // prix de vente du patrimoine

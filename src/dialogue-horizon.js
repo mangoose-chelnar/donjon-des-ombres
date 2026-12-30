@@ -1,3 +1,4 @@
+import { METIERS } from './metiers.js';
 // Carte mentale : connaissance probable, pas simulation de voyages inventés.
 // Les distances sont en km de jeu. Un trajet connu suit un graphe réel.
 const RANGE={mendiant:3,artisan:8,paysan:10,forestier:32,aubergiste:40,garde:25,pretre:50,marchand:100,batelier:150,voyageur:120,notable:80,erudit:100,habitant:6,herboriste:30,cartographe:200,chirurgien:25};
@@ -10,7 +11,8 @@ export function hardiesse(npc){
 }
 export function horizon(npc,role){
  const h=hardiesse(npc),factor=h<.15?.4:h<.35?.7:h<.65?1:h<.85?1.4:h<.96?1.8:2.5;
- const title=norm(npc.title),base=/berger/.test(title)?20:/veteran/.test(title)?100:/explorateur/.test(title)?200:/bucheron/.test(title)?25:/chasseur/.test(title)?40:(RANGE[role]||6);
+ const title=norm(npc.title),base=/berger/.test(title)?20:/veteran/.test(title)?100:/explorateur/.test(title)?200:/bucheron/.test(title)?25:/chasseur/.test(title)?40:(RANGE[role]||6),km0=METIERS[npc.fonction]?.km; // l'horizon propre à la fonction, quand elle en a un
+ if(km0)return {hardiesse:h,factor,km:km0*factor,trait:h<.15?'craintif':h<.35?'timoré':h<.65?'ordinaire':h<.85?'courageux':h<.96?'audacieux':'téméraire'};
  return {hardiesse:h,factor,km:base*factor,trait:h<.15?'craintif':h<.35?'timoré':h<.65?'ordinaire':h<.85?'courageux':h<.96?'audacieux':'téméraire'};
 }
 function cost(e,role){

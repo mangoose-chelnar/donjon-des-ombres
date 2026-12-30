@@ -8,6 +8,7 @@ import { createActor } from './models.js';
 import { anDe, corveeDuJour, effortDe, PNJ_MODELS, TAILLE } from './foyers.js';
 import { mendie } from './foyers-economie.js';
 import { apparenceDe, gesteDe, momentDe, peupleDe } from './apparence.js';
+import { METIERS, activiteDePoste, apparenceMetier } from './metiers.js';
 /* Tenues dynamiques (pack V3.2) : ce qui entoure un habitant — heure, pluie, froid, fête, alerte, deuil dans sa maison, faim */
 const deuils = new WeakMap();
 function enDeuil(F, an) { if (!F?.reg) return false; const c = deuils.get(F); if (c && Math.abs(c.an - an) < 0.02) return c.v; const ids = new Set(F.membres.map((m) => m.pid)); let v = false; for (const pid in F.reg.morts) { const o = F.reg.morts[pid]; if (o.loin || an - o.mort > 0.5) continue; if (F.membres.some((m) => m.pere === pid || m.mere === pid || m.feu === pid) || ids.has(o.pere) || ids.has(o.mere)) { v = true; break; } } deuils.set(F, { an, v }); return v; }
@@ -29,7 +30,10 @@ export const JOBS = {
   Tisserande: 'atelier', Apprenti: 'atelier', Servante: 'atelier', Cordonnier: 'atelier', Tailleur: 'atelier', Potier: 'atelier', Scribe: 'atelier',
   Marchande: 'marche', Fripier: 'marche', 'Boulangère': 'marche',
   Garde: 'garde', Milicien: 'garde', Mendiant: 'mendiant', Palefrenier: 'ecurie', Postillon: 'ecurie',
+  Scieur: 'atelier', Tanneur: 'atelier', Charpentier: 'atelier', Tonnelier: 'atelier', 'Négociant': 'marche', 'Sage-femme': 'atelier', Fossoyeur: 'cimetiere',
 };
+/* Ce qu'on voit faire à l'atelier, métier par métier */
+const OUVRAGE = { Scieur: 'scie des planches', Tanneur: 'gratte les peaux', Charpentier: 'taille une poutre', Tonnelier: 'cercle un tonneau', 'Sage-femme': 'prépare ses linges et ses simples', Cordonnier: 'bat le cuir sur sa forme', Potier: 'tourne un pot', Tisserande: 'tisse à son métier', Tailleur: 'coud à sa fenêtre', Scribe: 'copie un acte', Apprenti: "balaie l'atelier", Servante: 'fait le ménage de la maison' };
 // Métiers d'un lieu, selon sa taille, son rôle et sa ressource (les plus fréquents sont répétés)
 export function jobsFor(town, role, res) {
   const land = ['Fermier', 'Fermier', 'Journalier', 'Bergère', res === 'grain' ? 'Maraîchère' : 'Vigneron'], wood = res === 'bois' ? ['Bûcheron', 'Bûcheron', 'Charbonnier'] : res === 'pierre' ? ['Carrier', 'Carrier'] : res === 'minerai' ? ['Mineur', 'Mineur'] : res === 'tourbe' ? ['Pêcheur'] : ['Bûcheron'];
@@ -77,7 +81,8 @@ const HOURS = { 'été': [5.5, 19.5], automne: [6.5, 18], hiver: [8, 16], printe
 // ancien va au temple, s'assied sur la place et fait la sieste ; un noble se lève tard, se promène, reçoit ; un bourgeois
 // tient ses heures et son rang ; les humbles commencent tôt et finissent tard. Les adultes au travail suivent leur métier,
 // avec les usages de leur sexe et de leur condition (corvée d'eau, marché, auberge du soir).
-export function activity(n, ctx) { const age = n.age || 'adulte', rang = n.rang || 'peuple', ais = n.aisance ?? 1, noble = rang === 'noble', F0 = n.sexe === 'femme', lui = F0 ? 'elle' : 'lui', e2 = F0 ? 'e' : '', M = n.membre || {}, Fy = n.foyer;
+export function activity(n, ctx) { if (n.fonction && !n.membre && METIERS[n.fonction]) return activiteDePoste(n.fonction, n.id, { heure: (ctx.time / 60) % 24 + (hsh(n.id, 1) - 0.5) * 0.5, jourSemaine: dateOf(ctx.time).wd, jour: Math.floor(ctx.time / 1440), alerte: !!ctx.alert, pluie: ['pluie', 'orage', 'neige'].includes(ctx.weather), fete: ctx.fest?.kind }); /* qui tient un poste public suit l'horaire de sa fonction */
+  const age = n.age || 'adulte', rang = n.rang || 'peuple', ais = n.aisance ?? 1, noble = rang === 'noble', F0 = n.sexe === 'femme', lui = F0 ? 'elle' : 'lui', e2 = F0 ? 'e' : '', M = n.membre || {}, Fy = n.foyer;
   const day = Math.floor(ctx.time / 1440), an = anDe(ctx.time / 1440), hour = (ctx.time / 60) % 24, h = hour + (hsh(n.id, 1) - 0.5) * 0.8, u = (k) => hsh(n.id, day * 31 + 300 + k), wd = dateOf(ctx.time).wd, bad = ['pluie', 'orage', 'neige'].includes(ctx.weather), F = ctx.fest, season = ctx.season || seasonOf(ctx.time), w0 = HOURS[season][0];
   const chez = (label, inside = true) => ({ at: 'home', inside, label }), calme = !ctx.alert && !(F && F.kind !== 'foire');
   const corvee = Fy && calme && corveeDuJour(Fy, day, an) === M.cle, genre = JOBS[Fy?.metier] || 'atelier'; // l'eau du jour : à qui le tour dans la maison
@@ -206,7 +211,8 @@ function activiteMetier(n, ctx, P) {
     if (kind === 'marche') return { at: 'plaza', label: 'tient son étal' };
     if (kind === 'ecurie') return { at: 'stable', label: (n.job || n.title) === 'Postillon' ? 'attelle la diligence' : 'panse les chevaux du relais' };
     if (kind === 'mendiant') return { at: u(12) < 0.5 ? 'temple' : 'plaza', label: "demande l'aumône" };
-    return { at: 'home', inside: u(13 + Math.floor(h / 2)) < 0.7, label: "travaille à l'atelier" };
+    if (kind === 'cimetiere') return { at: 'temple', label: 'creuse une fosse au cimetière' };
+    return { at: 'home', inside: u(13 + Math.floor(h / 2)) < 0.7, label: OUVRAGE[n.job || n.title] || "travaille à l'atelier" };
   }
   // le soir
   if (h >= 20.8) return { at: 'home', label: `rentre chez ${lui}` };
@@ -286,9 +292,9 @@ export function updatePeople(z, ctx) {
   const L = P.list, per = Math.min(L.length, 24); let plans = 0; ctx0.saison = ctx.season || seasonOf(ctx.time);
   for (let k = 0; k < (jump ? L.length : per); k++) { // chacun reconsidère ce qu'il fait, à tour de rôle
     const n = L[P.cursor = (P.cursor + 1) % L.length], a = activity(n, ctx), key = a.at + (a.inside ? '!' : '');
-    n.doing = a.label; n.actor?.activite?.(gesteDe(a.label)); n.moment = n.membre ? momentDe(a, envTenue(n, ctx)) : null; if (n.it) n.it.label = `Parler à ${n.name} (${n.title.toLowerCase()}, ${a.label})`;
+    n.doing = a.label; n.actor?.activite?.(a.geste || gesteDe(a.label)); n.moment = n.membre ? momentDe(a, envTenue(n, ctx)) : null; if (n.it) n.it.label = `Parler à ${n.name} (${n.title.toLowerCase()}, ${a.label})`;
     if (key === n.goalKey && !n.fresh && !jump) continue;
-    const s = spotOf(n, a.at, z, gesteDe(a.label), Math.floor(ctx.time / 1440)); n.faceTo = s.face || null; const far = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z) > 150 && Math.hypot(s.x - ctx.pos.x, s.z - ctx.pos.z) > 150;
+    const s = spotOf(n, a.at, z, a.geste || gesteDe(a.label), Math.floor(ctx.time / 1440)); n.faceTo = s.face || null; const far = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z) > 150 && Math.hypot(s.x - ctx.pos.x, s.z - ctx.pos.z) > 150;
     if (!(n.fresh || jump || far) && plans >= 3) continue; // trop de trajets à calculer d'un coup : il y repensera au prochain tour, sans jamais sauter d'un lieu à l'autre sous nos yeux
     n.goalKey = key; n.goal = s; n.goInside = !!a.inside;
     if (n.fresh || jump || far) { n.fresh = false; n.x = s.x; n.z = s.z; n.path = null; n.inside = n.goInside; place(n, z); }
@@ -320,12 +326,20 @@ function place(n, z) { n.actor.obj.position.set(n.x, z.heightAt(n.x, n.z), n.z);
 // pèlerins, marchands, patrouilles. Chacun suit sa route, dit d'où il vient, où il va et ce qu'il transporte ;
 // plus la voie est importante, plus on y croise de monde. Personne ne voyage de nuit, sous l'orage ou sous alerte.
 // ---------------------------------------------------------------------------
+const SD = { idle: 'repos', walk: 'marche', run: 'course', attack: 'attaque', hit: 'blessure', death: 'mort' }, vieux = (model, plus = {}) => (t) => ({ kind: 'model', model, tint: t, ...plus });
+/* Ceux qu'on croise sur les routes : chacun a sa fonction (allure, horizon, sujets de dialogue). min : rang de route à partir duquel on le rencontre ; nuit : seulement à la brune */
 const WAYFARERS = [
-  { title: 'Paysan', min: 0, perso: { rang: 'peuple', aisance: 1, metier: 'Maraîchère' }, geste: 'porter', art: (t) => ({ kind: 'model', model: 'rogue_hooded', tint: t }), does: (a, b, p) => `porte ${p} de ${a} au marché de ${b}` },
-  { title: 'Colporteur', min: 0, perso: { rang: 'peuple', aisance: 1, metier: 'Colporteur' }, art: (t) => ({ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: t }), does: (a, b) => `va de porte en porte, de ${a} à ${b}, sa balle sur le dos` },
-  { title: 'Pèlerin', min: 1, perso: { rang: 'peuple', aisance: 0, metier: 'Bergère' }, art: () => ({ kind: 'model', model: 'mage', hide: ['Mage_Hat'], tint: '#d8d0c0' }), does: (a, b) => `marche de ${a} vers le sanctuaire de ${b}` },
-  { title: 'Marchand', min: 2, perso: { rang: 'bourgeois', aisance: 2, metier: 'Marchande' }, art: (t) => ({ kind: 'model', model: 'barbarian', tint: t }), does: (a, b, p) => `mène ${p} de ${a} à ${b}` },
-  { title: 'Patrouilleur', min: 2, art: () => ({ kind: 'model', model: 'sd_patrouilleur', clips: { idle: 'repos', walk: 'marche', run: 'course', attack: 'attaque', hit: 'blessure', death: 'mort' } }), does: (a, b) => `patrouille la route entre ${a} et ${b}` },
+  { title: 'Paysan', min: 0, fonction: 'fermier', geste: 'porter', art: vieux('rogue_hooded'), does: (a, b, p) => `porte ${p} de ${a} au marché de ${b}` },
+  { title: 'Colporteur', min: 0, fonction: 'colporteur', art: vieux('mage', { hide: ['Mage_Hat'] }), does: (a, b) => `va de porte en porte, de ${a} à ${b}, sa balle sur le dos` },
+  { title: 'Vagabond', min: 0, fonction: 'vagabond', art: vieux('rogue_hooded'), does: (a, b) => `traîne ses savates de ${a} vers ${b}, sans rien qui l'y attende` },
+  { title: 'Berger', min: 0, fonction: 'berger', art: vieux('rogue_hooded'), does: (a, b) => `change ses bêtes de pâture, entre ${a} et ${b}` },
+  { title: 'Pèlerin', min: 1, fonction: 'pelerin', art: vieux('mage', { hide: ['Mage_Hat'] }), does: (a, b) => `marche de ${a} vers le sanctuaire de ${b}` },
+  { title: 'Charretier', min: 1, fonction: 'charretier', geste: 'porter', art: vieux('barbarian'), does: (a, b, p) => `roule ${p} de ${a} à ${b}` },
+  { title: 'Messager', min: 1, fonction: 'messager', art: vieux('rogue_hooded'), does: (a, b) => `porte un pli scellé de ${a} à ${b}, sans s'attarder` },
+  { title: 'Marchand', min: 2, fonction: 'marchand', art: vieux('barbarian'), does: (a, b, p) => `mène ${p} de ${a} à ${b}` },
+  { title: 'Éclaireur', min: 2, fonction: 'eclaireur', art: vieux('rogue_hooded'), does: (a, b) => `reconnaît la route entre ${a} et ${b} pour la garnison` },
+  { title: 'Patrouilleur', min: 2, fonction: 'patrouilleur', art: () => ({ kind: 'model', model: 'sd_patrouilleur', clips: SD }), does: (a, b) => `patrouille la route entre ${a} et ${b}` },
+  { title: 'Contrebandier', min: 0, fonction: 'contrebandier', nuit: true, art: vieux('rogue_hooded'), does: (a, b) => `dit porter du sel de ${a} à ${b}, et presse le pas` },
 ];
 const FEMMES = ['Berta', 'Dietlinde', 'Frida', 'Hedwig', 'Jutta', 'Lene', 'Notburga', 'Petra'];
 const NAMES = ['Anselm', 'Berta', 'Conrad', 'Dietlinde', 'Emmerich', 'Frida', 'Gunther', 'Hedwig', 'Ignaz', 'Jutta', 'Karl', 'Lene', 'Matthias', 'Notburga', 'Oswin', 'Petra'];
@@ -339,9 +353,10 @@ export function updateTravellers(z, ctx) {
     const s = cand[Math.floor(Math.random() * cand.length)];
     if (s) {
       const segs = z.roadSegs.filter((q) => q.e === s.e), i = segs.indexOf(s), dir = Math.random() < 0.5 ? 1 : -1, from = dir > 0 ? s.e.a : s.e.b, to = dir > 0 ? s.e.b : s.e.a;
-      const kinds = WAYFARERS.filter((k) => k.min <= s.rank && (!ctx.simulatedTrade || k.title !== 'Marchand')), k = kinds[Math.floor(Math.random() * kinds.length)], tint = ['#a08a60', '#8a9a80', '#b09080', '#7c6a58'][T.n % 4];
+      const brune = hour >= 18.5 || hour < 6.5, kinds = WAYFARERS.filter((k) => k.min <= s.rank && (!ctx.simulatedTrade || k.title !== 'Marchand') && (!k.nuit || brune)), k = kinds[Math.floor(Math.random() * kinds.length)], tint = ['#a08a60', '#8a9a80', '#b09080', '#7c6a58'][T.n % 4];
       const n = { id: `${z.id}:route${T.n++}`, name: NAMES[Math.floor(Math.random() * NAMES.length)], title: k.title, role: 'traveller', travelFrom: from.id, travelTo: to.id, doing: k.does(from.name, to.name, ctx.produce(from)), state: s.state, x: dir > 0 ? s.ax : s.bx, z: dir > 0 ? s.az : s.bz, segs, i, dir, side: (Math.random() - 0.5) * s.w * 0.5 };
-      const fem = FEMMES.includes(n.name), u = Math.random(), race = u < 0.08 ? 'halfelin' : u < 0.12 ? 'nain' : u < 0.14 ? 'elfe' : 'humain', app = k.perso ? apparenceDe(n.id + n.name, fem ? 'femme' : 'homme', 18 + Math.floor(Math.random() * 40), { ...k.perso, race, pluie: ['pluie', 'orage'].includes(ctx.weather), froid: (ctx.season || seasonOf(ctx.time)) === 'hiver' || ctx.weather === 'neige' }) : null; if (app) { n.face = app.portrait; if (race !== 'humain') { n.race = race; n.title = `${k.title} ${peupleDe(race).nom[fem ? 1 : 0]}`; } } /* sur les routes de l'Empire : quelques halfelins, nains et elfes ; chacun vêtu pour le temps qu'il fait */ /* voyageurs : mêmes personnages articulés que les habitants */
+      const fem = FEMMES.includes(n.name), u = Math.random(), race = ['patrouilleur', 'eclaireur', 'messager'].includes(k.fonction) ? 'humain' : u < 0.08 ? 'halfelin' : u < 0.12 ? 'nain' : u < 0.14 ? 'elfe' : 'humain', app = apparenceMetier(n.id + n.name, k.fonction, { sexe: fem ? 'femme' : 'homme', race, pluie: ['pluie', 'orage'].includes(ctx.weather), froid: (ctx.season || seasonOf(ctx.time)) === 'hiver' || ctx.weather === 'neige' }); /* chacun a l'allure de sa fonction, est de son peuple, et s'habille pour le temps qu'il fait */
+      if (app) { n.face = app.portrait; n.fonction = k.fonction; n.title = METIERS[k.fonction].nom[fem ? 1 : 0] === k.title || fem ? METIERS[k.fonction].nom[fem ? 1 : 0] : k.title; if (race !== 'humain') { n.race = race; n.title = `${n.title} ${peupleDe(race).nom[fem ? 1 : 0]}`; } }
       n.actor = createActor(app ? { kind: 'perso', spec: app } : k.art(tint), app ? (fem ? 1.69 : 1.76) * peupleDe(n.race).taille : 1.85, 'npc:' + n.id); n.actor.activite?.(k.geste || 'repos'); n.sprite = n.actor.obj; n.actor.pose('walk'); z.group.add(n.actor.obj);
       n.it = { kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 3.6, label: `Parler à ${n.name} (${n.title.toLowerCase()} de passage)` };
       z.npcs.push(n); z.interactables.push(n.it); T.list.push(n);

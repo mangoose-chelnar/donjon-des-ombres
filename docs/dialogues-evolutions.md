@@ -348,3 +348,15 @@ Les profils souterrains génériques n'annoncent aucun secret. Tests :
 ## Pack PNJ V3.3 : vie collective (premier volet)
 
 Aucun impact dialogue : seuls changent l'endroit où l'on se tient sur la place et au temple, et la direction du regard. Un habitant se tourne vers le voyageur quand il s'approche, comme avant, mais de plus près (4,5 m).
+
+## Pack PNJ V3.4 : fonctions et métiers placés dans le jeu
+
+Ce que savent les nouveaux personnages : ce que leur fonction leur fait connaître, et pas davantage.
+Chaque fonction a un profil de connaissances existant, un horizon (le messager et le négociant
+savent loin, le fossoyeur et le tonnelier près) et des sujets proposés d'abord (le bailli : sécurité,
+localité, garnison ; le percepteur : commerce, production ; le fossoyeur : religion, localité,
+rumeurs ; la sage-femme : famille, localité, réfugiés). Les habitants tirent désormais ces sujets et
+cet horizon de la fonction de leur métier. Le contrebandier a le profil d'un voyageur : il ne révèle
+rien de plus qu'un autre, et aucun secret n'est ajouté aux faits publics. Aucun fait nouveau n'est
+créé : seuls changent l'ordre des questions et la portée de ce qu'un personnage peut savoir.
+Tests : `tools/test-metiers.mjs` (M11, M13, M14).

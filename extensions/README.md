@@ -716,6 +716,30 @@ d'une description. Deux modules :
 
 Les 264 modèles `pn_` des packs V1 et V2 ne sont plus utilisés par les habitants.
 
+#### V3.4 — Fonctions et métiers placés dans le jeu
+
+Le catalogue (`src/metiers.js`) compte soixante-dix fonctions en treize familles. Chacune a son
+lieu de travail, son équipement, son geste, et selon le cas : son **horaire** (`h`), son **poste**
+(`ou`), ce qu'on la voit faire (`dit`), son **horizon de connaissance** en kilomètres (`km`, lu par
+`src/dialogue-horizon.js`) et ses **sujets de dialogue** (`sujets`, lus par `src/dialogue-choix.js`).
+
+- **Habitants** : chaque métier de foyer a sa fonction (`FONCTION_DU_METIER`) ; l'habitant en tire
+  ses sujets et son horizon. Métiers ajoutés aux foyers à la création d'un registre
+  (`diversifier`, `METIERS_AJOUTES`) : scieur, tanneur, charpentier, tonnelier, négociant, et une
+  sage-femme par lieu assez peuplé. À l'atelier, chacun fait son ouvrage (« cercle un tonneau »,
+  « gratte les peaux », « tisse à son métier »).
+- **Postes publics** (`fonctionsPubliques`, selon la taille du lieu et son temple) : bourgmestre et
+  changeur dans les grandes villes ; bailli, greffier, chirurgien-barbier, éclaireur, contrebandier
+  dès mille habitants ; messager ; percepteur ; novice et fossoyeur s'il y a un temple ; rebouteux
+  ou herboriste dans les petits lieux. Ils tiennent leur poste aux heures ouvrables
+  (`activiteDePoste`) : le bailli siège sur la place, dîne à midi, va à l'office au Festag ; le
+  percepteur lève la taille au Bezahltag et au marché ; le messager est souvent parti ; le
+  contrebandier ne se montre qu'à la nuit, à l'auberge ; sous alerte, chacun rentre et l'éclaireur
+  tient la porte.
+- **Routes** : onze sortes de voyageurs, chacun avec sa fonction — paysan, colporteur, vagabond,
+  berger, pèlerin, charretier, messager, marchand, éclaireur, patrouilleur, et le contrebandier à
+  la brune.
+
 #### V3.3 — Vie collective (premier volet)
 
 Sur la place, on ne se tient plus chacun dans son coin (`spotOf` dans `src/people.js`) : ceux qui

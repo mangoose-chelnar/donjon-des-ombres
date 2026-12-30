@@ -8,7 +8,7 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { SOLDAT_MODELS } from './soldats.js';
 import { PNJ_MODELS } from './people.js';
 import { appliquer } from './foyers.js';
-import { habiller, apparenceMetier } from './metiers.js';
+import { habiller, apparenceMetier, FONCTION_DU_METIER } from './metiers.js';
 /* Un personnage particulier (ni habitant d'un foyer, ni compagnon à recruter, ni créature) prend l'allure de sa fonction ; son ancien modèle est gardé en secours */
 function vetir(n) { if (n.membre || n.recrue || n.vetu || n.role === 'traveller' || n.art?.kind === 'perso') return; const v = habiller(n, { peuples: /^bourg:/.test(String(n.id)) }); n.vetu = true; if (!v) return; n.artAncien = n.art; n.art = v.art; n.face = v.face; n.h = v.h; n.geste = v.geste; n.fonction = v.fonction; if (v.nom) { n.race = v.race; n.name = v.nom; n.title = v.titre; } } /* dans les lieux générés, certains tenanciers sont d'un autre peuple : ils en portent le nom */
 const sentinelle = (cle, fonction) => ({ kind: 'perso', spec: apparenceMetier(cle, fonction, { sexe: 'homme' }) });
@@ -575,7 +575,7 @@ function buildOutdoor(id, cfg, flags) {
 
   // PNJ
   for (const n of cfg.npcs || []) {
-    if (n.membre) { appliquer(n); if (n.absent) continue; } // habitant d'un foyer : son âge du jour ; pas encore né, trop petit ou mort : absent
+    if (n.membre) { appliquer(n); if (n.absent) continue; n.fonction = FONCTION_DU_METIER[n.job] || undefined; } // habitant d'un foyer : son âge du jour ; pas encore né, trop petit ou mort : absent
     if (n.recrue && flags.compagnie?.[n.recrue]) continue;
     vetir(n); /* personnage particulier : l'allure de sa fonction (aubergiste, forgeron, prêtre, garde…) */ // ce compagnon a déjà rejoint la compagnie (ou c'est le personnage du joueur)
     const actor = createActor(n.artSecours && n.art?.kind === 'model' && !hasModel(n.art.model) ? n.artSecours : n.art || n.face, n.artSecours && n.art?.kind === 'model' && !hasModel(n.art.model) ? 1.85 : n.h || 1.85, 'npc:' + n.id); // (modèle du pack absent : l'ancienne allure)

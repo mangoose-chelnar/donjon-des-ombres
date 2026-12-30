@@ -7,6 +7,7 @@ import { detresse } from './foyers-economie.js';
 import { reparer, creerDynasties, creerRegistre, doter, relier, jourDuLieu, jourDeRoute, accueillirAttente, moisAgrege, mesures, verifier as verifierDynasties } from './dynasties.js';
 import { stateOf } from './dialogues.js';
 import { regard } from './personnages.js';
+import { fonctionsPubliques } from './metiers.js';
 import { appliquerDemographie } from './demographie-province.js';
 import { ecrirePartie, lirePartie, decouper } from './stockage.js';
 import { advanceProvinceNews } from './dialogue-province.js';
@@ -453,6 +454,8 @@ function registreDe(zid, z) { const D = dyn(); let reg = D.lieux[zid]; if (reg) 
 // Les habitants du lieu, tels que le registre les donne aujourd'hui (les autres personnages du lieu sont gardés)
 function peuplerDepuisRegistre(z, reg) { relier(reg); const out = z.npcs.filter((n) => !n.membre);
   for (const F of reg.foyers) F.membres.forEach((m, i) => { const d = (i - (F.membres.length - 1) / 2) * 1.1, p = F.pos || { x: 0, z: 6 }; out.push({ id: m.pid, role: 'villager', home: true, dyn: true, x: p.x + d, z: p.z + (p.chez ? 2.2 : 0), face: faceDe(m.pid), membre: m, foyer: F }); });
+  /* les fonctions publiques du lieu (bailli, greffier, percepteur, novice, fossoyeur…) : à leur poste aux heures ouvrables */
+  const s = settlement(reg.sid); for (const o of fonctionsPubliques({ zid: reg.zid, pop: s ? gamePop(s) : 0, temple: (z.buildings || []).some((b) => b.kind === 'temple' || b.use === 'temple'), plaza: z.plaza })) out.push({ ...o, face: faceDe(o.id) });
   z.npcs = out; }
 function avancerLieu(zid, jour, max) { const D = dyn(), reg = D.lieux[zid], C = reg && conditionsDe(reg.sid); if (!C) return; relier(reg); const d0 = reg.jour == null ? jour - 1 : reg.jour, n = Math.min(max, jour - d0);
   for (let k = 1; k <= n; k++) { const j = jour - n + k; jourDuLieu(D, reg, j, anDe(j), C.L, C.voisins); } reg.jour = jour; }
