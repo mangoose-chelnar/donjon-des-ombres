@@ -1,3 +1,4 @@
+import { modeleSouterrain } from './souterrains-modeles.js';
 import { MODULES, STATIONS, MOBILIER } from './atelier-metiers-recettes.js';
 import { modeleAtelier } from './atelier-metiers-modeles.js';
 import { METIERS } from './metiers.js';
@@ -760,11 +761,19 @@ function buildDungeon(id, cfg, flags) {
     // Décor : dans les coins de salle, un objet tiré de cfg.decor
     const wx = at(c - 1, r) === '#' ? -1 : at(c + 1, r) === '#' ? 1 : 0, wz = at(c, r - 1) === '#' ? -1 : at(c, r + 1) === '#' ? 1 : 0;
     const corner = wx && wz, alongWall = cfg.cell && (wx || wz) && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => '<+-'.includes(at(c + i, r + j)));
-    if (ch === '.' && cfg.decor && !cfg.furniture && ((corner && hash(c * 3.1 + id.length, r * 7.7) < (cfg.cell ? 0.9 : 0.55)) || (alongWall && hash(c * 5.3 + id.length, r * 2.9) < 0.45))) {
+    if (ch === '.' && cfg.souterrainVersion!==3 && cfg.decor && !cfg.furniture && ((corner && hash(c * 3.1 + id.length, r * 7.7) < (cfg.cell ? 0.9 : 0.55)) || (alongWall && hash(c * 5.3 + id.length, r * 2.9) < 0.45))) {
       const o = cfg.ruralSupports && corner ? modeleAtelier(['minerai','berline','pierres'][Math.floor(hash(c+id.length,r*1.7)*3)]) : prop(cfg.decor[Math.floor(hash(c + id.length, r * 1.7) * cfg.decor.length)], cfg.cell ? 1 : 1.25);
       if(cfg.ruralSupports&&corner&&o)o.scale.setScalar(.66);
       if (o) { o.position.set(cx + wx * CS * 0.27, 0, cz + wz * CS * 0.27); o.rotation.y = cfg.cell ? (wz > 0 ? Math.PI : 0) : hash(r, c) * 6.28; group.add(o); }
     }
+  }
+  // L'habillage V3 est purement décoratif et se tient dans les coins. Les caniveaux sont franchissables.
+  for(const f of cfg.features||[]){const o=modeleSouterrain(f.id);if(!o)continue;o.scale.setScalar(f.scale);o.rotation.y=f.yaw;o.position.set(f.x*CS,0,f.z*CS);group.add(o);}
+  const dangers=[];
+  for(const d of cfg.dangers||[]){const key=id+':'+d.id;if(flags.dangersSouterrains?.[key])continue;
+    const o=modeleSouterrain('danger_dalle');o.position.set(d.x*CS,.025,d.z*CS);group.add(o);
+    const it={kind:'danger-souterrain',key,x:d.x*CS,z:d.z*CS,r:2.4,degats:d.degats,mesh:o,label:'Neutraliser la dalle instable'};
+    interactables.push(it);dangers.push(it);
   }
   const mesh = (v, uv, mat) => {
     const g = new THREE.BufferGeometry();
@@ -816,7 +825,7 @@ function buildDungeon(id, cfg, flags) {
     return false;
   };
   const zone = {
-    group, indoor: true, ceiling, surfaces, cs: CS, ambient: cfg.ambient || 0, linkPos, heightAt: () => 0, solidAt, spawns, npcs, interactables, segs, thin,
+    group, indoor: true, dangers, ceiling, surfaces, cs: CS, ambient: cfg.ambient || 0, linkPos, heightAt: () => 0, solidAt, spawns, npcs, interactables, segs, thin,
     roomAt: (x, z) => rooms.find((r) => x >= r.box[0] && x < r.box[2] && z >= r.box[1] && z < r.box[3])?.name, start, lights, grid, W, H: Hh,
     openDoor(key) {
       if (thin[key]) { group.remove(thin[key].mesh); delete thin[key]; return; }

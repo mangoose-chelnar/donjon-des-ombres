@@ -42,7 +42,7 @@ import { ecology } from './terrain.js';
 import { VueTactique } from './vue-tactique.js';
 import { etatLocalite, constat } from './consequences.js';
 import { applyRaid } from './economie.js';
-import { donjonDuLieu, zonesDuDonjon, idDonjon, petitInterieur, graine } from './donjons.js';
+import { descriptionSouterrain, traiterDanger, zonesDuDonjon, idDonjon, petitInterieur, graine } from './donjons.js';
 import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
 import { mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
 import { renfortsLocaux } from './combat-commandement.js';
@@ -350,7 +350,7 @@ export const api = {
     if (!api.pay(cost)) return;
     restore(1);
     G.time = (Math.floor(G.time / 1440) + 1) * 1440 + 8 * 60;
-    for (const k in G.flags.dead) if (!DB.zones[k.split(':')[0]] || DB.zones[k.split(':')[0]].kind === 'outdoor') delete G.flags.dead[k];
+    for (const k in G.flags.dead) if (!k.startsWith('donjon:') && !k.startsWith('rural-interior:') && (!DB.zones[k.split(':')[0]] || DB.zones[k.split(':')[0]].kind === 'outdoor')) delete G.flags.dead[k];
     enterZone(G.zone.id, { x: G.pos.x, z: G.pos.z, yaw: G.yaw }, true);
     log('Une nuit de repos. La compagnie est fraîche et dispose.', 'good');
     return 'close';
@@ -418,7 +418,7 @@ function roam(dt) {
     const known=d<45&&decouvrirLieu(G.flags,s.id,Math.floor(G.time/1440));
     if(known){log('Lieu découvert : '+s.name,'good');}
     z.interactables.push({kind:'remarquable',id:s.id,x:a.x,z:a.z,r:4.2,label:G.flags.lieuxRemarquables?.[s.id]?.etudie?'Relire la borne':'Examiner '+infoLieu(s).nom});
-    const dj=donjonDuLieu(s);if(dj){const [ex,ez]=descente(z,s.id,a.x,a.z);vus.add(s.id);z.interactables.push({kind:'descente',id:s.id,x:ex,z:ez,r:3,label:'Descendre : '+dj.nom})} // une entrée s'ouvre sous certains lieux
+    const dj=descriptionSouterrain(s,G.flags.donjons?.[s.id]);if(dj){const [ex,ez]=descente(z,s.id,a.x,a.z);vus.add(s.id);z.interactables.push({kind:'descente',id:s.id,x:ex,z:ez,r:3,label:'Descendre : '+dj.nom})} // une entrée s'ouvre sous certains lieux
   }
   if(z.descentes)for(const [id,o] of z.descentes)if(!vus.has(id)){z.group.remove(o.mesh);z.descentes.delete(id)}
   for (const m of G.monsters) if (m.wild && m.state !== 'chase' && distTo(m) > 340) { scene.remove(m.sprite); m.gone = true; }
@@ -637,7 +637,7 @@ export function initRenderer(canvas) {
 // sauvegarde ne garde que l'endroit d'où l'on est descendu (G.flags.donjons).
 function ouvrirInterieurRural(id){const base=id.slice(0,id.lastIndexOf(':')),meta=G.flags.ruralInteriors?.[base];if(!meta)return false;Object.assign(DB.zones,zonesRurales(meta,populationsState(),G.time,settlement));return !!DB.zones[id]}
 function ouvrirAbri(id) { const e = G.flags.abris?.[id]; if (!e) return false; DB.zones[id] = { ...petitInterieur(e.type, graine(id), e.w, e.d), exitTo: e.exitTo, exitPos: e.exitPos }; return true; }
-function ouvrirDonjon(id) { const s = lieuRemarquable(id), d = s && donjonDuLieu(s), e = G.flags.donjons?.[id]; if (!d || !e) return false; if (!DB.zones[idDonjon(id, 1)] || DB.zones[idDonjon(id, 1)].exitTo !== e.exitTo) Object.assign(DB.zones, zonesDuDonjon(id, d, e.exitTo, e.exitPos, s.proche)); else for (let n = 1; n <= d.niveaux; n++) DB.zones[idDonjon(id, n)].exitPos = e.exitPos; return true; }
+function ouvrirDonjon(id) { const s = lieuRemarquable(id), e = G.flags.donjons?.[id], d = s && descriptionSouterrain(s,e); if (!d || !e) return false; if (!DB.zones[idDonjon(id, 1)] || DB.zones[idDonjon(id, 1)].exitTo !== e.exitTo) Object.assign(DB.zones, zonesDuDonjon(id, d, e.exitTo, e.exitPos, s.proche)); else for (let n = 1; n <= d.niveaux; n++) DB.zones[idDonjon(id, n)].exitPos = e.exitPos; return true; }
 // L'entrée, à la surface : une trappe de pierre près du lieu, à un endroit libre
 function descente(z, id, x0, z0) { z.descentes = z.descentes || new Map(); let o = z.descentes.get(id); if (o) return [o.x, o.z];
   let x = x0 + 3.4, zz = z0; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + 0.5, px = x0 + Math.cos(a) * 3.4, pz = z0 + Math.sin(a) * 3.4; if (!blocked(px, pz, 1.1)) { x = px; zz = pz; break; } }
@@ -1025,9 +1025,12 @@ export function interact() {
   const it = G.prompt; if (!it) return;
   const z = G.zone, rm = () => { z.interactables.splice(z.interactables.indexOf(it), 1); };
   switch (it.kind) {
-    case 'descente': { const s = lieuRemarquable(it.id), d = s && donjonDuLieu(s); if (!d) break; // l'entrée d'un donjon généré : on en ressortira ici même
-      (G.flags.donjons = G.flags.donjons || {})[s.id] = { exitTo: z.id, exitPos: { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI } }; ouvrirDonjon(s.id);
+    case 'descente': { const s = lieuRemarquable(it.id), ancien=G.flags.donjons?.[it.id], d = s && descriptionSouterrain(s,ancien); if (!d) break; // l'entrée d'un donjon généré : on en ressortira ici même
+      (G.flags.donjons = G.flags.donjons || {})[s.id] = { ...ancien, ...(d.version===3?{version:3,description:d}:{}), exitTo: z.id, exitPos: { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI } }; ouvrirDonjon(s.id);
       log(`Vous descendez : ${d.nom}.`, 'info'); enterZone(idDonjon(s.id, 1)); save(true); break; }
+    case 'danger-souterrain': {
+      if(traiterDanger(G.flags,it.key,'desarme')){it.mesh.visible=false;rm();log('Vous neutralisez la dalle instable.','good');save(true,true);}break;
+    }
     case 'parole': log(it.text, 'info'); break;
     case 'etal': { /* un étal du marché : prix du jour, état des stocks réels, nouvelles des convois ; on y achète des vivres */
       const et = G.zone.etals?.[it.etal], sid = currentSettlement()?.id, e = economieState(), t = e?.settlements.find((q) => q.id === sid); if (!et || !t) { log("L'étal est vide.", 'info'); break; }
@@ -1364,6 +1367,15 @@ export function frame(now) {
     for (const b in G.buffs) G.buffs[b] = Math.max(0, G.buffs[b] - dt);
     if (!alive(G.party[G.sel]) || G.party[G.sel].rec > 0) advanceSel();
     updatePlayer(dt);
+    if(G.zone.dangers?.length)for(const d of G.zone.dangers){
+      if(G.flags.dangersSouterrains?.[d.key])continue;
+      const units=tactical.active&&TH?TH.units:[{x:G.pos.x,z:G.pos.z,i:G.sel}];
+      const u=units.find(q=>Math.hypot(q.x-d.x,q.z-d.z)<.65&&G.party[q.i]&&alive(G.party[q.i]));
+      if(u&&traiterDanger(G.flags,d.key,'declenche',G.party[u.i],d.degats)){
+        d.mesh.visible=false;const i=G.zone.interactables.indexOf(d);if(i>=0)G.zone.interactables.splice(i,1);
+        G.ui.hurt?.(u.i);log('Une dalle s’effondre ! '+G.party[u.i].name+' perd des points de vie.','bad');save(true,true);
+      }
+    }
     const light = G.zone.indoor ? 1 : updateSky(dt);
     updateGates();
     const wn = weatherNow();

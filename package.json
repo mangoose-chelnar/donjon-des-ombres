@@ -44,7 +44,10 @@
     "test:vie-rurale-rendu": "node tools/test-vie-rurale-rendu.mjs",
     "test:marches": "node tools/test-marches.mjs",
     "test:ateliers": "node tools/test-ateliers.mjs",
-    "exporter:ateliers": "node tools/exporter-ateliers.mjs"
+    "exporter:ateliers": "node tools/exporter-ateliers.mjs",
+    "test:souterrains-v3": "node tools/test-souterrains-v3.mjs",
+    "test:souterrains-rendu": "node tools/test-souterrains-rendu.mjs",
+    "exporter:souterrains": "node tools/exporter-souterrains.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

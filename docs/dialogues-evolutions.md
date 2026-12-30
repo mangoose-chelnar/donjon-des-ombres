@@ -375,3 +375,11 @@ Le mobilier n'ajoute ni marchandises ni services fictifs. Lorsqu'un poste public
 L'examen donne le nom du titulaire, mais pas sa présence ni des prix inventés. Le poste reste
 soumis aux horaires et alertes de la fonction existante. Les stations dont le placement échoue
 ne sont pas annoncées ; aucun nouveau fait provincial. Tests : `npm run test:ateliers`.
+
+### Souterrains V3
+Même sujet **souterrains**, même indice oral conditionné à l'horizon et à la confiance.
+Artisans, forestiers et gardes donnent un conseil général sur les dalles fissurées et les
+passages étroits ; ils ne connaissent ni le tracé, ni la présence réelle d'un piège, ni
+l'occupant ou le trésor. Aucun lieu nouveau n'est annoncé. Les états des pièges sont
+privés au joueur. Les anciennes visites gardent leur description. Tests :
+`npm run test:souterrains-v3`, suites de dialogue existantes.

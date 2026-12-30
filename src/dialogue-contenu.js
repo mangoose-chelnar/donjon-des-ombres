@@ -80,8 +80,9 @@ registerDialoguePack({id:'exploration',description:'Lieux remarquables, géograp
   }},
   {id:'souterrains',topics:['souterrains'],news:true,read:c=>{
    if(!c.here)return [];const s=c.sites.find(p=>donjonDuLieu(p));if(!s)return [];
+   const prudence=['artisan','forestier','garde'].includes(profession(c.npc||{}))?' Méfiez-vous des dalles fissurées et des passages étroits ; mieux vaut examiner le sol.':'';
    // Indice uniquement : ni carte du donjon, ni coordonnées d'entrée, ni monstres ou butin.
-   return [f('souterrains','indice:'+s.id,'Des passages anciens pourraient subsister sous '+s.name+'. Je n’ai pas vérifié ce qu’il en reste.','Il se murmure que des galeries anciennes subsistent près d’ici.',{ttl:60,quality:.65,secret:.72,news:true,source:'tradition orale',hops:1})];
+   return [f('souterrains','indice:'+s.id,'Des passages anciens pourraient subsister sous '+s.name+'. Je n’ai pas vérifié ce qu’il en reste.'+prudence,'Il se murmure que des galeries anciennes subsistent près d’ici.',{ttl:60,quality:.65,secret:.72,news:true,source:'tradition orale',hops:1})];
   }},
   {id:'relief',topics:['relief'],read:c=>{
    if(!c.here)return [];const v=c.here,r=riverNear(v.gx,v.gz),mounts=mountainFeatures(v.gx,v.gz,10000).slice(0,3),out=[];

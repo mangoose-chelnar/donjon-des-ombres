@@ -1,3 +1,4 @@
+import { modulesFamille } from './souterrains-recettes.js';
 // Générateur de donjons. À partir d'un type, d'une graine et d'une profondeur, il produit le plan d'un niveau sous la
 // forme que bâtit déjà buildDungeon (src/world.js) : une grille de caractères, plus l'habillage, les occupants, le décor
 // et les coffres. Tout est déterministe : la même graine redonne le même donjon, si bien que les morts, les portes
@@ -24,6 +25,7 @@ export const DONJONS = {
   mine_active: { nom:'Mine en exploitation', trace:'galeries', taille:[29,19], civil:true, look:{wall:['rock',1,0x998675],floor:['path',1,0x897864],ceil:['rock',1,0x62584d]},wallH:3.4,ambient:0.16,monstres:[],decor:['t_crate_stack','t_bucket','t_barrel','rubble_half'] },
   galeries_rats: { nom:'Boyaux des fouisseurs',trace:'galeries',taille:[35,24],look:{wall:['rock',1,0x777e61],floor:['path',1,0x5b5945],ceil:['rock',1,0x504b3a]},wallH:3.0,ambient:.04,torch:0x9ac87a,monstres:[['rat',5,1],['skaven',4,1],['skaven_frondeur',2,1]],chef:'rat_ogre',decor:['rubble_half','skull','t_crate_stack'] },
   galeries_naines: {nom:'Galeries de pierre ouvragée',trace:'galeries',taille:[38,24],civil:true,look:{wall:['stone',2,0xa4a09a],floor:['flag',1,0x777b80],ceil:['stone',2,0x615e59]},wallH:4.2,ambient:.18,monstres:[],decor:['pillar','t_barrel','t_crate_large','rubble_half']},
+  forteresse: { nom:'Forteresse souterraine déchue', trace:'forteresse', taille:[37,27], look:{wall:['stone',2,0xa5a29b],floor:['flag',1,0x848582],ceil:['stone',1,0x625e56]},wallH:5.4,ambient:.08,torch:0xe9a64a,monstres:[['gobelin',4,1],['gobelin_archer',3,1],['hobgobelin',2,2],['troll',1,2]],chef:'troll_pillard',decor:[] },
   caverne: { nom: 'Caverne', trace: 'grotte', taille: [32, 24], look: { wall: ['rock', 1, 0x8c8478], floor: ['rock', 2, 0x7c7468], ceil: ['rock', 1, 0x5c564e] }, wallH: 5.2, ambient: 0.06,
     monstres: [['rat_sauvage', 4, 1], ['loup', 3, 1], ['ungor', 3, 1], ['ours', 1, 1], ['troll', 1, 2]], chef: 'troll',
     decor: ['rubble_large', 'rubble_half', 'skull', 'ribcage'] },
@@ -91,7 +93,14 @@ function canaux(W, H, R) { const g = vide(W, H), rooms = [], xs = [], ys = [];
   for (const c of xs) for (let r = ys[0]; r <= ys[ys.length - 1]; r++) if (R() < 0.93) creuse(g, c, r);
   for (const r of ys) for (const c of xs) { creuse(g, c, r); if (R() < 0.3) { const o = { c: Math.max(1, c - 1), r: Math.max(1, r - 1), w: 3, h: 3 }; rooms.push(o); for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) creuse(g, o.c + i, o.r + j); } }
   return { g, rooms }; }
-const TRACES = { salles, galeries, grotte, canaux };
+// Forteresse : nef axiale à trois cases, salles latérales symétriques et dégagements de défense.
+function forteresse(W,H,R){const g=vide(W,H),rooms=[],mid=H>>1;
+ const room=(c,r,w,h)=>{const o={c,r,w,h};rooms.push(o);for(let z=r;z<r+h;z++)for(let x=c;x<c+w;x++)creuse(g,x,z);};
+ for(let c=2;c<W-2;c++)for(let z=mid-1;z<=mid+1;z++)creuse(g,c,z);
+ room(1,mid-3,6,7);room(W-8,mid-4,7,9);
+ for(let c=8;c<W-9;c+=8){const w=5+Math.floor(R()*2),h=5+Math.floor(R()*2);room(c,2,w,h);room(c,H-2-h,w,h);const x=c+(w>>1);for(let z=2+h;z<H-2-h;z++)creuse(g,x,z);}
+ return {g,rooms};}
+const TRACES = { salles, galeries, grotte, canaux, forteresse };
 
 // Distances en cases depuis un point (les portes se franchissent)
 export function distances(g, from) { const H = g.length, W = g[0].length, d = Array.from({ length: H }, () => Array(W).fill(-1)), q = [from]; d[from[1]][from[0]] = 0;
@@ -136,14 +145,55 @@ export function genererNiveau(type, seed, niveau = 1, niveaux = 1) { const T = D
   return { map: g.map((row) => row.join('')), letters, decor: T.decor, chests, look: T.look, wallH: T.wallH, ambient: T.ambient, torch: T.torch, boss,
     stats: { cases: libres.length, salles: rooms.length, occupants: nPoses, coffres: chests.length, torcheres: nT, profondeur: dist[fond[1]][fond[0]] } }; }
 
+// V3 : seules les premières visites adoptent la nouvelle description. Les anciennes sauvegardes
+// n'ont pas de version et conservent exactement leur type, graine, profondeur et cases.
+export const FAMILLES_V3=['mine','forteresse','galeries_rats','crypte','caverne','sanctuaire','egouts'];
+export function descriptionSouterrain(site,visite){
+ const base=donjonDuLieu(site);if(!base)return null;
+ if(visite && visite.version!==3)return base;
+ if(visite?.version===3&&visite.description)return {...visite.description,version:3};
+ let type=base.type;
+ if(type==='mine')type=['mine','forteresse','galeries_rats'][base.seed%3];
+ if(type==='monastere')type=base.seed%2?'crypte':'forteresse';
+ if(type==='egouts'&&base.seed%3===0)type='galeries_rats';
+ return {...base,type,version:3,nom:DONJONS[type].nom+' · '+site.name.split(' · ')[0]};
+}
+const N4=[[1,0],[-1,0],[0,1],[0,-1]];
+// Habillage déterministe indépendant du tirage des monstres. Ne modifie pas une seule case de circulation.
+export function genererSouterrainV3(type,seed,niveau=1,niveaux=1){
+ if(!FAMILLES_V3.includes(type))throw Error('famille V3 inconnue : '+type);
+ const lv=genererNiveau(type,seed,niveau,niveaux),g=lv.map.map(r=>r.split('')),R=alea(graine('habillage:'+seed+':'+niveau)),features=[],dangers=[];
+ const start=g.flatMap((row,z)=>row.map((ch,x)=>'<+'.includes(ch)?[x,z]:null).filter(Boolean))[0],dist=distances(g,start);
+ const mods=modulesFamille(type),free=(x,z)=>g[z]?.[x]==='.',wall=(x,z)=>g[z]?.[x]==='#';
+ for(let z=1;z<g.length-1;z++)for(let x=1;x<g[z].length-1;x++){
+  if(!free(x,z)||dist[z][x]<4||N4.some(([i,j])=>'<+-CDT'.includes(g[z+j]?.[x+i]||'?')))continue;
+  const walls=N4.filter(([i,j])=>wall(x+i,z+j));
+  if(walls.length===2&&walls[0][0]!==-walls[1][0]&&walls[0][1]!==-walls[1][1]){ /* angle droit */
+    if(R()<.72){const ox=walls[0][0]+walls[1][0],oz=walls[0][1]+walls[1][1];features.push({id:mods[Math.floor(R()*mods.length)],x:x+.5+ox*.25,z:z+.5+oz*.25,yaw:Math.floor(R()*4)*Math.PI/2,scale:.7});}
+  }else if(type==='egouts'&&walls.length===2&&R()<.65){features.push({id:'egout_canal',x:x+.5,z:z+.5,yaw:walls[0][0]!==0?0:Math.PI/2,scale:1.75});}
+ }
+ // Deux dangers signalés maximum, au milieu de chambres ouvertes ; jamais sur une porte, un escalier ni une case étroite.
+ const candidats=[];
+ for(let z=2;z<g.length-2;z++)for(let x=2;x<g[z].length-2;x++)if(free(x,z)&&dist[z][x]>8&&N4.every(([i,j])=>free(x+i,z+j))&&!features.some(q=>Math.hypot(q.x-x-.5,q.z-z-.5)<1.1))candidats.push({x:x+.5,z:z+.5});
+ for(let k=0;k<Math.min(2,candidats.length);k++){const i=Math.floor(R()*candidats.length),q=candidats.splice(i,1)[0];if(dangers.some(a=>Math.hypot(a.x-q.x,a.z-q.z)<4))continue;dangers.push({...q,id:'dalle:'+q.x+':'+q.z,degats:Math.min(8,2+niveau*2)});}
+ return {...lv,version:3,features,dangers,stats:{...lv.stats,modules:features.length,dangers:dangers.length}};
+}
+// État persistant partagé entre exploration 3D et combat tactique. Le danger est non létal.
+export function traiterDanger(flags,key,mode,personne,degats){
+ const etats=flags.dangersSouterrains??={};if(etats[key])return false;
+ if(mode==='desarme'){etats[key]='desarme';return true;}
+ if(!personne||personne.hp<=0||personne.mort)return false;
+ personne.hp=Math.max(1,personne.hp-degats);etats[key]='declenche';return true;
+}
+
 // Les zones d'un donjon entier, prêtes pour DB.zones : { 'donjon:<id>:1': cfg, … }. exitTo/exitPos : où l'on ressort.
 export const idDonjon = (id, niveau = 1) => `donjon:${id}:${niveau}`;
 export function zonesDuDonjon(id, d, exitTo, exitPos, place) { const out = {};
-  for (let n = 1; n <= d.niveaux; n++) { const lv = genererNiveau(d.type, d.seed, n, d.niveaux), links = {};
+  for (let n = 1; n <= d.niveaux; n++) { const lv = d.version===3 ? genererSouterrainV3(d.type,d.seed,n,d.niveaux) : genererNiveau(d.type, d.seed, n, d.niveaux), links = {};
     if (n > 1) links['+'] = { to: idDonjon(id, n - 1), link: '-', label: 'Remonter au niveau ' + (n - 1) };
     if (n < d.niveaux) links['-'] = { to: idDonjon(id, n + 1), link: '+', label: 'Descendre au niveau ' + (n + 1) };
     out[idDonjon(id, n)] = { kind: 'dungeon', donjon: d.type, name: d.nom, sub: d.niveaux > 1 ? `Niveau ${n} sur ${d.niveaux}` : DONJONS[d.type].nom, place, exitTo, exitPos, links,
-      ruralSupports:['mine','mine_active','galeries_naines'].includes(d.type),map: lv.map, letters: lv.letters, decor: lv.decor, chests: lv.chests, look: lv.look, wallH: lv.wallH, ambient: lv.ambient, torch: lv.torch, startYaw: 0 }; }
+      souterrainVersion:lv.version,features:lv.features,dangers:lv.dangers,ruralSupports:['mine','mine_active','galeries_naines'].includes(d.type),map: lv.map, letters: lv.letters, decor: lv.decor, chests: lv.chests, look: lv.look, wallH: lv.wallH, ambient: lv.ambient, torch: lv.torch, startYaw: 0 }; }
   return out; }
 
 // --- Petits intérieurs ----------------------------------------------------------------------------------------------
