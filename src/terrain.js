@@ -354,7 +354,20 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         if (l.edge === 'haie' && l.d < 1.7) { if (r < 0.72 && offRoad(x, z, 1.2)) { const big = r < 0.05; c.trees.push({ x: x + (r - 0.4) * 1.5, z: z + (hash(gi, gj) - 0.5) * 1.5, y: H(x, z), s: big ? 1.6 : 1 + r * 0.5, k: hash(gi + 9, gj), sp: big ? (r < 0.025 ? 'chene' : 'frene') : BUSH[Math.floor(hash(gi * 5, gj * 3) * 4)], soft: !big }); } continue; }
         if (l.d < 1.6 && l.edge !== 'none' && l.edge !== 'haie') { const px = l.ex - ax, pz = l.ez - az, o = hash(Math.round(l.ex / 3.3) * 1.1 + 5, Math.round(l.ez / 3.3) * 0.7);
           if (o > 0.06 && clear(px,pz,2) && offRoad(px, pz, 1.6) && dry(px, pz, 4)) { const y = H(px, pz); // (une lacune de loin en loin : l'entrée du champ)
-            if (l.edge === 'muret') piece(walls, 3.7, 0.95 + o * 0.25, 0.5, px, y + 0.35, pz, l.ea); // muret de pierres sèches
+            if (l.edge === 'muret') { // muret de pierres sèches : moellons en assises décalées, hauteur variable
+              const segs = 3, segLen = 3.7 / segs, mcs = Math.cos(l.ea), msn = Math.sin(l.ea);
+              for (let s = 0; s < segs; s++) {
+                const t = (s + 0.5) * segLen - 3.7 / 2, sx = px + t * mcs, sz = pz + t * msn;
+                const so = hash(Math.round(sx * 1.7) + 11, Math.round(sz * 2.3) + 7);
+                const h1 = 0.4 + so * 0.2;
+                piece(walls, segLen + 0.05, h1, 0.55, sx, y + h1 / 2, sz, l.ea + (so - 0.5) * 0.08);
+                if (so > 0.2) { // assise supérieure, parfois manquante (pierre descellée)
+                  const h2 = 0.3 + so * 0.25;
+                  piece(walls, segLen * 0.7, h2, 0.45, sx + (so - 0.5) * 0.3, y + h1 + h2 / 2, sz + (so - 0.5) * 0.2, l.ea + (so - 0.5) * 0.12);
+                }
+              }
+              if (o > 0.75) piece(walls, 0.6, 1.0 + o * 0.25, 0.6, px, y + 0.5, pz, l.ea); // pierre de chant
+            }
             else if (l.edge === 'cloture') { piece(props, 3.7, 0.08, 0.06, px, y + 0.5, pz, l.ea); piece(props, 3.7, 0.08, 0.06, px, y + 0.9, pz, l.ea); piece(props, 0.12, 1.1, 0.12, px, y + 0.5, pz, l.ea); } // lisses et piquet
             else if (l.edge === 'fosse') piece(ditch, 3.7, 0.06, 1.1, px, y + 0.05, pz, l.ea); // fossé de drainage
             else if (l.edge === 'chemin') piece(track, 3.7, 0.06, 2.3, px, y + 0.06, pz, l.ea); } // chemin de desserte entre deux lanières
@@ -448,6 +461,25 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     for(const s of remarquables){const p=nains.find(p=>p.id===s.id),model=p?modeleNaine(p,ax,az,H):modeleDuLieu(s,s.gx-ax,s.gz-az,H,biomeAt(s.gx,s.gz));c.objs.push(...model.objects);if(p)c.nainBlocks=(c.nainBlocks||[]).concat(model.blocks);else c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point,entree:model.entree,architecture:model.architecture});}
     c.ruraux=[];
     for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H);c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor,doors:model.doors,applyDamage:model.applyDamage});group.add(model.actor.obj)}
+    // Animaux domestiques : le bétail des sites d'élevage. Seuls les sites actifs ont leurs bêtes ;
+    // un site sinistré perd son troupeau. Le taureau est le seul agressif.
+    // Au printemps, les jeunes (agneaux, porcelets, veaux) accompagnent les adultes.
+    const printemps = season === 'printemps';
+    const BETAIL = { bergerie: [['mouton', 4, 7], ...(printemps ? [['agneau', 1, 3]] : [])], etable: [['vache', 2, 4], ['taureau', 0, 1], ...(printemps ? [['veau', 1, 2]] : [])], porcherie: [['cochon', 3, 5], ...(printemps ? [['porcelet', 1, 3]] : [])], ferme: [['cochon', 2, 3], ['vache', 1, 2], ['taureau', 0, 1], ...(printemps ? [['porcelet', 1, 2], ['veau', 0, 1]] : [])], hameau: [['cochon', 1, 2], ['vache', 0, 1], ...(printemps ? [['porcelet', 0, 1]] : [])] };
+    for (const s of ruraux) {
+      const betail = BETAIL[s.type]; if (!betail) continue;
+      const sx = s.gx - ax, sz = s.gz - az;
+      if (!dry(sx, sz, 6)) continue; /* pas de test d'emprise ici : le site occupe sa propre emprise, et aucune bête n'apparaissait */
+      for (const [esp, min, max] of betail) {
+        const n = min + Math.floor(hash(s.gx * 0.013 + esp.length, s.gz * 0.017) * (max - min + 1));
+        for (let k = 0; k < n; k++) {
+          const a = hash(s.gx + k * 7.1 + esp.length * 3.7, s.gz + k * 3.3) * 6.28, d = s.r * 0.8 + hash(s.gx + k + esp.length, s.gz * 2 + k) * s.r * 0.6; /* le troupeau pâture autour du site, hors des bâtiments et des enclos ; chaque espèce a ses places */
+          const bx = sx + Math.cos(a) * d, bz = sz + Math.sin(a) * d;
+          if (!dry(bx, bz, 3)) continue;
+          fresh.push({ id: `d${s.id}_${esp}_${k}`, type: esp, x: bx, z: bz, wild: true, spot: s.id });
+        }
+      }
+    }
     for (const o of c.objs) group.add(o);
     return c;
   }

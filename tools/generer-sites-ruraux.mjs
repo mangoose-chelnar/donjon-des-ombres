@@ -30,7 +30,7 @@ for(const {e,pts} of edges){
    const parent=nearby.find(a=>!a.type&&!a.gate);if(!parent||Math.hypot(x-parent.gx,z-parent.gz)>6500||Math.min(Math.hypot(x-e.a.gx,z-e.a.gz),Math.hypot(x-e.b.gx,z-e.b.gz))>8000)continue;
    if(nearby.some(a=>Math.hypot(x-a.gx,z-a.gz)<Math.max(350,layoutOf(a).flat+80))||lieuxProches(x,z,120).length||sites.some(s=>Math.hypot(x-s.gx,z-s.gz)<650))continue;
    if(b.marsh>.55||b.mount>.55||slope(x,z)>.24)continue;
-   let choices=r&&r.d-r.w<65&&r.d-r.w>25?['moulin','moulin','ferme']:b.forest>.48?['charbonniere','scierie','scierie','hameau','ferme']:b.hills>.45||b.mount>.12?['mine','carriere','bergerie','hameau']:['ferme','ferme','hameau','verger','bergerie','relais','moulin'];
+   let choices=r&&r.d-r.w<65&&r.d-r.w>25?['moulin','moulin','ferme']:b.forest>.48?['charbonniere','scierie','scierie','hameau','ferme']:b.hills>.45||b.mount>.12?['mine','carriere','bergerie','etable','hameau']:['ferme','ferme','hameau','verger','bergerie','etable','porcherie','relais','moulin'];
    let type=choices[Math.floor(hash(k+'type')*choices.length)];if(type==='moulin'&&(!r||r.d-r.w>65||r.d-r.w<25))type='ferme';
    const rad=TYPES_RURAUX[type].r;if(!dry(x,z,rad+2)||roadDist(x,z)<rad+12)continue;
    let valid=true;for(let t=0;t<=1;t+=.05){const xx=p[0]+(x-p[0])*t,zz=p[1]+(z-p[1])*t;if(!dry(xx,zz,5)||slope(xx,zz,5)>.36){valid=false;break}}if(!valid)continue;
