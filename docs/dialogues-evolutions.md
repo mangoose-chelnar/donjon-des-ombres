@@ -459,3 +459,7 @@ Aucun impact dialogue : le bétail apparaît désormais autour des sites d’él
 ## Consolidation V1, lot 1
 
 Aucun impact dialogue : retrait de modèles et de code inutilisés, prix de base des étals importés de la simulation, règles de consolidation dans `AGENTS.md`, état des lieux dans `docs/consolidation-v1.md`.
+
+## Consolidation V1, lot 2 : sauvegardes et effectifs
+
+Aucun impact dialogue : format de sauvegarde et comptabilité des combattants. La garnison annoncée par les habitants est un peu plus faible quand une patrouille est dehors, ce qui est exact.

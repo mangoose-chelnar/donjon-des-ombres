@@ -8,10 +8,14 @@ export const idbEcrire = (cle, texte) => tx('readwrite', (s) => s.put(texte, cle
 /* Sépare une partie en morceaux : { partie (sans les registres), registres: { lieu: registre } } */
 export function decouper(d) { const lieux = d?.flags?.dyn?.lieux || {}; return { partie: d?.flags?.dyn ? { ...d, flags: { ...d.flags, dyn: { ...d.flags.dyn, lieux: {}, lieuxAilleurs: Object.keys(lieux) } } } : d, registres: lieux }; }
 export function recomposer(partie, registres) { if (!partie?.flags?.dyn) return partie; const { lieuxAilleurs, ...dyn } = partie.flags.dyn; return { ...partie, flags: { ...partie.flags, dyn: { ...dyn, lieux: { ...dyn.lieux, ...registres } } } }; }
-export async function ecrirePartie(d) { const { partie, registres } = decouper(d); let n = 0;
-  for (const zid in registres) { const t = JSON.stringify(registres[zid]); if (ecrits.get(zid) === t) continue; if (await idbEcrire('reg:' + zid, t)) { ecrits.set(zid, t); n++; } } /* seuls les lieux qui ont changé sont réécrits */
-  const ok = await idbEcrire('partie', JSON.stringify(partie)); for (const k of (await idbCles()) || []) if (String(k).startsWith('reg:') && !(String(k).slice(4) in registres)) await idbSupprimer(k); /* une nouvelle partie n'hérite pas des lieux de l'ancienne */
-  return ok ? n : null; }
+/* Écrit la partie, ses registres modifiés, la province (si elle est donnée) et le manifeste en UNE transaction : la base
+   contient toujours un état entier, celui d'avant ou celui d'après, jamais un mélange (fermeture brutale comprise). */
+export async function ecrirePartie(d, province = null) { const { partie, registres } = decouper(d), cles = (await idbCles()) || [], neufs = [], m = d?.flags?.sauvegarde || null;
+  for (const zid in registres) { const t = JSON.stringify(registres[zid]); if (ecrits.get(zid) !== t) neufs.push([zid, t]); } /* seuls les lieux qui ont changé sont réécrits */
+  const ok = await tx('readwrite', (s) => { for (const [zid, t] of neufs) s.put(t, 'reg:' + zid); for (const k of cles) if (String(k).startsWith('reg:') && !(String(k).slice(4) in registres)) s.delete(k); /* une nouvelle partie n'hérite pas des lieux de l'ancienne */
+    if (province) s.put(province, 'province'); s.put(JSON.stringify({ id: m?.id ?? null, seq: m?.seq ?? 0 }), 'manifeste'); return s.put(JSON.stringify(partie), 'partie'); });
+  if (!ok) return null; for (const [zid, t] of neufs) ecrits.set(zid, t); return neufs.length; }
+export const lireProvince = () => idbLire('province').then((t) => (typeof t === 'string' ? t : null), () => null);
 export async function lirePartie() { const brut = await idbLire('partie'); if (!brut) return null; let partie; try { partie = JSON.parse(brut); } catch (e) { return null; } const registres = {};
   for (const zid of partie?.flags?.dyn?.lieuxAilleurs || []) { const t = await idbLire('reg:' + zid); if (t) try { registres[zid] = JSON.parse(t); ecrits.set(zid, t); } catch (e) { /* registre illisible : le lieu sera recréé */ } }
   return recomposer(partie, registres); }

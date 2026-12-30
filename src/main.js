@@ -26,8 +26,7 @@ async function main() {
   // Conserve la partie quand la page est republiée (hébergement en artefact) ; facultatif.
   const hot = window.claude?.hot;
   try { hot?.snapshot?.(() => (Game.G.started ? Game.serialize() : {})); Game.setMemSave(hot?.data); } catch (e) { /* facultatif */ }
-  await Promise.race([Game.idbSave(), new Promise((r) => setTimeout(r, 1500))]).catch(() => {}); /* partie gardée dans IndexedDB, si le stockage local n'a rien ou n'a qu'une partie tronquée */
-  await Promise.race([Game.diskSave(), new Promise((r) => setTimeout(r, 1500))]).catch(() => {}); // partie gardée sur disque par « node serveur.js », si le navigateur n'en a pas
+  await Promise.race([Game.preparerSauvegardes(), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); /* la plus récente sauvegarde valide, parmi IndexedDB, le navigateur, la copie de secours et le disque */
   initUI();
   requestAnimationFrame(Game.frame);
   try { hot?.ready?.((d) => { if (!Game.G.started) { Game.setMemSave(d); initUI.title?.(); } }); } catch (e) { /* facultatif */ }

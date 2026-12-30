@@ -11,11 +11,13 @@ import { reparer, creerDynasties, creerRegistre, doter, relier, jourDuLieu, jour
 import { stateOf } from './dialogues.js';
 import { regard } from './personnages.js';
 import { etatEtal } from './marches.js';
+import { nouvelId, enveloppe, ouvrir, choisirPartie, choisirProvince } from './sauvegarde.js';
+import { bilanEffectifs, verifierEffectifs } from './effectifs.js';
 import { REGLES_MEDECINE, etatDe, recuperation, premiersSoins as testSoins, operer, nuitBlessures, PRATICIENS, saitOperer, prixOperation, prieres, soigneurDe } from './medecine.js';
 import { creerBivouac, nuit as nuitBivouac, tirer, rangDe, RANGS, CARTES, tacheParDefaut, TACHES, qualiteSite, bonusToucher, bonusDegats, SERVICES, prixService, service as serviceAuberge, routierDe, nuitAuberge, jouable } from './bivouac.js';
 import { fonctionsPubliques } from './metiers.js';
 import { appliquerDemographie } from './demographie-province.js';
-import { ecrirePartie, lirePartie, decouper } from './stockage.js';
+import { ecrirePartie, lirePartie, lireProvince, decouper } from './stockage.js';
 import { advanceProvinceNews } from './dialogue-province.js';
 // Cœur du jeu : état, compagnie, combat, monstres, zones, boucle principale, commandes.
 import * as THREE from '../vendor/three.module.min.js';
@@ -42,7 +44,7 @@ import { vegSeason, dateOf } from './calendar.js';
 import { soldat, HAUTEUR } from './soldats.js';
 import { updateConvois, retirerConvois, convoiVisible, bilanConvoisVisibles } from './convois.js';
 import { economieEtapes, economieReport, economieState, offreRation, acheterRation, GOODS } from './economie-province.js';
-import { initPopulations, resetPopulations, populationsState, sectorAt, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
+import { initPopulations, resetPopulations, populationsState, provinceLisible, sectorAt, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
 import { VueTactique } from './vue-tactique.js';
 import { etatLocalite, constat } from './consequences.js';
@@ -195,7 +197,7 @@ export function newGame(hero, name) {
   const solo = cree || (Number.isInteger(hero) && DB.heroes[hero]);
   G.party = cree ? [cree] : solo ? [recruitOf(DB.heroes[hero], String(name || '').trim().slice(0, 18))] : DB.heroes.map((h) => recruitOf(h));
   Object.assign(G, { bag: solo ? ['potion_soin', 'potion_soin', 'potion_soin', 'potion_magie'] : ['potion_soin', 'potion_soin', 'potion_magie'], gold: 60, food: 4, time: 8 * 60, sel: 0, quests: {}, buffs: { bless: 0, shield: 0 } });
-  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {}, popFresh: true }; G.flags.compagnie = cree ? {} : Object.fromEntries(G.party.map((c) => [c.cls, 1])); /* un personnage créé laisse les quatre héros à recruter */ if (solo) G.flags.seul = true; resetPopulations(); popWait = null; popDisk = null; dayPlan = null; updatePopulations.eco0 = false; // nouvelle partie : la province repart de son état initial
+  G.flags = { dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {}, popFresh: true, sauvegarde: { id: nouvelId(), seq: 0 } }; /* l'identifiant de la partie : la compagnie, la province, l'économie et les souterrains le portent tous */ G.flags.compagnie = cree ? {} : Object.fromEntries(G.party.map((c) => [c.cls, 1])); /* un personnage créé laisse les quatre héros à recruter */ if (solo) G.flags.seul = true; resetPopulations(); popWait = null; popDisk = null; dayPlan = null; updatePopulations.eco0 = false; // nouvelle partie : la province repart de son état initial
   start(DB.startZone);
   log(solo ? `${G.party[0].name} arrive seul à Leicheberg, aux confins orientaux du Stirland. Des compagnons attendent qu'on les engage : à la milice, à la forge, à la chapelle, à l'auberge.` : 'Votre compagnie arrive à Leicheberg, aux confins orientaux du Stirland.', 'good');
   log('Entrez dans les bâtiments et parlez aux habitants : approchez-vous et appuyez sur E.');
@@ -209,8 +211,7 @@ const POP_KEY = SAVE_KEY + '-populations'; let popMem = null, popServer = null, 
 // Le jeu tourne-t-il derrière « node serveur.js » ? (lui seul répond à /__maj ; ailleurs on ne tente aucune écriture)
 const hasServer = () => (popServer = popServer || fetch('/__maj').then((r) => r.ok, () => false)); // popServer : le serveur local accepte-t-il les sauvegardes ? (null : pas encore essayé)
 function savePop() { if (!populationsReady()) return; const raw = savePopulations(); try { const s = JSON.parse(raw); for (const b of Object.values(s.brains || {})) if (Array.isArray(b.replay)) { b.replay = []; b.cursor = 0; } popMem = JSON.stringify(s); } catch (e) { return; }
-  try { localStorage.setItem(POP_KEY, popMem); } catch (e) { /* stockage plein ou indisponible */ }
-  hasServer().then((ok) => { if (ok) fetch('/__sauvegarde/populations', { method: 'PUT', body: popMem }).catch(() => {}); }); } // copie sur disque quand le jeu tourne avec « node serveur.js »
+  try { localStorage.setItem(POP_KEY, popMem); } catch (e) { /* stockage plein ou indisponible */ } } /* la copie sur disque part avec la partie, d'un seul bloc (voir save) */
 function loadPop() { try { return localStorage.getItem(POP_KEY) || popMem; } catch (e) { return popMem; } }
 // Hordes et détachements en marche : quand un groupe mobile passe à portée de vue, ses membres paraissent et le suivent.
 // Hostiles : des monstres, tirés de l'effectif du groupe (chacun tué en est retiré). Empire : des soldats qui
@@ -243,9 +244,11 @@ function updatePopulations(dt) {
   if (!populationsReady()) {
     // partie reprise sans copie dans le navigateur : on demande celle du disque avant de construire la province
     // le disque fait référence : sa copie est prise avant celle du navigateur, qui peut être périmée
-    if (!G.flags.popFresh && popWait === null) { popWait = hasServer().then((ok) => (ok ? fetch('/__sauvegarde/populations').then((r) => (r.ok ? r.text() : null), () => null) : null)).then((t) => { if (t) popDisk = t; popWait = false; }); popTick = 0.2; return; }
+    if (!G.flags.popFresh && popWait === null) { const disque = (nom) => hasServer().then((ok) => (ok ? fetch('/__sauvegarde/' + nom).then((r) => (r.ok ? r.text() : null), () => null) : null), () => null); /* toutes les copies de la province : la plus récente de CETTE partie sera retenue */
+      popWait = Promise.all([disque('complete').then((t) => { const o = t ? ouvrir(t) : null; return o?.ok ? o.province : null; }), lireProvince(), disque('populations')]).then(([complet, idb, ancien]) => { popCands = [{ source: 'fichier importé', texte: popImporte }, { source: 'navigateur (IndexedDB)', texte: idb }, { source: 'navigateur', texte: loadPop() }, { source: 'disque', texte: complet }, { source: 'disque (ancien format)', texte: ancien }]; popWait = false; }, () => { popWait = false; }); popTick = 0.2; return; }
     if (popWait) { popTick = 0.2; return; } // réponse du serveur attendue : on repasse vite
-    initPopulations(G.flags.popFresh ? null : popDisk || loadPop()); const w=assurerGuerre(populationsState(),G.flags);for(const a of G.flags.guerreActions||[])tuerSousSol(w,a.node,a.slot,a.token); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport()?.jour ?? 0; /* (nulle un instant quand on recommence une partie) */ ecology.sites = sitesIn; if(G.zone?.cfg?.guerre&&!tactical.active&&!G.monsters.some(m=>m.state==='chase'&&!m.dying)){enterZone(G.zone.id,{...G.pos,yaw:G.yaw},true);} }
+    const pick = G.flags.popFresh ? null : choisirProvince(G.flags.sauvegarde || null, popCands || [{ source: 'navigateur', texte: loadPop() }], provinceLisible); /* une copie dont les comptes sont faux est sautée, comme une copie tronquée */ if (pick && !pick.choix) log('La province n’a pas pu être relue (aucune copie valable de cette partie) : elle repart de son état initial.', 'bad'); updatePopulations.source = pick?.choix ? { source: pick.choix.source, seq: pick.choix.seq, accord: pick.choix.accord, ecartes: pick.ecartes } : { source: null, ecartes: pick?.ecartes || [] };
+    initPopulations(pick?.choix?.texte || null); const w=assurerGuerre(populationsState(),G.flags);for(const a of G.flags.guerreActions||[])tuerSousSol(w,a.node,a.slot,a.token); G.flags.popFresh = false; ecology.threat = threatAt; ecology.herd = herdFactor; ecology.epoch = () => provinceReport()?.jour ?? 0; /* (nulle un instant quand on recommence une partie) */ ecology.sites = sitesIn; if(G.zone?.cfg?.guerre&&!tactical.active&&!G.monsters.some(m=>m.state==='chase'&&!m.dying)){enterZone(G.zone.id,{...G.pos,yaw:G.yaw},true);} }
   const rural=siteRural(G.zone.cfg?.ruralSite),day=Math.floor(G.time/1440),gx=G.zone.indoor?(rural?.gx??anchor.gx):anchor.gx+G.pos.x,gz=G.zone.indoor?(rural?.gz??anchor.gz):anchor.gz+G.pos.z;
   // La journée de la province se calcule par étapes, étalées entre 2 % et 90 % de la journée de jeu : aucune image ne
   // porte plus d'une étape, et le changement de jour ne fait pas d'à-coup. En retard de plus d'un jour (voyage, repos),
@@ -276,16 +279,17 @@ export function save(silent, quick) {
   if (!G.started) return;
   const partial = quick && !!dayPlan; if (!partial) { flushDay(); saveWanted = false; } // jamais de province à moitié calculée dans une sauvegarde
   if(!partial&&populationsReady())G.flags.guerreCache=JSON.parse(JSON.stringify(assurerGuerre(populationsState(),G.flags)));
+  const M = (G.flags.sauvegarde ??= { id: nouvelId(), seq: 0 }); M.seq++; /* numéro de cette sauvegarde */ if (!partial && populationsReady()) populationsState().sauvegarde = { id: M.id, seq: M.seq }; /* la province porte la même marque que la partie */
+  if (!partial) savePop(); choisie = null;
   const donnees = serialize(); memSave = JSON.stringify(donnees);
-  try { const old = localStorage.getItem(SAVE_KEY); if (old && old !== memSave) localStorage.setItem(SAVE_KEY + '-prec', old); localStorage.setItem(SAVE_KEY, memSave); }
+  try { const old = localStorage.getItem(SAVE_KEY); if (old && old !== memSave && old[0] === '{' && old.endsWith('}')) localStorage.setItem(SAVE_KEY + '-prec', old); /* une copie tronquée ne remplace jamais la copie de secours */ localStorage.setItem(SAVE_KEY, memSave); }
   catch (e) { /* stockage local plein ou indisponible : on y garde la partie sans les registres des lieux (ils sont dans IndexedDB) */ try { localStorage.removeItem(SAVE_KEY + '-prec'); localStorage.setItem(SAVE_KEY, JSON.stringify(decouper(donnees).partie)); } catch (e2) { /* rien à faire de plus */ } }
-  ecrirePartie(donnees).catch(() => {}); /* la partie entière, par morceaux, dans IndexedDB */
-  hasServer().then((ok) => { if (ok) fetch('/__sauvegarde/partie', { method: 'PUT', body: memSave }).catch(() => {}); }); // compagnie et province partent ensemble sur le disque
-  if (!partial) savePop();
+  ecrirePartie(donnees, partial ? null : popMem).catch(() => {}); /* partie, registres et province en une seule transaction IndexedDB */
+  const bloc = partial ? memSave : enveloppe(donnees, popMem); hasServer().then((ok) => { if (ok) fetch(partial ? '/__sauvegarde/partie' : '/__sauvegarde/complete', { method: 'PUT', body: bloc }).catch(() => {}); }); /* sur le disque : compagnie et province dans un seul fichier, écrit puis renommé par le serveur */
   if (!silent) log('Partie sauvegardée.', 'good');
 }
 // Version du format de sauvegarde et passages d'une version à la suivante (une sauvegarde plus ancienne est mise à jour au chargement)
-const SAVE_VERSION = 4; let idbPrime = false;
+const SAVE_VERSION = 5; let choisie = null, popCands = null;
 const MIGRATIONS = {
   1: (d) => { const OLD = { trait: 1, boule: 2, bouclier: 3, soin: 1, marteau_sigmar: 1, benediction: 3 }; // v1 : les sorts venaient avec le niveau ; on garde ceux que le lanceur avait
     for (const c of d.party || []) if (DB.classSpells[c.cls] && !c.spells) c.spells = [...new Set([...(DB.spellStart[c.cls] || []), ...DB.classSpells[c.cls].filter((id) => OLD[id] && OLD[id] <= c.level)])]; },
@@ -297,22 +301,35 @@ const MIGRATIONS = {
     // déjà connu y entre à la prochaine visite, avec les mêmes habitants, leur état économique (flags.foyersEco) et leur
     // mémoire de dialogue, rattachés à leur identité permanente.
     d.flags ??= {}; d.flags.dyn ??= creerDynasties(); },
+  4: (d) => { // v4 : la partie et la province n'avaient pas d'identifiant commun. La partie en reçoit un ; sa province, sans marque, reste acceptée.
+    d.flags ??= {}; d.flags.sauvegarde ??= { id: nouvelId(), seq: 0 }; },
 };
 export function migrate(d) { if (!d || !d.party) return null; if ((d.v || 1) < SAVE_VERSION) { try { const k = SAVE_KEY + '-avant-v' + SAVE_VERSION; if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(d)); } catch (e) { /* stockage indisponible */ } } /* l'ancienne partie est gardée telle quelle, une fois */ for (let v = d.v || 1; v < SAVE_VERSION; v++) MIGRATIONS[v]?.(d); d.v = SAVE_VERSION; return d; }
 export function readSave() {
   const parse = (s) => { try { return s ? migrate(JSON.parse(s)) : null; } catch (e) { return null; } };
   let a = null, b = null; try { a = localStorage.getItem(SAVE_KEY); b = localStorage.getItem(SAVE_KEY + '-prec'); } catch (e) { /* stockage indisponible */ }
-  if (idbPrime && parse(memSave)) return parse(memSave); /* le stockage local n'a qu'une partie tronquée : celle d'IndexedDB est entière */
+  if (choisie) return parse(choisie); /* la plus récente sauvegarde valide, tous stockages confondus (preparerSauvegardes) */
   return parse(a) || parse(memSave) || parse(b); // la sauvegarde, sinon la copie de secours
 }
 export function setMemSave(d) { if (d && d.party) memSave = JSON.stringify(d); }
-// Sans sauvegarde dans le navigateur, celle du disque (« node serveur.js ») sert de point de départ
-/* Au démarrage : la partie gardée dans IndexedDB sert si le stockage local n'a rien, ou n'a que la partie sans ses registres */
-export const idbSave = () => lirePartie().then((d) => { if (!d || !d.party) return false; const loc = readSave(), tronquee = loc?.flags?.dyn?.lieuxAilleurs?.length; if (!loc || tronquee) { memSave = JSON.stringify(d); idbPrime = !!tronquee; return true; } return false; }, () => false);
-export function exporterPartie() { if (G.started) save(true); return memSave; } /* le texte complet de la partie, pour l'exporter dans un fichier */
-export const diskSave = () => hasServer().then((ok) => (ok ? fetch('/__sauvegarde/partie').then((r) => (r.ok ? r.json() : null), () => null) : null)).then((d) => { if (d && d.party && !readSave()) { setMemSave(d); return true; } return false; });
+/* Au démarrage : rassemble les copies de la partie (IndexedDB, navigateur, copie de secours, disque) et retient la plus
+   récente qui soit valide. Une copie tronquée ou altérée est sautée ; une copie d'une autre partie n'est jamais mélangée. */
+export async function preparerSauvegardes() { const lire = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, disque = (nom) => hasServer().then((ok) => (ok ? fetch('/__sauvegarde/' + nom).then((r) => (r.ok ? r.text() : null), () => null) : null), () => null);
+  const [idb, complet, partieDisque] = await Promise.all([lirePartie().then((d) => (d && d.party ? JSON.stringify(d) : null), () => null), disque('complete'), disque('partie')]);
+  const r = choisirPartie([{ source: 'navigateur (IndexedDB)', texte: idb }, { source: 'navigateur', texte: lire(SAVE_KEY) }, { source: 'page republiée', texte: memSave }, { source: 'copie de secours', texte: lire(SAVE_KEY + '-prec') }, { source: 'disque', texte: complet }, { source: 'disque (partie seule)', texte: partieDisque }]);
+  preparerSauvegardes.rapport = { source: r.choix?.source ?? null, seq: r.choix?.marque?.seq ?? null, ecartes: r.ecartes }; if (!r.choix) return false; const manque = r.choix.partie.flags?.dyn?.lieuxAilleurs; if (manque?.length && idb) { const I = JSON.parse(idb); if ((I.flags?.sauvegarde?.id ?? null) === (r.choix.marque?.id ?? null)) { for (const zid of manque) if (I.flags?.dyn?.lieux?.[zid]) r.choix.partie.flags.dyn.lieux[zid] = I.flags.dyn.lieux[zid]; delete r.choix.partie.flags.dyn.lieuxAilleurs; } } /* le navigateur, faute de place, garde parfois la partie sans ses registres : ils sont repris d'IndexedDB */
+  choisie = JSON.stringify(r.choix.partie); memSave = choisie; if (r.choix.province) popImporte = r.choix.province; return true; }
+let popImporte = null;
+/* Le texte complet de la partie — compagnie, registres, province, économie, souterrains — pour l'écrire dans un fichier */
+export function exporterPartie() { if (G.started) save(true); const d = G.started ? JSON.parse(memSave) : readSave(); return d ? enveloppe(d, G.started ? popMem : loadPop()) : null; }
+/* Relit un fichier exporté (ou une ancienne partie seule) et la charge. Rien n'est écrit si le fichier est invalide. */
+export function importerPartie(texte) { const o = ouvrir(texte); if (!o.ok) return { ok: false, raison: o.raison }; const d = migrate(o.partie); if (!d) return { ok: false, raison: 'partie illisible' };
+  d.flags.popFresh = !o.province; /* sans province dans le fichier, elle est reconstruite : jamais celle d'une autre partie */ memSave = JSON.stringify(d); choisie = null; popMem = o.province; popImporte = o.province; popCands = null;
+  try { const old = localStorage.getItem(SAVE_KEY); if (old) localStorage.setItem(SAVE_KEY + '-prec', old); localStorage.setItem(SAVE_KEY, memSave); } catch (e) { /* stockage plein : la partie reste en mémoire et dans IndexedDB */ }
+  try { if (o.province) localStorage.setItem(POP_KEY, o.province); else localStorage.removeItem(POP_KEY); } catch (e) { /* idem */ }
+  ecrirePartie(d, o.province).catch(() => {}); loadGame(d); return { ok: true, note: o.note, ancien: o.ancien, province: !!o.province }; }
 export function loadGame(d) {
-  resetPopulations(); popWait = null; popDisk = null; dayPlan = null; updatePopulations.eco0 = false;
+  resetPopulations(); popWait = null; popDisk = null; popCands = null; dayPlan = null; updatePopulations.eco0 = false;
   const ok = (id) => !id || DB.items[id];
   G.party = d.party.filter((c) => DB.classes[c.cls]);
   for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; progressionDe(c); } // (ancienne partie : la carrière est créée à partir de la classe, sans rien retirer)
@@ -398,6 +415,8 @@ export const api = {
   dynasties: () => { const D = dyn(); return { lieux: Object.keys(D.lieux), enRoute: D.route.map((v) => ({ foyer: v.F.nom, de: v.de, vers: v.vers, arrivee: v.arrivee, membres: v.F.membres.length })), attente: Object.fromEntries(Object.entries(D.attente).map(([k, v]) => [k, v.length])), agrege: D.agg, erreurs: verifierDynasties(D) }; },
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   guerreSouterraine: () => rapportGuerre(populationsState()?.guerreSouterraine), // contrôle hors dialogue
+  effectifs: () => ({ bilan: bilanEffectifs({ province: populationsState(), dynasties: G.flags.dyn, localites: DB.province.list }), defauts: verifierEffectifs({ province: populationsState(), dynasties: G.flags.dyn }) }), /* contrôle : qui compte quoi, et les doubles comptes */
+  sauvegardes: () => ({ partie: G.flags.sauvegarde || null, province: populationsState()?.sauvegarde || null, lue: preparerSauvegardes.rapport || null, provinceLue: updatePopulations.source || null }), /* contrôle : marques et provenance */
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur
   mountains: (r = 6000) => (G.zone?.place ? mountainFeatures(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z, r) : []), // sommets et cols nommés autour du joueur
   here: () => currentSettlement(),

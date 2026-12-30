@@ -59,7 +59,9 @@
     "exporter:architecture-naine": "node tools/exporter-architecture-naine.mjs",
     "test:architecture-naine-stream": "node tools/test-architecture-naine-stream.mjs",
     "verifier:assets": "node tools/verifier-assets.mjs --rapport",
-    "test:tout": "node tools/tout-tester.mjs"
+    "test:tout": "node tools/tout-tester.mjs",
+    "test:sauvegarde": "node tools/test-sauvegarde.mjs",
+    "test:effectifs": "node tools/test-effectifs.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

@@ -81,6 +81,8 @@ const ACTIONS = {
   buy: (v) => { const it = DB.items[v]; if (api.pay(api.prixAchat(it.price))) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
   sell: (v) => { const id = G.bag[+v], it = DB.items[id]; G.bag.splice(+v, 1); G.gold += Math.floor(it.price / 2); Game.sfx('coin'); render(); },
   save: () => { Game.save(); close(); },
+  importer: () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = async () => { const fichier = f.files?.[0]; if (!fichier) return; let r; try { r = Game.importerPartie(await fichier.text()); } catch (e) { r = { ok: false, raison: e.message }; }
+    if (r.ok) { close(); $('title').hidden = true; buildParty(); log('Partie importée' + (r.province ? ', province comprise.' : ' ; la province est reconstruite.') + (r.note ? ' ' + r.note + '.' : ''), 'good'); } else { const m = 'Ce fichier ne peut pas être importé : ' + r.raison + '.'; const p = document.getElementById('importmsg'); if (p) p.textContent = m; else log(m, 'bad'); } }; f.click(); },
   exporter: () => { const t = Game.exporterPartie(); if (t) { const lien = document.createElement('a'); lien.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); lien.download = 'donjon-des-ombres-partie.json'; document.body.appendChild(lien); lien.click(); lien.remove(); setTimeout(() => URL.revokeObjectURL(lien.href), 5000); } close(); },
   travel: (v) => { close(); if (Game.travelTo(v)) mapSel = null; },
   asknew: () => { confirmNew = true; render(); },
@@ -269,7 +271,7 @@ function bivouacPanel() { const E = Game.bivouacEtat(), B = E.B, nx = E.suivant,
   <div class="menu"><button data-a="bivDormir">Dormir sans jouer de carte</button></div>`; }
 function menuPanel() {
   const ext = DB.extensions.map((e) => `${esc(e.name)} ${esc(e.version)}`).join(' · ');
-  return `${head('Menu')}<div class="menu"><button data-a="close">Reprendre</button><button data-a="save">Sauvegarder</button><button data-a="exporter">Exporter la partie</button>${confirmNew ? '<button data-a="restart" class="danger">Confirmer : tout recommencer</button>' : '<button data-a="asknew">Nouvelle partie</button>'}</div>
+  return `${head('Menu')}<div class="menu"><button data-a="close">Reprendre</button><button data-a="save">Sauvegarder</button><button data-a="exporter">Exporter la partie</button><button data-a="importer">Importer une partie</button>${confirmNew ? '<button data-a="restart" class="danger">Confirmer : tout recommencer</button>' : '<button data-a="asknew">Nouvelle partie</button>'}</div>
   <h3>Commandes</h3>${controls()}<p class="hint">Contenu chargé : ${ext}${DB.errors.length ? `<br>Extensions en erreur : ${esc(DB.errors.join(' ; '))}` : ''}</p>`;
 }
 const controls = () => `<dl class="keys"><dt>ZQSD / WASD, flèches</dt><dd>se déplacer, tourner</dd><dt>Souris</dt><dd>regarder ; clic : attaquer la cible</dd><dt>Espace</dt><dd>attaquer (ou agir si une action est proposée)</dd><dt>E</dt><dd>parler, ouvrir, entrer</dd><dt>F</dt><dd>sort rapide</dd><dt>1 à 4</dt><dd>choisir un compagnon</dd><dt>I · J · M</dt><dd>fiche et sac · journal · carte</dd><dt>R</dt><dd>se reposer</dd><dt>Échap</dt><dd>menu, fermer</dd></dl>`;
@@ -373,7 +375,7 @@ function showCreation() {
 function showTitle() {
   const has = !!Game.readSave();
   $('title').innerHTML = `<div class="tbox"><p class="over">Une aventure dans le Vieux Monde</p><h1>Donjon des Ombres</h1><p class="lead">Stirland oriental. Aux portes de la Sylvanie, les morts des Collines Hantées ne dorment plus, et quelque chose gratte sous le vieux tumulus de Leicheberg.</p>
-  <div class="menu">${has ? '<button data-a="continue">Continuer</button>' : ''}<button data-a="new">Nouvelle partie</button></div>${controls()}
+  <div class="menu">${has ? '<button data-a="continue">Continuer</button>' : ''}<button data-a="new">Nouvelle partie</button><button data-a="importer">Importer une partie</button></div><p class="hint" id="importmsg" role="status"></p>${controls()}
   <p class="hint">Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, appui bref pour frapper.</p>
   <p class="legal">Projet de fan non officiel et non commercial. Warhammer et son univers appartiennent à Games Workshop. Textures : ambientCG (CC0). Modèles : KayKit, Kay Lousberg (CC0).</p></div>`;
   $('title').hidden = false;

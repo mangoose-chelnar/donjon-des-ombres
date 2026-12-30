@@ -17,7 +17,7 @@ import { biomeAt, height } from './terrain.js';
 import { riverNear, FORD } from './rivers.js';
 import { placesNear, allRoads } from './province.js';
 import { faunaFor, SPECIES } from './fauna.js';
-import { createWorld, advanceDay, dayParts, regulate, patrolReport, patrolSkirmish, patrolLoss, signalSouterrain, raidSouterrain, applyEvent, snapshot, saveState, loadState } from './strategie/monde.js';
+import { createWorld, advanceDay, dayParts, regulate, patrolReport, patrolSkirmish, patrolLoss, patrolDeath, signalSouterrain, raidSouterrain, applyEvent, snapshot, saveState, loadState } from './strategie/monde.js';
 import WEIGHTS from './strategie/poids.js';
 
 const CELL = 4000, SECTOR = 16000;
@@ -57,6 +57,7 @@ export function initPopulations(saved, opts) {
   if (!S) S = build(opts);
   index(); assurerGuerre(S); if (!S.pos) march(); return S;
 }
+export const provinceLisible = (texte) => { try { return !!loadState(texte); } catch (e) { return false; } }; /* se lit, et ses comptes sont justes */
 export const populationsReady = () => !!S;
 export const populationsState = () => S;
 export function resetPopulations() { S = null; origin = null; base = null; roadCache=null;patrolRoadCache.clear(); }
@@ -186,13 +187,15 @@ function patrols(now) { const L = (S.patrols = S.patrols || []), E = DB.province
     const visit=pt.rev?len-route.visit:route.visit;if(Number.isFinite(visit)&&Math.min(pt.s,pt.s0)<visit&&Math.max(pt.s,pt.s0)>=visit)visitePatrouille(S,pt.ruralStop,S.day,pt.id);
     const at = along(pt.edge, pt.rev ? len - pt.s : pt.s,pt); if (!at) { pt.etat = 'rentree'; continue; } const q = sectorAt(at[0], at[1]); pt.sec = q.id; q.security = Math.min(1, (q.security ?? 0.75) + 0.02);
     for (const g of S.spots) { if (g.sector !== q.id || g.kind === 'faune' || g.faction === 'empire' || !live(g)) continue; patrolReport(S, q.id, 10 + Math.min(20, g.pop / 3), g.faction); // signalement
-      const m = S.pos?.[g.id]; if (g.kind === 'horde' && m && Math.hypot(m.x - at[0], m.z - at[1]) < 2500) { if (g.pop <= pt.n * 2) patrolSkirmish(S, g.id, 1 + (hash(S.day, pt.n) < 0.4 ? 1 : 0)); if (hash(S.day * 1.7, g.pop) < (g.pop > pt.n * 2 ? 0.5 : 0.2)) { const lost = patrolLoss(S, pt.home, 1); pt.n -= lost; if (pt.n < 3) pt.etat = 'rentree'; } } } }
+      const m = S.pos?.[g.id]; if (g.kind === 'horde' && m && Math.hypot(m.x - at[0], m.z - at[1]) < 2500) { if (g.pop <= pt.n * 2) patrolSkirmish(S, g.id, 1 + (hash(S.day, pt.n) < 0.4 ? 1 : 0)); if (hash(S.day * 1.7, g.pop) < (g.pop > pt.n * 2 ? 0.5 : 0.2)) { const lost = pt.detache ? patrolDeath(S, Math.min(1, pt.n)) : patrolLoss(S, pt.home, 1); pt.n -= lost; /* la patrouille détachée perd ses propres hommes ; l'ancienne (comptée à la garnison) retire à la garnison */ if (pt.n < 3) pt.etat = 'rentree'; } } } }
+  for (const pt of L) if (pt.etat === 'rentree' && pt.detache && pt.n > 0 && S.sectors[pt.home]) { S.sectors[pt.home].garrison += pt.n; pt.n = 0; } /* retour : les hommes réintègrent la garnison — un transfert, pas une création */
   S.patrols = L.filter((pt) => pt.etat !== 'rentree');
   for (const q of S.sectors) { if (!q.settlements.length || q.garrison < 12 || S.patrols.some((pt) => pt.home === q.id)) continue;
     if (hash(S.day * 0.731 + q.id, q.id * 1.37 + S.day) > ((q.alert > 5 || (q.crise ?? 0) > 0.2) ? 0.45 : 0.1)) continue;
     const place = byId[q.settlements[0].id]; if (!place) continue; let best = null;
     E.forEach((e, i) => { if (e.a !== place && e.b !== place) return; const o = e.a === place ? e.b : e.a, len = roadOf(i).len; if (len < 1500 || len > 30000) return; const oq = sectorAt(o.gx, o.gz), w = (oq?.alert || 0) + (oq?.crise || 0) * 20 + hash(i, S.day) * 6; if (!best || w > best.w) best = { i, w, rev: e.b === place, to: o }; });
-    if (best) S.patrols.push({ id: 'P' + S.day + '_' + q.id, home: q.id, de: place.name, vers: best.to.name, n: Math.max(4, Math.min(12, Math.round(q.garrison / 8))), edge: best.i, ruralStop:arretRural(best.i,S.day), rev: best.rev, s: 0, s0: 0, etat: 'aller', t0: now, sec: q.id }); } }
+    const nP = Math.max(4, Math.min(12, Math.round(q.garrison / 8))); if (best) q.garrison -= nP; /* les hommes quittent la garnison : jamais comptés aux deux endroits */
+    if (best) S.patrols.push({ id: 'P' + S.day + '_' + q.id, home: q.id, detache: true, de: place.name, vers: best.to.name, n: nP, edge: best.i, ruralStop:arretRural(best.i,S.day), rev: best.rev, s: 0, s0: 0, etat: 'aller', t0: now, sec: q.id }); } }
 const STATE = { repli: 'repli', migrer: 'migration', objectif_hostile: 'raid', regroupement: 'regroupement' };
 // Groupes mobiles à moins de r mètres ; frac : part de la journée écoulée (0 à 1), pour une position continue
 // now : heure du jeu en minutes ; chaque groupe a parcouru sa journée de marche 24 h après son dernier calcul. Sans now : positions d'arrivée.

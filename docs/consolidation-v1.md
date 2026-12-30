@@ -13,8 +13,8 @@ visée. **Travaux** = ce qu'il faut faire, du plus sûr au plus risqué. Les poi
 | --- | --- | --- | --- |
 | Assets | Corps `pn_` inutilisés (retirés), cinq paquets générés | faible | 1 (fait) |
 | Économie | Prix recopiés dans les étals (corrigé), boutiques à prix fixes | moyenne | 1 puis 3 |
-| Sauvegardes | Trois stockages, 28 clés de `G.flags`, états provisoires | forte | 2 |
-| Populations et effectifs | Quatre comptes d'habitants, trois comptes de combattants | forte | 2 |
+| Sauvegardes | Format commun fait ; restent `foyersEco`, `guerreCache`, inventaire des clés | moyenne | 2 (fait en grande partie) |
+| Populations et effectifs | Combattants : une source, transferts ; habitants à rapprocher | moyenne | 2 (fait pour les combattants) |
 | PNJ | Cinq fabriques d'habitants, cinq listes de noms | forte | 3 |
 | Localités et sites | Cinq registres de lieux sans index commun | moyenne | 3 |
 | Souterrains | Trois générateurs de plans, deux systèmes de morts | moyenne | 4 |
@@ -62,43 +62,70 @@ hors stocks ; seules les rations passent par le stock réel.
 - Faire passer outils et pansements des boutiques par le stock `outils` (lot 3).
 - Vérifier en jeu la boucle mensuelle démographie → économie (jamais observée en partie).
 
-## 3. Sauvegardes
+## 3. Sauvegardes (lot 2 — fait)
 
-**Constat.** Trois stockages : `localStorage` (partie, copie précédente, populations),
-IndexedDB (`stockage.js`, registres découpés par localité), disque du serveur local
-(`/__sauvegarde/populations`). `SAVE_VERSION = 4`, une migration (`MIGRATIONS[3]`).
-`G.flags` porte 28 clés : `dyn`, `bivouac`, `donjons`, `dead`, `lieuxRemarquables`,
-`sitesRuraux`, `rurauxObserves`, `ruralInteriors`, `guerreActions`, `guerreCache`,
-`dangersSouterrains`, `abris`, `alerts`, `foyersEco` (ancien format), etc. La guerre
-souterraine vit dans l'état des populations, avec un état provisoire (`guerreCache`) quand
-celui-ci n'est pas chargé — défaut rencontré puis corrigé (chargement sous terre).
+**Format commun** (`src/sauvegarde.js`, `npm run test:sauvegarde`). Une partie est faite de deux
+documents : la *partie* (compagnie, lieux connus, registres des habitants, bivouac…) et la
+*province* (populations, économie, guerre souterraine, sites ruraux). Tous deux portent la
+même marque `{ id, seq }` : `id` est fixé à la création de la partie, `seq` augmente à chaque
+sauvegarde. `SAVE_VERSION = 5` ; la migration 4 donne un identifiant aux anciennes parties,
+dont la province sans marque reste acceptée.
 
-**Cible.** Un état versionné décrit par un schéma : qui écrit quelle clé, dans quel stockage,
-avec quelle migration ; aucun état provisoire reconstruit à vide.
+| Stockage | Contenu | Atomicité |
+| --- | --- | --- |
+| IndexedDB | partie, un registre par lieu, province, manifeste | une seule transaction |
+| Navigateur (`localStorage`) | partie, copie de secours, province | écritures successives ; une copie tronquée ne remplace jamais la copie de secours |
+| Disque (`node serveur.js`) | `complete.json` : partie et province dans un seul fichier, avec sommes de contrôle | fichier temporaire puis renommage, copie précédente gardée |
 
-**Travaux.**
-- Écrire le schéma (`docs/` + `tools/verifier-sauvegarde.mjs` : clés inconnues, clés orphelines).
-- Supprimer `foyersEco` après migration vers `dyn`.
-- Supprimer `guerreCache` une fois la province toujours chargée avant la zone.
-- Étendre `tools/reprise-sauvegarde.mjs` : une sauvegarde prise sous terre, une avec bivouac
-  et blessures.
+Ces stockages gardent le même état de référence. Au démarrage (`preparerSauvegardes`), la
+plus récente copie **valide** de la partie est retenue, tous stockages confondus ; une copie
+tronquée, altérée ou d'une autre partie est écartée. La province est choisie de même
+(`choisirProvince`) : même identifiant, la plus récente, lisible et aux comptes justes ; si
+aucune ne convient, elle est reconstruite et le joueur en est averti.
 
-## 4. Populations et effectifs
+**Export et import.** « Exporter la partie » écrit l'enveloppe complète (≈ 3 Mo) ; « Importer
+une partie » (écran-titre et menu) la relit, vérifie les sommes de contrôle et refuse un
+fichier abîmé sans rien écrire. Un ancien export (partie seule) s'importe ; sa province est
+reconstruite.
 
-**Constat.** Habitants : `s.pop` (données de la province), `gamePop(s)` (échelle de jeu),
-`t.pop` (économie, modifiée par la démographie), registre des dynasties (personnes réelles
-des lieux connus). Combattants : `populations.js` / `strategie/monde.js` (hordes, camps,
-patrouilles), `guerre-souterraine.js` (garnisons par emplacements), `batailles.js`
-(formations), `defense-localites.js`. Les garnisons souterraines ne sortent pas du même
-registre que les hordes de surface.
+**Reste à faire.** Supprimer `foyersEco` (ancien format, encore lu à la première visite d'un
+lieu) et `guerreCache` (état provisoire) ; inventaire des clés de `G.flags` avec leur
+propriétaire ; le chemin « disque » n'a pas été essayé avec `node serveur.js` dans cet
+environnement (le serveur se met à jour depuis GitHub au lancement).
 
-**Cible.** Une source d'effectifs par camp et par lieu ; les modules (hordes, garnisons,
-batailles, défense) y prennent et y rendent leurs troupes.
+## 4. Populations et effectifs (lot 2 — fait pour les combattants)
 
-**Travaux.**
-- Tableau de correspondance des quatre comptes d'habitants et test d'écart (lot 2).
-- Rattacher les garnisons souterraines au grand livre des populations (`ledger`) — à lire :
-  `strategie/monde.js` gère déjà `raidSouterrain` et `signalSouterrain`.
+**Une source par population** (`src/effectifs.js`, `npm run test:effectifs`) :
+
+| Population | Source de référence | Où |
+| --- | --- | --- |
+| Habitants | Démographie provinciale | `province.economie.settlements[].pop` |
+| Familles et PNJ nommés | Registre individuel local | `G.flags.dyn.lieux`, `route`, `attente` |
+| Faune sauvage | Gestionnaire écologique | spots `faune` de la province |
+| Hordes et campements | Gestionnaire des factions | spots `horde` et `camp` |
+| Garnisons, patrouilles, armées | Gestionnaire militaire | `sectors[].garrison`, `patrols[]`, spots `armee` |
+| Occupants souterrains | Factions souterraines | `guerreSouterraine.nodes[].slots` |
+
+`bilanEffectifs` dresse le tableau ; `verifierEffectifs` contrôle qu'aucun combattant ni aucune
+personne nommée n'est compté deux fois, et que le grand livre de chaque faction égale ce qui
+existe. En jeu : `api.effectifs()`.
+
+**Corrigé.** Une patrouille était tirée d'une garnison sans en être retirée : ses hommes
+figuraient aux deux endroits. C'est maintenant un transfert — ils quittent la garnison au
+départ, la réintègrent au retour, et leurs morts vont au grand livre. Les armées étaient déjà
+des transferts. Une patrouille d'une ancienne sauvegarde reste comptée à sa garnison jusqu'à
+son retour (aucune création ni perte).
+
+**Comparaison avant / après** (même graine, 200 jours) : départ identique ; au jour 200,
+Empire 3 691 → 3 711, orques 1 490 → 1 455, gobelins 937 → 838, faune 30 823 → 30 612 ;
+habitants 99 407 des deux côtés ; poids neuronaux inchangés. Les écarts viennent de garnisons
+un peu moins fournies pendant qu'une patrouille est dehors.
+
+**Reste à faire.** Les réfugiés affichés sur les places (six au plus) sont un décor tiré des
+dégâts, hors de tout compte. Le bétail des sites d'élevage n'est compté nulle part. Les
+garnisons souterraines ont leur propre gestionnaire, sans échange avec les hordes de surface
+(les incursions ne déplacent personne). Les habitants des quatre comptes (`s.pop`, `gamePop`,
+`t.pop`, registres) ne sont pas encore rapprochés par un test.
 
 ## 5. PNJ
 
@@ -241,3 +268,5 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
 - Lot 1 (suite) : `npm run test:tout` lance toutes les suites ; `test-magie` échouait depuis la
   suppression des niveaux sans que personne ne le voie (essai resté à l'ancienne échelle) : remis
   à jour. `npm run verifier:assets` ajouté.
+- Lot 2 : format commun des sauvegardes (marque partagée, transaction unique, enveloppe, import),
+  restauration de la dernière copie valide, patrouilles en transfert, `src/effectifs.js`.
