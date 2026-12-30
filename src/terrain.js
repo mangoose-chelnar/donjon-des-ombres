@@ -3,6 +3,7 @@ import {planNaine,reliefNain,empriseNaine} from './architecture-naine.js';
 import {modeleNaine} from './architecture-naine-modeles.js';
 import {rurauxParcelle,rurauxEmprise,cheminsRuraux} from './sites-ruraux.js';
 import {modeleRural} from './sites-ruraux-modeles.js';
+import {milieuDe} from './habitat-rural.js';
 // Terrain continu de la province. Le relief, les milieux (plaine, forêt, collines, marais), les
 // arbres, les mares et les routes dépendent de la position absolue sur la carte : on retrouve donc
 // exactement le même paysage d'où qu'on vienne. Le terrain est construit par carrés (« parcelles »
@@ -460,7 +461,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     c.remarquables=[];
     for(const s of remarquables){const p=nains.find(p=>p.id===s.id),model=p?modeleNaine(p,ax,az,H):modeleDuLieu(s,s.gx-ax,s.gz-az,H,biomeAt(s.gx,s.gz));c.objs.push(...model.objects);if(p)c.nainBlocks=(c.nainBlocks||[]).concat(model.blocks);else c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point,entree:model.entree,architecture:model.architecture});}
     c.ruraux=[];
-    for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H);c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor,doors:model.doors,applyDamage:model.applyDamage});group.add(model.actor.obj)}
+    for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H,milieuDe(biomeAt(s.gx,s.gz)));c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor,doors:model.doors,applyDamage:model.applyDamage});group.add(model.actor.obj)}
     // Animaux domestiques : le bétail des sites d'élevage. Seuls les sites actifs ont leurs bêtes ;
     // un site sinistré perd son troupeau. Le taureau est le seul agressif.
     // Au printemps, les jeunes (agneaux, porcelets, veaux) accompagnent les adultes.

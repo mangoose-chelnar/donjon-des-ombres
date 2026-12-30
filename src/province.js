@@ -9,6 +9,7 @@ import { generateInteriors } from './interiors.js';
 import { biomeName, biomeAt, height } from './terrain.js';
 import { riverNear, toMeters, toLonLat, FORD, RIVERS } from './rivers.js';
 import { SCALE } from './scale.js';
+import { composition, milieuDe } from './habitat-rural.js';
 import { jobsFor } from './people.js';
 import { genererFoyers, appliquer, AN0 } from './foyers.js';
 import ROUTES from '../content/stirland-routes.js'; // tracés des routes, calculés d'avance par tools/tracer-routes.mjs
@@ -857,15 +858,12 @@ function populate(zid, cfg, s) {
   const keep = cfg.keepOut || []; // disques interdits : [x, z, rayon]
   const allowed = (x, z) => { const r = riverNear(s.gx + x, s.gz + z); return !(r && r.d < r.w + 16) && !keep.some((k) => Math.hypot(x - k[0], z - k[1]) < k[2]) && (!cfg.sector || cfg.sector(x, z)); };
   let extent = 20;
-  if (s.type === 'farm') {
-    const last = s.name.replace('Ferme ', '');
-    cfg.buildings.push({ kind: 'house', id: 'g0', x: -7, z: -4, w: 9, d: 7, h: 4.2, door: 'e', use: 'house', sign: s.name, keeper: keeperOf(cfg, zid, 0, 'farm', R), floors: 1, cellar: R() < 0.4 },
-      { kind: 'house', id: 'g1', x: 9, z: -3, w: 9, d: 8, h: 4.6, door: 'w', use: 'stable', sign: `Grange ${last}`, floors: 1 }, { kind: 'well', x: 1, z: 6 });
-    extent = 22;
-  } else if (s.type === 'mill') {
-    cfg.buildings.push({ kind: 'house', id: 'g0', x: 0, z: -9, w: 7, d: 7, h: 9, door: 's', use: 'mill', mill: true, sign: s.name, keeper: keeperOf(cfg, zid, 0, 'mill', R), floors: 1 },
-      { kind: 'house', id: 'g1', x: -12, z: 4, w: 8, d: 7, h: 4.2, door: 'e', use: 'house', sign: 'Maison du meunier', floors: 1 });
-    extent = 24;
+  if (s.type === 'farm' || s.type === 'mill') { // ferme et moulin : la composition commune aux lieux-dits et aux sites ruraux (habitat-rural.js)
+    const C = composition(s.type === 'farm' ? 'ferme' : 'moulin', { implantation: 'lieu-dit', cle: s.id, milieu: milieuDe(biomeAt(s.gx, s.gz)) }), last = s.name.replace('Ferme ', ''), MODELE = { meule: 'hay_pile', champ: 'hay_bale', puits: 'hay_bale', cloture: 'trough', charrette: 'wheelbarrow', tas_de_bois: 'tas_de_bois', billes: 't_woodpile', sechoir: 'q_farmcrate_empty', souche: 't_barrel', muret: 'rubble_large', enclos: 'trough', abreuvoir: 'trough', pierres: 'rubble_half', tourbe: 't_crate_stack', barque: 't_barrel_tub' };
+    for (const e of C.elements) { if (e.batiment) { const tenu = e.index === 0, b = { kind: 'house', id: e.id, x: e.x, z: e.z, w: e.w, d: e.d, h: e.h, door: e.porte, use: e.usage, sign: tenu ? s.name : e.enseigne || `Grange ${last}`, floors: 1 }; if (e.role === 'moulin') b.mill = true; if (tenu) b.keeper = keeperOf(cfg, zid, 0, s.type, R); if (e.cave) b.cellar = R() < e.cave; cfg.buildings.push(b); }
+      else if (e.role === 'puits' && e.fixe) cfg.buildings.push({ kind: 'well', x: e.x, z: e.z });
+      else if (e.amenagement && MODELE[e.role]) cfg.props = (cfg.props || []).concat([{ model: MODELE[e.role], x: e.x, z: e.z, s: 1, ry: e.angle }]); } /* aménagements du milieu : posés hors des portes, sans collision */
+    extent = C.extent;
   } else if (s.type === 'castle') { // enceinte à tours rondes, donjon, logis, écuries, forge
     cfg.enclosure = { x: 0, z: -6, w: 78, d: 72, gate: 's', towers: true };
     cfg.buildings.push({ kind: 'keep', id: 'g0', x: 0, z: -22, w: 14, d: 14, door: 's', use: 'keep', sign: 'Donjon', floors: 3, cellar: { name: 'Cachots', label: 'Descendre aux cachots' }, keeper: keeperOf(cfg, zid, 0, 'keep', R) },
