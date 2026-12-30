@@ -89,6 +89,8 @@ export function creerPersonnage(S, h = 1.76, prop = null) { compteur.construits+
   if (P.includes('sacoche')) piece(B.colonne, tronc(0.07, 0.03, 0.07, 0.03, 0.08, true), '#5a4028', -lTa * 0.55, 0.0, pTo * 0.1, 1);
   if (P.includes('haillons')) for (const sx of [-1, 1]) piece(B.bassin, tronc(0.03, 0.006, 0.05, 0.006, 0.09, true), fonce(haut, 0.7), sx * lHa * 0.3, -0.02, pTo * 0.55, 1);
   if (T.suie) piece(B.tete, tronc(lt * 0.5, 0.004, lt * 0.5, 0.004, ht * 0.12), '#4a4038', -lt * 0.12, ht * 0.4, pt / 2 + 0.002, 1);
+  if (P.includes('brassard')) piece(B.bras_g, tronc(lb * 1.16, lb * 1.16, lb * 1.16, lb * 1.16, 0.03, true), '#1e1c1a', 0, -Lb * 0.3, 0, 0); /* brassard de deuil */
+  if (P.includes('ruban')) { piece(B.poitrine, tronc(lEp * 0.6, pTo * 1.03, lEp * 0.66, pTo * 1.03, 0.014), T.rubanCouleur || '#b03a3a', 0, hP - 0.03, 0, 1); piece(B.tete, tronc(lt + 0.03, pt + 0.03, lt + 0.03, pt + 0.03, ht * 0.07), T.rubanCouleur || '#b03a3a', 0, ht * 0.7, 0, 1); } /* rubans de fête */
   if (T.rapiece) piece(B.colonne, tronc(0.04, 0.004, 0.04, 0.004, 0.045), fonce(haut, 0.72), lTa * 0.18, hA * 0.3, pTo / 2 + 0.006, 1);
   if (T.bouclier) { const bo = piece(B.avant_g, tronc(0.13, 0.012, 0.17, 0.012, 0.22, true), LIVREE.tunique, -la * 0.75, 0.05, 0, 0); bo.rotation.y = Math.PI / 2; piece(bo, tronc(0.05, 0.006, 0.05, 0.006, 0.05), LIVREE.parement, 0, -0.13, 0.008, 1); }
   let hampe = null, droite = false;

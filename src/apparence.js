@@ -5,6 +5,7 @@
 // src/personnages.js construit le modèle articulé d'après cette description ; les portraits de dialogue en sont tirés.
 const hsh = (s, k = 0) => { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return ((h >>> 0) % 100000) / 100000; };
 const pris = (L, cle, k) => L[Math.floor(hsh(cle, k) * L.length)];
+const melange = (c1, c2, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c1.slice(i, i + 2), 16) * (1 - k) + parseInt(c2.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 
 export const PEAUX = ['#e6b89a', '#dba98a', '#e9c4a8', '#cf9a7a', '#f0cdb4', '#c98f70'];
 export const CHEVEUX = ['#1e1a16', '#3a2a1a', '#5a3d24', '#7a4a22', '#9a4a1c', '#8a6a34', '#b89a50', '#d8c070'], GRIS = ['#8a8a86', '#b4b4ae', '#dcdcd4'];
@@ -41,7 +42,9 @@ export function tenueDe(P, s = {}) { const cle = P.cle, a = Math.max(0, Math.min
   if (s.grade && P.age !== 'enfant' && !maison) { // le guet : livrée, cuirasse, casque ; le sergent a son écharpe, le vétéran sa cape et ses cicatrices
     Object.assign(T, { haut: LIVREE.tunique, bas: '#3e3a30', chaussures: 'bottes', coiffe: s.grade === 'recrue' ? 'bonnet' : 'casque', coiffeCouleur: s.grade === 'recrue' ? LIVREE.tunique : LIVREE.acier, militaire: true });
     T.pieces.push('tabard'); if (s.grade !== 'recrue') T.pieces.push('cuirasse'); if (s.grade === 'sergent') T.pieces.push('echarpe'); if (s.grade === 'veteran' || s.grade === 'sergent') T.pieces.push('cape');
-    T.capeCouleur = '#4a4a44'; T.accessoire = s.grade === 'sergent' ? 'hallebarde' : hsh(cle, 34) < 0.5 ? 'lance' : 'hallebarde'; T.bouclier = s.grade === 'soldat' && hsh(cle, 35) < 0.5; T.cicatrice = (s.grade === 'veteran' || s.grade === 'sergent') && hsh(cle, 36) < 0.6; return T; }
+    T.capeCouleur = '#4a4a44'; T.accessoire = s.grade === 'sergent' ? 'hallebarde' : hsh(cle, 34) < 0.5 ? 'lance' : 'hallebarde'; T.bouclier = s.grade === 'soldat' && hsh(cle, 35) < 0.5; T.cicatrice = (s.grade === 'veteran' || s.grade === 'sergent') && hsh(cle, 36) < 0.6;
+    if (s.alerte) { T.coiffe = 'casque'; T.coiffeCouleur = LIVREE.acier; if (!T.pieces.includes('cuirasse')) T.pieces.push('cuirasse'); T.bouclier = true; } /* prise d'armes : tout le monde casqué, cuirassé, bouclier au bras */
+    if ((s.pluie || s.froid) && !T.pieces.includes('cape')) T.pieces.push('cape'); if (s.deuil) T.pieces.push('brassard'); return T; }
   if (f) { T.pieces.push(P.age === 'enfant' ? 'jupe-courte' : 'jupe'); if (P.age !== 'enfant' && !noble && (s.lien !== 'enfant' || P.ans >= 20)) { T.coiffe = 'coiffe'; T.coiffeCouleur = a >= 1 ? '#ece6d6' : '#c8bea6'; } if (noble && a >= 2 && P.age !== 'enfant') { T.coiffe = 'atour'; T.coiffeCouleur = c1; T.pieces.push('galon'); } }
   else { T.pieces.push(a >= 2 || P.age === 'enfant' ? 'pourpoint' : 'tunique'); if (noble && a >= 2 && P.age !== 'enfant') { T.coiffe = 'beret'; T.coiffeCouleur = c1; T.pieces.push('galon'); } }
   if ((noble && a >= 2) || (a >= 2 && fete)) { T.pieces.push('cape'); T.capeCouleur = pris(ETOFFES[3], cle, 37); }
@@ -51,10 +54,22 @@ export function tenueDe(P, s = {}) { const cle = P.cle, a = Math.max(0, Math.min
     T.accessoire = OUTIL[job] ?? null; }
   if (s.saison === 'hiver' && !T.pieces.includes('cape') && a >= 1) { T.pieces.push('cape'); T.capeCouleur = pris(ETOFFES[Math.min(1, a)], cle, 40); }
   if (P.age === 'ancien' && s.sante === 'fragile') T.accessoire = 'canne'; if (P.age === 'enfant') T.accessoire = a >= 2 && hsh(cle, 41) < 0.5 ? 'jouet_cheval' : null;
-  if (a === 0) T.rapiece = true; return T; }
+  if (a === 0) T.rapiece = true;
+  /* --- ce que le moment change (pack V3.2) */
+  const hors = !maison, sansOutil = fete || maison || s.contexte === 'office' || s.contexte === 'soir';
+  if (sansOutil) { T.pieces = T.pieces.filter((p) => p !== 'tablier'); if (!['canne', 'jouet_cheval'].includes(T.accessoire)) T.accessoire = null; if (maison && ['paille', 'capuchon', 'bonnet'].includes(T.coiffe)) T.coiffe = null; }
+  if (s.contexte === 'office' && !f && T.coiffe !== 'casque') T.coiffe = null; /* à l'office, les hommes se découvrent */
+  if (fete && a < 2 && P.age !== 'ancien') { T.pieces.push('ruban'); T.rubanCouleur = pris(['#b03a3a', '#3a6ab0', '#c8a040', '#3a8a4a'], cle, 42); }
+  if (s.pluie && hors) { if (!['coiffe', 'atour', 'casque'].includes(T.coiffe)) { T.coiffe = 'capuchon'; T.coiffeCouleur = pris(ETOFFES[Math.min(1, a)], cle, 39); } if (!T.pieces.includes('cape')) { T.pieces.push('cape'); T.capeCouleur = a === 0 ? '#7a6e58' : pris(ETOFFES[Math.min(1, a)], cle, 40); } }
+  if (s.froid && hors) { if (!T.coiffe && P.age !== 'enfant') { T.coiffe = 'bonnet'; T.coiffeCouleur = pris(ETOFFES[Math.min(1, a)], cle, 39); } if (a >= 1 && !T.pieces.includes('cape')) { T.pieces.push('cape'); T.capeCouleur = pris(ETOFFES[Math.min(1, a)], cle, 40); } if (a >= 1) T.chaussures = 'bottes'; }
+  if (s.nuit && hors && !T.accessoire && a >= 1 && P.age !== 'enfant') T.accessoire = 'lanterne';
+  if (s.deuil && P.age !== 'enfant') { T.deuil = true; if (a >= 1) { T.haut = '#2a2826'; if (f) T.bas = '#2e2c2a'; if (T.coiffe === 'coiffe') T.coiffeCouleur = '#3a3836'; T.pieces = T.pieces.filter((p) => p !== 'ruban' && p !== 'galon'); } else T.pieces.push('brassard'); } /* le deuil : en noir quand on le peut, un brassard sinon */
+  if (s.alerte && hors && !f && P.age === 'adulte' && !noble) T.accessoire = pris(['fourche', 'hache', 'faux'], cle, 43); /* alerte : on prend ce qu'on a sous la main */
+  if (s.affame) T.pale = true; return T; }
 
 // Description complète, et ce que le portrait de dialogue en retient
 export function apparenceDe(cle, sexe, ans, situation = {}) { const P = personneDe(cle, sexe, ans), T = tenueDe(P, situation);
+  if (T.pale) { P.peau = melange(P.peau, '#b8b4a4', 0.42); if (/_(moyen|fort)$/.test(P.morphologie)) P.morphologie = P.morphologie.replace(/_(moyen|fort)$/, '_mince'); } /* la faim : le teint gris, le corps amaigri */
   const chapeau = T.coiffe === 'casque' ? 'helm' : T.coiffe === 'capuchon' ? 'hood' : T.coiffe ? 'cap' : null;
   return { ...P, tenue: T, portrait: { skin: P.peau, hair: P.coiffure === 'calvitie' || P.coiffure === 'ras' ? null : P.cheveux, long: /long|tresse|chignon/.test(P.coiffure), beard: ['pleine', 'longue', 'courte', 'collier'].includes(P.barbe) ? P.cheveux : null, body: T.haut, eyes: P.visage.yeux, hat: chapeau, hatColor: T.coiffeCouleur } }; }
 
@@ -68,3 +83,11 @@ export function gesteDe(label = '') { const l = String(label).toLowerCase();
   if (/eau|seau|panse|attelle/.test(l)) return 'porter'; if (/atelier|répare|outils/.test(l)) return 'marteler';
   if (/banc|tricote|file |boit|trinque|banquette|soupe|dîne|sieste|raconte|taille un bâton|comptes|registres|lettres|leçon/.test(l)) return 'assis';
   if (/cause|marchande|marché|reçoit|justice|étal|conseil|foire|visites|salué/.test(l)) return 'parler'; return 'repos'; }
+
+// Le moment, d'après ce que fait un habitant et ce qui se passe autour de lui (pack V3.2). act : { at, inside, label } ;
+// env : { heure, pluie, froid, fete ('joie' | 'crainte' | 'foire' | null), alerte, deuil, affame, grade }. Rend la part de
+// situation qui change la tenue, et une clé : tant qu'elle ne change pas, la tenue reste la même.
+export function momentDe(act = {}, env = {}) { const h = env.heure ?? 12, nuit = h >= 20.5 || h < 5.5, at = act.at, garde = !!env.grade && (at === 'gate' || at === 'plaza' && /garde|ronde|veille|surveille|relève|pique|corps de garde/.test(act.label || ''));
+  const contexte = env.alerte ? (env.grade ? 'guet' : 'travail') : garde ? 'guet' : env.fete === 'joie' && h >= 8.5 && (at === 'plaza' || at === 'temple' || at === 'tavern' || at === 'home') ? 'fete' : at === 'temple' && /office|pri[eè]re|prie/.test(act.label || '') ? 'office' : at === 'tavern' ? 'soir' : at === 'home' && /atelier|travaille|répare|outils|balaie|comptes|registres/.test(act.label || '') && !env.grade ? 'travail' : at === 'home' || (env.grade && !garde) ? 'maison' : 'travail'; /* l'artisan qui travaille chez lui est au travail */
+  const m = { contexte, pluie: !!env.pluie, froid: !!env.froid, nuit, deuil: !!env.deuil, alerte: !!env.alerte, affame: !!env.affame };
+  return { ...m, cle: [contexte, m.pluie ? 'p' : '', m.froid ? 'f' : '', nuit ? 'n' : '', m.deuil ? 'd' : '', m.alerte ? 'a' : '', m.affame ? 'h' : ''].join('|') }; }

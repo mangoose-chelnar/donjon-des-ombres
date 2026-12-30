@@ -7,7 +7,16 @@ import { seasonOf, dateOf, doy, doyOf, YEAR, WEEK } from './calendar.js';
 import { createActor } from './models.js';
 import { anDe, corveeDuJour, effortDe, PNJ_MODELS, TAILLE } from './foyers.js';
 import { mendie } from './foyers-economie.js';
-import { apparenceDe, gesteDe } from './apparence.js';
+import { apparenceDe, gesteDe, momentDe } from './apparence.js';
+/* Tenues dynamiques (pack V3.2) : ce qui entoure un habitant — heure, pluie, froid, fête, alerte, deuil dans sa maison, faim */
+const deuils = new WeakMap();
+function enDeuil(F, an) { if (!F?.reg) return false; const c = deuils.get(F); if (c && Math.abs(c.an - an) < 0.02) return c.v; const ids = new Set(F.membres.map((m) => m.pid)); let v = false; for (const pid in F.reg.morts) { const o = F.reg.morts[pid]; if (o.loin || an - o.mort > 0.5) continue; if (F.membres.some((m) => m.pere === pid || m.mere === pid || m.feu === pid) || ids.has(o.pere) || ids.has(o.mere)) { v = true; break; } } deuils.set(F, { an, v }); return v; }
+function envTenue(n, ctx) { const saison = ctx.season || seasonOf(ctx.time); return { heure: (ctx.time / 60) % 24, pluie: ['pluie', 'orage'].includes(ctx.weather), froid: saison === 'hiver' || ctx.weather === 'neige', fete: ctx.fest?.kind || null, alerte: !!ctx.alert, deuil: enDeuil(n.foyer, anDe(ctx.time / 1440)), affame: (n.foyer?.eco?.faim ?? 0) > 0.4, grade: n.grade }; }
+function revetir(n, z) { const m = n.membre, M = n.moment, old = n.actor; n.tenueCle = M.cle; if (!old?.estPersonnage) return;
+  const spec = apparenceDe(m.pid || m.cle, n.sexe, n.ans ?? 30, { rang: n.rang, aisance: n.aisance, metier: n.age === 'enfant' ? null : n.job, grade: M.contexte === 'guet' ? n.grade : M.contexte === 'maison' || M.contexte === 'soir' || M.contexte === 'fete' || M.contexte === 'office' ? null : n.grade, lien: m.lien, sante: m.sante, saison: ctx0.saison, ...M });
+  const neuf = createActor({ kind: 'perso', spec }, n.h || 1.76, 'npc:' + n.id), parent = old.obj.parent; neuf.obj.position.copy(old.obj.position); neuf.obj.rotation.copy(old.obj.rotation); neuf.obj.visible = old.obj.visible; neuf.pose(n.walking ? 'walk' : 'idle'); neuf.activite(old.geste()); if (parent) { parent.remove(old.obj); parent.add(neuf.obj); }
+  n.actor = neuf; n.sprite = neuf.obj; n.art = { kind: 'perso', spec }; n.face = spec.portrait; }
+const ctx0 = { saison: null };
 export { PNJ_MODELS, TAILLE };
 export { WEEK };
 
@@ -263,10 +272,10 @@ export function updatePeople(z, ctx) {
     for (const n of z.people.list) n.fresh = true;
   }
   const P = z.people, jump = Math.abs(ctx.time - P.last) > 20; P.last = ctx.time; // un saut dans le temps (repos, voyage) : tout le monde est replacé
-  const L = P.list, per = Math.min(L.length, 24); let plans = 0;
+  const L = P.list, per = Math.min(L.length, 24); let plans = 0; ctx0.saison = ctx.season || seasonOf(ctx.time);
   for (let k = 0; k < (jump ? L.length : per); k++) { // chacun reconsidère ce qu'il fait, à tour de rôle
     const n = L[P.cursor = (P.cursor + 1) % L.length], a = activity(n, ctx), key = a.at + (a.inside ? '!' : '');
-    n.doing = a.label; n.actor?.activite?.(gesteDe(a.label)); if (n.it) n.it.label = `Parler à ${n.name} (${n.title.toLowerCase()}, ${a.label})`;
+    n.doing = a.label; n.actor?.activite?.(gesteDe(a.label)); n.moment = n.membre ? momentDe(a, envTenue(n, ctx)) : null; if (n.it) n.it.label = `Parler à ${n.name} (${n.title.toLowerCase()}, ${a.label})`;
     if (key === n.goalKey && !n.fresh && !jump) continue;
     const s = spotOf(n, a.at, z), far = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z) > 150 && Math.hypot(s.x - ctx.pos.x, s.z - ctx.pos.z) > 150;
     if (!(n.fresh || jump || far) && plans >= 3) continue; // trop de trajets à calculer d'un coup : il y repensera au prochain tour, sans jamais sauter d'un lieu à l'autre sous nos yeux
@@ -288,6 +297,7 @@ export function updatePeople(z, ctx) {
       if (!n.path.length) { n.path = null; n.walking = false; n.inside = n.goInside; n.actor.pose('idle'); }
       place(n, z);
     }
+    if (n.moment && n.moment.cle !== n.tenueCle && (n.inside || d > 28 || n.tenueCle === undefined)) revetir(n, z); /* on change de tenue hors de vue : chez soi, ou au loin */
     const vis = !n.inside && d < 230; n.actor.obj.visible = vis; if (n.it) n.it.hidden = !vis;
     if (vis && d < 110) { if (!n.path && d < 8) n.actor.face(Math.atan2(ctx.pos.x - n.x, ctx.pos.z - n.z)); else if (n.path) n.actor.face(n.yaw || 0); n.actor.update(ctx.dt, ctx.light, false); }
   }

@@ -716,6 +716,28 @@ d'une description. Deux modules :
 
 Les 264 modèles `pn_` des packs V1 et V2 ne sont plus utilisés par les habitants.
 
+#### V3.2 — Tenues dynamiques
+
+Un habitant change de tenue selon le moment, sans changer de visage. `momentDe(activité, alentours)`
+(`src/apparence.js`) lit ce qu'il fait et ce qui l'entoure, et `tenueDe` en tire la tenue :
+
+| Ce qui change | Effet |
+| --- | --- |
+| Au travail | tablier, outil, coiffe de métier |
+| Chez soi, à l'auberge | ni tablier ni outil ; le soldat hors service est en civil |
+| À l'office | les hommes se découvrent |
+| Jour de fête | une teinture au-dessus de sa condition, des rubans |
+| Pluie | capuchon et cape (un sac pour les pauvres) |
+| Grand froid, hiver | bonnet ; cape et bottes pour qui en a |
+| Nuit | une lanterne, si l'on en a une et la main libre |
+| Deuil dans la maison (six mois) | en noir quand on le peut, un brassard sinon ; pas de rubans |
+| Alerte | le guet casqué, cuirassé, bouclier au bras ; les hommes du peuple prennent fourche, hache ou faux |
+| Faim dans la maison | teint gris, corps amaigri |
+| Fortune | étoffes selon l'aisance du jour (déjà en place) |
+
+En jeu (`src/people.js`, `revetir`), l'habitant se change **hors de vue** : chez lui, ou à plus de
+28 m. L'atelier a un sélecteur de moment.
+
 #### V3.1 — Métiers et fonctions (`src/metiers.js`, `npm run test:metiers`)
 
 Quarante-six fonctions en onze familles (auberge, artisanat, commerce, religion, administration,

@@ -313,3 +313,7 @@ mots-clés et choix scénarisés).
 ## Accueil des enfants
 
 Un enfant n'ouvre plus la conversation comme un adulte (« Que puis-je pour vous ? ») : il salue avec ses mots. Test : `tools/test-foyers.mjs` (D01).
+
+## Pack PNJ V3.2 : tenues dynamiques
+
+Aucun impact dialogue sur le contenu : la tenue suit le moment (travail, maison, office, fête, pluie, froid, nuit, deuil, alerte, faim). Le portrait de dialogue suit la tenue du moment. Le deuil et la faim affichés viennent du registre et de l'économie du foyer, que les sujets « Vos proches » et « Le quotidien » disent déjà.
