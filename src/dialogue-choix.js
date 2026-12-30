@@ -1,0 +1,112 @@
+// Présentation seulement : ni lecture de fournisseurs, ni apprentissage, ni mutation.
+import { topicsFor, profession, skillFor } from './dialogues.js';
+
+export const MAX_CHOIX = 4;
+export const TAILLE_PAGE = 6;
+const PRIORITES = {
+  aubergiste:['rumeurs','commerce','routes','localite','metier','convois'],
+  marchand:['commerce','convois','production','routes','metier','rumeurs'],
+  paysan:['nature','metier','production','famille','commerce'],
+  forestier:['nature','lieux','relief','routes','metier','securite'],
+  artisan:['metier','artisanat','commerce','production','localite'],
+  garde:['securite','garnison','routes','metier','tactiques'],
+  pretre:['religion','refugies','traditions','magie','metier'],
+  batelier:['navigation','routes','relief','metier','commerce'],
+  voyageur:['routes','orientation','rumeurs','diligence','securite'],
+  notable:['localite','garnison','commerce','production','reconstruction'],
+  erudit:['magie','traditions','souterrains','lieux','metier'],
+  mendiant:['rumeurs','refugies','commerce','localite','relations_locales'],
+  habitant:['metier','localite','rumeurs','famille','nature']
+};
+// Les fonctions explicites du pack PNJ V3.1 affinent les profils généraux.
+const FONCTIONS = {
+  herboriste:['nature','metier','commerce','lieux'],
+  apothicaire:['metier','artisanat','commerce','refugies'],
+  chirurgien:['metier','refugies','localite','commerce'],
+  greffier:['localite','metier','reputation_locale','commerce'],
+  cocher:['diligence','routes','orientation','rumeurs'],
+  postillon:['diligence','routes','orientation','rumeurs'],
+  palefrenier:['metier','diligence','routes','nature'],
+  pelerin:['religion','routes','lieux','orientation']
+};
+const AIDE = new Set(['paysan','artisan','habitant','mendiant']);
+const ENFANT = new Set(['quotidien','famille','metier','relation']);
+const LIBELLES={
+  quotidien:'Comment va la journée ?',metier:'Parlez-moi de votre métier.',famille:'Comment vont vos proches ?',
+  commerce:'Comment va le marché ?',routes:'Et les chemins ?',securite:'Le coin est-il sûr ?',nature:'La campagne et la saison',
+  rumeurs:'Quoi de neuf ?',religion:'Les rites et les fêtes',magie:'Des choses étranges ?',aide:'Puis-je vous aider ?',
+  relation:'Vous souvenez-vous de nous ?',production:'Que produit-on ici ?',artisanat:'Les matières et les outils',
+  convois:'Les arrivages',diligence:'Les prochaines diligences',navigation:'Les traversées en bateau',
+  lieux:'Que voir dans les environs ?',garnison:'La garde du bourg',localite:'Parlez-moi du bourg.',
+  orientation:'Où mènent les chemins ?'
+};
+const CATEGORIES=[
+  {id:'vie',label:'Vie quotidienne',ids:['quotidien','famille','metier','aide','relation','localite','relations_locales','reputation_locale']},
+  {id:'travail',label:'Métiers et commerce',ids:['commerce','production','artisanat','convois','reconstruction']},
+  {id:'voyage',label:'Routes et environs',ids:['routes','orientation','diligence','navigation','nature','relief','lieux']},
+  {id:'danger',label:'Nouvelles et sécurité',ids:['rumeurs','securite','garnison','tactiques','refugies']},
+  {id:'croyances',label:'Croyances et mystères',ids:['religion','magie','traditions','souterrains']},
+  {id:'autres',label:'Autres connaissances',ids:[]}
+];
+function taskAvailable(npc,m,ctx) {
+  const t=m?.task, day=ctx.day??0;
+  if(npc.age==='enfant'||npc.role==='traveller')return false;
+  if(t&&day<=t.until&&['active','offered'].includes(t.status))return true;
+  return !!(ctx.shortage&&ctx.placeId&&AIDE.has(profession(npc))&&(!t||day>t.until+7));
+}
+function labelOf(id,t,npc,m,ctx) {
+  if(id==='aide'&&taskAvailable(npc,m,ctx)){
+    if(m?.task?.status==='active')return 'À propos de la ration demandée';
+    if(m?.task?.status==='offered')return 'À propos du service proposé';
+  }
+  if(npc.age==='enfant')return ({quotidien:'Que fais-tu aujourd’hui ?',famille:'Ta famille',metier:'Tu aides à la maison ?',relation:'Tu te souviens de nous ?'})[id]||t.label;
+  return LIBELLES[id]||t.label;
+}
+function entries(npc,m,ctx) {
+  return topicsFor(npc,m).filter(([id])=>npc.age!=='enfant'||ENFANT.has(id)).map(([id,t])=>({id,label:labelOf(id,t,npc,m,ctx),category:(CATEGORIES.find(g=>g.ids.includes(id))||CATEGORIES.find(g=>g.ids.includes(t.knowledge))||CATEGORIES.at(-1)).id}));
+}
+function validFact(f,day) {return f&&Number.isFinite(f.day)&&f.day<=day&&day-f.day<=f.ttl&&(f.secret??0)<=.35&&(f.quality??0)>=.55;}
+export function choixDialogue(npc,m={},ctx={},options={}) {
+  const all=entries(npc,m,ctx), role=profession(npc), ord=FONCTIONS[npc.fonction]||PRIORITES[role]||[], day=ctx.day??0;
+  const limit=Math.max(0,Math.min(MAX_CHOIX,options.limit??MAX_CHOIX));
+  const service=taskAvailable(npc,m,ctx);
+  const known=(m.knowledge||[]).filter(f=>validFact(f,day));
+  // Les signalements observables et non secrets ne changent que l'ordre des questions,
+  // jamais les réponses. Les autres rumeurs ne sont pas révélées par le menu.
+  const alert=ctx.facts?.some(f=>f.topic==='securite'&&f.news&&f.source==='signalements locaux'&&validFact(f,day));
+  const ranked=all.filter(t=>{
+    if(options.exclude?.includes(t.id))return false;
+    if(t.id==='aide')return service;
+    if(t.id==='relation')return (m.visits||0)>1||(m.affinity||0)>0;
+    if(t.id==='famille'&&npc.age!=='enfant'&&(m.affinity||0)<.25&&!['paysan','habitant'].includes(role))return false;
+    return true;
+  }).map((t,index)=>{
+    const id=t.id,p=ord.indexOf(id),skill=skillFor(npc,id),memo=known.some(f=>f.topic===id);
+    let score=skill*2.5+(memo?2:0)+(p<0?0:10-p*.85);
+    if(id==='quotidien')score=15;
+    if(id==='metier')score=Math.max(score,7);
+    if(id==='aide')score=30;
+    if(id==='commerce'&&ctx.shortage)score+=5;
+    if(id==='religion'&&ctx.festival)score+=4;
+    if(id==='diligence'&&ctx.services?.relais&&skill>=.70)score+=9;
+    if(id==='navigation'&&ctx.services?.port&&skill>=.70)score+=8;
+    if(id==='securite'&&alert&&skill>=.60)score+=6;
+    if(id==='famille'&&(m.affinity||0)>=.25)score+=4;
+    if(npc.age==='enfant')score=({quotidien:15,famille:13,metier:11,relation:9})[id]||0;
+    // Un sujet déjà traité cède sa place. Une demande personnelle demeure
+    // accessible tant qu'elle est active, même si on en a déjà parlé.
+    if(id!=='aide')score-=Math.min(3,m.asked?.[id]||0)*4;
+    if(id===options.lastTopic&&id!=='aide')score-=8;
+    return {...t,score,index};
+  }).sort((a,b)=>b.score-a.score||a.index-b.index);
+  const suggested=ranked.slice(0,limit).map(({score,index,...t})=>t);
+  // Les groupes contiennent aussi les suggestions : un choix écarté ou déjà
+  // traité reste accessible, sans dépendre de l'apprentissage ou du classement.
+  const groups=CATEGORIES.map(({id,label})=>({id,label,topics:all.filter(t=>t.category===id)})).filter(g=>g.topics.length);
+  return {suggested,groups};
+}
+export function pageDialogue(group,page=0) {
+  const topics=group?.topics||[], pages=Math.max(1,Math.ceil(topics.length/TAILLE_PAGE));
+  const index=Math.max(0,Math.min(pages-1,Math.floor(Number(page)||0)));
+  return {topics:topics.slice(index*TAILLE_PAGE,(index+1)*TAILLE_PAGE),page:index,pages};
+}

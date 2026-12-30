@@ -289,3 +289,23 @@ colporteur et le changeur sur le commerce, le batelier et le débardeur sur l'ea
 déjà reconnues par leur titre gardent leur profil ; aucune connaissance nouvelle n'est créée, seuls
 les profils existants sont attribués. Test : `tools/test-metiers.mjs` (M09). Le portrait de
 dialogue suit l'allure de la fonction.
+
+## Interface des dialogues — choix contextuels
+
+Quatre questions directes au maximum (le budget diminue en présence de choix
+scénarisés ou de services). Elles sont classées par métier, âge, vie quotidienne,
+connaissances déjà mémorisées, situation locale, pénurie et service personnel.
+Les questions déjà traitées cèdent leur place aux autres, à l'exception d'un
+service encore actif. Un enfant ne voit que des questions personnelles ; toute
+question saisie librement garde les règles d'ignorance existantes.
+Les autres sujets sont regroupés par thèmes, six par page, et les mots-clés
+restent accessibles. Tous les sujets précédemment proposés aux adultes restent
+consultables. Les boutons de commerce, quête et recrutement ne sont jamais
+supprimés : ils restent directement visibles après une réponse générale ;
+« Relire » revient au texte scénarisé sans le réinitialiser. Aucun fait nouveau n'est appris par l'affichage du menu ; seules
+les questions effectivement posées déclenchent les fournisseurs et les règles
+de mémoire habituelles. Les seuls signaux locaux utilisés sont les services
+visibles (relais/port), la disette, les fêtes et les signalements publics.
+Aucune modification de la sauvegarde, des poids du réseau ni des réponses.
+Tests : `npm run test:dialogues-choix` (classement, regroupement, menu,
+mots-clés et choix scénarisés).

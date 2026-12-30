@@ -101,7 +101,8 @@ export function makeDialogueContext(G,api,npc,requested=null){
  // On consulte uniquement les habitants déjà matérialisés : pas de génération
  // de tout le Stirland pour une conversation. Les voyageurs éphémères sont exclus.
  const roster=here?(api.DB?.zones?.[zoneOf(here)]?.npcs||[]):[];
- const ctx={day,hour,placeId,placeName,shortage,roster,weather:api.weatherDialogue?.(),festival:f?.name,season};
+ const services={relais:!!here?.relay,port:!!here&&!!(api.DB||DB).province.ports?.some(p=>p.id===here.id)};
+ const ctx={day,hour,placeId,placeName,shortage,roster,weather:api.weatherDialogue?.(),festival:f?.name,season,services};
  const social=socialFacts(G.flags?.dialogues,npc,ctx);
  let orientation=[];
  if(here&&(!requested||requested==='orientation'||requested==='routes')){

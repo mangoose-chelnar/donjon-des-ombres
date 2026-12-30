@@ -33,7 +33,8 @@
     "test:stockage": "node tools/test-stockage.mjs",
     "test:apparence": "node tools/test-apparence.mjs",
     "test:architecture": "node tools/test-architecture.mjs",
-    "test:metiers": "node tools/test-metiers.mjs"
+    "test:metiers": "node tools/test-metiers.mjs",
+    "test:dialogues-choix": "node tools/test-dialogues-choix.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",
