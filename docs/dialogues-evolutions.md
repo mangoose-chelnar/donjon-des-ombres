@@ -387,3 +387,10 @@ privés au joueur. Les anciennes visites gardent leur description. Tests :
 ## Souterrains V3 : dégâts des dalles à l'échelle des Blessures
 
 Aucun impact dialogue : les dégâts d'une dalle instable sont ramenés à l'échelle des Blessures (1 à 3 au lieu de 4 à 8), comme les sorts.
+
+### Réseaux souterrains V1
+Le sujet **souterrains** existant prend en compte l'existence réelle d'une liaison sous
+le lieu évoqué. Seuls gardes, artisans, forestiers et érudits peuvent rapporter une
+tradition de passages plus longs, sans certitude, coordonnées, débouché, occupation,
+ni information omnisciente. Aucun choix supplémentaire. Aucun renseignement en dehors
+des sites fournis à l'horizon du PNJ. Tests : `test:reseaux` et suites dialogue.

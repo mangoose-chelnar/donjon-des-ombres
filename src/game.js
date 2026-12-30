@@ -42,6 +42,7 @@ import { ecology } from './terrain.js';
 import { VueTactique } from './vue-tactique.js';
 import { etatLocalite, constat } from './consequences.js';
 import { applyRaid } from './economie.js';
+import { reseau, zoneDuReseau, raccorderDonjon, entrerReseau, quitterReseau, occupationReseau } from './reseaux-souterrains.js';
 import { descriptionSouterrain, traiterDanger, zonesDuDonjon, idDonjon, petitInterieur, graine } from './donjons.js';
 import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
 import { mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
@@ -311,6 +312,7 @@ export function loadGame(d) {
   for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; progressionDe(c); } // (ancienne partie : la carrière est créée à partir de la classe, sans rien retirer)
   Object.assign(G, { bag: d.bag.filter(ok), gold: d.gold, food: d.food, time: d.time, sel: d.sel || 0, quests: d.quests || {}, buffs: d.buffs || { bless: 0, shield: 0 } });
   G.flags = Object.assign({ dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {} }, d.flags);
+  if(d.zone?.startsWith('reseau:'))ouvrirReseau(d.zone);
   if(d.zone?.startsWith('rural-interior:'))ouvrirInterieurRural(d.zone);
   if (d.zone?.startsWith('abri:')) { G.flags.abris = d.flags?.abris || {}; ouvrirAbri(d.zone); }
   if (d.zone?.startsWith('donjon:')) { G.flags.donjons = d.flags?.donjons || {}; ouvrirDonjon(d.zone.split(':')[1]); }
@@ -350,7 +352,7 @@ export const api = {
     if (!api.pay(cost)) return;
     restore(1);
     G.time = (Math.floor(G.time / 1440) + 1) * 1440 + 8 * 60;
-    for (const k in G.flags.dead) if (!k.startsWith('donjon:') && !k.startsWith('rural-interior:') && (!DB.zones[k.split(':')[0]] || DB.zones[k.split(':')[0]].kind === 'outdoor')) delete G.flags.dead[k];
+    for (const k in G.flags.dead) if (!k.startsWith('reseau:') && !k.startsWith('donjon:') && !k.startsWith('rural-interior:') && (!DB.zones[k.split(':')[0]] || DB.zones[k.split(':')[0]].kind === 'outdoor')) delete G.flags.dead[k];
     enterZone(G.zone.id, { x: G.pos.x, z: G.pos.z, yaw: G.yaw }, true);
     log('Une nuit de repos. La compagnie est fraîche et dispose.', 'good');
     return 'close';
@@ -637,7 +639,19 @@ export function initRenderer(canvas) {
 // sauvegarde ne garde que l'endroit d'où l'on est descendu (G.flags.donjons).
 function ouvrirInterieurRural(id){const base=id.slice(0,id.lastIndexOf(':')),meta=G.flags.ruralInteriors?.[base];if(!meta)return false;Object.assign(DB.zones,zonesRurales(meta,populationsState(),G.time,settlement));return !!DB.zones[id]}
 function ouvrirAbri(id) { const e = G.flags.abris?.[id]; if (!e) return false; DB.zones[id] = { ...petitInterieur(e.type, graine(id), e.w, e.d), exitTo: e.exitTo, exitPos: e.exitPos }; return true; }
-function ouvrirDonjon(id) { const s = lieuRemarquable(id), e = G.flags.donjons?.[id], d = s && descriptionSouterrain(s,e); if (!d || !e) return false; if (!DB.zones[idDonjon(id, 1)] || DB.zones[idDonjon(id, 1)].exitTo !== e.exitTo) Object.assign(DB.zones, zonesDuDonjon(id, d, e.exitTo, e.exitPos, s.proche)); else for (let n = 1; n <= d.niveaux; n++) DB.zones[idDonjon(id, n)].exitPos = e.exitPos; return true; }
+function ouvrirDonjon(id) { const s = lieuRemarquable(id), e = G.flags.donjons?.[id], d = s && descriptionSouterrain(s,e); if (!d || !e) return false; if (!DB.zones[idDonjon(id, 1)] || DB.zones[idDonjon(id, 1)].exitTo !== e.exitTo || !DB.zones[idDonjon(id, 1)].reseauxVersion || DB.zones[idDonjon(id, 1)].donjon!==d.type || DB.zones[idDonjon(id, 1)].souterrainVersion!==d.version) Object.assign(DB.zones, raccorderDonjon(zonesDuDonjon(id, d, e.exitTo, e.exitPos, s.proche),id,d)); else for (let n = 1; n <= d.niveaux; n++) DB.zones[idDonjon(id, n)].exitPos = e.exitPos; return true; }
+function preparerIssueReseau(id){
+ const site=lieuRemarquable(id);if(!site)return false;
+ const visites=G.flags.donjons??={};if(visites[id])return ouvrirDonjon(id);
+ const d=descriptionSouterrain(site),p=settlement(site.proche)||nearestPlace(site.gx,site.gz)?.s;
+ if(!d||!p)return false;
+ visites[id]={version:3,description:d,exitTo:zoneOf(p),exitPos:{x:site.gx-p.gx,z:site.gz-p.gz,yaw:0,reseauSurface:true}};
+ return ouvrirDonjon(id);
+}
+function ouvrirReseau(id){
+ const e=reseau(id.split(':')[1]);if(!e)return false;
+ const cfg=zoneDuReseau(e),o=occupationReseau(e,G.flags);cfg.sub+=(o.vivants?' · '+o.faction:' · galerie sécurisée');DB.zones[id]=cfg;return true;
+}
 // L'entrée, à la surface : une trappe de pierre près du lieu, à un endroit libre
 function descente(z, id, x0, z0) { z.descentes = z.descentes || new Map(); let o = z.descentes.get(id); if (o) return [o.x, o.z];
   let x = x0 + 3.4, zz = z0; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + 0.5, px = x0 + Math.cos(a) * 3.4, pz = z0 + Math.sin(a) * 3.4; if (!blocked(px, pz, 1.1)) { x = px; zz = pz; break; } }
@@ -646,6 +660,7 @@ function descente(z, id, x0, z0) { z.descentes = z.descentes || new Map(); let o
   b(stone, 2.6, 0.3, 0.4, 0, 0.15, -1.1); b(stone, 2.6, 0.3, 0.4, 0, 0.15, 1.1); b(stone, 0.4, 0.3, 2.6, -1.1, 0.15, 0); b(stone, 0.4, 0.3, 2.6, 1.1, 0.15, 0); b(dark, 1.8, 0.04, 1.8, 0, 0.06, 0); for (let i = 0; i < 3; i++) b(stone, 1.7, 0.12, 0.45, 0, 0.02 - i * 0.02, 0.6 - i * 0.5);
   m.position.set(x, z.heightAt(x, zz), zz); z.group.add(m); z.descentes.set(id, { mesh: m, x, z: zz }); return [x, zz]; }
 export function enterZone(id, at, quiet) {
+  if(id?.startsWith('reseau:'))ouvrirReseau(id);
   if(id?.startsWith('rural-interior:'))ouvrirInterieurRural(id);
   if (id?.startsWith('donjon:')) ouvrirDonjon(id.split(':')[1]);
   if (id?.startsWith('abri:')) ouvrirAbri(id);
@@ -673,6 +688,14 @@ export function enterZone(id, at, quiet) {
   } else {
     torch.intensity = 0; scene.fog.near = z.cfg.biome === 'marsh' ? 12 : 45; scene.fog.far = z.cfg.biome === 'marsh' ? 130 : 210; scene.background = new THREE.Color();
     if (z.stream) z.stream.update(G.pos.x, G.pos.z, true); // tout le terrain autour, d'un coup
+    if(at?.reseauSurface){
+      const x0=G.pos.x,z0=G.pos.z;let ok=false;
+      for(let r=3.5;r<=40&&!ok;r+=3.5)for(let k=0;k<16&&!ok;k++){
+        const a=k*Math.PI/8,x=x0+Math.cos(a)*r,zz=z0+Math.sin(a)*r;
+        if(!blocked(x,zz,1.1)){G.pos={x,z:zz};ok=true;}
+      }
+      if(!ok){G.pos={x:z.start.x,z:z.start.z};z.stream?.update(G.pos.x,G.pos.z,true);log('Le débouché est encombré : vous gagnez la localité voisine.','info');}
+    }
     if (z.place) (G.flags.visited = G.flags.visited || {})[z.place.id] = 1;
   }
   G.ui.banner?.(z.cfg.name, z.cfg.sub);
@@ -1057,7 +1080,16 @@ export function interact() {
       break; }
     case 'enter': { const zi = it.back && resolveZone(it.to); if (zi && zi.exitTo === z.id) zi.exitPos = { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI }; else if (zi === false) { /* façade : sortie d'origine */ } /* porte de derrière : on ressortira par là */ enterZone(it.to, it.at); break; }
     case 'exit': enterZone(z.cfg.exitTo, z.cfg.exitPos); break;
-    case 'link': enterZone(it.to, { link: it.link }); break;
+    case 'link': {
+      if(!it.reseau){enterZone(it.to,{link:it.link});break;}
+      const e=reseau(it.reseau);if(!e)break;
+      if(it.depuis){entrerReseau(G.flags,e,it.depuis);enterZone(it.to,{link:it.link});break;}
+      if(!it.vers||!preparerIssueReseau(it.vers)){log('Le débouché est impraticable.','bad');break;}
+      const minutes=quitterReseau(G.flags,e,it.vers);G.time+=minutes;
+      if(minutes)log('Vous avez parcouru '+e.km.toFixed(1)+' km de souterrains ('+Math.round(minutes/60*10)/10+' h).','info');
+      const site=lieuRemarquable(it.vers),d=descriptionSouterrain(site,G.flags.donjons[it.vers]);
+      enterZone(idDonjon(it.vers,d.niveaux),{link:it.link});break;
+    }
     case 'sign':
       if (!it.to) log(`Le panneau indique : « ${it.text} ».`);
       else if (resolveZone(it.to)) enterZone(it.to, it.at);
