@@ -309,3 +309,7 @@ visibles (relais/port), la disette, les fêtes et les signalements publics.
 Aucune modification de la sauvegarde, des poids du réseau ni des réponses.
 Tests : `npm run test:dialogues-choix` (classement, regroupement, menu,
 mots-clés et choix scénarisés).
+
+## Accueil des enfants
+
+Un enfant n'ouvre plus la conversation comme un adulte (« Que puis-je pour vous ? ») : il salue avec ses mots. Test : `tools/test-foyers.mjs` (D01).

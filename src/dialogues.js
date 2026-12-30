@@ -90,6 +90,7 @@ export function begin(state,npc,ctx){
   const excess=Math.min(old.length,Object.keys(state.npcs).length-1200);for(let i=0;i<excess;i++)delete state.npcs[old[i][0]];
   if(Object.keys(state.npcs).length>1200){const active=Object.entries(state.npcs).filter(([k])=>k!==id).sort((a,b)=>(a[1].seq||0)-(b[1].seq||0));delete state.npcs[active[0][0]];}
  }
+ if(npc.age==='enfant')return {id,m,text:m.visits>1?'Ah, c’est encore vous !':'Bonjour… Vous êtes qui, vous ?'}; // un enfant ne reçoit pas comme un boutiquier
  return {id,m,text:m.visits>1?'Je vous reconnais. Que cherchez-vous aujourd’hui ?':'Bien le bonjour. Que puis-je pour vous ?'};
 }
 function learn(m,f,ctx){
