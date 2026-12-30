@@ -435,3 +435,7 @@ chirurgien-barbier dans les villes. Aucun secret. Test : `tools/test-medecine.mj
 - Dialogue : le sujet existant `lieux` signale l'architecture visible du lieu connu, sans révéler l'entrée souterraine, le propriétaire ou la garnison. L'examen du site décrit les ouvrages effectivement présents. Pas de nouveau choix ni d'annonce dans les villages hors horizon.
 - Tests : `test:architecture-naine`, `test:guerre-souterraine`, `test:reseaux`, suites de dialogue. Le générateur `exporter:architecture-naine` exporte 18 modules et 5 assemblages glTF avec recettes JSON. Les modèles et recettes originaux sont CC0.
 - Limites : approche locale de 27 m, pas de nouveau chemin provincial jusqu'aux routes éloignées, pas de population supplémentaire ni d'activité économique naine créée. Les forteresses constituent les façades et avant-cours des donjons existants, pas des forteresses entièrement visitables étage par étage en extérieur.
+
+## Province et guerre souterraine chargées sous terre
+
+Aucun impact dialogue : la province (et la guerre souterraine) se charge et avance aussi quand la compagnie est sous terre ; auparavant, une partie reprise dans une galerie ou une cité ne la chargeait pas.

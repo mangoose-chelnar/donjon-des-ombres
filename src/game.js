@@ -1487,6 +1487,7 @@ export function frame(now) {
         G.ui.hurt?.(u.i);log('Une dalle s’effondre ! '+G.party[u.i].name+' perd des points de vie.','bad');save(true,true);
       }
     }
+    if (G.zone.indoor) updatePopulations(dt); /* sous terre aussi la province vit : sans cela, une partie reprise dans une galerie ou une cité ne chargeait ni la province ni la guerre souterraine */
     const light = G.zone.indoor ? 1 : updateSky(dt);
     updateGates();
     const wn = weatherNow();
