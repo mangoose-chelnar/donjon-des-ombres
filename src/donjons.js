@@ -21,6 +21,9 @@ export const DONJONS = {
   mine: { nom: 'Mine abandonnée', trace: 'galeries', taille: [34, 22], look: { wall: ['rock', 1, 0x9a8a78], floor: ['path', 1, 0x8a7a68], ceil: ['rock', 1, 0x6a5e52] }, wallH: 3.4, ambient: 0.04,
     monstres: [['snotling', 3, 1], ['gobelin', 5, 1], ['gobelin_archer', 2, 1], ['hobgobelin', 2, 2], ['troll', 1, 2]], chef: 'troll_pillard',
     decor: ['t_crate_stack', 't_barrel', 'rubble_large', 'rubble_half', 't_crate_large', 't_bucket'] },
+  mine_active: { nom:'Mine en exploitation', trace:'galeries', taille:[29,19], civil:true, look:{wall:['rock',1,0x998675],floor:['path',1,0x897864],ceil:['rock',1,0x62584d]},wallH:3.4,ambient:0.16,monstres:[],decor:['t_crate_stack','t_bucket','t_barrel','rubble_half'] },
+  galeries_rats: { nom:'Boyaux des fouisseurs',trace:'galeries',taille:[35,24],look:{wall:['rock',1,0x777e61],floor:['path',1,0x5b5945],ceil:['rock',1,0x504b3a]},wallH:3.0,ambient:.04,torch:0x9ac87a,monstres:[['rat',5,1],['skaven',4,1],['skaven_frondeur',2,1]],chef:'rat_ogre',decor:['rubble_half','skull','t_crate_stack'] },
+  galeries_naines: {nom:'Galeries de pierre ouvragée',trace:'galeries',taille:[38,24],civil:true,look:{wall:['stone',2,0xa4a09a],floor:['flag',1,0x777b80],ceil:['stone',2,0x615e59]},wallH:4.2,ambient:.18,monstres:[],decor:['pillar','t_barrel','t_crate_large','rubble_half']},
   caverne: { nom: 'Caverne', trace: 'grotte', taille: [32, 24], look: { wall: ['rock', 1, 0x8c8478], floor: ['rock', 2, 0x7c7468], ceil: ['rock', 1, 0x5c564e] }, wallH: 5.2, ambient: 0.06,
     monstres: [['rat_sauvage', 4, 1], ['loup', 3, 1], ['ungor', 3, 1], ['ours', 1, 1], ['troll', 1, 2]], chef: 'troll',
     decor: ['rubble_large', 'rubble_half', 'skull', 'ribcage'] },
@@ -115,11 +118,11 @@ export function genererNiveau(type, seed, niveau = 1, niveaux = 1) { const T = D
   const dernier = niveau === niveaux, fond = loin.find(([c, r]) => libre(c, r) && large(c, r)) || loin[0];
   const letters = {}, pool = T.monstres.filter((m) => m[2] <= niveau), total = pool.reduce((s, m) => s + m[1], 0), noms = 'abefghijklmnopqrstuvwxyz'; let boss = null;
   pool.forEach((m, k) => { letters[noms[k]] = m[0]; });
-  if (dernier) { letters.B = T.chef; pose(fond[0], fond[1], 'B'); boss = fond; } else pose(fond[0], fond[1], '-');
+  if(dernier&&!T.civil){letters.B=T.chef;pose(fond[0],fond[1],'B');boss=fond;}else if(!dernier)pose(fond[0],fond[1],'-');
   for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) pris.add(cle(fond[0] + i, fond[1] + j));
   // coffres : au fond des impasses et dans les coins, loin de l'entrée
   const coins = libres.filter(([c, r]) => libre(c, r) && dist[r][c] > 10 && voisins(c, r) <= 2 && (voisins(c, r) === 1 || large(c, r))).sort((a, b) => dist[b[1]][b[0]] - dist[a[1]][a[0]]);
-  const chests = [], nC = Math.min(coins.length, 2 + (niveau > 1 ? 1 : 0));
+  const chests = [], nC = T.civil?0:Math.min(coins.length, 2 + (niveau > 1 ? 1 : 0));
   for (let k = 0; k < nC; k++) { const [c, r] = coins[Math.floor(k * coins.length / nC)]; if (!libre(c, r)) continue; pose(c, r, 'C');
     const items = [R() < 0.5 ? 'potion_soin' : 'potion_magie']; if (R() < 0.5) items.push('potion_soin');
     if (k === 0 && dernier && R() < 0.5) { const cer = niveaux >= 3 && R() < 0.35 ? 3 : niveaux >= 2 && R() < 0.5 ? 2 : 1, gs = { 1: ['grimoire_trait', 'grimoire_soin', 'grimoire_marteau_sigmar'], 2: ['grimoire_boule', 'grimoire_bouclier', 'grimoire_benediction', 'grimoire_guerison'], 3: ['grimoire_colonne', 'grimoire_rempart'] }[cer]; items.push(gs[Math.floor(R() * gs.length)]); } // le savoir dort au fond
@@ -127,7 +130,7 @@ export function genererNiveau(type, seed, niveau = 1, niveaux = 1) { const T = D
   // torchères : de loin en loin
   let nT = 0; for (const [c, r] of libres) { if (!libre(c, r) || !large(c, r) || voisins(c, r) > 3) continue; if ((c * 7 + r * 13 + seed) % 23 === 0 && nT < 9) { pose(c, r, 'T'); nT++; } }
   // occupants : par petits groupes, plus nombreux en profondeur, jamais près de l'entrée
-  const cand = libres.filter(([c, r]) => libre(c, r) && dist[r][c] > 7), nM = Math.min(cand.length >> 2, 7 + niveau * 4 + Math.floor(R() * 4)); let nPoses = 0;
+  const cand = libres.filter(([c, r]) => libre(c, r) && dist[r][c] > 7), nM = T.civil?0:Math.min(cand.length >> 2, 7 + niveau * 4 + Math.floor(R() * 4)); let nPoses = 0;
   for (let k = 0; k < 200 && nPoses < nM && cand.length; k++) { const [c, r] = cand[Math.floor(R() * cand.length)]; let x = R() * total, mi = 0; while (mi < pool.length - 1 && (x -= pool[mi][1]) > 0) mi++;
     const grp = 1 + Math.floor(R() * 3); for (const [i, j] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]].slice(0, grp)) if (libre(c + i, r + j) && nPoses < nM) { pose(c + i, r + j, noms[mi]); nPoses++; } }
   return { map: g.map((row) => row.join('')), letters, decor: T.decor, chests, look: T.look, wallH: T.wallH, ambient: T.ambient, torch: T.torch, boss,
@@ -140,7 +143,7 @@ export function zonesDuDonjon(id, d, exitTo, exitPos, place) { const out = {};
     if (n > 1) links['+'] = { to: idDonjon(id, n - 1), link: '-', label: 'Remonter au niveau ' + (n - 1) };
     if (n < d.niveaux) links['-'] = { to: idDonjon(id, n + 1), link: '+', label: 'Descendre au niveau ' + (n + 1) };
     out[idDonjon(id, n)] = { kind: 'dungeon', donjon: d.type, name: d.nom, sub: d.niveaux > 1 ? `Niveau ${n} sur ${d.niveaux}` : DONJONS[d.type].nom, place, exitTo, exitPos, links,
-      map: lv.map, letters: lv.letters, decor: lv.decor, chests: lv.chests, look: lv.look, wallH: lv.wallH, ambient: lv.ambient, torch: lv.torch, startYaw: 0 }; }
+      ruralSupports:['mine','mine_active','galeries_naines'].includes(d.type),map: lv.map, letters: lv.letters, decor: lv.decor, chests: lv.chests, look: lv.look, wallH: lv.wallH, ambient: lv.ambient, torch: lv.torch, startYaw: 0 }; }
   return out; }
 
 // --- Petits intérieurs ----------------------------------------------------------------------------------------------

@@ -1,3 +1,4 @@
+import {siteRural} from './sites-ruraux.js';
 // Adaptateur du simulateur de province : aucun événement inventé par le réseau.
 import { populationsState, sectorAt, threatAt } from './populations.js';
 import { economieState } from './economie-province.js';
@@ -37,7 +38,7 @@ export function eventFacts(state,sector,day){
   // Propagation à raison d'environ deux jours par canton routier.
   const age=state.day-e.jour;if(age<2*hops||age>30)continue;
   const place=state.sectors[e.secteur]?.settlements?.[0]?.nom;
-  const location=place?' près de '+place:' dans les terres sauvages';
+  const location=siteRural(e.rural)?' au site '+siteRural(e.rural).name:place?' près de '+place:' dans les terres sauvages';
   const f=FACTION[e.faction],descr=EVENT[e.type]+location;
   out.push({id:'evt:'+e.jour+':'+e.secteur+':'+e.type+':'+(e.id||e.faction||''),topic:'securite',day:(state.day0??(day-state.day))+e.jour,news:true,hops,quality:Math.max(.35,.98-.19*hops),source:hops?'relais routiers':'nouvelles du canton',ttl:18,secret:e.type==='mobilisation_empire'?.38:.12,urgency:e.type==='raid_reussi'?.9:.55,
    detail:descr.charAt(0).toUpperCase()+descr.slice(1)+(f?' ; il est question de '+f:'')+'.',

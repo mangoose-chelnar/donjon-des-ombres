@@ -1,3 +1,5 @@
+import {SITES_RURAUX,siteRural} from './sites-ruraux.js';
+import {choisirCibleRurale,visitePatrouille,ruralRecord} from './sites-ruraux-vie.js';
 // Populations persistantes de la province : campements, hordes, détachements impériaux et hardes ne « réapparaissent »
 // pas. Ils vivent dans un simulateur stratégique (src/strategie/, Gestionnaire neuronal de province v1, CC0) qui
 // avance d'un jour à chaque jour de jeu : naissances, recrutement, migrations, hordes en marche, alertes et
@@ -54,7 +56,7 @@ export function initPopulations(saved, opts) {
 }
 export const populationsReady = () => !!S;
 export const populationsState = () => S;
-export function resetPopulations() { S = null; origin = null; base = null; }
+export function resetPopulations() { S = null; origin = null; base = null; roadCache=null;patrolRoadCache.clear(); }
 export const savePopulations = () => (S ? saveState(S) : null);
 export function sectorAt(gx, gz) { if (!S) return null; const c = Math.min(S.cols - 1, Math.max(0, Math.floor((gx - origin.x0) / (origin.w * CELL) * S.cols))), r = Math.min(S.rows - 1, Math.max(0, Math.floor((gz - origin.z0) / (origin.h * CELL) * S.rows))); return S.sectors[r * S.cols + c]; }
 const live = (p) => p.pop > 0 && p.status !== 'detruit';
@@ -140,7 +142,7 @@ export function routeFor(faction, x0, z0, x1, z1) {
 }
 const PACE = { orques: 10000, gobelins: 8000, brigands: 11000, hommes_betes: 12000, morts_vivants: 6000, empire: 16000 }; // mètres par jour
 const num = (id) => +String(id).replace(/\D/g, '') || 0;
-function goal(p) { const q = S.sectors[p.sector];
+function goal(p) { const q = S.sectors[p.sector];const rural=p.ruralTarget&&siteRural(p.ruralTarget);if(rural&&sectorAt(rural.gx,rural.gz)?.id===p.sector)return [rural.rx,rural.rz];
   if (p.faction === 'empire' && q.settlements[0]) { const s = DB.province.byId?.[q.settlements[0].id] || DB.province.list.find((x) => x.id === q.settlements[0].id); if (s) return [s.gx + 260, s.gz + 180]; }
   return findSite(q, num(p.id) * 7 + Math.floor(S.day / 3), p.faction === 'empire' ? null : p.faction) || [origin.x0 + q.x, origin.z0 + q.z]; }
 const mobiles = () => S.spots.filter((p) => (p.kind === 'horde' || p.kind === 'armee') && live(p));
@@ -148,7 +150,8 @@ function march(list = mobiles(), now, last = true) { S.pos = S.pos || {};
   for (const p of list) { let m = S.pos[p.id]; if (m) m.t0 = now;
     if (!m) { const g = goal(p); m = S.pos[p.id] = { x: g[0], z: g[1], px: g[0], pz: g[1], tx: g[0], tz: g[1], sec: p.sector, since: S.day, t0: now }; continue; }
     m.px = m.x; m.pz = m.z;
-    if (m.sec !== p.sector || !m.path || (m.pi >= m.path.length && S.day - m.since >= 3)) { const g = goal(p); m.tx = g[0]; m.tz = g[1]; m.sec = p.sector; m.since = S.day; m.path = routeFor(p.faction, m.x, m.z, g[0], g[1]); m.pi = 0;
+    const ordreChange=(m.ruralTarget||null)!==(p.ruralTarget||null);m.ruralTarget=p.ruralTarget||null;
+    if (ordreChange || m.sec !== p.sector || !m.path || (m.pi >= m.path.length && S.day - m.since >= 3)) { const g = goal(p); m.tx = g[0]; m.tz = g[1]; m.sec = p.sector; m.since = S.day; m.path = routeFor(p.faction, m.x, m.z, g[0], g[1]); m.pi = 0;
       if (!m.path) { m.path = []; m.bloque = true; } else m.bloque = false; } // pas de passage : le groupe reste sur sa rive jusqu'au prochain ordre
     let budget = PACE[p.faction] || 9000; const W = MOVE[p.faction] || MOVE.orques;
     while (budget > 0 && m.pi < m.path.length) { const q = m.path[m.pi], L = Math.hypot(q[0] - m.x, q[1] - m.z), t = terrainAt(Math.floor(q[0] / RC), Math.floor(q[1] / RC)), cost = L * (t === T_EAU ? 1 : W[t]);
@@ -162,15 +165,23 @@ function march(list = mobiles(), now, last = true) { S.pos = S.pos || {};
 // Ce qu'elle fait : la route qu'elle parcourt devient plus sûre ; elle signale au commandement les bandes qu'elle
 // aperçoit ; elle accroche une bande plus faible qu'elle (un ou deux tués) et peut y laisser un homme.
 // ---------------------------------------------------------------------------
-const PATROL_PACE = 20000; let roadCache = null;
+const PATROL_PACE = 20000; let roadCache = null, patrolRoadCache=new Map();
 function roadOf(i) { if (!roadCache) roadCache = new Map(); let c = roadCache.get(i); if (!c) { const pts = allRoads()[i] || [], cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); c = { pts, cum, len: cum[cum.length - 1] || 0 }; roadCache.set(i, c); } return c; }
-function along(i, s) { const c = roadOf(i); if (!c.pts.length) return null; s = Math.max(0, Math.min(c.len, s)); let k = 1; while (k < c.cum.length - 1 && c.cum[k] < s) k++; const a = c.pts[k - 1], b = c.pts[k], l = c.cum[k] - c.cum[k - 1] || 1, t = (s - c.cum[k - 1]) / l; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, b[0] - a[0], b[1] - a[1]]; }
+const ruralByEdge=new Map();for(const s of SITES_RURAUX){const k=s.id.split(':')[1];if(!ruralByEdge.has(k))ruralByEdge.set(k,[]);ruralByEdge.get(k).push(s)}
+function arretRural(i,day){const e=DB.province.edges[i],list=ruralByEdge.get(e.a.id+'>'+e.b.id)||[];if(!list.length)return null;
+ const candidates=list.filter(s=>{const r=ruralRecord(S,s.id);return !r||day-(r.patrolDay??-100)>3});
+ return candidates.sort((a,b)=>(ruralRecord(S,b.id)?.damage||0)-(ruralRecord(S,a.id)?.damage||0)||hash(day,b.gx)-hash(day,a.gx))[0]?.id||null}
+export function detourPatrouille(road,site){if(!site||road.pts.length<2)return road;let k=0,dist=Infinity;for(let i=0;i<road.pts.length;i++){const p=road.pts[i],d=Math.hypot(p[0]-site.rx,p[1]-site.rz);if(d<dist){dist=d;k=i}}if(dist>60)return road;
+ const d=Math.hypot(site.rx-site.gx,site.rz-site.gz)||1,at=[site.gx+(site.rx-site.gx)*16/d,site.gz+(site.rz-site.gz)*16/d],roadpt=road.pts[k],pts=[...road.pts.slice(0,k+1),at,roadpt,...road.pts.slice(k+1)],cum=[0];for(let j=1;j<pts.length;j++)cum.push(cum[j-1]+Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]));return {pts,cum,len:cum.at(-1),visit:cum[k+1]}}
+function routePatrouille(pt){const road=roadOf(pt.edge);if(!pt.ruralStop)return road;const k=pt.edge+':'+pt.ruralStop;if(!patrolRoadCache.has(k)){if(patrolRoadCache.size>1000)patrolRoadCache.clear();patrolRoadCache.set(k,detourPatrouille(road,siteRural(pt.ruralStop)))}return patrolRoadCache.get(k)}
+function along(i, s, pt=null) { const c = pt?routePatrouille(pt):roadOf(i); if (!c.pts.length) return null; s = Math.max(0, Math.min(c.len, s)); let k = 1; while (k < c.cum.length - 1 && c.cum[k] < s) k++; const a = c.pts[k - 1], b = c.pts[k], l = c.cum[k] - c.cum[k - 1] || 1, t = (s - c.cum[k - 1]) / l; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, b[0] - a[0], b[1] - a[1]]; }
 function patrols(now) { const L = (S.patrols = S.patrols || []), E = DB.province.edges, byId = Object.fromEntries(DB.province.list.map((s) => [s.id, s]));
-  for (const pt of L) { pt.t0 = now; pt.s0 = pt.s; const len = roadOf(pt.edge).len;
+  for (const pt of L) { pt.t0 = now; pt.s0 = pt.s; const route=routePatrouille(pt),len=route.len;
     if (pt.etat === 'aller') { pt.s = Math.min(len, pt.s + PATROL_PACE); if (pt.s >= len) pt.etat = 'halte'; }
     else if (pt.etat === 'halte') pt.etat = 'retour';
     else { pt.s = Math.max(0, pt.s - PATROL_PACE); if (pt.s <= 0) pt.etat = 'rentree'; }
-    const at = along(pt.edge, pt.rev ? len - pt.s : pt.s); if (!at) { pt.etat = 'rentree'; continue; } const q = sectorAt(at[0], at[1]); pt.sec = q.id; q.security = Math.min(1, (q.security ?? 0.75) + 0.02);
+    const visit=pt.rev?len-route.visit:route.visit;if(Number.isFinite(visit)&&Math.min(pt.s,pt.s0)<visit&&Math.max(pt.s,pt.s0)>=visit)visitePatrouille(S,pt.ruralStop,S.day,pt.id);
+    const at = along(pt.edge, pt.rev ? len - pt.s : pt.s,pt); if (!at) { pt.etat = 'rentree'; continue; } const q = sectorAt(at[0], at[1]); pt.sec = q.id; q.security = Math.min(1, (q.security ?? 0.75) + 0.02);
     for (const g of S.spots) { if (g.sector !== q.id || g.kind === 'faune' || g.faction === 'empire' || !live(g)) continue; patrolReport(S, q.id, 10 + Math.min(20, g.pop / 3), g.faction); // signalement
       const m = S.pos?.[g.id]; if (g.kind === 'horde' && m && Math.hypot(m.x - at[0], m.z - at[1]) < 2500) { if (g.pop <= pt.n * 2) patrolSkirmish(S, g.id, 1 + (hash(S.day, pt.n) < 0.4 ? 1 : 0)); if (hash(S.day * 1.7, g.pop) < (g.pop > pt.n * 2 ? 0.5 : 0.2)) { const lost = patrolLoss(S, pt.home, 1); pt.n -= lost; if (pt.n < 3) pt.etat = 'rentree'; } } } }
   S.patrols = L.filter((pt) => pt.etat !== 'rentree');
@@ -178,16 +189,17 @@ function patrols(now) { const L = (S.patrols = S.patrols || []), E = DB.province
     if (hash(S.day * 0.731 + q.id, q.id * 1.37 + S.day) > ((q.alert > 5 || (q.crise ?? 0) > 0.2) ? 0.45 : 0.1)) continue;
     const place = byId[q.settlements[0].id]; if (!place) continue; let best = null;
     E.forEach((e, i) => { if (e.a !== place && e.b !== place) return; const o = e.a === place ? e.b : e.a, len = roadOf(i).len; if (len < 1500 || len > 30000) return; const oq = sectorAt(o.gx, o.gz), w = (oq?.alert || 0) + (oq?.crise || 0) * 20 + hash(i, S.day) * 6; if (!best || w > best.w) best = { i, w, rev: e.b === place, to: o }; });
-    if (best) S.patrols.push({ id: 'P' + S.day + '_' + q.id, home: q.id, de: place.name, vers: best.to.name, n: Math.max(4, Math.min(12, Math.round(q.garrison / 8))), edge: best.i, rev: best.rev, s: 0, s0: 0, etat: 'aller', t0: now, sec: q.id }); } }
+    if (best) S.patrols.push({ id: 'P' + S.day + '_' + q.id, home: q.id, de: place.name, vers: best.to.name, n: Math.max(4, Math.min(12, Math.round(q.garrison / 8))), edge: best.i, ruralStop:arretRural(best.i,S.day), rev: best.rev, s: 0, s0: 0, etat: 'aller', t0: now, sec: q.id }); } }
 const STATE = { repli: 'repli', migrer: 'migration', objectif_hostile: 'raid', regroupement: 'regroupement' };
 // Groupes mobiles à moins de r mètres ; frac : part de la journée écoulée (0 à 1), pour une position continue
 // now : heure du jeu en minutes ; chaque groupe a parcouru sa journée de marche 24 h après son dernier calcul. Sans now : positions d'arrivée.
 export function groupsNear(gx, gz, r, now) { if (!S || !S.pos) return []; const out = [];
   for (const p of S.spots) { const m = S.pos[p.id]; if (!m || !live(p)) continue; const frac = now === undefined || m.t0 === undefined ? 1 : Math.max(0, Math.min(1, (now - m.t0) / 1440)), x = m.px + (m.x - m.px) * frac, z = m.pz + (m.z - m.pz) * frac; if (Math.hypot(x - gx, z - gz) > r) continue;
     const moving = Math.hypot(m.x - m.px, m.z - m.pz) > 30, act = p.memoire?.derniere_action;
-    out.push({ id: p.id, kind: p.kind, faction: p.faction, pop: p.pop, terrain: terrainName(x, z), bloque: !!m.bloque, gx: x, gz: z, dx: m.x - m.px, dz: m.z - m.pz, moving, etat: p.age < 2 ? 'formation' : moving ? (STATE[act] === 'repli' ? 'repli' : STATE[act] === 'migration' ? 'migration' : 'marche') : STATE[act] === 'raid' && S.sectors[p.sector].settlements.length ? 'raid' : 'bivouac', vers: S.sectors[m.sec]?.settlements?.[0]?.nom || null }); }
-  for (const pt of S.patrols || []) { const frac = now === undefined || pt.t0 === undefined ? 1 : Math.max(0, Math.min(1, (now - pt.t0) / 1440)), len = roadOf(pt.edge).len, s = pt.s0 + Math.sign(pt.s - pt.s0) * Math.min(Math.abs(pt.s - pt.s0), PATROL_PACE * frac), at = along(pt.edge, pt.rev ? len - s : s); // elle marche à son allure, puis attend au bout de l'étape if (!at || Math.hypot(at[0] - gx, at[1] - gz) > r) continue;
-    const sg = (pt.etat === 'retour' ? -1 : 1) * (pt.rev ? -1 : 1); out.push({ id: pt.id, kind: 'patrouille', faction: 'empire', pop: pt.n, gx: at[0], gz: at[1], dx: at[2] * sg, dz: at[3] * sg, moving: Math.abs(pt.s - pt.s0) > PATROL_PACE * frac, etat: pt.etat === 'halte' ? 'bivouac' : pt.etat === 'retour' ? 'retour' : 'marche', de: pt.de, vers: pt.vers, terrain: 'route' }); }
+    out.push({ id: p.id, kind: p.kind, faction: p.faction, pop: p.pop, terrain: terrainName(x, z), bloque: !!m.bloque, gx: x, gz: z, dx: m.x - m.px, dz: m.z - m.pz, moving, cible:siteRural(p.ruralTarget)?.name, etat: p.ruralTarget?'raid':p.age < 2 ? 'formation' : moving ? (STATE[act] === 'repli' ? 'repli' : STATE[act] === 'migration' ? 'migration' : 'marche') : STATE[act] === 'raid' && S.sectors[p.sector].settlements.length ? 'raid' : 'bivouac', vers: S.sectors[m.sec]?.settlements?.[0]?.nom || null }); }
+  for (const pt of S.patrols || []) { const frac = now === undefined || pt.t0 === undefined ? 1 : Math.max(0, Math.min(1, (now - pt.t0) / 1440)), len = routePatrouille(pt).len, s = pt.s0 + Math.sign(pt.s - pt.s0) * Math.min(Math.abs(pt.s - pt.s0), PATROL_PACE * frac), at = along(pt.edge, pt.rev ? len - s : s,pt);
+    if (!at || Math.hypot(at[0] - gx, at[1] - gz) > r) continue;
+    const sg = (pt.etat === 'retour' ? -1 : 1) * (pt.rev ? -1 : 1); out.push({ id: pt.id, kind: 'patrouille', faction: 'empire', pop: pt.n, gx: at[0], gz: at[1], dx: at[2] * sg, dz: at[3] * sg, moving: Math.abs(pt.s - pt.s0) > PATROL_PACE * frac, etat: pt.etat === 'halte' ? 'bivouac' : pt.etat === 'retour' ? 'retour' : 'marche', de: pt.de, vers: pt.vers, visite:siteRural(pt.ruralStop)?.name, terrain: 'route' }); }
   return out; }
 export const patrolCount = () => (S?.patrols || []).length;
 
@@ -217,7 +229,7 @@ const LABEL = { orques: 'orques', gobelins: 'gobelins', morts_vivants: 'morts-vi
 export function daySteps(day, gx, gz, now) {
   if (!S) return []; if (S.day0 === undefined) S.day0 = day - S.day; // day0 : jour du calendrier où la simulation a commencé
   const late = day - (S.day0 + S.day); if (late < 1) return [];
-  let from = 0, before; const parts = dayParts(S), steps = [() => { from = S.day; before = controlAt(gx, gz)?.dominant; parts[0](); if (late > 40) S.day0 = day - S.day; }, ...parts.slice(1), () => { regulate(S); }]; // (au-delà de 40 jours de retard, on ne rattrape pas)
+  let from = 0, before; const parts = dayParts(S), steps = [() => { from = S.day; before = controlAt(gx, gz)?.dominant; parts[0](); if (late > 40) S.day0 = day - S.day; }, ...parts.slice(1), () => { regulate(S);for(const p of mobiles())p.ruralTarget=null;for(const evt of S.events)if(evt.jour===S.day&&['raid_reussi','raid_repousse'].includes(evt.type)){const site=choisirCibleRurale(S,evt,sectorAt),p=S.spots.find(p=>p.id===evt.id&&p.kind==='horde');if(site&&p)p.ruralTarget=site.id;} }]; // (au-delà de 40 jours de retard, on ne rattrape pas)
   const n = Math.max(1, Math.ceil(mobiles().length / 12) + 1); for (let k = 0; k < n; k++) steps.push(() => { const l = mobiles(); march(l.slice(k * 12, k === n - 1 ? undefined : (k + 1) * 12), now, k === n - 1); });
   steps.push(() => { patrols(now); });
   steps.push(() => { influence(); });
@@ -230,7 +242,7 @@ export function daySteps(day, gx, gz, now) {
       else if (e.type === 'mobilisation_empire') news.push(`L'Empire lève un détachement ${place(e.secteur)}.`);
       else if (e.type === 'escarmouche') news.push(`Une patrouille a accroché des ${f} ${place(e.secteur)}.`);
     else if (e.type === 'camp_detruit') news.push(`Un campement de ${f} a été détruit ${place(e.secteur)}.`);
-      else if (e.type === 'raid_reussi') news.push(`Des ${f || 'pillards'} ont pillé ${place(e.secteur)}.`);
+      else if (e.type === 'raid_reussi') news.push(`Des ${f || 'pillards'} ont pillé ${siteRural(e.rural)?.name||place(e.secteur)}.`);
       else if (e.type === 'raid_repousse') news.push(`Un raid a été repoussé ${place(e.secteur)}.`);
       else if (e.type === 'camp_evacue') news.push(`Des ${f} ont abandonné leur campement ${place(e.secteur)}.`); }
     const now = controlAt(gx, gz); if (now && now.dominant !== before && before !== undefined && now.dominant) news.push(now.dominant === 'empire' ? "L'Empire reprend la main sur ce canton." : `Les ${LABEL[now.dominant] || now.dominant} pèsent désormais plus que l'Empire dans ce canton.`);

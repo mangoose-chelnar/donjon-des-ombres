@@ -1,3 +1,4 @@
+import {RURAL_RECIPES} from './sites-ruraux-interieurs.js';
 // Monde : registre des zones (extensible) et construction 3D des zones extérieures et des donjons.
 import * as THREE from '../vendor/three.module.min.js';
 import { glow } from './art.js';
@@ -724,6 +725,12 @@ function buildDungeon(id, cfg, flags) {
     } else if (letters[ch]) {
       spawns.push({ id: key, type: letters[ch], x: cx + (L ? (hash(c, r * 3.3) - 0.5) * CS * 0.5 : 0), z: cz + (L ? (hash(c * 1.7, r) - 0.5) * CS * 0.5 : 0) });
     }
+    // Étaiement et voie de roulage : modules géométriques de galerie, sans barrer le passage.
+    if(cfg.ruralSupports&&ch==='.'){
+      const ns=at(c-1,r)==='#'&&at(c+1,r)==='#'&&at(c,r-1)!=='#'&&at(c,r+1)!=='#',ew=at(c,r-1)==='#'&&at(c,r+1)==='#'&&at(c-1,r)!=='#'&&at(c+1,r)!=='#';
+      if(ns||ew){for(const sign of [-1,1]){box(M.iron,ns?.08:CS,.055,ns?CS:.08,cx+(ns?sign*.42:0),.035,cz+(ew?sign*.42:0));if((c+r)%3===0)box(M.wood,.18,WH-.12,.18,cx+(ns?sign*(CS/2-.14):0),WH/2,cz+(ew?sign*(CS/2-.14):0))}
+       box(M.wood,ns?1.15:.13,.065,ns?.13:1.15,cx,.045,cz);if((c+r)%3===0)box(M.wood,ns?CS:.22,.24,ns?.22:CS,cx,WH-.18,cz)}
+    }
     // Décor : dans les coins de salle, un objet tiré de cfg.decor
     const wx = at(c - 1, r) === '#' ? -1 : at(c + 1, r) === '#' ? 1 : 0, wz = at(c, r - 1) === '#' ? -1 : at(c, r + 1) === '#' ? 1 : 0;
     const corner = wx && wz, alongWall = cfg.cell && (wx || wz) && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => '<+-'.includes(at(c + i, r + j)));
@@ -793,6 +800,7 @@ function buildDungeon(id, cfg, flags) {
 // Modèles 3D dont les zones enregistrées ont besoin (décors, PNJ) : sert au préchargement.
 export function zoneModels() {
   const out = [...ROCK_MODELS, ...HYDRO_MODELS, ...SOLDAT_MODELS, ...PNJ_MODELS, ...FLORA_ALL.flatMap((sp) => ['printemps', 'ete', 'automne', 'hiver'].flatMap((s) => [`v_${sp}_${s}`, `vh_${sp}_${s}`])), 'chest', 'chest_gold', 't_crate_stack', 't_barrel', 't_sack_pile', 't_rope_coil', 'q_stall_cart_empty', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
+  out.push(...Object.values(RURAL_RECIPES).flat(),'rubble_half','rubble_large','t_table_medium_broken');
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {
