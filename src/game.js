@@ -15,6 +15,7 @@ import { nouvelId, enveloppe, ouvrir, choisirPartie, choisirProvince, provinceDe
 import { bilanEffectifs, verifierEffectifs, rapprocherHabitants } from './effectifs.js';
 import { SCALE } from './scale.js';
 import { moulinEn } from './moulins.js';
+import { fichePNJ, defautsFiche, bilanPNJ } from './pnj.js';
 import { bilanTerritoire, lieu as lieuDuRegistre, etatLieu, lieuConnuDuJoueur, reliefDe, installations } from './territoire.js';
 import { REGLES_MEDECINE, etatDe, recuperation, premiersSoins as testSoins, operer, nuitBlessures, PRATICIENS, saitOperer, prixOperation, prieres, soigneurDe } from './medecine.js';
 import { creerBivouac, nuit as nuitBivouac, tirer, rangDe, RANGS, CARTES, tacheParDefaut, TACHES, qualiteSite, bonusToucher, bonusDegats, SERVICES, prixService, service as serviceAuberge, routierDe, nuitAuberge, jouable } from './bivouac.js';
@@ -422,6 +423,10 @@ export const api = {
   dynasties: () => { const D = dyn(); return { lieux: Object.keys(D.lieux), enRoute: D.route.map((v) => ({ foyer: v.F.nom, de: v.de, vers: v.vers, arrivee: v.arrivee, membres: v.F.membres.length })), attente: Object.fromEntries(Object.entries(D.attente).map(([k, v]) => [k, v.length])), agrege: D.agg, erreurs: verifierDynasties(D) }; },
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   guerreSouterraine: () => rapportGuerre(populationsState()?.guerreSouterraine), // contrôle hors dialogue
+  /* Référentiel commun des PNJ : la fiche d'un personnage, et le bilan de tous ceux du lieu (habitants, postes, gardes, voyageurs, ouvriers ruraux, réfugiés) */
+  pnjsDuLieu: () => { const z = G.zone; if (!z) return []; return [...(z.npcs || []), ...(z.travellers?.list || []).map((t) => ({ ...t, voyageur: true })), ...(z.conseqActors || []).map((a) => a.pnj).filter(Boolean), ...(z.stream?.rurauxActifs?.() || []).map((a) => a.npc).filter(Boolean)]; },
+  pnj: (n) => { const F = fichePNJ(n, { zone: G.zone?.id, particulier: !!DB.npcs[n?.id], memoire: G.flags.dialogues?.npcs?.['p:' + (n?.pid || n?.id)] || null }); return F ? { ...F, defauts: defautsFiche(F) } : null; },
+  bilanPNJ: () => bilanPNJ(api.pnjsDuLieu(), (n) => ({ zone: G.zone?.id, particulier: !!DB.npcs[n.id] })),
   moulinIci: () => { const z = G.zone, b = z?.cfg?.buildings?.find((q) => q.mill); return b && z.place ? moulinEn(z.place.gx + b.x, z.place.gz + b.z) : null; }, /* la nature réelle du moulin du lieu (règle commune, moulins.js) */
   installations: () => { const I = installations({ camps: tousLesCamps(), groupes: groupsNear(0, 0, 1e9, G.time) }), places = new Set(I.filter((x) => x.type === 'camp').map((x) => x.ref.id)); const L = G.flags.bivouac?.lieu; if (L && L.gx != null) I.push({ id: 'bivouac:compagnie', source: 'installation', type: 'bivouac', sousType: 'compagnie', famille: 'militaire', nom: 'Dernier bivouac de la compagnie', gx: L.gx, gz: L.gz, r: 8, permanent: false, faction: 'compagnie', effectif: G.party.filter((c) => !c.mort).length, etat: Math.floor(G.time / 1440) - L.jour <= 1 ? 'actif' : 'abandonné', jour: L.jour, ref: L }); I.sansEmplacement = (populationsState()?.spots || []).filter((p) => p.kind === 'camp' && p.pop > 0 && !places.has(p.id)).map((p) => ({ id: p.id, faction: p.faction, effectif: p.pop })); return I; }, /* campements (permanents) et bivouacs, colonnes, patrouilles (temporaires) */
   territoire: () => bilanTerritoire(), lieuDuTerritoire: (id) => { const r = lieuDuRegistre(id); if (r) reliefDe(r, (x, z) => landHeight(x, z, placesNear(x, z, 900))); return r ? { ...r, ref: undefined, etat: etatLieu(r, { province: populationsState(), alerte: (gx, gz) => sectorAt(gx, gz)?.alert ?? 0 }), connu: lieuConnuDuJoueur(r, G.flags) } : null; },
@@ -504,7 +509,7 @@ function registreDe(zid, z) { const D = dyn(); let reg = D.lieux[zid]; if (reg) 
   const C = conditionsDe(reg.sid), dur = Math.min(120, C?.t.shortageDays || 0); if (C) for (let k = dur; k > 0; k--) jourDuLieu(D, reg, jour - k, anDe(jour - k), C.L, []);
   reg.jour = jour; accueillirAttente(D, zid, jour); return reg; }
 // Les habitants du lieu, tels que le registre les donne aujourd'hui (les autres personnages du lieu sont gardés)
-function peuplerDepuisRegistre(z, reg) { relier(reg); const out = z.npcs.filter((n) => !n.membre);
+function peuplerDepuisRegistre(z, reg) { relier(reg); const out = z.npcs.filter((n) => !n.membre && !/:o:/.test(String(n.id))); /* ni les habitants ni les titulaires déjà posés : ils sont remis ci-dessous, une seule fois */
   for (const F of reg.foyers) F.membres.forEach((m, i) => { const d = (i - (F.membres.length - 1) / 2) * 1.1, p = F.pos || { x: 0, z: 6 }; out.push({ id: m.pid, role: 'villager', home: true, dyn: true, x: p.x + d, z: p.z + (p.chez ? 2.2 : 0), face: faceDe(m.pid), membre: m, foyer: F }); });
   /* les fonctions publiques du lieu (bailli, greffier, percepteur, novice, fossoyeur…) : à leur poste aux heures ouvrables */
   const s = settlement(reg.sid); for (const o of fonctionsPubliques({ zid: reg.zid, pop: s ? gamePop(s) : 0, temple: (z.buildings || []).some((b) => b.kind === 'temple' || b.use === 'temple'), plaza: z.plaza })) out.push({ ...o, face: faceDe(o.id) });

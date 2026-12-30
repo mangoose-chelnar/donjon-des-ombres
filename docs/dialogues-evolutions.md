@@ -479,3 +479,12 @@ Aucun impact dialogue : la composition des fermes, hameaux et moulins, le test d
 ## Campements placés, bivouac de la compagnie localisé
 
 Aucun impact dialogue : les campements gagnent tous un emplacement (les rumeurs et rapports de sécurité lisent les mêmes effectifs par secteur) ; la position du dernier bivouac n'est connue d'aucun habitant.
+
+## Lot 3C : référentiel commun des PNJ
+
+Les ouvriers des sites ruraux portent désormais une fonction du référentiel (`METIERS`) : leur
+horizon et leurs sujets en découlent (bouvier 14 km, porcher 10 km, maraîcher 12 km ; métier,
+production, nature, localité, commerce). Le maraîcher des foyers suit la même fonction au lieu
+de celle du fermier. Rien d'autre ne change dans ce que disent les habitants : mêmes noms, mêmes
+mémoires de dialogue. Les sentinelles et les réfugiés ont une fiche mais pas de conversation
+nouvelle. Test : `tools/test-pnj.mjs` (P05).

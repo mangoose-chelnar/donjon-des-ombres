@@ -15,7 +15,7 @@ visée. **Travaux** = ce qu'il faut faire, du plus sûr au plus risqué. Les poi
 | Économie | Prix recopiés dans les étals (corrigé), boutiques à prix fixes | moyenne | 1 puis 3 |
 | Sauvegardes | Format commun fait ; restent `foyersEco`, `guerreCache`, inventaire des clés | moyenne | 2 (fait en grande partie) |
 | Populations et effectifs | Combattants : une source, transferts ; habitants à rapprocher | moyenne | 2 (fait pour les combattants) |
-| PNJ | Cinq fabriques d'habitants, cinq listes de noms | forte | 3 |
+| PNJ | Référentiel commun, noms et métiers d'une seule source | faible | 3C fait |
 | Localités et sites | Registre commun, composition commune, terrain branché, relief, installations | faible | 3A et 3B faits |
 | Souterrains | Trois générateurs de plans, deux systèmes de morts | moyenne | 4 |
 | Intérieurs | Quatre générateurs | moyenne | 4 |
@@ -127,25 +127,54 @@ garnisons souterraines ont leur propre gestionnaire, sans échange avec les hord
 (les incursions ne déplacent personne). Les habitants des quatre comptes (`s.pop`, `gamePop`,
 `t.pop`, registres) ne sont pas encore rapprochés par un test.
 
-## 5. PNJ
+## 5. PNJ (lot 3C — fait)
 
-**Constat.** Cinq fabriques : foyers et registre (`foyers.js`, `dynasties.js`), postes publics
-(`metiers.js` `fonctionsPubliques`), tenanciers et gardes (`province.js`, 8 rôles),
-habitants des sites ruraux (`sites-ruraux.js` `pnjRural`), habitants des cités souterraines
-(`cites-souterraines.js`). Cinq listes de noms : `foyers.js`, `dynasties.js`, `metiers.js`,
-`province.js`, `sites-ruraux.js`. Apparence : `personnages.js` + `apparence.js` pour tous
-ceux que `habiller` traite ; à lire pour les PNJ ruraux et des cités. Comportement :
-`people.js` pour les bourgs, `sites-ruraux-vie.js` pour les sites.
+**Référentiel commun** (`src/pnj.js`, `npm run test:pnj`). Tout PNJ se lit par la même fiche à
+huit composantes, tirée de ce que les systèmes existants savent déjà — rien n'est simulé hors
+écran, aucun paramètre nouveau.
 
-**Cible.** Une identité commune (identifiant stable, nom, peuple, fonction), une apparence
-commune (`apparenceDe`), un emploi du temps commun paramétré par la fonction.
+| Composante | Contenu | Source |
+| --- | --- | --- |
+| Identité | identifiant, nom, peuple, sexe, âge, catégorie, permanent ou non | foyers, registres, données du PNJ |
+| Société | rang, aisance, famille, métier, titre | foyers, `METIERS` |
+| Apparence | système, morphologie, tenue, équipement | `apparence.js`, `personnages.js` |
+| Comportement | tempérament, hardiesse, emploi du temps, rôles du moment | `dialogue-horizon.js`, `people.js` |
+| Connaissances | horizon, sujets, clé de mémoire, affinité | `dialogue-horizon.js`, `METIERS`, mémoire de dialogue |
+| Localisation | lieu, domicile, travail, déplacement | foyers, sites, cités |
+| État | santé, fatigue, blessures, activité | état du foyer, emploi du temps |
+| Relations | famille, faction, réputation | registres, mémoire de dialogue |
 
-**Travaux.**
-- Module `src/noms.js` unique. Attention : les noms sont tirés par hachage dans ces listes ;
-  fusionner change les noms affichés des PNJ non enregistrés. À faire avec migration.
-- Faire passer `pnjRural` et les PNJ des cités par `habiller` et `METIERS`.
-- Bouvier et porcher : fonctions à ajouter à `METIERS` (aujourd'hui seulement dans les
-  recettes rurales).
+Un **profil** est permanent (identité, société, apparence, relations) ; un **rôle** est
+temporaire (en voyage, réfugié, de garde, en deuil, nouvel arrivant, compagnon) ; une
+**activité** est ce qu'il fait à l'instant. Dix catégories : habitant, titulaire, tenancier,
+garde, voyageur, ouvrier rural, réfugié, cité souterraine, particulier, recrue.
+`normaliser` complète un PNJ sans jamais changer ce qu'il a déjà. En jeu : `api.pnj(n)`,
+`api.bilanPNJ()`.
+
+**Métiers.** `METIERS` (73 fonctions) est le référentiel unique : bouvier, porcher et maraîcher
+y entrent ; « Paysan » renvoie au fermier. Les ouvriers ruraux et les nains des cités portent
+une fonction du référentiel et la tenue de leur métier, comme tous les autres. Les sentinelles
+des portes et les réfugiés des places, simples figurants jusque-là, ont leur fiche.
+
+**Noms** (`src/noms.js`). Source unique. Les tirages historiques — les listes exactes où chaque
+générateur a toujours tiré — y sont gardés tels quels : 5 678 PNJ des localités, 423 titulaires,
+1 671 ouvriers ruraux et 80 nains des cités ont la même empreinte de noms qu'avant. Un fonds
+commun par peuple (`nomPour`) sert aux personnages d'un genre nouveau ; une région peut y
+ajouter ses noms (`REGIONS`).
+
+**Fermes des autres peuples** (`habitat-rural.js`). `PREFERENCES_RURALES` donne à chaque peuple
+ses activités de prédilection — humains : agriculture, élevage, forêt ; halfelins : maraîchage,
+vergers, élevage ; nains : carrières, mines, élevage montagnard ; elfes : forêt, vergers — sous
+forme de poids, jamais d'interdits. `peuplePourSite` choisit selon ces poids et la part de
+chaque peuple. Aucun site existant n'est modifié ; les elfes ont leur technique de construction.
+
+**Corrigé au passage.** Les titulaires des postes publics étaient ajoutés de nouveau à chaque
+entrée dans un lieu (11, puis 22, puis 33 à Wurtbad).
+
+**Reste ouvert.** Les tenanciers des intérieurs et les voyageurs ne figurent au bilan d'un lieu
+que lorsqu'ils sont présents dans la zone courante. Fatigue et blessures ne sont suivies que
+pour les habitants des foyers. Les anciens modèles des tenanciers (`artAncien`) sont encore
+gardés en secours.
 
 ## 6. Localités et sites isolés (lots 3A et 3B — faits)
 
@@ -360,3 +389,6 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   bivouacs référencés comme installations ; anciennes compositions et `rurauxEmprise` supprimées.
 - Campements : placement par faction, relief, eau et routes ; remplacement, rattachement ou départ
   en horde ; aucun combattant sans emplacement ; position du bivouac de la compagnie enregistrée.
+- Lot 3C : référentiel commun des PNJ (huit composantes, dix catégories), noms d'une source unique
+  sans changer une identité, métiers ruraux au référentiel, préférences rurales des peuples ;
+  titulaires en double à chaque entrée corrigés.

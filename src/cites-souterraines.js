@@ -2,6 +2,8 @@
 import {RESEAUX,zoneReseau} from './reseaux-souterrains.js';
 import {lieuRemarquable} from './lieux-remarquables.js';
 import {apparenceDe} from './apparence.js';
+import { TIRAGES } from './noms.js';
+const FONCTION_CITE={garde:'garde',marchand:'boutiquier',forgeron:'forgeron',mineur:'mineur'}; /* les métiers des cités renvoient au référentiel commun */
 const types={
  voie:{names:['Halle des Sept Forges','Bastion de la Veine Grise','Voûte du Marteau Serein'],civil:true,theme:'nain',plafond:5.2,modules:['nain_pilier','nain_forge','nain_relief']},
  boyau:{names:['Le Nid des Cuves','Fosse des Mille Griffes','Labyrinthe de la Suie'],theme:'rat',plafond:3.3,modules:['rat_nid','rat_cache','rat_lanterne'],mobs:['skaven','skaven_frondeur','rat']},
@@ -33,7 +35,7 @@ export function zoneDeCite(c,n){
   rooms.push({name:names[i],box:[x,y,x+9,y+6]});
   for(let j=0;j<2;j++)features.push({id:t.modules[(i+j+n)%t.modules.length],x:x+1.5+j*5,z:y+1.5,yaw:j*Math.PI,scale:.9});
   if(c.civil){for(let j=0;j<2;j++){const id=c.id+':'+n+':'+i+':'+j,metier=['garde','marchand','forgeron','mineur'][i],sexe=j?'femme':'homme',spec=apparenceDe(id,sexe,35,{race:'nain',metier,aisance:1});
-    npcs.push({id,name:(j?['Dagna','Runa','Bera','Sivra']:['Borin','Dorek','Ordin','Marn'])[i]+' '+['Ferclair','Brunroc','Griseveine','Pierrehaute'][(i+n)%4],title:metier,role:i===0?'guard':'habitant',race:'nain',metier,citeSouterraine:c.id,x:x+2.5+j*3,z:y+3.5,h:1.35,art:{kind:'perso',spec},face:spec.portrait,geste:i===0?'garde':i===2?'marteler':'repos'});}}
+    npcs.push({id,name:(j?TIRAGES.cites.femme:TIRAGES.cites.homme)[i]+' '+TIRAGES.cites.famille[(i+n)%4],title:metier,role:i===0?'guard':'habitant',race:'nain',sexe,metier,fonction:FONCTION_CITE[metier],citeSouterraine:c.id,x:x+2.5+j*3,z:y+3.5,h:1.35,art:{kind:'perso',spec},face:spec.portrait,geste:i===0?'garde':i===2?'marteler':'repos'});}}
   else {for(let j=0;j<3;j++){const ch='abc'[j];letters[ch]=t.mobs[j];g[y+3][x+2+j*2]=ch;}}
  });
  if(c.civil){

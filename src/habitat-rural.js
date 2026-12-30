@@ -15,6 +15,18 @@ export const TECHNIQUES = {
   halfelin: { murs: { plaine: 'torchis', foret: 'bois', montagne: 'torchis', marais: 'bois' }, toit: { plaine: 'chaume', foret: 'chaume', montagne: 'chaume', marais: 'roseau' }, hauteur: 0.78 },
   nain: { murs: { plaine: 'pierre', foret: 'pierre', montagne: 'pierre', marais: 'pierre' }, toit: { plaine: 'lauze', foret: 'lauze', montagne: 'lauze', marais: 'lauze' }, hauteur: 0.86 },
 };
+TECHNIQUES.elfe = { murs: { plaine: 'bois', foret: 'bois', montagne: 'bois', marais: 'bois' }, toit: { plaine: 'bardeau', foret: 'bardeau', montagne: 'bardeau', marais: 'roseau' }, hauteur: 1.08 };
+// Ce que chaque peuple cultive ou exploite de préférence. Ce sont des PRÉFÉRENCES (des poids), jamais des interdits : un
+// nain peut tenir une ferme, un halfelin une carrière — c'est seulement plus rare. Aucun site existant n'est modifié.
+export const PREFERENCES_RURALES = {
+  humain: { ferme: 3, hameau: 3, bergerie: 2, etable: 2, porcherie: 2, verger: 1.5, scierie: 2.5, charbonniere: 2, moulin: 2, mine: 1, carriere: 1, relais: 2 }, /* agriculture, élevage, exploitation forestière */
+  halfelin: { verger: 4, ferme: 3, porcherie: 2.5, etable: 2, bergerie: 1.5, moulin: 2, relais: 2, hameau: 2, scierie: 0.4, charbonniere: 0.3, mine: 0.2, carriere: 0.2 }, /* maraîchage, vergers, élevage, alimentation */
+  nain: { carriere: 4, mine: 4, bergerie: 2, etable: 1, moulin: 1, charbonniere: 1.5, relais: 1, hameau: 1, ferme: 0.5, porcherie: 0.5, scierie: 0.5, verger: 0.2 }, /* carrières, mines, forges, élevage montagnard */
+  elfe: { scierie: 2, verger: 3, charbonniere: 0.3, hameau: 1.5, ferme: 0.6, bergerie: 0.6, etable: 0.3, porcherie: 0.2, moulin: 0.4, mine: 0.1, carriere: 0.1, relais: 0.5 }, /* activités forestières, apiculture, herboristerie */
+};
+export const ACTIVITES_A_VENIR = { nain: ['forge'], elfe: ['rucher', 'herboristerie'], halfelin: ['potager', 'fournil'] }; /* types de sites que ces peuples appelleront, quand ils existeront */
+// Le peuple qui tient le plus volontiers un site de ce type, parmi ceux présents (parts : { peuple: part de la population })
+export function peuplePourSite(type, cle, parts = { humain: 1 }) { const L = Object.entries(parts).filter(([p, v]) => v > 0 && PREFERENCES_RURALES[p]).map(([p, v]) => [p, v * (PREFERENCES_RURALES[p][type] ?? 1)]), tot = L.reduce((a, x) => a + x[1], 0); if (!tot) return 'humain'; let u = hsh(String(cle), 23) * tot; for (const [p, v] of L) { if ((u -= v) < 0) return p; } return L[L.length - 1][0]; }
 // Aménagements propres à chaque milieu : ce qui fait qu'un hameau forestier ne ressemble pas à un hameau de plaine
 export const AMENAGEMENTS = { plaine: ['meule', 'champ', 'puits', 'cloture', 'meule', 'charrette'], foret: ['tas_de_bois', 'billes', 'sechoir', 'tas_de_bois', 'cloture', 'souche'], montagne: ['muret', 'enclos', 'abreuvoir', 'pierres', 'muret', 'tas_de_bois'], marais: ['sechoir', 'tourbe', 'barque', 'tourbe', 'cloture', 'tas_de_bois'] };
 // Plans de base. « lieu-dit » : repère de la zone (x vers l'est, z vers le sud, portes nommées) ; « dependance » : repère du

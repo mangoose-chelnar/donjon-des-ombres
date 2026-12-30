@@ -33,8 +33,9 @@ export const zoneOf = (s) => s.zone || 'bourg:' + s.id;
 
 const rngOf = (str) => { let a = 2166136261; for (const c of str) a = Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0; return () => (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296; };
 const pick = (R, l) => l[Math.floor(R() * l.length)];
-const FIRST = ['Albrecht', 'Bruno', 'Dieter', 'Emil', 'Fritz', 'Gerhard', 'Hans', 'Jorg', 'Karl', 'Lothar', 'Manfred', 'Oskar', 'Rolf', 'Udo', 'Werner', 'Anna', 'Berta', 'Clara', 'Elsa', 'Frieda', 'Gisela', 'Hilda', 'Ilse', 'Katrin', 'Marta', 'Ottilie', 'Sigrid', 'Ulrike'];
-const LAST = ['Baumann', 'Brauer', 'Fischer', 'Hoffmann', 'Kessler', 'Krüger', 'Lang', 'Müller', 'Richter', 'Schäfer', 'Schmied', 'Vogel', 'Weber', 'Zimmermann', 'Holzer', 'Steiner', 'Wirth', 'Kohl'];
+
+import { TIRAGES } from './noms.js';
+const FIRST = TIRAGES.province.prenom, LAST = TIRAGES.province.famille; /* les noms viennent de la source unique (noms.js) */
 const INNS = ['Le Sanglier Noir', 'La Charrue', 'Le Cerf Blanc', 'Au Tonneau Percé', 'Le Corbeau', 'La Rose du Stir', 'Le Chariot', 'Le Marteau et la Chope', 'Les Trois Épis', 'Le Vieux Bac', 'La Lanterne', 'Le Loup Gris'];
 const HAM_A = ['Brun', 'Eich', 'Stein', 'Wald', 'Hasel', 'Moor', 'Kalt', 'Roth', 'Linden', 'Erlen', 'Birken', 'Krähen', 'Wolfs', 'Dachs', 'Ober', 'Nieder', 'Alt', 'Neu'];
 const HAM_B = ['dorf', 'bach', 'hof', 'feld', 'au', 'rode', 'weiler', 'brunn', 'hain', 'stedt'];

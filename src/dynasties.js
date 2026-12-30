@@ -5,6 +5,7 @@
 // Les liens de parenté sont des identifiants (pere, mere, conj) : la généalogie survit aux décès et aux déménagements.
 import { ageDe, AN0, PRENOMS_H, PRENOMS_F, NOMS_NOBLES } from './foyers.js';
 import { richesse, VALEUR, jourDesFoyers, embaucher, installer as installerEco } from './foyers-economie.js';
+import { TIRAGES, NOMS_PEUPLES } from './noms.js';
 
 // Seuils et fréquences : tout se règle ici (les taux sont annuels)
 export const REGLAGES = {
@@ -20,7 +21,7 @@ export const REGLAGES = {
   routeKmJour: 25, perilRoute: 0.02, detoursMax: 2, mortsGardes: 600, journal: 60,
 };
 const hsh = (s, k = 0) => { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return ((h >>> 0) % 100000) / 100000; };
-const NOMS_COLONS = ['Altmann', 'Bauer', 'Decker', 'Engel', 'Frank', 'Gruber', 'Hartmann', 'Jung', 'Kaiser', 'Lindner', 'Maurer', 'Neumann', 'Pfeiffer', 'Roth', 'Sommer', 'Winter'];
+const NOMS_COLONS = TIRAGES.colons.famille;
 const RANG = { marginal: 0, peuple: 1, bourgeois: 2, noble: 3 }, APPOINT_F = ['Tisserande', 'Lavandière', 'Maraîchère', 'Journalier']; // ce que fait une épouse sans métier appris
 export const creerDynasties = () => ({ v: 1, seq: 0, lieux: {}, route: [], attente: {}, agg: {} });
 const nouveauPid = (D) => 'h' + (++D.seq), nouveauFid = (D) => 'f' + (++D.seq);
@@ -33,10 +34,7 @@ const note = (reg, jour, type, plus = {}) => { const f = { jour, type, ...plus }
 /* Les peuples de l'Empire dans un lieu : quelques maisons de nains (artisans, carriers, gens d'armes), de halfelins
    (boulangers, maraîchers, fermiers, gens de maison — le Mootland touche le Stirland) et, rarement, d'elfes (négoce,
    écriture). Une maison est d'un seul peuple ; les nobles, les mendiants et les chambrées du guet restent humains. */
-export const NOMS_PEUPLES = {
-  nain: { homme: ['Bruni', 'Harek', 'Skorri', 'Dagfin', 'Ketil', 'Orm', 'Hrolf', 'Gunnar', 'Thorgrim', 'Eskil'], femme: ['Dagny', 'Yrsa', 'Gudrun', 'Hilde', 'Sigrun', 'Asta', 'Ragna', 'Thyra'], nom: ['Pierreforge', 'Martelroc', 'Barbe-de-Fer', 'Cœur-d’Enclume', 'Rochenoire', 'Poing-de-Bronze', 'Vieilleveine'], metiers: ['Potier', 'Cordonnier', 'Carrier', 'Mineur', 'Marchande', 'Garde'] },
-  halfelin: { homme: ['Pim', 'Odo', 'Hugo', 'Bertin', 'Lubin', 'Tobie', 'Gaspard', 'Fulbert'], femme: ['Lila', 'Rosie', 'Capucine', 'Perrine', 'Margot', 'Ninon', 'Prune', 'Colombe'], nom: ['Bonnepoêle', 'Tourtefine', 'Vertpré', 'Rondelet', 'Grasbouillon', 'Doucemie', 'Courtepaille', 'Belle-Miche'], metiers: ['Boulangère', 'Maraîchère', 'Fermier', 'Servante', 'Marchande', 'Tisserande', 'Tailleur'] },
-  elfe: { homme: ['Caradan', 'Thalien', 'Eorlin', 'Ilmar', 'Faelan', 'Aerendir'], femme: ['Aelis', 'Ilwen', 'Maelys', 'Sylwen', 'Nimriel', 'Elora'], nom: ['des Saules', 'Feuille-d’Argent', 'du Val-Brumeux', 'Chant-du-Soir', 'de la Haute-Futaie'], metiers: ['Marchande', 'Scribe', 'Tailleur'] } };
+export { NOMS_PEUPLES };
 export const PART_PEUPLES = { ville: { nain: 0.035, halfelin: 0.06, elfe: 0.006 }, campagne: { nain: 0.01, halfelin: 0.07, elfe: 0 } }; /* part des maisons, modifiable */
 export function peupler(reg) { for (const F of reg.foyers) { if (F.rang === 'noble' || F.chambree || F.institution || F.metier === 'Mendiant' || F.race) continue; const P = PART_PEUPLES[F.ville ? 'ville' : 'campagne'], u = hsh(F.cleGen || F.id, 33), race = u < P.nain ? 'nain' : u < P.nain + P.halfelin ? 'halfelin' : u < P.nain + P.halfelin + P.elfe ? 'elfe' : null; if (!race) continue; donnerPeuple(F, race); } return reg; }
 export function donnerPeuple(F, race) { const N = NOMS_PEUPLES[race]; if (!N) return F; const cle = F.cleGen || F.id, ancien = F.metier, pris = []; F.race = race; F.nom = N.nom[Math.floor(hsh(cle, 34) * N.nom.length)]; if (!N.metiers.includes(F.metier)) F.metier = N.metiers[Math.floor(hsh(cle, 35) * N.metiers.length)];

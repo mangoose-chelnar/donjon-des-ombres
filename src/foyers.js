@@ -12,10 +12,8 @@ export const RANGS = ['marginal', 'peuple', 'bourgeois', 'noble'], AISANCES = ['
 export const TAILLE = { enfant: 1.15, adolescent: 1.55, adulte: 1.76, ancien: 1.66 };
 
 const hsh = (s, k = 0) => { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return ((h >>> 0) % 100000) / 100000; };
-const PH = ['Albrecht', 'Bruno', 'Dieter', 'Emil', 'Fritz', 'Gerhard', 'Hans', 'Heinrich', 'Jorg', 'Karl', 'Lothar', 'Lukas', 'Manfred', 'Oskar', 'Rolf', 'Udo', 'Werner', 'Konrad', 'Matthias', 'Wilhelm', 'Stefan', 'Gunther', 'Anton', 'Ludwig'];
-const PF = ['Anna', 'Berta', 'Clara', 'Elsa', 'Frieda', 'Gisela', 'Greta', 'Hilda', 'Ilse', 'Katrin', 'Marta', 'Ottilie', 'Sigrid', 'Ulrike', 'Liesel', 'Hedwig', 'Margit', 'Trude', 'Johanna', 'Elke', 'Brunhilde', 'Lotte'];
-const NOMS = ['Baumann', 'Brauer', 'Fischer', 'Hoffmann', 'Kessler', 'Krüger', 'Lang', 'Müller', 'Richter', 'Schäfer', 'Schmied', 'Vogel', 'Weber', 'Zimmermann', 'Holzer', 'Steiner', 'Wirth', 'Kohl', 'Becker', 'Schreiber', 'Keller', 'Wagner', 'Brandt', 'Huber', 'Koch', 'Lehmann'];
-const NOMS_NOBLES = ['von Auerbach', 'von Halstedt', 'von Kreutzen', 'von Raukov', 'von Stolpe', 'von Wallenrode', 'von Dunkelberg', 'von Erlach'];
+import { TIRAGES } from './noms.js';
+const PH = TIRAGES.foyers.homme, PF = TIRAGES.foyers.femme, NOMS = TIRAGES.foyers.famille, NOMS_NOBLES = TIRAGES.foyers.noble; /* les noms viennent de la source unique (noms.js) */
 
 // Le même métier, dit pour un homme et pour une femme (la clé est celle de JOBS, dans people.js)
 export const GENRE = { Fermier: ['Fermier', 'Fermière'], 'Bergère': ['Berger', 'Bergère'], Journalier: ['Journalier', 'Journalière'], Vigneron: ['Vigneron', 'Vigneronne'], 'Maraîchère': ['Maraîcher', 'Maraîchère'],
