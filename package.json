@@ -53,7 +53,10 @@
     "test:bivouac": "node tools/test-bivouac.mjs",
     "test:defense-cites": "node tools/test-defense-cites.mjs",
     "test:guerre-souterraine": "node tools/test-guerre-souterraine.mjs",
-    "simuler:guerre-souterraine": "node tools/simuler-guerre-souterraine.mjs"
+    "simuler:guerre-souterraine": "node tools/simuler-guerre-souterraine.mjs",
+    "test:architecture-naine": "node tools/test-architecture-naine.mjs",
+    "exporter:architecture-naine": "node tools/exporter-architecture-naine.mjs",
+    "test:architecture-naine-stream": "node tools/test-architecture-naine-stream.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

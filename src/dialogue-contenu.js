@@ -1,3 +1,4 @@
+import {architectureNaine} from './architecture-naine-recettes.js';
 import {etatSousSol} from './guerre-souterraine.js';
 import {defenseLocale} from './defense-localites.js';
 import {citeSouterraine} from './cites-souterraines.js';
@@ -80,7 +81,7 @@ registerDialoguePack({id:'exploration',description:'Lieux remarquables, géograp
   {id:'curiosites',topics:['lieux'],read:c=>{
    if(!c.here||!c.sites.length)return [];
    const s=c.sites[0],km=Math.round(Math.hypot(s.gx-c.here.gx,s.gz-c.here.gz)/1000);
-   return [f('lieux','site:'+s.id,'On connaît '+s.name+', à environ '+km+' km à vol d’oiseau.','On parle de '+s.name+' dans les environs.',{ttl:60,quality:.84,source:'mémoire locale'})];
+   const a=architectureNaine(s),note=a?' On y reconnaît des ouvrages de pierre naine.':'';return [f('lieux','site:'+s.id,'On connaît '+s.name+', à environ '+km+' km à vol d’oiseau.'+note,'On parle de '+s.name+' dans les environs.',{ttl:60,quality:.84,source:'mémoire locale'})];
   }},
   {id:'souterrains',topics:['souterrains'],news:true,read:c=>{
    const cite=citeSouterraine(c.npc?.citeSouterraine);if(cite)return [f('souterrains','cite:'+cite.id,'Vous êtes à '+cite.name+'. Les halles, ateliers et quartiers profonds sont reliés par la place centrale.','Les quartiers profonds sont accessibles depuis la halle.',{ttl:30,source:'habitant de la cité'})];

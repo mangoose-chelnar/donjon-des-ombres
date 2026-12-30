@@ -1,3 +1,6 @@
+import {architectureNaine} from './architecture-naine-recettes.js';
+import {planNaine,reliefNain,empriseNaine} from './architecture-naine.js';
+import {modeleNaine} from './architecture-naine-modeles.js';
 import {rurauxParcelle,rurauxEmprise,cheminsRuraux} from './sites-ruraux.js';
 import {modeleRural} from './sites-ruraux-modeles.js';
 // Terrain continu de la province. Le relief, les milieux (plaine, forêt, collines, marais), les
@@ -17,7 +20,7 @@ import { torrentsIn } from './torrents.js';
 import { ROCKS, ROCK_MODELS } from './rocks.js';
 import { HYDRO, HYDRO_MODELS } from './hydro.js';
 import { faunaFor } from './fauna.js';
-import { lieuxParcelle } from './lieux-remarquables.js';
+import { lieuxParcelle, lieuxProches } from './lieux-remarquables.js';
 import { modeleDuLieu } from './lieux-remarquables-modeles.js';
 export { ROCK_MODELS, HYDRO_MODELS };
 import { landAt, landColor, landName, crownOf, CROWN_MAX } from './farmland.js';
@@ -105,6 +108,7 @@ export function height(gx, gz, places) {
   }
   return h;
 }
+export const planArchitectureNaine=s=>architectureNaine(s)?planNaine(s,(x,z)=>height(x,z,placesNear(x,z,900))):null;
 export const WATER_Y = -0.45, DECK_Y = 1.05;
 // Hauteur du tablier d'un pont en ce point (0 hors de l'eau) : la chaussée monte doucement sur les berges
 // Tablier d'un pont : seulement au-dessus de la rivière et de ses berges. Ailleurs il n'y en a pas (-1e9) : la chaussée
@@ -160,13 +164,15 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   function build(cx, cz) {
     const gx0 = cx * CHUNK, gz0 = cz * CHUNK, lx0 = gx0 - ax, lz0 = gz0 - az;
     const places = placesNear(gx0 + CHUNK / 2, gz0 + CHUNK / 2, 900);
+    const nains=lieuxProches(gx0+CHUNK/2,gz0+CHUNK/2,170).filter(architectureNaine).map(planArchitectureNaine);
+    const surNain=(lx,lz,m=0)=>nains.some(p=>empriseNaine(p,lx+ax,lz+az,m));
     // Torrents et lacs de montagne qui touchent la parcelle : le torrent creuse une ravine de 1,4 m, le lac une cuvette
     const tw = torrentsIn(gx0, gz0, CHUNK, 26), tsegs = tw.segs.map((s) => ({ ax: s.ax - ax, az: s.az - az, bx: s.bx - ax, bz: s.bz - az, w: s.w, first: s.first })), tlakes = tw.lakes.map((l) => { if (l.lv === undefined) { let lo = 1e9; for (let a = 0; a < 6.28; a += 0.5236) lo = Math.min(lo, height(l.x + Math.cos(a) * (l.r + 3), l.z + Math.sin(a) * (l.r + 3), [])); l.lv = lo - 0.3; } return { x: l.x - ax, z: l.z - az, r: l.r, lv: l.lv }; }); // niveau du lac : juste sous le point le plus bas de sa rive, pour que l'eau tienne dans sa cuvette
     const tcut = (lx, lz) => { let c0 = 0; for (const s of tsegs) { const d = segDist(lx, lz, s); if (d < s.w / 2 + 5) c0 = Math.max(c0, 1.4 * (1 - sstep(s.w / 2, s.w / 2 + 5, d))); }
       return c0; };
     const lakeBed = (lx, lz, h) => { for (const l of tlakes) { const d = Math.hypot(lx - l.x, lz - l.z) - l.r; if (d < 3) h = lerp(h, Math.min(h, l.lv - 1.3), 1 - sstep(-5, 3, d)); } return h; }; // fond plat sous le niveau de l'eau, berge taillée côté amont
     const wet = tsegs.length || tlakes.length;
-    const H00 = (lx, lz) => benchAt(lx, lz, shape(height(lx + ax, lz + az, places), lx, lz)) - cutAt(lx, lz) - (wet ? tcut(lx, lz) : 0);
+    const H00 = (lx, lz) => {let h=benchAt(lx,lz,shape(height(lx+ax,lz+az,places),lx,lz))-cutAt(lx,lz)-(wet?tcut(lx,lz):0);for(const p of nains)h=reliefNain(p,lx+ax,lz+az,h);return h;};
     const H0 = tlakes.length ? (lx, lz) => lakeBed(lx, lz, H00(lx, lz)) : H00;
     // Terrasses : là où une parcelle cultivée tient sur un versant (vigne, champs proches du village), la pente est
     // refaite en gradins de 2,4 m : un replat presque horizontal, puis un mur de soutènement. terr donne, à chaque
@@ -205,7 +211,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     }
     // Terroir : les lieux dont la couronne agricole peut atteindre la parcelle, puis la parcelle de chaque sommet
     const farms = placesNear(gx0 + CHUNK / 2, gz0 + CHUNK / 2, CROWN_MAX + 700).filter((p) => crownOf(p) && Math.hypot(p.gx - gx0 - CHUNK / 2, p.gz - gz0 - CHUNK / 2) < flatOf(p) + crownOf(p) * 1.7 + CHUNK);
-    const landOf = (lx, lz, b) => { if (!farms.length) return null; const r = riverNear(lx + ax, lz + az); return r && r.d < r.w + 10 ? null : landAt(lx + ax, lz + az, farms, b || biomeAt(lx + ax, lz + az), flatOf, orient, Math.hypot(H0(lx + 4, lz) - H0(lx - 4, lz), H0(lx, lz + 4) - H0(lx, lz - 4)) / 8); };
+    const landOf = (lx, lz, b) => { if (!farms.length||surNain(lx,lz,3)) return null; const r = riverNear(lx + ax, lz + az); return r && r.d < r.w + 10 ? null : landAt(lx + ax, lz + az, farms, b || biomeAt(lx + ax, lz + az), flatOf, orient, Math.hypot(H0(lx + 4, lz) - H0(lx - 4, lz), H0(lx, lz + 4) - H0(lx, lz - 4)) / 8); };
     c.landOf = landOf;
     if (farms.length) { c.base = col.slice(); c.lands = new Array(n * n); let any = false; for (let k = 0; k < n * n; k++) { const l = landOf(pos[k * 3], pos[k * 3 + 2]); c.lands[k] = l; if (l) any = true; } if (!any) c.lands = null;
       else if (c.lands.some((l) => l && l.terr)) { const tw = new Float32Array(n * n); for (let k = 0; k < n * n; k++) tw[k] = c.lands[k]?.terr ? 1 : 0; terr = tw; for (let k = 0; k < n * n; k++) pos[k * 3 + 1] = H(pos[k * 3], pos[k * 3 + 2]); } } // le sol est repris en gradins
@@ -281,7 +287,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     const offRoad = (x, z, m) => !near.some((s) => segDist(x, z, s) < s.w / 2 + m);
     const csites = ecology.sites ? ecology.sites(gx0, gz0).map((s) => ({ ...s, x: s.gx - ax, z: s.gz - az })) : [];
     const remarquables=lieuxParcelle(gx0,gz0), ruraux=rurauxParcelle(gx0,gz0), empriseRurale=rurauxEmprise(gx0,gz0);
-    const clear = (x, z, m) => !empriseRurale.some(s=>Math.hypot(x+ax-s.gx,z+az-s.gz)<s.r+Math.min(m,8)) && !remarquables.some(s=>Math.hypot(x+ax-s.gx,z+az-s.gz)<s.r+Math.min(m,8)) && !places.some((p) => Math.hypot(x + ax - p.gx, z + az - p.gz) < layoutOf(p).flat + m) && !csites.some((s) => Math.hypot(x - s.x, z - s.z) < 17 + Math.min(m, 6));
+    const clear = (x, z, m) => !surNain(x,z,Math.min(m,8)) && !empriseRurale.some(s=>Math.hypot(x+ax-s.gx,z+az-s.gz)<s.r+Math.min(m,8)) && !remarquables.some(s=>Math.hypot(x+ax-s.gx,z+az-s.gz)<s.r+Math.min(m,8)) && !places.some((p) => Math.hypot(x + ax - p.gx, z + az - p.gz) < layoutOf(p).flat + m) && !csites.some((s) => Math.hypot(x - s.x, z - s.z) < 17 + Math.min(m, 6));
     // arbres
     for (let j = 0; j < CHUNK / 8; j++) for (let i = 0; i < CHUNK / 8; i++) {
       const gi = cx * 12 + i, gj = cz * 12 + j, x = lx0 + (i + hash(gi, gj * 1.7)) * 8, z = lz0 + (j + hash(gi * 2.3, gj)) * 8, b = biomeAt(x + ax, z + az);
@@ -439,7 +445,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
           if (earth.length) c.objs.push(new THREE.Mesh(mergeGeometries(earth), TRACK)); if (dark.length) c.objs.push(new THREE.Mesh(mergeGeometries(dark), DITCH)); } } }
     // Les lieux remarquables sont centrés dans leur parcelle absolue : mêmes objets depuis chaque ancre.
     c.remarquables=[];
-    for(const s of remarquables){const model=modeleDuLieu(s,s.gx-ax,s.gz-az,H,biomeAt(s.gx,s.gz));c.objs.push(...model.objects);c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point});}
+    for(const s of remarquables){const p=nains.find(p=>p.id===s.id),model=p?modeleNaine(p,ax,az,H):modeleDuLieu(s,s.gx-ax,s.gz-az,H,biomeAt(s.gx,s.gz));c.objs.push(...model.objects);if(p)c.nainBlocks=(c.nainBlocks||[]).concat(model.blocks);else c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point,entree:model.entree,architecture:model.architecture});}
     c.ruraux=[];
     for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H);c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor,doors:model.doors,applyDamage:model.applyDamage});group.add(model.actor.obj)}
     for (const o of c.objs) group.add(o);
@@ -518,7 +524,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     solidAt(lx, lz, los) {
       const c = chunkAt(lx, lz); if (!c) return false;
       const cx=Math.floor((lx+ax)/CHUNK),cz=Math.floor((lz+az)/CHUNK);
-      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const b=chunks.get(key(cx+i,cz+j))?.ruralBlocks;if(b?.some(q=>(!los||q.los)&&(lx-q.x)**2+(lz-q.z)**2<q.r*q.r))return true}
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const cell=chunks.get(key(cx+i,cz+j)),b=cell?.ruralBlocks;if(cell?.nainBlocks?.some(q=>(!los||q.los)&&(lx-q.x)**2+(lz-q.z)**2<q.r*q.r))return true;if(b?.some(q=>(!los||q.los)&&(lx-q.x)**2+(lz-q.z)**2<q.r*q.r))return true}
       if(los)return c.blocks.some(q=>q.remarkable&&q.los&&(lx-q.x)**2+(lz-q.z)**2<q.r*q.r);
       for (const q of c.blocks) if ((lx - q.x) ** 2 + (lz - q.z) ** 2 < q.r * q.r) return true; // granges des champs
       for (const t of c.trees) if (!t.soft && (lx - t.x) ** 2 + (lz - t.z) ** 2 < 0.2) return true; // les buissons du sous-bois ne barrent pas le passage
