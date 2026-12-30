@@ -716,6 +716,27 @@ d'une description. Deux modules :
 
 Les 264 modèles `pn_` des packs V1 et V2 ne sont plus utilisés par les habitants.
 
+#### Marchés et étals (`src/marches.js`, `npm run test:marches`)
+
+Simple à dessein : le marché sert le commerce, les rencontres et l'information, sans simuler
+d'achats entre habitants.
+
+- **Étals selon la production** (`composerMarche`) : chaque étal vend ce que la localité produit le
+  mieux d'après ses capacités réelles — pain, grains, viande, bois, outils ; le pain d'abord.
+- **Heures** (`marcheOuvert`) : le Marktag de 7 h à 14 h partout ; chaque jour sauf le Festag dans
+  les villes (un étal sur deux, 8 h à 13 h) ; toute la journée les jours de foire ; rien sous
+  alerte ni les jours de crainte.
+- **État réel** (`etatEtal`) : prix du jour, étal garni, cher, rare ou vide selon les stocks de la
+  localité ; on y apprend le convoi attendu ou celui qui part. Rien n'y est modifié.
+- **En jeu** : `Voir l'étal` donne le prix et les nouvelles ; aux étals de vivres, un second appui
+  achète une ration, prise sur le stock réel de la localité. L'étal qu'on regarde en face passe
+  devant les clients qui s'y tiennent.
+- **Monde** : les marchands sont derrière leur étal aux heures du marché, pas autrement ; les
+  clients devant, tournés vers l'étal ; en ville, un peu de monde chaque jour.
+- **Réactions** : quand une maison a faim, on fait la queue devant le temple en fin de matinée ;
+  après une attaque, on vient aux nouvelles sur la place en fin d'après-midi ; sous alerte, le
+  marché se vide.
+
 #### V3.4 — Fonctions et métiers placés dans le jeu
 
 Le catalogue (`src/metiers.js`) compte soixante-dix fonctions en treize familles. Chacune a son

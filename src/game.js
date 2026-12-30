@@ -7,6 +7,7 @@ import { detresse } from './foyers-economie.js';
 import { reparer, creerDynasties, creerRegistre, doter, relier, jourDuLieu, jourDeRoute, accueillirAttente, moisAgrege, mesures, verifier as verifierDynasties } from './dynasties.js';
 import { stateOf } from './dialogues.js';
 import { regard } from './personnages.js';
+import { etatEtal } from './marches.js';
 import { fonctionsPubliques } from './metiers.js';
 import { appliquerDemographie } from './demographie-province.js';
 import { ecrirePartie, lirePartie, decouper } from './stockage.js';
@@ -32,7 +33,7 @@ import { explorer, voirEnseignes } from './carte.js';
 import { faceDe } from './province.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
-import { vegSeason } from './calendar.js';
+import { vegSeason, dateOf } from './calendar.js';
 import { soldat, HAUTEUR } from './soldats.js';
 import { updateConvois, retirerConvois, convoiVisible, bilanConvoisVisibles } from './convois.js';
 import { economieEtapes, economieReport, economieState, offreRation, acheterRation, GOODS } from './economie-province.js';
@@ -1011,9 +1012,9 @@ function nearestInteractable() {
   let best = null, bd = 1e9;
   const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw);
   for (const it of G.zone.interactables) {
-    const dx = it.x - G.pos.x, dz = it.z - G.pos.z, d = Math.hypot(dx, dz);
-    if (it.hidden || d > it.r || d >= bd || (it.minY != null && (G.y ?? 0) < it.minY)) continue;
-    if (d > 1.5 && (dx * fx + dz * fz) / d < 0.25) continue;
+    const dx = it.x - G.pos.x, dz = it.z - G.pos.z, d0 = Math.hypot(dx, dz), d = it.vise && d0 > 0.3 && (dx * fx + dz * fz) / d0 > 0.7 ? 0.01 : d0; /* ce qu'on regarde en face passe devant ses voisins : l'étal devant ses clients */
+    if (it.hidden || d0 > it.r || d >= bd || (it.minY != null && (G.y ?? 0) < it.minY)) continue;
+    if (d0 > 1.5 && (dx * fx + dz * fz) / d0 < 0.25) continue;
     best = it; bd = d;
   }
   return best;
@@ -1028,6 +1029,11 @@ export function interact() {
       (G.flags.donjons = G.flags.donjons || {})[s.id] = { exitTo: z.id, exitPos: { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI } }; ouvrirDonjon(s.id);
       log(`Vous descendez : ${d.nom}.`, 'info'); enterZone(idDonjon(s.id, 1)); save(true); break; }
     case 'parole': log(it.text, 'info'); break;
+    case 'etal': { /* un étal du marché : prix du jour, état des stocks réels, nouvelles des convois ; on y achète des vivres */
+      const et = G.zone.etals?.[it.etal], sid = currentSettlement()?.id, e = economieState(), t = e?.settlements.find((q) => q.id === sid); if (!et || !t) { log("L'étal est vide.", 'info'); break; }
+      const st = etatEtal(et, t, { heure: (G.time / 60) % 24, jourSemaine: dateOf(G.time).wd, fete: festNow()?.kind, alerte: alertAt(G.zone.place?.id) }, e.convoys || [], Object.fromEntries(e.settlements.map((q) => [q.id, q.nom])));
+      if (st.ouvert && st.vivres && G.etalVu === it.etal && G.time - (G.etalQuand || 0) < 30) { api.buyFood(4); G.etalQuand = G.time; break; } /* second appui : on achète */
+      log(st.texte, st.ouvert && st.garni ? 'info' : 'bad'); if (st.ouvert && st.vivres) { const o = offreRation(sid, 4); if (o?.good) log(`Encore une fois pour acheter une ration (${o.price} co).`, 'info'); G.etalVu = it.etal; G.etalQuand = G.time; } break; }
     case 'abri': { const id = `abri:${it.type}:${z.id}:${it.key}`; // grange, abri à bêtes ou maison incendiée : un petit intérieur tiré de la graine du lieu
       (G.flags.abris = G.flags.abris || {})[id] = { type: it.type, w: it.w, d: it.d, exitTo: z.id, exitPos: { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI } }; ouvrirAbri(id); enterZone(id); break; }
     case 'remarquable': {const s=lieuRemarquable(it.id);if(!s)break;const def=infoLieu(s),first=examinerLieu(G.flags,s.id,Math.floor(G.time/1440));log(s.name+' : '+def.texte,'info');if(first){giveXp(def.cat==='étrange'?35:15);log('Lieu étudié et inscrit sur la carte.','good');save(true)}it.label='Relire la borne';break;}

@@ -360,3 +360,11 @@ cet horizon de la fonction de leur métier. Le contrebandier a le profil d'un vo
 rien de plus qu'un autre, et aucun secret n'est ajouté aux faits publics. Aucun fait nouveau n'est
 créé : seuls changent l'ordre des questions et la portée de ce qu'un personnage peut savoir.
 Tests : `tools/test-metiers.mjs` (M11, M13, M14).
+
+## Marchés et étals
+
+Ce qu'on apprend à un étal : le prix du jour, l'abondance ou la rareté, et le convoi attendu ou
+parti — tirés des stocks, des prix et des convois réels de la localité. Ce sont des informations
+publiques de marché (ce que tout client voit et entend) ; aucun secret n'y entre. L'étal parle par
+le journal, pas par les sujets des habitants ; les marchands présents gardent leur profil de
+dialogue. Test : `tools/test-marches.mjs` (C05, C06).

@@ -14,7 +14,7 @@ export function etatLocalite(id) { const e = economieState(), t = e?.settlements
   let refugies = 0, origine = null, pire = 0; for (const o of e.settlements) { if (o === t || !(o.damage > 0.15) || o.damage <= degats) continue; const d = Math.hypot(o.x - t.x, o.z - t.z); if (d > 12000) continue; refugies += o.damage * Math.min(8, 2 + o.pop / 150) * (1 - d / 14000); if (o.damage > pire) { pire = o.damage; origine = o.nom; } }
   refugies = Math.min(6, Math.round(refugies));
   const pain = (t.stock?.pain || 0) + (t.stock?.grain || 0) / 1.25, prospere = !degats && !t.shortageDays && (t.foodCoverage ?? 1) >= 1 && pain > t.pop * 0.5 * 20; // trois semaines de vivres devant soi
-  return { id, nom: t.nom, degats, brulees: degats * 0.75, chantiers: degats > 0.02 ? Math.min(0.22, degats * 0.5) : 0, barricades: degats > 0.12, penurie, couverture: t.foodCoverage ?? 1,
+  return { eco: t, id, nom: t.nom, degats, brulees: degats * 0.75, chantiers: degats > 0.02 ? Math.min(0.22, degats * 0.5) : 0, barricades: degats > 0.12, penurie, couverture: t.foodCoverage ?? 1,
     refugies, origine, blesses: degats > 0.2 ? Math.min(4, Math.round(degats * 6)) : 0, prospere, jours: t.shortageDays || 0 }; }
 
 // Ce que devient un bâtiment : 'brule', 'chantier' ou null. Temples, châteaux et palais tiennent.

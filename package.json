@@ -41,7 +41,8 @@
     "test:peuples": "node tools/test-peuples.mjs",
     "test:vie-rurale": "node tools/test-vie-rurale.mjs",
     "test:vie-rurale-province": "node tools/test-vie-rurale-province.mjs",
-    "test:vie-rurale-rendu": "node tools/test-vie-rurale-rendu.mjs"
+    "test:vie-rurale-rendu": "node tools/test-vie-rurale-rendu.mjs",
+    "test:marches": "node tools/test-marches.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

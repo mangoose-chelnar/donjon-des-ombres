@@ -9,6 +9,7 @@ import { anDe, corveeDuJour, effortDe, PNJ_MODELS, TAILLE } from './foyers.js';
 import { mendie } from './foyers-economie.js';
 import { apparenceDe, gesteDe, momentDe, peupleDe } from './apparence.js';
 import { METIERS, activiteDePoste, apparenceMetier } from './metiers.js';
+import { marcheOuvert, affluence } from './marches.js';
 /* Tenues dynamiques (pack V3.2) : ce qui entoure un habitant — heure, pluie, froid, fête, alerte, deuil dans sa maison, faim */
 const deuils = new WeakMap();
 function enDeuil(F, an) { if (!F?.reg) return false; const c = deuils.get(F); if (c && Math.abs(c.an - an) < 0.02) return c.v; const ids = new Set(F.membres.map((m) => m.pid)); let v = false; for (const pid in F.reg.morts) { const o = F.reg.morts[pid]; if (o.loin || an - o.mort > 0.5) continue; if (F.membres.some((m) => m.pere === pid || m.mere === pid || m.feu === pid) || ids.has(o.pere) || ids.has(o.mere)) { v = true; break; } } deuils.set(F, { an, v }); return v; }
@@ -159,6 +160,9 @@ export function activity(n, ctx) { if (n.fonction && !n.membre && METIERS[n.fonc
     return h < 18 ? chez('tient la maison', u(11 + Math.floor(h / 3)) < 0.5) : chez('soupe en famille'); }
   // la misère durable pousse à tendre la main : la maison n'a plus ni épargne, ni bien à vendre, ni crédit
   if (mendie(Fy?.eco) && calme && !n.grade && h >= w0 + 1 && h < 18 && u(17 + Math.floor(h / 4)) < 0.65) return { at: u(18) < 0.5 ? 'temple' : 'plaza', label: "demande l'aumône, faute d'ouvrage" };
+  /* réactions visibles : quand la maison a faim, on fait la queue au temple pour le pain des pauvres ; après une attaque, on vient aux nouvelles sur la place */
+  if ((Fy?.eco?.faim ?? 0) > 0.3 && Fy.temple && calme && !n.grade && h >= 9 && h < 11) return { at: 'temple', label: 'attend la distribution de pain', poste: 'file', geste: 'repos' };
+  if ((ctx.etat?.degats ?? 0) > 0.12 && calme && !n.grade && h >= 17 && h < 18.2 && u(23) < 0.35) return { at: 'plaza', label: "vient aux nouvelles de l'attaque", geste: 'parler' };
   // au travail : son métier, réglé par les besoins de sa maison (bouches à nourrir, aisance), son grade, son âge
   const ef = Fy ? effortDe(Fy, an) : 0, maitre = rang === 'bourgeois' && M.lien === 'chef', vieux = age === 'ancien';
   const P = { debut: -ef * 0.6 + (maitre ? 0.5 : 0) + (vieux ? 1 : 0), fin: ef * 0.8 - (maitre ? 0.3 : 0) - (vieux ? 2 : 0), taverne: ais === 0 ? 0.12 : F0 ? 0.14 : maitre ? 0.18 : 0.3, marche: M.lien === 'conjoint' || M.lien === 'domestique' ? 0.6 : undefined };
@@ -202,13 +206,14 @@ function activiteMetier(n, ctx, P) {
   }
   if (h >= 12 && h < 13) return u(6) < 0.25 ? { at: 'tavern', inside: true, label: "dîne à l'auberge" } : { at: 'home', inside: true, label: `dîne chez ${lui}` };
   if (h < w1) { // heures de travail
-    if (wd === 2 && h < 13 && kind !== 'marche' && u(7) < (P.marche ?? (kind === 'champs' ? 0.45 : 0.3))) return { at: 'plaza', label: kind === 'champs' ? 'vend ses produits au marché' : 'fait son marché' };
+    if (wd === 2 && h < 13 && kind !== 'marche' && u(7) < (P.marche ?? (kind === 'champs' ? 0.45 : 0.3))) return { at: 'plaza', label: kind === 'champs' ? 'vend ses produits au marché' : 'fait son marché', poste: kind === 'champs' ? 'vendeur' : 'client', geste: kind === 'champs' ? 'parler' : 'porter' };
     if (bad && out && u(8) < 0.65) return u(9) < 0.3 ? { at: 'tavern', inside: true, label: "attend à l'auberge que le temps se lève" } : { at: 'home', inside: true, label: "reste à l'abri" };
     if (season === 'hiver' && kind === 'champs' && u(10) < 0.5) return { at: 'home', inside: u(11) < 0.6, label: 'répare ses outils' };
     if (kind === 'champs') return { at: 'field', label: season === 'automne' ? 'rentre la récolte' : season === 'printemps' ? 'laboure et sème' : season === 'été' ? 'fauche et sarcle' : 'cure les fossés' };
     if (kind === 'bois') return { at: 'away', inside: true, label: F0 ? 'partie pour la journée' : 'parti pour la journée' };
     if (kind === 'eau') return { at: 'well', label: n.job === 'Lavandière' || n.title === 'Lavandière' ? 'bat le linge' : "porte l'eau" };
-    if (kind === 'marche') return { at: 'plaza', label: 'tient son étal' };
+    if (kind === 'marche') return marcheOuvert({ heure: h, jourSemaine: wd, fete: F?.kind, alerte: ctx.alert, pop: ctx.pop }).ouvert ? { at: 'plaza', label: 'tient son étal', poste: 'vendeur', geste: 'parler' } : { at: 'home', inside: u(13) < 0.5, label: 'range ses marchandises' }; /* à l'étal aux heures du marché, pas autrement */
+    if (!bad && u(22 + Math.floor(h)) < affluence({ heure: h, jourSemaine: wd, fete: F?.kind, alerte: ctx.alert, pop: ctx.pop }) * 0.5 && wd !== 2) return { at: 'plaza', label: 'fait son marché', poste: 'client', geste: 'porter' }; /* en ville, un peu de monde aux étals chaque jour */
     if (kind === 'ecurie') return { at: 'stable', label: (n.job || n.title) === 'Postillon' ? 'attelle la diligence' : 'panse les chevaux du relais' };
     if (kind === 'mendiant') return { at: u(12) < 0.5 ? 'temple' : 'plaza', label: "demande l'aumône" };
     if (kind === 'cimetiere') return { at: 'temple', label: 'creuse une fosse au cimetière' };
@@ -251,7 +256,9 @@ function route(g, x0, z0, x1, z1) {
 }
 
 // Où se trouve un lieu d'activité pour cet habitant
-function spotOf(n, at, z, geste = 'repos', jour = 0) {
+function spotOf(n, at, z, geste = 'repos', jour = 0, poste = null) {
+  /* au marché : le vendeur derrière un étal, le client devant, tournés l'un vers l'autre */
+  if (poste && z.etals?.length && (at === 'plaza' || !at)) { const e = z.etals[Math.floor(hsh(n.id, 61 + (poste === 'client' ? jour : 0)) * z.etals.length)], k = (hsh(n.id, 62) - 0.5) * 1.6, tx = -Math.sin(e.a), tz = Math.cos(e.a); return poste === 'vendeur' ? { x: e.vx + tx * k, z: e.vz + tz * k, face: { x: e.cx, z: e.cz } } : { x: e.cx + tx * k * 1.3 - Math.cos(e.a) * hsh(n.id, 63) * 1.2, z: e.cz + tz * k * 1.3 - Math.sin(e.a) * hsh(n.id, 63) * 1.2, face: { x: e.x, z: e.z } }; }
   const cfg = z.cfg, j = (k, r) => (hsh(n.id, k) - 0.5) * 2 * r, P = z.people;
   const front = (b, d = 2.2) => { const fx = b.rot != null ? Math.sin(b.rot) : { e: 1, w: -1 }[b.door] || 0, fz = b.rot != null ? Math.cos(b.rot) : { s: 1, n: -1 }[b.door] || 0, dd = (b.rot != null ? b.d : fx ? b.w : b.d) / 2; return { x: b.x + fx * (dd + d) + j(21, 2.2) * fz, z: b.z + fz * (dd + d) - j(21, 2.2) * fx }; };
   const nearestB = (list) => list.slice().sort((a, b) => Math.hypot(a.x - n.home.x, a.z - n.home.z) - Math.hypot(b.x - n.home.x, b.z - n.home.z))[0];
@@ -266,6 +273,7 @@ function spotOf(n, at, z, geste = 'repos', jour = 0) {
     if (geste === 'danser') { const a = hsh(n.id, 56) * 6.283; return { ...pt(a, Math.min(3.2, R)), face: p }; }
     if (geste === 'assis') { const a = Math.floor(hsh(n.id, 57) * 14) / 14 * 6.283 + hsh(z.id, 58), q = pt(a, p.r - 1.2), k = (Math.floor(hsh(n.id, 59) * 3) - 1) * 0.62; return { x: q.x - Math.sin(a) * k, z: q.z + Math.cos(a) * k, face: p }; } /* trois par banc, tournés vers la place */
     if (geste === 'mendier') { const a = Math.floor(hsh(n.id, 60) * 6) / 6 * 6.283; return { ...pt(a, p.r - 0.8), face: p }; } }
+  if (at === 'temple' && poste === 'file') { const b = nearestB(P.temples); if (b) { const fx = b.rot != null ? Math.sin(b.rot) : { e: 1, w: -1 }[b.door] || 0, fz = b.rot != null ? Math.cos(b.rot) : { s: 1, n: -1 }[b.door] || 0, dd = (b.rot != null ? b.d : fx ? b.w : b.d) / 2, i = Math.floor(hsh(n.id, 64) * 14); return { x: b.x + fx * (dd + 1.6 + i * 0.75) + fz * (hsh(n.id, 65) - 0.5) * 0.3, z: b.z + fz * (dd + 1.6 + i * 0.75) - fx * (hsh(n.id, 65) - 0.5) * 0.3, face: b }; } } /* une file, du portail vers la place */
   if (at === 'temple' && geste === 'prier') { const b = nearestB(P.temples); if (b) { const fx = b.rot != null ? Math.sin(b.rot) : { e: 1, w: -1 }[b.door] || 0, fz = b.rot != null ? Math.cos(b.rot) : { s: 1, n: -1 }[b.door] || 0, dd = (b.rot != null ? b.d : fx ? b.w : b.d) / 2, i = Math.floor(hsh(n.id, 54) * 30), rang = Math.floor(i / 6), col = i % 6 - 2.5; return { x: b.x + fx * (dd + 2.6 + rang * 1.05) + fz * col * 0.9, z: b.z + fz * (dd + 2.6 + rang * 1.05) - fx * col * 0.9, face: b }; } } /* en rangs devant le portail */
   if (at === 'home') return { x: n.home.x + j(24, 0.8), z: n.home.z + j(25, 0.8) };
   if (at === 'tavern') { const b = nearestB(P.taverns); return b ? front(b) : plaza(); }
@@ -289,12 +297,12 @@ export function updatePeople(z, ctx) {
     for (const n of z.people.list) n.fresh = true;
   }
   const P = z.people, jump = Math.abs(ctx.time - P.last) > 20; P.last = ctx.time; // un saut dans le temps (repos, voyage) : tout le monde est replacé
-  const L = P.list, per = Math.min(L.length, 24); let plans = 0; ctx0.saison = ctx.season || seasonOf(ctx.time);
+  const L = P.list, per = Math.min(L.length, 24); let plans = 0; ctx0.saison = ctx.season || seasonOf(ctx.time); ctx.etat = z.conseq?.etat || null; ctx.pop = z.place?.pop || 0; /* l'état du lieu (dégâts, pénurie) et sa taille : pour le marché et les rassemblements */
   for (let k = 0; k < (jump ? L.length : per); k++) { // chacun reconsidère ce qu'il fait, à tour de rôle
     const n = L[P.cursor = (P.cursor + 1) % L.length], a = activity(n, ctx), key = a.at + (a.inside ? '!' : '');
     n.doing = a.label; n.actor?.activite?.(a.geste || gesteDe(a.label)); n.moment = n.membre ? momentDe(a, envTenue(n, ctx)) : null; if (n.it) n.it.label = `Parler à ${n.name} (${n.title.toLowerCase()}, ${a.label})`;
     if (key === n.goalKey && !n.fresh && !jump) continue;
-    const s = spotOf(n, a.at, z, a.geste || gesteDe(a.label), Math.floor(ctx.time / 1440)); n.faceTo = s.face || null; const far = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z) > 150 && Math.hypot(s.x - ctx.pos.x, s.z - ctx.pos.z) > 150;
+    const s = spotOf(n, a.at, z, a.geste || gesteDe(a.label), Math.floor(ctx.time / 1440), a.poste); n.faceTo = s.face || null; const far = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z) > 150 && Math.hypot(s.x - ctx.pos.x, s.z - ctx.pos.z) > 150;
     if (!(n.fresh || jump || far) && plans >= 3) continue; // trop de trajets à calculer d'un coup : il y repensera au prochain tour, sans jamais sauter d'un lieu à l'autre sous nos yeux
     n.goalKey = key; n.goal = s; n.goInside = !!a.inside;
     if (n.fresh || jump || far) { n.fresh = false; n.x = s.x; n.z = s.z; n.path = null; n.inside = n.goInside; place(n, z); }

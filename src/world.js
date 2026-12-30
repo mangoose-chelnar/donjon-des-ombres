@@ -9,6 +9,7 @@ import { SOLDAT_MODELS } from './soldats.js';
 import { PNJ_MODELS } from './people.js';
 import { appliquer } from './foyers.js';
 import { habiller, apparenceMetier, FONCTION_DU_METIER } from './metiers.js';
+import { BIENS, composerMarche, nombreEtals } from './marches.js';
 /* Un personnage particulier (ni habitant d'un foyer, ni compagnon à recruter, ni créature) prend l'allure de sa fonction ; son ancien modèle est gardé en secours */
 function vetir(n) { if (n.membre || n.recrue || n.vetu || n.role === 'traveller' || n.art?.kind === 'perso') return; const v = habiller(n, { peuples: /^bourg:/.test(String(n.id)) }); n.vetu = true; if (!v) return; n.artAncien = n.art; n.art = v.art; n.face = v.face; n.h = v.h; n.geste = v.geste; n.fonction = v.fonction; if (v.nom) { n.race = v.race; n.name = v.nom; n.title = v.titre; } } /* dans les lieux générés, certains tenanciers sont d'un autre peuple : ils en portent le nom */
 const sentinelle = (cle, fonction) => ({ kind: 'perso', spec: apparenceMetier(cle, fonction, { sexe: 'homme' }) });
@@ -609,6 +610,7 @@ function buildOutdoor(id, cfg, flags) {
     const l = Math.hypot(ox - b.x, oz - b.z) || 1, ux = (ox - b.x) / l, uz = (oz - b.z) / l, d = box(M.door, 1.3, 2.2, 0.16, ox - ux * 1.3, y0 + 1.1, oz - uz * 1.3); d.rotation.y = Math.atan2(ux, uz);
     if (n < 80) { it.x = ox; it.z = oz; it.back = true; } else interactables.push({ ...it, x: ox, z: oz, back: true }); }
   // Barricades, étals, réfugiés et blessés, selon l'état de la localité
+  const etals = [];
   if (etat) { const Mcloth = new THREE.MeshLambertMaterial({ color: 0x8a5a3a }), Msack = new THREE.MeshLambertMaterial({ color: 0xb8a070 }), pz = cfg.plaza, R = (k) => tirage(etat.id, k);
     const speak = (x, z, label, text) => interactables.push({ kind: 'parole', x, z, r: 3, label, text });
     if (etat.barricades) for (const r of roadsOut) { const l = Math.hypot(r.fx - r.x, r.fz - r.z) || 1, ux = (r.fx - r.x) / l, uz = (r.fz - r.z) / l; // chevaux de frise de part et d'autre de chaque entrée : le passage reste libre
@@ -616,20 +618,22 @@ function buildOutdoor(id, cfg, flags) {
         const bar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.16), M.timber); bar.position.y = 0.7; g.add(bar);
         for (let k = -2; k <= 2; k++) for (const a of [-0.7, 0.7]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.1), M.timber); st.position.set(k * 0.55, 0.7, 0); st.rotation.x = a; g.add(st); }
         g.position.set(bx, y, bz); g.rotation.y = Math.atan2(-uz, ux) + Math.PI / 2; group.add(g); addCircle(bx, bz, 1.1); } }
-    if (pz) { const pop = place ? place.pop || 0 : 0, nS = pz.r < 8 ? 0 : pop >= 1500 ? 5 : pop >= 400 ? 3 : pop >= 120 ? 2 : 0; /* pas d'étal sur une placette : il la boucherait */ // étals du marché : garnis, ou vides quand les vivres manquent
+    if (pz) { const pop = place ? place.pop || 0 : 0, nS = nombreEtals(pop, pz.r), marche = composerMarche(etat.eco, nS); /* pas d'étal sur une placette : il la boucherait ; chaque étal vend ce que le lieu produit */ // étals du marché : garnis, ou vides quand les vivres manquent
       for (let k = 0; k < nS; k++) { const a = k / nS * 6.2832 + 0.6, d = pz.r * 0.62, x = pz.x + Math.cos(a) * d, z = pz.z + Math.sin(a) * d, y = heightAt(x, z), g = new THREE.Group(), vide = etat.penurie > 0 && R('etal' + k) < etat.penurie + 0.25;
         const add = (mat, w2, h2, d2, px, py, pz2) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, d2), mat); m.position.set(px, py, pz2); g.add(m); return m; };
         add(M.timber, 2.4, 0.1, 1.1, 0, 0.9, 0); for (const sx of [-1.1, 1.1]) for (const sz of [-0.45, 0.45]) add(M.timber, 0.1, sz < 0 ? 2.3 : 2.0, 0.1, sx, sz < 0 ? 1.15 : 1.0, sz);
-        if (!vide) { add(Mcloth, 2.7, 0.06, 1.5, 0, 2.2, 0).rotation.x = 0.2; for (let j = 0; j < (etat.prospere ? 4 : 2); j++) add(j % 2 ? Msack : M.timber, 0.5, 0.35, 0.5, -0.8 + j * 0.55, 1.12, 0); if (etat.prospere) add(Msack, 0.6, 0.5, 0.6, 1.5, 0.25, 0.3); }
+        const bien = marche[k]?.bien || 'pain', Mbien = new THREE.MeshLambertMaterial({ color: new THREE.Color(BIENS[bien].couleur) }); etals.push({ i: k, bien, nom: BIENS[bien].nom, x, z, a, vx: x + Math.cos(a) * 1.25, vz: z + Math.sin(a) * 1.25, cx: x - Math.cos(a) * 1.5, cz: z - Math.sin(a) * 1.5 }); /* vendeur derrière, clients devant (côté place) */
+        interactables.push({ kind: 'etal', etal: k, x: x - Math.cos(a) * 0.7, z: z - Math.sin(a) * 0.7, r: 3, vise: true, label: `Voir l'étal : ${BIENS[bien].nom.toLowerCase()}` });
+        if (!vide) { add(Mcloth, 2.7, 0.06, 1.5, 0, 2.2, 0).rotation.x = 0.2; for (let j = 0; j < (etat.prospere ? 4 : 2); j++) add(Mbien, bien === 'bois' ? 0.7 : 0.5, bien === 'outils' ? 0.14 : 0.3, bien === 'bois' ? 0.3 : 0.5, -0.8 + j * 0.55, bien === 'outils' ? 1.02 : 1.1, 0); if (etat.prospere) add(Msack, 0.6, 0.5, 0.6, 1.5, 0.25, 0.3); }
         else add(M.timber, 0.5, 0.35, 0.5, 0.4, 0.2, 0.9).rotation.z = 0.5; // une caisse renversée
         g.position.set(x, y, z); g.rotation.y = -a + Math.PI / 2; group.add(g); addCircle(x, z, 1.2);
-        if (vide) speak(x - Math.cos(a) * 1.6, z - Math.sin(a) * 1.6, "Regarder l'étal", `L'étal est vide. On dit que le pain manque depuis ${etat.jours} jour${etat.jours > 1 ? 's' : ''}.`); }
+        }
       // réfugiés des localités voisines, assis autour d'un feu avec leurs ballots ; soldats blessés
       const who = (k, n, art, h2, label, text) => { const a = 2.2 + k * 0.8 + (n ? 3 : 0), d = pz.r * 0.8, x = pz.x + Math.cos(a) * d, z = pz.z + Math.sin(a) * d; if (solidAt(x, z)) return; const actor = createActor(art, h2, 'conseq:' + n + k); actor.obj.position.set(x, heightAt(x, z), z); actor.face(Math.atan2(pz.x - x, pz.z - z)); actor.pose('idle'); actor.activite?.(n ? 'repos' : 'assis'); group.add(actor.obj); conseqActors.push(actor); addCircle(x, z, 0.5);
         box(Msack, 0.5, 0.4, 0.5, x + 0.7, heightAt(x, z) + 0.2, z + 0.3); speak(x, z, label, text); };
       for (let k = 0; k < etat.refugies; k++) who(k, 0, { kind: 'perso', spec: apparenceMetier(`${id}:refugie${k}`, 'refugie', { sexe: k % 2 ? 'femme' : 'homme' }) }, 1.7 + (k % 3) * 0.04, 'Parler au réfugié', [`« Nous venons de ${etat.origine}. Ils ont tout brûlé ; nous n'avons sauvé que ce que nous portions. »`, `« À ${etat.origine}, il ne reste que des murs noirs. On rebâtira, si on nous laisse le temps. »`, `« Vous allez vers ${etat.origine} ? N'y allez pas seul. »`][k % 3]);
       for (let k = 0; k < etat.blesses; k++) who(k, 1, soldat(k % 2 ? 'milicien' : 'hallebardier'), 1.85, 'Parler au soldat blessé', [`« Ils sont venus à la tombée du jour. On a tenu la porte tant qu'on a pu. »`, `« La moitié de la milice est au lit ou en terre. Si vous savez vous battre, le bailli vous écoutera. »`][k % 2]); } }
-  return { group, indoor: false, conseq: etat ? { etat, ...conseq } : null, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
+  return { group, indoor: false, conseq: etat ? { etat, ...conseq } : null, etals, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); } };
 }
 
