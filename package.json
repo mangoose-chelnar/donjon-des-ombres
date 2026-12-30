@@ -51,7 +51,9 @@
     "test:reseaux": "node tools/test-reseaux-souterrains.mjs",
     "test:reseaux-rendu": "node tools/test-reseaux-rendu.mjs",
     "test:bivouac": "node tools/test-bivouac.mjs",
-    "test:defense-cites": "node tools/test-defense-cites.mjs"
+    "test:defense-cites": "node tools/test-defense-cites.mjs",
+    "test:guerre-souterraine": "node tools/test-guerre-souterraine.mjs",
+    "simuler:guerre-souterraine": "node tools/simuler-guerre-souterraine.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

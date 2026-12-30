@@ -751,7 +751,7 @@ function buildDungeon(id, cfg, flags) {
         interactables.push({ kind: 'relic', x: cx, z: cz, r: 3.4, label: 'Prendre la relique', mesh: g, light: l });
       }
     } else if (letters[ch]) {
-      spawns.push({ id: key, type: letters[ch], x: cx + (L ? (hash(c, r * 3.3) - 0.5) * CS * 0.5 : 0), z: cz + (L ? (hash(c * 1.7, r) - 0.5) * CS * 0.5 : 0) });
+      spawns.push({ id: cfg.spawnIds?.[key]||key, type: letters[ch], x: cx + (L ? (hash(c, r * 3.3) - 0.5) * CS * 0.5 : 0), z: cz + (L ? (hash(c * 1.7, r) - 0.5) * CS * 0.5 : 0) });
     }
     // Étaiement et voie de roulage : modules géométriques de galerie, sans barrer le passage.
     if(cfg.ruralSupports&&ch==='.'){

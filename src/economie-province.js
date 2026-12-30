@@ -38,7 +38,7 @@ function refreshRisk(econ) {
 export function raidsRurauxEtUrbains(p,e,locate=sectorAt){
  const from=e.lastRaidDay??e.day;for(const evt of p.events||[]){if(!['raid_reussi','raid_repousse'].includes(evt.type)||evt.jour<=from||evt.jour>p.day)continue;
   const rural=attribuerRaidRural(p,evt,locate);if(rural){if(rural.severity>0&&e.settlements.some(t=>t.id===rural.site.parent))applyRaid(e,rural.site.parent,rural.severity);continue}
-  const id=cibleLocaleRaid(p,evt,e.settlements.filter(t=>locate(t.x,t.z)?.id===evt.secteur));if(id&&e.settlements.some(t=>t.id===id)&&consignerRaidLocal(p,evt,id)&&evt.type==='raid_reussi')applyRaid(e,id,.12);
+  const id=cibleLocaleRaid(p,evt,e.settlements.filter(t=>locate(t.x,t.z)?.id===evt.secteur));if(id&&e.settlements.some(t=>t.id===id)&&consignerRaidLocal(p,evt,id)&&evt.type==='raid_reussi')applyRaid(e,id,evt.souterrain ? .045 : .12);
  }
  e.lastRaidDay=p.day;
 }

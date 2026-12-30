@@ -1,14 +1,14 @@
 import {siteRural} from './sites-ruraux.js';
 // Courrier et bouche-à-oreille provinciaux. Etat sérialisable dans la province.
 // Les porteurs sont abstraits : ils empruntent les vrais tronçons, pas des PNJ visibles.
-const FACTION={orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
+const FACTION={hommes_rats:'hommes-rats',orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
 const EVENT={raid_reussi:'un raid a ravagé les environs',raid_repousse:'une attaque a été repoussée',horde_formee:'une bande armée s’est rassemblée',mobilisation_empire:'un détachement impérial a été levé',affrontement:'un affrontement a eu lieu',camp_detruit:'un campement hostile a été détruit',escarmouche:'une patrouille a connu une escarmouche',camp_evacue:'un campement hostile a été évacué'};
 const LIMIT=120, MAX_PLACES=40, MAX_HOPS=4, SPEED=22000;
 const upper=s=>s[0].toUpperCase()+s.slice(1);
 export function militaryFact(e,sector,day0){
  if(!EVENT[e.type])return null;
- const place=sector?.settlements?.[0]?.nom;
- const rural=siteRural(e.rural),text=upper(EVENT[e.type])+(rural?' au site '+rural.name:place?' dans le canton de '+place:' dans les terres sauvages');
+ const target=e.localite&&sector?.settlements?.find(t=>t.id===e.localite)?.nom,place=sector?.settlements?.[0]?.nom;
+ const rural=siteRural(e.rural),text=upper(EVENT[e.type])+(rural?' au site '+rural.name:target?' à '+target:place?' dans le canton de '+place:' dans les terres sauvages');
  return {id:'evt:'+e.jour+':'+e.secteur+':'+e.type+':'+(e.id||e.faction||''),topic:'securite',day:day0+e.jour,news:true,hops:0,quality:.94,source:'signalement du canton',ttl:18,secret:e.type==='mobilisation_empire'?.38:.12,urgency:e.type==='raid_reussi'?.9:.55,detail:text+(FACTION[e.faction]?' ; il est question de '+FACTION[e.faction]:'')+'.',short:text+'.',distorted:'Certains disent que tout le canton serait en danger. '+text+'.'};
 }
 function economicFact(e,place,day0){
@@ -44,7 +44,7 @@ export function advanceNews(sim,day,places){
  for(const [id,r] of Object.entries(s.records))if(today-r.fact.day>r.fact.ttl)delete s.records[id];
  for(const e of [...(sim.events||[])].sort((a,b)=>a.jour-b.jour)){
   const f=militaryFact(e,sim.sectors[e.secteur],day0);
-  insert(s,f,(bySector.get(e.secteur)||[]).map(p=>p.id),today);
+  insert(s,f,e.localite&&nodes.has(e.localite)?[e.localite]:(bySector.get(e.secteur)||[]).map(p=>p.id),today);
  }
  const shortages=(sim.economie?.events||[]).filter(e=>e.type==='penurie'&&day0+e.jour>=today-2).slice(-20);
  for(const e of shortages)insert(s,economicFact(e,nodes.get(e.localite),day0),nodes.has(e.localite)?[e.localite]:[],today);
