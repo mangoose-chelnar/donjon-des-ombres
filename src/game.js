@@ -278,6 +278,10 @@ let saveWanted = false;
 function flushDay() { const day = Math.floor(G.time / 1440); let n = 0; while (dayPlan && n++ < 400) planStep(day, true); }
 // quick (fermeture de la page) : pas le temps de finir une journée en cours de calcul ; on écrit la compagnie seule, et la
 // province reste à sa dernière sauvegarde complète (elle rattrapera la journée au chargement).
+// Écritures IndexedDB l'une après l'autre : pendant qu'une écriture est en cours, seule la plus récente demande est gardée.
+// Sans cela, des sauvegardes rapprochées (un lieu visité après l'autre) empilaient des copies de la province en mémoire.
+let idbEnCours = false, idbEnAttente = null;
+function ecrireIdb(donnees, province) { if (idbEnCours) { idbEnAttente = [donnees, province ?? idbEnAttente?.[1] ?? null]; return; } idbEnCours = true; ecrirePartie(donnees, province).catch(() => {}).then(() => { idbEnCours = false; const a = idbEnAttente; idbEnAttente = null; if (a) ecrireIdb(a[0], a[1]); }); }
 export function save(silent, quick) {
   if (!G.started) return;
   const partial = quick && !!dayPlan; if (!partial) { flushDay(); saveWanted = false; } // jamais de province à moitié calculée dans une sauvegarde
@@ -287,7 +291,7 @@ export function save(silent, quick) {
   const donnees = serialize(); memSave = JSON.stringify(donnees);
   try { const old = localStorage.getItem(SAVE_KEY); if (old && old !== memSave && old[0] === '{' && old.endsWith('}')) localStorage.setItem(SAVE_KEY + '-prec', old); /* une copie tronquée ne remplace jamais la copie de secours */ localStorage.setItem(SAVE_KEY, memSave); }
   catch (e) { /* stockage local plein ou indisponible : on y garde la partie sans les registres des lieux (ils sont dans IndexedDB) */ try { localStorage.removeItem(SAVE_KEY + '-prec'); localStorage.setItem(SAVE_KEY, JSON.stringify(decouper(donnees).partie)); } catch (e2) { /* rien à faire de plus */ } }
-  ecrirePartie(donnees, partial || !populationsReady() ? null : popMem).catch(() => {}); /* partie, registres et province en une seule transaction IndexedDB */
+  ecrireIdb(donnees, partial || !populationsReady() ? null : popMem); /* partie, registres et province en une seule transaction IndexedDB */
   const complet = !partial && populationsReady() && !!popMem, bloc = complet ? enveloppe(donnees, popMem) : memSave; /* tant que la province n'est pas chargée, on n'écrit que la partie : le fichier complet garde sa province */ hasServer().then((ok) => { if (ok) fetch(complet ? '/__sauvegarde/complete' : '/__sauvegarde/partie', { method: 'PUT', body: bloc }).catch(() => {}); }); /* sur le disque : compagnie et province dans un seul fichier, écrit puis renommé par le serveur */
   if (!silent) log('Partie sauvegardée.', 'good');
 }

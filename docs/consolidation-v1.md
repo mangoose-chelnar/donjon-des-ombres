@@ -307,3 +307,5 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   quatre vues des habitants rapprochées (`rapprocherHabitants`).
 - Lot 3A : registre territorial commun, état lu dans la simulation, contrôle géographique.
 - Lot 3B (début) : catalogue des types et des générateurs ; règle unique des moulins, moulin à eau.
+- Lot 2 (correctif) : les écritures IndexedDB passent l'une après l'autre ; des sauvegardes rapprochées
+  empilaient des copies de la province en mémoire (page plantée après 300 lieux visités d'affilée).
