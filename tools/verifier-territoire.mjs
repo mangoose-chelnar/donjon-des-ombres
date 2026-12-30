@@ -6,7 +6,7 @@ import { initProvince, layoutOf } from '../src/province.js';
 import { initRivers, riverNear } from '../src/rivers.js';
 import base from '../content/base.js'; import places from '../content/stirland-localites.js'; import rivers from '../content/stirland-rivieres.js';
 registerExtension(base); initRivers(rivers); initProvince(places);
-const T = await import('../src/territoire.js'), { METIERS } = await import('../src/metiers.js'), { JOBS } = await import('../src/people.js').catch(() => ({ JOBS: {} }));
+const T = await import('../src/territoire.js'), { METIERS, fonctionDe } = await import('../src/metiers.js'), { JOBS } = await import('../src/people.js').catch(() => ({ JOBS: {} }));
 const detail = process.argv.includes('--detail'), L = T.lieuxDuTerritoire(), surface = L.filter((r) => r.famille !== 'souterrain'), R = {}, durs = [];
 const note = (k, texte) => { (R[k] ??= []).push(texte); };
 const rayon = (r) => T.emprise(r); /* emprise estimée pour les localités ; exacte pour les sites et les lieux remarquables */
@@ -29,7 +29,7 @@ const { height } = await import('../src/terrain.js'), { placesNear } = await imp
 for (const r of surface) { const q = T.reliefDe(r, H); cond[q.condition] = (cond[q.condition] || 0) + 1; altMin = Math.min(altMin, q.alt); altMax = Math.max(altMax, q.alt); const bati = r.source === 'rural' || (r.source === 'localite' && r.ref.type); if (bati && q.pente > T.REGLES_ACCES.pied) note('bâtis sur pente impraticable', `${r.nom} (${r.type}) : ${q.pente}° sur son emprise`); if (bati && q.condition === 'escarpé') note('accès escarpés', `${r.nom} (${r.type}) : ${q.penteAcces}° sur l'accès`); if (q.franchissement && r.source === 'rural') note('accès coupés par un cours d’eau', r.nom); }
 console.log(`Relief : altitudes de ${Math.round(altMin)} à ${Math.round(altMax)} m ; accès ` + Object.entries(cond).map(([k, n]) => `${k} ${n}`).join(', '));
 // 7. sites économiques sans métier représenté
-const metiers = new Set([...Object.values(METIERS).flatMap((m) => m.nom || []), ...Object.keys(JOBS || {})]); const sans = {}; for (const r of L.filter((x) => x.source === 'rural')) if (r.activite?.metier && !metiers.has(r.activite.metier)) sans[r.activite.metier] = (sans[r.activite.metier] || 0) + 1; for (const [m, n] of Object.entries(sans)) note('métiers de sites absents du référentiel', `${m} : ${n} sites`);
+const metiers = new Set([...Object.values(METIERS).flatMap((m) => m.nom || []), ...Object.keys(JOBS || {})]); const sans = {}; for (const r of L.filter((x) => x.source === 'rural')) if (r.activite?.metier && !metiers.has(r.activite.metier) && !METIERS[fonctionDe({ title: r.activite.metier })]) sans[r.activite.metier] = (sans[r.activite.metier] || 0) + 1; for (const [m, n] of Object.entries(sans)) note('métiers de sites absents du référentiel', `${m} : ${n} sites`);
 // Rapport
 const B = T.bilanTerritoire(); console.log(`${B.lieux} lieux : ` + Object.entries(B.familles).map(([f, v]) => `${f} ${v.total}`).join(', '));
 const M = L.filter((r) => r.type === 'moulin'); console.log(`Moulins : ${M.filter((r) => r.sousType === 'eau').length} à eau, ${M.filter((r) => r.sousType === 'vent').length} à vent`);
