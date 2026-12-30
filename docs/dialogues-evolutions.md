@@ -475,3 +475,7 @@ existants. Tests : `tools/test-territoire.mjs` (T08, T09).
 ## Lot 3B : composition commune, terrain sur le registre, relief, installations
 
 Aucun impact dialogue : la composition des fermes, hameaux et moulins, le test d'emprise du terrain, le relief et le référencement des campements ne changent ni ce que savent les habitants ni leurs services. Les tenanciers des lieux-dits sont inchangés (même empreinte).
+
+## Campements placés, bivouac de la compagnie localisé
+
+Aucun impact dialogue : les campements gagnent tous un emplacement (les rumeurs et rapports de sécurité lisent les mêmes effectifs par secteur) ; la position du dernier bivouac n'est connue d'aucun habitant.

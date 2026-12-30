@@ -222,10 +222,19 @@ installations lues dans la simulation : campements permanents (site fixe, actif,
 détruit) ; hordes, armées et patrouilles temporaires (bivouac à l'arrêt, colonne en marche).
 Leurs effectifs sont ceux de la simulation, sans copie. En jeu : `api.installations()`.
 
-**Constat à traiter.** En jeu, au jour 4 : 44 campements ont un emplacement (2 004 combattants),
-mais le grand livre compte 2 873 combattants en campement — 869 appartiennent à des campements
-que la simulation n'a pas su placer sur le terrain (`api.installations().sansEmplacement`). Ils
-existent dans les comptes sans exister dans le monde.
+**Campements sans emplacement — corrigé.** 869 combattants (30 % des campements) appartenaient
+à des campements que la simulation n'avait pas su placer. Désormais (`assurerEmplacements`,
+à l'ouverture de la province et chaque jour) : l'emplacement est choisi parmi 240 essais
+selon le milieu de la faction, l'eau à portée, la distance aux routes (les brigands les
+guettent, les autres s'en écartent), à l'écart des lieux habités et de tout lieu du registre ;
+à défaut, plus près des fermes isolées ; à défaut, dans un secteur voisin (le campement s'y
+déplace) ; à défaut, ses occupants rejoignent un autre campement de leur camp, et le reste part
+en horde. Ce sont toujours des transferts : au jour 0, 47 campements peuplés, 3 348 combattants,
+tous placés, mêmes effectifs par faction qu'avant. `verifierEffectifs` signale tout campement
+peuplé sans emplacement. Sur 200 jours, même graine : morts-vivants 964 → 551, Empire
+3 711 → 3 882 — des campements qui existent physiquement se font trouver et combattre.
+Le dernier bivouac de la compagnie est enregistré (`G.flags.bivouac.lieu`) et figure parmi
+les installations.
 
 **Reste ouvert.** L'implantation des moulins (8 à eau, 85 à vent) sera reprise après la
 consolidation : rivières, petits cours d'eau, biefs et retenues, bassins agricoles, industries
@@ -349,3 +358,5 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
 - Lot 3B : composition commune des fermes, hameaux et moulins ; terrain sur le registre (une
   seule question d'emprise) ; relief et accès de tous les sites de surface ; campements et
   bivouacs référencés comme installations ; anciennes compositions et `rurauxEmprise` supprimées.
+- Campements : placement par faction, relief, eau et routes ; remplacement, rattachement ou départ
+  en horde ; aucun combattant sans emplacement ; position du bivouac de la compagnie enregistrée.

@@ -2,6 +2,7 @@ import {lieuRemarquable} from './lieux-remarquables.js';
 import {assurerGuerre,avancerGuerre,surveillerSouterrains,incursionsSouterraines} from './guerre-souterraine.js';
 import {cibleLocaleRaid} from './defense-localites.js';
 import {SITES_RURAUX,siteRural} from './sites-ruraux.js';
+import {lieuxProches} from './territoire.js';
 import {choisirCibleRurale,visitePatrouille,ruralRecord,ruralLivestockTick} from './sites-ruraux-vie.js';
 // Populations persistantes de la province : campements, hordes, détachements impériaux et hardes ne « réapparaissent »
 // pas. Ils vivent dans un simulateur stratégique (src/strategie/, Gestionnaire neuronal de province v1, CC0) qui
@@ -17,7 +18,7 @@ import { biomeAt, height } from './terrain.js';
 import { riverNear, FORD } from './rivers.js';
 import { placesNear, allRoads } from './province.js';
 import { faunaFor, SPECIES } from './fauna.js';
-import { createWorld, advanceDay, dayParts, regulate, patrolReport, patrolSkirmish, patrolLoss, patrolDeath, signalSouterrain, raidSouterrain, applyEvent, snapshot, saveState, loadState } from './strategie/monde.js';
+import { createWorld, advanceDay, dayParts, regulate, patrolReport, patrolSkirmish, patrolLoss, patrolDeath, deplacerCamp, rattacherCamp, evacuerCamp, signalSouterrain, raidSouterrain, applyEvent, snapshot, saveState, loadState } from './strategie/monde.js';
 import WEIGHTS from './strategie/poids.js';
 
 const CELL = 4000, SECTOR = 16000;
@@ -55,7 +56,7 @@ export function initPopulations(saved, opts) {
   if (S) return S;
   if (saved) { try { S = loadState(saved); origin = S.origin; S.learn = !!opts?.learn; } catch (e) { S = null; } }
   if (!S) S = build(opts);
-  index(); assurerGuerre(S); if (!S.pos) march(); return S;
+  index(); assurerGuerre(S); if (!S.pos) march(); assurerEmplacements(); /* aucun campement peuplé sans emplacement, anciennes sauvegardes comprises */ return S;
 }
 export const provinceLisible = (texte) => { try { return !!loadState(texte); } catch (e) { return false; } }; /* se lit, et ses comptes sont justes */
 export const populationsReady = () => !!S;
@@ -85,14 +86,34 @@ export const factionOf = (type) => FACTION_OF[type] || null;
 // bivouac qui change tous les trois jours. Le terrain les construit quand le joueur s'en approche (sitesIn).
 // ---------------------------------------------------------------------------
 const HABITAT = { orques: (b) => b.hills > 0.4 || b.forest > 0.5 || b.mount > 0.2, gobelins: (b) => b.forest > 0.5 || b.marsh > 0.4 || b.mount > 0.2, morts_vivants: (b) => b.marsh > 0.4 || b.forest > 0.7 || b.hills > 0.5, brigands: (b) => b.forest > 0.35, hommes_betes: (b) => b.forest > 0.6 };
-function findSite(sec, seed, faction, nearRoad) {
-  const W = origin.w * CELL / S.cols, Hh = origin.h * CELL / S.rows, sx = origin.x0 + sec.x - W / 2, sz = origin.z0 + sec.z - Hh / 2; let fallback = null;
-  for (let k = 0; k < 60; k++) { const gx = sx + (0.08 + 0.84 * hash(seed * 1.31 + k, sec.id * 0.77)) * W, gz = sz + (0.08 + 0.84 * hash(sec.id * 1.93, seed * 0.57 + k)) * Hh, b = biomeAt(gx, gz);
-    if (b.mount > 0.55) continue; const rv = riverNear(gx, gz); if (rv && rv.d < rv.w + 60) continue; if (placesNear(gx, gz, 1300).length) continue;
+// Un emplacement de campement : un replat, hors des cours d'eau et des hautes montagnes, à l'écart des lieux habités et
+// de tout lieu du registre territorial. Parmi les emplacements possibles, le meilleur selon la faction : son milieu, de
+// l'eau à portée, et la bonne distance aux routes (les brigands les guettent, les autres s'en tiennent loin).
+// niveau 0 : strict ; niveau 1 : plus près des fermes et des hameaux, faute de mieux.
+const ECART = [{ bourg: 1300, lieuDit: 650, site: 70 }, { bourg: 750, lieuDit: 380, site: 45 }];
+function distRoute(gx, gz) { let best = 1e9; for (const e of DB.province.edges || []) { const dx = e.b.gx - e.a.gx, dz = e.b.gz - e.a.gz, t = Math.max(0, Math.min(1, ((gx - e.a.gx) * dx + (gz - e.a.gz) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(gx - e.a.gx - t * dx, gz - e.a.gz - t * dz); if (d < best) best = d; } return best; }
+function findSite(sec, seed, faction, niveau = 0, essais = 60) {
+  const W = origin.w * CELL / S.cols, Hh = origin.h * CELL / S.rows, sx = origin.x0 + sec.x - W / 2, sz = origin.z0 + sec.z - Hh / 2, E = ECART[niveau] || ECART[0]; let best = null, score = -1e9;
+  for (let k = 0; k < essais; k++) { const gx = sx + (0.08 + 0.84 * hash(seed * 1.31 + k, sec.id * 0.77)) * W, gz = sz + (0.08 + 0.84 * hash(sec.id * 1.93, seed * 0.57 + k)) * Hh, b = biomeAt(gx, gz);
+    if (b.mount > 0.55) continue; const rv = riverNear(gx, gz); if (rv && rv.d < rv.w + 60) continue;
+    if (placesNear(gx, gz, E.bourg).some((p) => Math.hypot(p.gx - gx, p.gz - gz) < (p.type && p.type !== 'castle' && p.type !== 'monastery' ? E.lieuDit : E.bourg + 400))) continue; /* loin des bourgs ; un peu moins des fermes isolées */
+    if (lieuxProches(gx, gz, 140, (r) => r.source !== 'localite').some((x) => x.d < (x.lieu.r || 20) + E.site)) continue; /* jamais sur un site rural ni sur un lieu remarquable */
     const h = height(gx, gz, []); if (Math.abs(height(gx + 12, gz, []) - h) + Math.abs(height(gx, gz + 12, []) - h) > 2.6) continue; // un replat
-    if (!fallback) fallback = [gx, gz]; if (!faction || !HABITAT[faction] || HABITAT[faction](b)) return [gx, gz]; }
-  return fallback;
+    const dr = distRoute(gx, gz), sc = (!faction || !HABITAT[faction] || HABITAT[faction](b) ? 3 : 0) + (rv && rv.d < 900 ? 1 : 0) + (faction === 'brigands' ? (dr > 150 && dr < 1500 ? 2 : 0) : dr > 800 ? 1 : 0) + hash(gx, gz) * 0.5;
+    if (sc > score) { score = sc; best = [Math.round(gx), Math.round(gz)]; if (niveau === 0 && essais <= 60 && sc >= 3) break; /* comme avant : le premier emplacement qui convient au milieu */ } }
+  return best;
 }
+// Chaque campement peuplé doit exister quelque part. Pour ceux qui n'ont pas d'emplacement : on cherche mieux dans leur
+// secteur, puis dans les secteurs voisins (le campement s'y déplace), puis on rattache ses occupants à un autre campement
+// de leur camp, et ce qui reste part en horde. Les effectifs sont conservés : ni création ni disparition.
+export function assurerEmplacements() { if (!S) return null; S.sites = S.sites || {}; const bilan = { places: 0, assouplis: 0, deplaces: 0, rattaches: 0, hordes: 0, combattants: 0 };
+  for (const p of S.spots) { if (p.kind !== 'camp' || !(p.pop > 0) || Array.isArray(S.sites[p.id])) continue; const seed = p.id.length * 31 + (+p.id.replace(/\D/g, '') || 0), f = p.faction === 'empire' ? null : p.faction, sec = S.sectors[p.sector], n = p.pop; let at = null;
+    if ((at = findSite(sec, seed, f, 0, 240))) bilan.places++; else if ((at = findSite(sec, seed, f, 1, 240))) bilan.assouplis++;
+    else { for (const niveau of [0, 1]) { for (const v of sec.neighbors) { at = findSite(S.sectors[v], seed, f, niveau, 240); if (at) { deplacerCamp(S, p.id, v); bilan.deplaces++; break; } } if (at) break; } }
+    if (at) { S.sites[p.id] = at; bilan.combattants += n; continue; }
+    S.sites[p.id] = null; for (const c of S.spots.filter((q) => q !== p && q.kind === 'camp' && q.faction === p.faction && q.status !== 'detruit' && Array.isArray(S.sites[q.id]) && q.capacity > q.pop).sort((a, b) => (a.sector === p.sector ? 0 : 1) - (b.sector === p.sector ? 0 : 1) || (b.capacity - b.pop) - (a.capacity - a.pop))) { if (!(p.pop > 0)) break; if (rattacherCamp(S, p.id, c.id)) bilan.rattaches++; }
+    if (p.pop > 0) { evacuerCamp(S, p.id); bilan.hordes++; } bilan.combattants += n; }
+  if (bilan.combattants) siteDay = -1; /* l'index des emplacements est à refaire ; une horde née ici prend la route à la prochaine marche */ return bilan; }
 let siteIndex = null, siteDay = -1;
 function sites() {
   if (siteIndex && siteDay === S.day) return siteIndex; siteDay = S.day; siteIndex = new Map(); S.sites = S.sites || {};
@@ -236,7 +257,7 @@ const LABEL = { hommes_rats:'hommes-rats', orques: 'orques', gobelins: 'gobelins
 export function daySteps(day, gx, gz, now, actifSousSol=null) {
   if (!S) return []; if (S.day0 === undefined) S.day0 = day - S.day; // day0 : jour du calendrier où la simulation a commencé
   const late = day - (S.day0 + S.day); if (late < 1) return [];
-  let from = 0, before; const parts = dayParts(S), steps = [() => { from = S.day; before = controlAt(gx, gz)?.dominant; parts[0](); if (late > 40) S.day0 = day - S.day; }, ...parts.slice(1), () => { regulate(S);ruralLivestockTick(S,S.day);for(const p of mobiles()){p.ruralTarget=null;p.localTarget=null;}for(const evt of S.events)if(evt.jour===S.day&&['raid_reussi','raid_repousse'].includes(evt.type)){const site=choisirCibleRurale(S,evt,sectorAt),p=S.spots.find(p=>p.id===evt.id&&p.kind==='horde');if(site){if(p){p.ruralTarget=site.id;p.localTarget=null;}}else{const id=cibleLocaleRaid(S,evt,S.economie?.settlements?.filter(t=>sectorAt(t.x,t.z)?.id===evt.secteur));if(p){p.localTarget=id;p.ruralTarget=null;}}} }]; // (au-delà de 40 jours de retard, on ne rattrape pas)
+  let from = 0, before; const parts = dayParts(S), steps = [() => { from = S.day; before = controlAt(gx, gz)?.dominant; parts[0](); if (late > 40) S.day0 = day - S.day; }, ...parts.slice(1), () => { regulate(S);assurerEmplacements();ruralLivestockTick(S,S.day);for(const p of mobiles()){p.ruralTarget=null;p.localTarget=null;}for(const evt of S.events)if(evt.jour===S.day&&['raid_reussi','raid_repousse'].includes(evt.type)){const site=choisirCibleRurale(S,evt,sectorAt),p=S.spots.find(p=>p.id===evt.id&&p.kind==='horde');if(site){if(p){p.ruralTarget=site.id;p.localTarget=null;}}else{const id=cibleLocaleRaid(S,evt,S.economie?.settlements?.filter(t=>sectorAt(t.x,t.z)?.id===evt.secteur));if(p){p.localTarget=id;p.ruralTarget=null;}}} }]; // (au-delà de 40 jours de retard, on ne rattrape pas)
   const n = Math.max(1, Math.ceil(mobiles().length / 12) + 1); for (let k = 0; k < n; k++) steps.push(() => { const l = mobiles(); march(l.slice(k * 12, k === n - 1 ? undefined : (k + 1) * 12), now, k === n - 1); });
   steps.push(() => { patrols(now); });
   steps.push(() => { influence(); });

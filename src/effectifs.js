@@ -26,7 +26,8 @@ export function verifierEffectifs({ province: S = null, dynasties: D = null } = 
     const vus = new Set(); for (const pt of S.patrols || []) { if (vus.has(pt.id)) E.push('patrouille en double ' + pt.id); vus.add(pt.id); if (!(pt.n >= 0)) E.push('patrouille négative ' + pt.id); if (pt.detache) reel.empire = (reel.empire || 0) + pt.n; else if (pt.n > (S.sectors[pt.home]?.garrison ?? 0)) E.push(`patrouille ${pt.id} plus nombreuse que sa garnison (${pt.n} > ${S.sectors[pt.home]?.garrison})`); }
     for (const [f, l] of Object.entries(S.ledger || {})) { const du = l.initial + l.naissances + l.recrutes - l.morts; if ((reel[f] || 0) !== du) E.push(`grand livre ${f} : ${reel[f] || 0} présents pour ${du} attendus`); }
     for (const [id, r] of Object.entries(S.guerreSouterraine?.nodes || {})) { const n = (r.slots || []).filter((x) => x !== null).length; if (n && r.owner === 'libre') E.push('occupants sans camp, ' + id); if (!n && r.owner !== 'libre' && !(r.reserve > 0)) E.push('camp sans occupant, ' + id); }
-    for (const t of S.economie?.settlements || []) if (!(t.pop >= 0)) E.push('habitants négatifs, ' + t.id); }
+    for (const t of S.economie?.settlements || []) if (!(t.pop >= 0)) E.push('habitants négatifs, ' + t.id);
+    if (S.sites) for (const p of S.spots || []) if (p.kind === 'camp' && p.pop > 0 && !Array.isArray(S.sites[p.id])) E.push(`campement ${p.id} (${p.faction}, ${p.pop}) sans emplacement : ses occupants n'existent nulle part`); }
   if (D) { const ou = new Map(), voir = (pid, lieu) => { if (!pid) return; if (ou.has(pid) && ou.get(pid) !== lieu) E.push(`personne ${pid} comptée à ${ou.get(pid)} et à ${lieu}`); ou.set(pid, lieu); };
     for (const [zid, r] of Object.entries(D.lieux || {})) for (const f of r.foyers || []) for (const m of f.membres || []) voir(m.pid || m.id, zid);
     for (const f of D.route || []) for (const m of f.membres || []) voir(m.pid || m.id, 'la route'); }

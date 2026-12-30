@@ -180,6 +180,11 @@ export function dayParts(s){let today=null;const parts=[()=>{s.day++;
 // (same channel as a garrison's observation), may skirmish with a small band, and may lose men (taken from the garrison).
 export function patrolReport(s,sector,amount,faction){const q=s.sectors[sector];if(q)report(s,q,CLAMP(amount,1,60),'patrouille',faction)}
 export function patrolSkirmish(s,id,n){const p=getSpot(s,id);if(!p||!p.pop||p.kind==='faune'||p.faction==='empire')return 0;const k=kill(s,p,n,'patrouille');if(k)event(s,'escarmouche',p.sector,{id:p.id,faction:p.faction,pertes:k});return k}
+// Campements sans emplacement possible : leurs occupants ne disparaissent pas. Ils changent de secteur avec le campement,
+// rejoignent un autre campement de leur camp (dans la limite de sa capacité) ou partent en horde. Toujours des transferts.
+export function deplacerCamp(s,id,secteur){const p=getSpot(s,id);if(!p||p.kind!=='camp'||!s.sectors[secteur]||p.sector===secteur)return false;const de=p.sector;p.sector=secteur;event(s,'camp_deplace',secteur,{id:p.id,faction:p.faction,de,effectif:p.pop});return true}
+export function rattacherCamp(s,id,versId){const a=getSpot(s,id),b=getSpot(s,versId);if(!a||!b||a===b||a.kind!=='camp'||b.kind!=='camp'||a.faction!==b.faction||b.status==='detruit')return 0;const n=transfer(s,a,b,a.pop);if(n)event(s,'camp_rattache',b.sector,{id:a.id,vers:b.id,faction:a.faction,effectif:n});return n}
+export function evacuerCamp(s,id){const p=getSpot(s,id);if(!p||p.kind!=='camp'||!(p.pop>0))return null;const home=p.sector,g=formHorde(s,p,p.pop);if(!g){if(p.pop<5){/* trop peu pour une horde : ils rejoignent la horde ou le campement le plus proche de leur camp */const h=s.spots.find(q=>q!==p&&q.faction===p.faction&&q.status==='actif'&&(q.kind==='horde'||q.kind==='camp')&&q.capacity>q.pop);if(h)transfer(s,p,h,p.pop)}return null}p.status='dormant';p.emptyReported=true;event(s,'camp_evacue',home,{id:p.id,faction:p.faction});return g}
 // Patrouilles détachées : leurs hommes ont quitté la garnison (transfert) ; ils comptent ici, et leurs morts au grand livre.
 export const detaches=s=>sum((s.patrols||[]).filter(p=>p.detache).map(p=>p.n));
 export function patrolDeath(s,n){n=Math.max(0,n|0);if(n>0)addLiving(s,'empire',n,'morts');return n}
