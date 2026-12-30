@@ -1,3 +1,4 @@
+import {creerReglageRendu,reglerRendu,observerRendu} from './rendu-vegetation.js';
 import {assurerGuerre,creerGuerreSouterraine,decorerGuerre,tuerSousSol,seuilCondamne,rapportGuerre} from './guerre-souterraine.js';
 import {defenseLocale} from './defense-localites.js';
 import {citeSouterraine,zoneDeCite,raccorderCite} from './cites-souterraines.js';
@@ -408,7 +409,7 @@ export const api = {
   festival: () => festNow(), nextFestival: () => { const z = G.zone, base = z && DB.zones[z.id.split('~')[0]]; return nextFestival(G.time, z?.place ? { id: z.place.id, name: z.place.name } : null, base?.role); }, day: () => G.time / 1440,
   alert: (placeId, minutes = 240) => { (G.flags.alerts = G.flags.alerts || {})[placeId] = minutes ? G.time + minutes : 0; },
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
-  detail: (q) => { const s = G.zone?.stream; if (!s?.setDetail) return null; if (q != null) { FLUIDE.q = s.setDetail(q); FLUIDE.t = -30; } return { ...s.detail(), ips: Math.round(1000 / FLUIDE.ms) }; }, // qualité de la végétation (essais : la fixer pour 30 s)
+  detail: (q) => { const s = G.zone?.stream; if (!s?.setDetail) return null; if (q != null) s.setDetail(reglerRendu(FLUIDE,q)); return { ...s.detail(), automatique: FLUIDE.auto, ips: Math.round(1000 / FLUIDE.ms), rendu: renderer ? { appels:renderer.info.render.calls, triangles:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures } : null }; }, // nombre = qualité fixe ; 'auto' = adaptation conservatrice
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
@@ -746,7 +747,7 @@ export function enterZone(id, at, quiet) {
   if (!resolveZone(id)) return log("Cette route n'est pas encore ouverte.", 'bad');
   G.casting=[];
   if(tactical.active){heroesStop();tactical.close()}
-  if (G.zone) { retirerConvois(G.zone); scene.remove(G.zone.group); }
+  if (G.zone) { retirerConvois(G.zone); G.zone.stream?.dispose?.(); scene.remove(G.zone.group); }
   for (const m of G.monsters) scene.remove(m.sprite);
   for (const p of G.projectiles) scene.remove(p.sprite);
   for (const f of G.fx) scene.remove(f.sprite);
@@ -766,7 +767,7 @@ export function enterZone(id, at, quiet) {
     hemi.intensity = 0.3 + z.ambient * 1.6; sun.intensity = 0; torch.intensity = 20;
   } else {
     torch.intensity = 0; scene.fog.near = z.cfg.biome === 'marsh' ? 12 : 45; scene.fog.far = z.cfg.biome === 'marsh' ? 130 : 210; scene.background = new THREE.Color();
-    if (z.stream) z.stream.update(G.pos.x, G.pos.z, true); // tout le terrain autour, d'un coup
+    if (z.stream) { z.stream.setDetail(FLUIDE.q); FLUIDE.pause=12; FLUIDE.lent=0; z.stream.update(G.pos.x, G.pos.z, true); } // même qualité dès la première parcelle
     if(at?.reseauSurface){
       const x0=G.pos.x,z0=G.pos.z;let ok=false;
       for(let r=3.5;r<=40&&!ok;r+=3.5)for(let k=0;k<16&&!ok;k++){
@@ -1412,14 +1413,14 @@ function updateFestival() {
 }
 export const alertAt = (placeId) => {if(!placeId)return false;const p=settlement(placeId);return (G.flags.alerts?.[placeId]||0)>G.time||!!p&&defenseLocale(populationsState(),placeId,sectorAt(p.gx,p.gz)).alerte;};
 export const gatesClosed = () => { const h = hourOf(), f = festNow(); return (f?.kind === 'crainte' ? h >= 17 || h < 7 : f?.kind === 'joie' ? h >= 23.5 || h < 6 : h >= 21 || h < 6) || alertAt(G.zone?.place?.id); }; // jour de crainte : on ferme tôt ; jour de fête : tard
-// Végétation réglée sur la fluidité. On mesure le temps d'image ; s'il reste court, les arbres détaillés s'affichent plus
-// loin (et le passage à l'image plate recule d'autant) ; s'il s'allonge, on rapproche. Les pas sont petits et espacés :
-// pas de yo-yo, et jamais deux réglages dans la même seconde.
-const FLUIDE = { ms: 16, t: 0, q: 1, calme: 0 };
-function updateDetail(dtReel) { const z = G.zone; if (!z?.stream?.setDetail || tactical.active) return; FLUIDE.ms += (Math.min(250, dtReel * 1000) - FLUIDE.ms) * 0.05; FLUIDE.t += dtReel; if (FLUIDE.t < 1.5) return; FLUIDE.t = 0;
-  const fps = 1000 / FLUIDE.ms, q0 = FLUIDE.q; if (fps > 52) FLUIDE.calme++; else FLUIDE.calme = 0;
-  if (fps < 26) FLUIDE.q -= 0.3; else if (fps < 38) FLUIDE.q -= 0.1; else if (FLUIDE.calme >= 2) FLUIDE.q += 0.1; // on ne monte qu'après deux mesures fluides de suite
-  FLUIDE.q = Math.max(0.5, Math.min(3, FLUIDE.q)); void q0; FLUIDE.q = z.stream.setDetail(FLUIDE.q); } // (appliqué à chaque mesure : une zone où l'on vient d'entrer reprend le réglage en cours)
+// Politique stable : pas de remontée automatique des distances en pleine session.
+const FLUIDE = creerReglageRendu();
+function updateDetail(dtReel) {
+  const z = G.zone;
+  if (!z?.stream?.setDetail || tactical.active) return;
+  const n = observerRendu(FLUIDE,dtReel);
+  if (z.stream.detail().qualite !== n) z.stream.setDetail(n);
+}
 let gateState = null;
 // Contrôle aux portes. Quand la compagnie franchit une grande porte vers l'intérieur, de jour, le guet l'arrête parfois :
 // une fois au plus par porte et par jour, plus souvent dans une ville qu'au château. Dans les villes, on paie l'octroi.

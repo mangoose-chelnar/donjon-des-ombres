@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.min.js';
+import {createStreamer,biomeAt} from '../src/terrain.js';
+import {LIEUX} from '../src/lieux-remarquables.js';
+import {initRivers} from '../src/rivers.js';
+import rivers from '../content/stirland-rivieres.js';
+initRivers(rivers);
+const s=LIEUX.find(s=>biomeAt(s.gx,s.gz).forest>.75);
+assert.ok(s,'lieu forestier absent');
+const mat=new THREE.MeshLambertMaterial({vertexColors:true}), geo=new THREE.BoxGeometry(), tex=new THREE.Texture();
+const mats=new Proxy({},{get:()=>mat}), group=new THREE.Group();
+let disposes=0;geo.addEventListener('dispose',()=>disposes++);
+const stream=createStreamer({gx:s.gx,gz:s.gz},group,mats,[],undefined,{geo:()=>geo,geoHi:()=>geo,rock:()=>geo,image:()=>({tex,w:3,h:5})});
+function check(){
+ const d=stream.detail(),v=d.vegetation;
+ assert.ok(v.total>0);
+ assert.equal(v.total,v.detaille+v.simplifie+v.image+v.fixe+v.secours+v.invalides);
+ assert.equal(v.invalides,0);
+ assert.equal(v.total,v.instances);
+ return v.total;
+}
+for(let i=0;i<5;i++)stream.update(0,0,false);
+const before=check(), h=stream.heightAt(0,0), solid=stream.solidAt(0,0);
+stream.setDetail(.5);assert.equal(check(),before);
+stream.setDetail(3);assert.equal(check(),before);
+stream.setSeason('hiver');assert.equal(check(),before);
+assert.equal(stream.heightAt(0,0),h);assert.equal(stream.solidAt(0,0),solid);
+for(let i=0;i<6;i++)stream.update(180,0,false);
+check();
+stream.dispose();
+assert.equal(group.children.length,0);
+assert.equal(disposes,0);
+console.log('Stream du terrain forestier : qualité, saison, déplacement et libération OK',s.id,before);

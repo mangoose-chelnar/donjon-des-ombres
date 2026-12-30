@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Atelier du rendu — Donjon des Ombres</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui;background:#171c19;color:#e5e9df}*{box-sizing:border-box}body{margin:0}header{padding:18px 24px;border-bottom:1px solid #485046;display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:20px;margin:0}a{color:#bfcb9e}main{display:grid;grid-template-columns:280px 1fr;min-height:calc(100vh - 65px)}aside{padding:20px;background:#202722}label{display:block;margin:16px 0 5px}input[type=range],select{width:100%;accent-color:#b9ca80}select,button{padding:8px;background:#303b32;color:inherit;border:1px solid #657562;border-radius:4px}button{cursor:pointer}canvas{width:100%;height:100%;display:block}#viewport{min-height:460px;position:relative}#mesures{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:18px 0}#mesures div{background:#121914;padding:10px;border-radius:5px}#mesures strong{display:block;font-size:19px;color:#d0dfba}small{color:#aab8a7;line-height:1.55}#etat{position:absolute;bottom:15px;left:15px;background:#111b17dc;padding:8px;border-radius:5px}#erreur{padding:12px;color:#efad94} @media(max-width:700px){main{grid-template-columns:1fr}#viewport{height:60vh}aside{padding:12px}}
+</style></head>
+<body><header><h1>Atelier du rendu</h1><a href="index.html">Retour au jeu</a></header>
+<main><aside>
+<small>Forêt d'essai procédurale : même moteur de lots et de LOD que le jeu, sans les modèles de la province.</small>
+<label for="qualite">Qualité</label><select id="qualite"><option value="auto">Automatique stable</option><option value=".5">Basse</option><option value="1">Normale</option><option value="2">Élevée</option><option value="3">Maximale</option></select>
+<label for="distance">Position sur le chemin <output id="distanceValeur">0 m</output></label><input id="distance" type="range" min="0" max="200" value="0">
+<button id="marche">Parcourir la forêt</button>
+<label for="densite">Nombre d'arbres <output id="densiteValeur">1500</output></label><input id="densite" type="range" min="300" max="8000" step="100" value="1500">
+<label for="saison">Saison</label><select id="saison"><option value="ete">Été</option><option value="automne">Automne</option><option value="hiver">Hiver</option><option value="printemps">Printemps</option></select>
+<label><input id="manquant" type="checkbox"> Simuler un modèle manquant</label>
+<div id="mesures" aria-live="polite"></div><small>Les instances de secours d'un arbre comprennent un tronc et un feuillage ; le nombre logique d'objets reste unique. Les FPS dépendent de la machine.</small><p id="erreur" role="alert"></p>
+</aside><section id="viewport"><canvas id="view"></canvas><div id="etat"></div></section></main>
+<script type="module" src="src/atelier-rendu.js"></script></body></html>

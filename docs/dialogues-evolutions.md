@@ -488,3 +488,9 @@ production, nature, localité, commerce). Le maraîcher des foyers suit la même
 de celle du fermier. Rien d'autre ne change dans ce que disent les habitants : mêmes noms, mêmes
 mémoires de dialogue. Les sentinelles et les réfugiés ont une fiche mais pas de conversation
 nouvelle. Test : `tools/test-pnj.mjs` (P05).
+
+## Rendu végétation V1
+
+Aucun impact dialogue : seuls les niveaux de détail graphiques, les lots instanciés
+et la qualité adaptative changent. Les espèces, leur position, leurs collisions et
+les informations accessibles aux PNJ restent identiques.

@@ -1,0 +1,46 @@
+import * as THREE from '../vendor/three.module.min.js';
+import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
+import {creerVegetation,creerReglageRendu,reglerRendu,observerRendu} from './rendu-vegetation.js';
+const $=id=>document.getElementById(id);
+try {
+  const renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true});
+  renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
+  const scene=new THREE.Scene();scene.background=new THREE.Color(0xa6b8af);scene.fog=new THREE.Fog(0xa6b8af,55,285);
+  const camera=new THREE.PerspectiveCamera(65,1,.1,450);const group=new THREE.Group();scene.add(group);
+  scene.add(new THREE.HemisphereLight(0xfff0d7,0x40513e,1.2));const sun=new THREE.DirectionalLight(0xffe6c6,1.4);sun.position.set(45,70,30);scene.add(sun);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(700,700),new THREE.MeshLambertMaterial({color:0x788c5b}));ground.rotation.x=-Math.PI/2;ground.position.z=-120;scene.add(ground);
+  const path=new THREE.Mesh(new THREE.PlaneGeometry(7,400),new THREE.MeshLambertMaterial({color:0xa08a69}));path.rotation.x=-Math.PI/2;path.position.set(0,.01,-140);scene.add(path);
+  const mat=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x192017}),bark=new THREE.MeshLambertMaterial({color:0x654b35}),leaf=new THREE.MeshLambertMaterial({color:0xffffff}),mats={veg:mat,bark,leaf};
+  const couleurs={ete:0x42633d,automne:0xa46e34,hiver:0x718676,printemps:0x72964a},cache=new Map(),images=new Map();
+  function geo(sp,s,hi){
+    if(sp==='absent'&&$('manquant').checked)return null;
+    const key=sp+s+hi;if(cache.has(key))return cache.get(key);
+    const parts=[],add=(g,c,x,y,z)=>{g.translate(x,y,z);if(g.index){const o=g;g=g.toNonIndexed();o.dispose();}const col=new THREE.Color(c),arr=new Float32Array(g.attributes.position.count*3);for(let i=0;i<arr.length;i+=3){arr[i]=col.r;arr[i+1]=col.g;arr[i+2]=col.b;}g.setAttribute('color',new THREE.BufferAttribute(arr,3));parts.push(g)};
+    add(new THREE.CylinderGeometry(.13,.25,3,hi?9:5),0x6a5036,0,1.5,0);
+    for(let i=0;i<(hi?3:2);i++){const rad=2-i*.43;add(new THREE.ConeGeometry(rad,3.8,hi?12:6),couleurs[s],0,3.25+i*1.1,0);}
+    const g=mergeGeometries(parts);for(const p of parts)p.dispose();cache.set(key,g);return g;
+  }
+  function image(sp,s){if(sp==='absent'&&$('manquant').checked)return null;if(images.has(s))return images.get(s);
+    const c=document.createElement('canvas');c.width=192;c.height=144;const ctx=c.getContext('2d');
+    for(let i=0;i<2;i++){let x=i*96+48;ctx.fillStyle='#6c5034';ctx.fillRect(x-4,85,8,56);ctx.fillStyle='#'+couleurs[s].toString(16).padStart(6,'0');for(let j=0;j<3;j++){ctx.beginPath();ctx.moveTo(x,8+j*25);ctx.lineTo(x-45+(j===0?10:0),91+j*12);ctx.lineTo(x+45-(j===0?10:0),91+j*12);ctx.closePath();ctx.fill();}}
+    const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const im={tex,w:4,h:7};images.set(s,im);return im;
+  }
+  const provider={geo:(sp,s)=>geo(sp,s,false),geoHi:(sp,s)=>geo(sp,s,true),image};
+  let vegetation=creerVegetation(group,mats,provider),items=[],lastPos=NaN,lastQ=NaN,stats={},walking=false,position=0,last=performance.now(),hud=0;
+  const reg=creerReglageRendu();
+  function seed(n){let a=521;const r=()=>((a=Math.imul(1664525,a)+1013904223>>>0)/4294967296);return Array.from({length:n},(_,i)=>{const x=(r()-.5)*270;return {x:Math.abs(x)<5?Math.sign(x||1)*5:x,y:0,z:-r()*320,s:.8+r(),k:r(),sp:i%17===0?'absent':'sapin'};});}
+  function rebuild(){vegetation.setDetail(reg.q);vegetation.setSeason($('saison').value);stats=vegetation.rebuild(items,0,-position);lastPos=position;lastQ=reg.q;}
+  function densite(){const n=Number($('densite').value);$('densiteValeur').value=n;items=seed(n);rebuild();}
+  function resize(){const c=$('view');const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe($('viewport'));resize();
+  $('qualite').onchange=()=>{reglerRendu(reg,$('qualite').value==='auto'?'auto':Number($('qualite').value));rebuild()};
+  $('distance').oninput=()=>{position=Number($('distance').value);walking=false;$('marche').textContent='Parcourir la forêt';rebuild()};
+  $('marche').onclick=()=>{walking=!walking;$('marche').textContent=walking?'Arrêter':'Parcourir la forêt';};
+  $('densite').oninput=densite;$('saison').onchange=rebuild;
+  $('manquant').onchange=()=>{vegetation.dispose();vegetation=creerVegetation(group,mats,provider);rebuild()};
+  densite();
+  function frame(now){requestAnimationFrame(frame);const dt=(now-last)/1000;last=now;observerRendu(reg,dt);if(walking){position=(position+Math.min(.1,dt)*8)%200;$('distance').value=position;}
+    if(Math.abs(position-lastPos)>3||lastQ!==reg.q)rebuild();
+    camera.position.set(0,2.1,-position);camera.lookAt(0,3,-position-35);renderer.render(scene,camera);
+    if(now-hud>350){hud=now;$('distanceValeur').value=Math.round(position)+' m';const data=[['FPS',Math.round(1000/reg.ms)],['Objets',stats.total],['Détaillés',stats.detaille],['Simplifiés',stats.simplifie],['Images',stats.image],['Secours',stats.secours],['Lots',stats.lots],['Instances',stats.instances],['Appels',renderer.info.render.calls],['Triangles',renderer.info.render.triangles]];$('mesures').replaceChildren(...data.map(([label,value])=>{const el=document.createElement('div'),b=document.createElement('strong');b.textContent=value;el.append(b,label);return el;}));$('etat').textContent='Qualité '+reg.q.toFixed(2)+' · '+vegetation.detail().detaille+' / '+vegetation.detail().image+' m';}
+  }requestAnimationFrame(frame);
+} catch(e){$('erreur').textContent='Rendu indisponible : '+e.message;console.error(e);}

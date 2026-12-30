@@ -392,3 +392,11 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
 - Lot 3C : référentiel commun des PNJ (huit composantes, dix catégories), noms d'une source unique
   sans changer une identité, métiers ruraux au référentiel, préférences rurales des peuples ;
   titulaires en double à chaque entrée corrigés.
+- Rendu végétation V1 : politique commune des niveaux de détail et des lots instanciés
+  (`src/rendu-vegetation.js`), hystérésis aux deux frontières, adaptation de qualité
+  descendante et temporisée, secours unique et capacités extensibles ; libération des
+  lots au changement de zone. Aucun changement de placement, collision, économie ou
+  sauvegarde. Atelier technique `atelier-rendu.html` avec géométries de démonstration.
+  Tests : `test-rendu-vegetation.mjs`, `test-rendu-stream.mjs`. À vérifier en jeu :
+  transitions visuelles, textures/imposteurs réels, mémoire GPU et performance sur matériel
+  réel ; le fondu entre niveaux n'est pas encore implémenté.

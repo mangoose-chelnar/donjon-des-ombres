@@ -1,3 +1,4 @@
+import {creerVegetation} from './rendu-vegetation.js';
 import {architectureNaine} from './architecture-naine-recettes.js';
 import {planNaine,reliefNain,empriseNaine} from './architecture-naine.js';
 import {modeleNaine} from './architecture-naine-modeles.js';
@@ -142,11 +143,7 @@ export const FLORA_ALL = [...new Set(Object.values(FLORA).flat().concat(['cerisi
 export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg = null) {
   roads = [...roads, ...cheminsRuraux(anchor)];
   const ax = anchor.gx, az = anchor.gz, chunks = new Map(), fresh = [], freshSites = [];
-  const CAP = 5000;
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.34, 3, 6), mats.bark, CAP);
-  const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 6.4, 7), mats.leaf, CAP);
-  trunks.frustumCulled = leaves.frustumCulled = false; trunks.count = leaves.count = 0;
-  group.add(trunks, leaves);
+  const vegetation = creerVegetation(group, mats, veg);
   const key = (cx, cz) => cx + ',' + cz;
   // Chemins creux : certaines voies (s.sunk, en mètres) sont encaissées entre deux talus ; le sol est abaissé le long
   // de la voie, sauf aux abords d'une rivière où la chaussée monte au pont. Les tronçons sont rangés par cases de
@@ -487,68 +484,40 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     for (const o of c.objs) group.add(o);
     return c;
   }
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v3 = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
-  // Arbres du pack : un lot d'instances par espèce, dont la géométrie change avec la saison
   const BDOOR = new THREE.MeshLambertMaterial({ color: 0x241a12 });
-  const flora = new Map(), STRAW = new THREE.MeshLambertMaterial({ color: 0xcfae55 }), HIDE = new THREE.MeshLambertMaterial({ color: 0x6d5a44 }), CANVAS = new THREE.MeshLambertMaterial({ color: 0xd8d2c0 }), DITCH = new THREE.MeshLambertMaterial({ color: 0x27332c }), TRACK = new THREE.MeshLambertMaterial({ color: 0x74664f }), BARN = new THREE.MeshLambertMaterial({ color: 0x6e5338 }), THATCH = new THREE.MeshLambertMaterial({ color: 0x8f7c48 }), FURROW = new THREE.LineBasicMaterial({ color: 0x3a2a1c, transparent: true, opacity: 0.55 }); let season = veg?.season || 'ete';
-  // Distances de détail, réglées sur la fluidité (setDetail) : quand l'image est fluide, le modèle détaillé va loin et
-  // l'image plate recule ; quand elle peine, on rapproche. À qualité 1 : modèle détaillé jusqu'à 24 m, image au-delà de 105 m.
-  let CLOSE = 24, NEAR = 105, detail = 1; const HI_MAX = 1500, hiLots = new Map(); // tout près : le modèle détaillé
-  const hiLot = (sp) => { let f = hiLots.get(sp); if (f === undefined) { const g = veg?.geoHi?.(sp, season); f = g ? new THREE.InstancedMesh(g, mats.veg, HI_MAX) : null; if (f) { f.frustumCulled = false; f.count = 0; group.add(f); } hiLots.set(sp, f); } return f; };
-  const farLots = new Map(), crossGeo = (() => { // deux plans croisés, normales vers le haut pour un éclairage uniforme
-    const g = new THREE.BufferGeometry(), p = [], uv = [], nn = [];
-    const quad = (ux, uz, u0) => { const v = [[-0.5, 0, 0, 0], [0.5, 0, 1, 0], [0.5, 1, 1, 1], [-0.5, 0, 0, 0], [0.5, 1, 1, 1], [-0.5, 1, 0, 1]]; for (const [s, y, u, vv] of v) { p.push(s * ux, y, s * uz); uv.push(u0 + u * 0.5, vv); nn.push(0, 1, 0); }
-      for (const k of [0, 2, 1, 3, 5, 4]) { const [s, y, u, vv] = v[k]; p.push(s * ux, y, s * uz); uv.push(u0 + u * 0.5, vv); nn.push(0, 1, 0); } }; // le même plan, vu de dos, avec la même normale : sans cela le dos, éclairé à l'envers, paraît noir
-    quad(1, 0, 0); quad(0, -1, 0.5); // le plan de face porte la vue de face, le plan de côté la vue de côté
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); return g; })();
-  const farLot = (sp) => { let f = farLots.get(sp); if (f === undefined) { const im = veg?.image?.(sp, season); f = im ? new THREE.InstancedMesh(crossGeo, new THREE.MeshLambertMaterial({ map: im.tex, alphaTest: 0.5, side: THREE.FrontSide }), 5200) : null; if (f) { f.frustumCulled = false; f.count = 0; f.userData.im = im; group.add(f); } farLots.set(sp, f); } return f; };
+  const STRAW = new THREE.MeshLambertMaterial({ color: 0xcfae55 }), HIDE = new THREE.MeshLambertMaterial({ color: 0x6d5a44 }), CANVAS = new THREE.MeshLambertMaterial({ color: 0xd8d2c0 }), DITCH = new THREE.MeshLambertMaterial({ color: 0x27332c }), TRACK = new THREE.MeshLambertMaterial({ color: 0x74664f }), BARN = new THREE.MeshLambertMaterial({ color: 0x6e5338 }), THATCH = new THREE.MeshLambertMaterial({ color: 0x8f7c48 }), FURROW = new THREE.LineBasicMaterial({ color: 0x3a2a1c, transparent: true, opacity: 0.55 }); let season = veg?.season || 'ete';
   let plantAt = null;
-  const isRock = (sp) => sp.startsWith('r_') || sp.startsWith('rn_') || sp.startsWith('h_'); // roches et pièces d'eau : un modèle fixe, sans saison
-  const lot = (sp) => { let f = flora.get(sp); if (f === undefined) { const g = isRock(sp) ? veg?.rock?.(sp) : veg?.geo(sp, season); f = g ? new THREE.InstancedMesh(g, isRock(sp) ? mats.rockProp || mats.veg : mats.veg, isRock(sp) ? 500 : 2600) : null; if (f) { f.frustumCulled = false; f.count = 0; group.add(f); } flora.set(sp, f); } return f; };
-  function plant() {
-    if (veg) { // modèles : on range chaque arbre dans le lot de son espèce
-      const cnt = new Map(); let fallback = 0;
-      for (const f of flora.values()) if (f) f.count = 0;
-      const px = plantAt ? plantAt[0] : 0, pz = plantAt ? plantAt[1] : 0, fc = new Map(), hc = new Map();
-      for (const f of hiLots.values()) if (f) f.count = 0;
-      for (const f of farLots.values()) if (f) f.count = 0;
-      for (const c of chunks.values()) for (const t of c.trees) {
-        // un arbre garde sa forme tant qu'il n'a pas nettement franchi le seuil (12 % de marge) : pas de va-et-vient au bord
-        const s = t.sc || 0.8 + (t.s - 1) * 0.36, sy = t.sc || s * (0.92 + t.k * 0.16), d2 = (t.x - px) ** 2 + (t.z - pz) ** 2, kn = t.lv === 2 ? 0.88 : 1.12, far = d2 > (NEAR * kn) ** 2, ff = far ? farLot(t.sp) : null;
-        q.setFromAxisAngle(up, t.k * 6.28);
-        if (ff) { const n = fc.get(t.sp) || 0; if (n >= 5200) continue; const im = ff.userData.im; sc.set(im.w * s, im.h * sy, im.w * s); ff.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); fc.set(t.sp, n + 1); t.lv = 2; continue; } // au loin : l'image de l'arbre
-        const kc = t.lv === 0 ? 1.12 : 0.88, fh = d2 < (CLOSE * kc) ** 2 ? hiLot(t.sp) : null; t.lv = 1;
-        if (fh && (hc.get(t.sp) || 0) < HI_MAX) { t.lv = 0; const n = hc.get(t.sp) || 0; sc.set(s, sy, s); fh.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); hc.set(t.sp, n + 1); continue; }
-        const f = lot(t.sp); if (!f) { fallback++; continue; } const n = cnt.get(t.sp) || 0; if (n >= (t.sc ? 500 : 2600)) continue;
-        sc.set(s, sy, s); f.setMatrixAt(n, m4.compose(v3.set(t.x, t.y - 0.05, t.z), q, sc)); cnt.set(t.sp, n + 1);
-      }
-      for (const [sp, f] of flora) if (f) { f.count = cnt.get(sp) || 0; f.instanceMatrix.needsUpdate = true; }
-      for (const [sp, f] of farLots) if (f) { f.count = fc.get(sp) || 0; f.instanceMatrix.needsUpdate = true; }
-      for (const [sp, f] of hiLots) if (f) { f.count = hc.get(sp) || 0; f.instanceMatrix.needsUpdate = true; }
-      trunks.count = leaves.count = 0; if (!fallback) return;
-    }
-    let n = 0;
-    for (const c of chunks.values()) for (const t of c.trees) {
-      if (n >= CAP) break; if (veg && flora.get(t.sp)) continue;
-      q.setFromAxisAngle(up, t.k * 6); sc.set(t.s, t.s * (t.dead ? 0.8 : 1), t.s);
-      trunks.setMatrixAt(n, m4.compose(v3.set(t.x, t.y + 1.4 * t.s, t.z), q, sc));
-      if (t.dead) sc.set(0.001, 0.001, 0.001); // arbre mort : un tronc nu
-      leaves.setMatrixAt(n, m4.compose(v3.set(t.x, t.y + 5.2 * t.s, t.z), q, sc));
-      const k = 0.75 + t.k * 0.5; leaves.setColorAt(n, col.setRGB(0.13 * k, 0.3 * k, 0.12 * k));
-      n++;
-    }
-    trunks.count = leaves.count = n;
-    trunks.instanceMatrix.needsUpdate = leaves.instanceMatrix.needsUpdate = true;
-    if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+  function* arbres() { for (const c of chunks.values()) yield* c.trees; }
+  function plant() { if (plantAt) vegetation.rebuild(arbres(),...plantAt); }
+  function retirerParcelle(c) {
+    for (const o of c.objs) { group.remove(o); o.geometry.dispose(); }
+    for (const s of c.ruraux || []) group.remove(s.actor.obj);
   }
 
   return {
     chunkAt,
     // Changement de saison : chaque espèce prend le feuillage du moment (les positions ne bougent pas)
-    // Qualité de la végétation, de 0,5 (machine à la peine) à 3 (image très fluide) : voir updateDetail dans game.js
-    setDetail(q) { q = Math.max(0.5, Math.min(3, q)); if (Math.abs(q - detail) < 0.05) return detail; detail = q; NEAR = Math.max(60, Math.min(260, 105 * q)); CLOSE = Math.max(14, Math.min(NEAR, 24 * q * q)); if (plantAt) plant(); return detail; },
-    detail: () => ({ qualite: detail, detaille: Math.round(CLOSE), image: Math.round(NEAR) }),
-    setSeason(s) { if (!veg || s === season) return; season = s; for (const c of chunks.values()) { c.paint?.(); if (c.hay) c.hay.visible = s === 'ete' || s === 'automne'; if (c.fur) c.fur.visible = s !== 'ete'; } for (const [sp, f] of flora) { const g = f && veg.geo(sp, s); if (g) f.geometry = g; } for (const [sp, f] of hiLots) { const g = f && veg.geoHi?.(sp, s); if (g) f.geometry = g; } for (const [sp, f] of farLots) { const im = f && veg.image?.(sp, s); if (im) { f.material.map = im.tex; f.material.needsUpdate = true; f.userData.im = im; } } if (plantAt) plant(); },
+    setDetail(q) {
+      const old = vegetation.detail().qualite, nouveau = vegetation.setDetail(q);
+      if (nouveau !== old && plantAt) plant();
+      return nouveau;
+    },
+    detail: () => ({ ...vegetation.detail(), vegetation: vegetation.stats(), parcelles: chunks.size }),
+    setSeason(s) {
+      if (!veg || s === season) return;
+      season = s;
+      for (const c of chunks.values()) {
+        c.paint?.(); if (c.hay) c.hay.visible = s === 'ete' || s === 'automne';
+        if (c.fur) c.fur.visible = s !== 'ete';
+      }
+      vegetation.setSeason(s); if (plantAt) plant();
+    },
+    dispose() {
+      for (const c of chunks.values()) retirerParcelle(c);
+      chunks.clear(); fresh.length = freshSites.length = 0; vegetation.dispose();
+      for (const m of [BDOOR, STRAW, HIDE, CANVAS, DITCH, TRACK, BARN, THATCH, FURROW]) m.dispose();
+      if (veg?.disposeMaterials) for (const m of new Set(Object.values(mats))) m?.dispose?.();
+    },
     // Sur un pont, on marche sur le tablier ; ailleurs, sur le sol
     heightAt(lx, lz) {
       const c = chunkAt(lx, lz), h = c ? c.H(lx, lz) : benchAt(lx, lz, raw(lx, lz)) - cutAt(lx, lz);
@@ -578,11 +547,10 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         if (!chunks.has(k)) { chunks.set(k, build(cx0 + i, cz0 + j)); made++; changed = true; }
       }
       for (const [k, c] of chunks) if (Math.abs(c.cx - cx0) > RADIUS + 1 || Math.abs(c.cz - cz0) > RADIUS + 1) {
-        for (const o of c.objs) { group.remove(o); o.geometry.dispose(); }
-        for(const s of c.ruraux||[])group.remove(s.actor.obj);
+        retirerParcelle(c);
         chunks.delete(k); changed = true;
       }
-      if (changed || !plantAt || (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 49) { plantAt = [px, pz]; plant(); } // on replante tous les 12 m : ce qui s'approche redevient un vrai modèle
+      if (changed || !plantAt || (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 49) { plantAt = [px, pz]; plant(); } // mise à jour des niveaux de détail tous les 7 m ou lors d'un changement de parcelle
     },
     grangesActives() { return [...chunks.values()].flatMap((c) => c.granges || []); },
     rurauxActifs(){return [...chunks.values()].flatMap(c=>c.ruraux||[]);},
