@@ -1,7 +1,8 @@
 import {architectureNaine} from './architecture-naine-recettes.js';
 import {planNaine,reliefNain,empriseNaine} from './architecture-naine.js';
 import {modeleNaine} from './architecture-naine-modeles.js';
-import {rurauxParcelle,rurauxEmprise,cheminsRuraux} from './sites-ruraux.js';
+import {rurauxParcelle,cheminsRuraux} from './sites-ruraux.js';
+import {empriseAutour} from './territoire.js';
 import {modeleRural} from './sites-ruraux-modeles.js';
 import {milieuDe} from './habitat-rural.js';
 // Terrain continu de la province. Le relief, les milieux (plaine, forêt, collines, marais), les
@@ -287,8 +288,10 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     const dry = (x, z, m) => { const r = riverNear(x + ax, z + az); return (!r || r.d > r.w + m) && !(wet && tcut(x, z) > 0.15) && !tlakes.some((l) => Math.hypot(x - l.x, z - l.z) < l.r + 3); };
     const offRoad = (x, z, m) => !near.some((s) => segDist(x, z, s) < s.w / 2 + m);
     const csites = ecology.sites ? ecology.sites(gx0, gz0).map((s) => ({ ...s, x: s.gx - ax, z: s.gz - az })) : [];
-    const remarquables=lieuxParcelle(gx0,gz0), ruraux=rurauxParcelle(gx0,gz0), empriseRurale=rurauxEmprise(gx0,gz0);
-    const clear = (x, z, m) => !surNain(x,z,Math.min(m,8)) && !empriseRurale.some(s=>Math.hypot(x+ax-s.gx,z+az-s.gz)<s.r+Math.min(m,8)) && !remarquables.some(s=>Math.hypot(x+ax-s.gx,z+az-s.gz)<s.r+Math.min(m,8)) && !places.some((p) => Math.hypot(x + ax - p.gx, z + az - p.gz) < layoutOf(p).flat + m) && !csites.some((s) => Math.hypot(x - s.x, z - s.z) < 17 + Math.min(m, 6));
+    const remarquables=lieuxParcelle(gx0,gz0), ruraux=rurauxParcelle(gx0,gz0); /* les lieux dont cette parcelle porte le modèle */
+    /* Emprises : une seule question au registre territorial (localités, sites ruraux, lieux remarquables, ouvrages nains, campements) */
+    const occupe = empriseAutour(gx0 + CHUNK / 2, gz0 + CHUNK / 2, 1300, { portee: CHUNK, planDe: flatOf, formeDe: (r) => { const p = nains.find((q) => q.id === r.id); return p ? (x, z, m) => empriseNaine(p, x, z, m) : null; }, temporaires: csites.map((s) => ({ gx: s.gx, gz: s.gz, r: 17 })) });
+    const clear = (x, z, m) => !occupe.couvre(x + ax, z + az, m);
     // arbres
     for (let j = 0; j < CHUNK / 8; j++) for (let i = 0; i < CHUNK / 8; i++) {
       const gi = cx * 12 + i, gj = cz * 12 + j, x = lx0 + (i + hash(gi, gj * 1.7)) * 8, z = lz0 + (j + hash(gi * 2.3, gj)) * 8, b = biomeAt(x + ax, z + az);

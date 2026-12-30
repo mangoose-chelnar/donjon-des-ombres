@@ -15,7 +15,7 @@ import { nouvelId, enveloppe, ouvrir, choisirPartie, choisirProvince, provinceDe
 import { bilanEffectifs, verifierEffectifs, rapprocherHabitants } from './effectifs.js';
 import { SCALE } from './scale.js';
 import { moulinEn } from './moulins.js';
-import { bilanTerritoire, lieu as lieuDuRegistre, etatLieu, lieuConnuDuJoueur } from './territoire.js';
+import { bilanTerritoire, lieu as lieuDuRegistre, etatLieu, lieuConnuDuJoueur, reliefDe, installations } from './territoire.js';
 import { REGLES_MEDECINE, etatDe, recuperation, premiersSoins as testSoins, operer, nuitBlessures, PRATICIENS, saitOperer, prixOperation, prieres, soigneurDe } from './medecine.js';
 import { creerBivouac, nuit as nuitBivouac, tirer, rangDe, RANGS, CARTES, tacheParDefaut, TACHES, qualiteSite, bonusToucher, bonusDegats, SERVICES, prixService, service as serviceAuberge, routierDe, nuitAuberge, jouable } from './bivouac.js';
 import { fonctionsPubliques } from './metiers.js';
@@ -40,14 +40,14 @@ import { creerPersonnage } from './carrieres/jeu.js';
 import { progressionDe, bonusStat, blessuresMax, cercleDe, RESERVE, gagner, jalon, effet, effetCompagnie, vocationDe } from './carrieres/jeu.js';
 import { deDegats, debordement, degats, profilMonstre, toucherMonstre, gravite, enB, ECHELLE, indice } from './combat-regles.js';
 import { explorer, voirEnseignes } from './carte.js';
-import { faceDe } from './province.js';
+import { faceDe, placesNear } from './province.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse, planArchitectureNaine } from './terrain.js';
 import { vegSeason, dateOf } from './calendar.js';
 import { soldat, HAUTEUR } from './soldats.js';
 import { updateConvois, retirerConvois, convoiVisible, bilanConvoisVisibles } from './convois.js';
 import { economieEtapes, economieReport, economieState, offreRation, acheterRation, GOODS } from './economie-province.js';
-import { initPopulations, resetPopulations, populationsState, provinceLisible, sectorAt, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
+import { initPopulations, resetPopulations, populationsState, provinceLisible, tousLesCamps, sectorAt, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
 import { VueTactique } from './vue-tactique.js';
 import { etatLocalite, constat } from './consequences.js';
@@ -423,7 +423,8 @@ export const api = {
   economie: () => economieReport(currentSettlement()?.id), // état des marchés et des convois
   guerreSouterraine: () => rapportGuerre(populationsState()?.guerreSouterraine), // contrôle hors dialogue
   moulinIci: () => { const z = G.zone, b = z?.cfg?.buildings?.find((q) => q.mill); return b && z.place ? moulinEn(z.place.gx + b.x, z.place.gz + b.z) : null; }, /* la nature réelle du moulin du lieu (règle commune, moulins.js) */
-  territoire: () => bilanTerritoire(), lieuDuTerritoire: (id) => { const r = lieuDuRegistre(id); return r ? { ...r, ref: undefined, etat: etatLieu(r, { province: populationsState(), alerte: (gx, gz) => sectorAt(gx, gz)?.alert ?? 0 }), connu: lieuConnuDuJoueur(r, G.flags) } : null; },
+  installations: () => { const I = installations({ camps: tousLesCamps(), groupes: groupsNear(0, 0, 1e9, G.time) }), places = new Set(I.filter((x) => x.type === 'camp').map((x) => x.ref.id)); I.sansEmplacement = (populationsState()?.spots || []).filter((p) => p.kind === 'camp' && p.pop > 0 && !places.has(p.id)).map((p) => ({ id: p.id, faction: p.faction, effectif: p.pop })); return I; }, /* campements (permanents) et bivouacs, colonnes, patrouilles (temporaires) */
+  territoire: () => bilanTerritoire(), lieuDuTerritoire: (id) => { const r = lieuDuRegistre(id); if (r) reliefDe(r, (x, z) => landHeight(x, z, placesNear(x, z, 900))); return r ? { ...r, ref: undefined, etat: etatLieu(r, { province: populationsState(), alerte: (gx, gz) => sectorAt(gx, gz)?.alert ?? 0 }), connu: lieuConnuDuJoueur(r, G.flags) } : null; },
   effectifs: () => ({ bilan: bilanEffectifs({ province: populationsState(), dynasties: G.flags.dyn, localites: DB.province.list }), defauts: verifierEffectifs({ province: populationsState(), dynasties: G.flags.dyn }), habitants: rapprocherHabitants({ localites: DB.province.list, economie: economieState(), dynasties: G.flags.dyn, echelle: SCALE, visibles: G.zone?.npcs && G.flags.dyn?.lieux?.[G.zone.id] ? { lieu: G.zone.id, nommes: G.zone.npcs.filter((n) => n.membre && !n.inside).length, dehors: G.zone.npcs.filter((n) => !n.inside).length, echantillon: (G.flags.dyn.lieux[G.zone.id].foyers || []).reduce((a, f) => a + (f.membres || []).length, 0) } : null }) }), /* contrôle : qui compte quoi, et les doubles comptes */
   sauvegardes: () => ({ partie: G.flags.sauvegarde || null, province: populationsState()?.sauvegarde || null, lue: preparerSauvegardes.rapport || null, provinceLue: updatePopulations.source || null }), /* contrôle : marques et provenance */
   populations: () => (G.zone?.place ? provinceReport(G.zone.place.gx + G.pos.x, G.zone.place.gz + G.pos.z) : provinceReport()), // état des populations : factions, hardes, menace du secteur

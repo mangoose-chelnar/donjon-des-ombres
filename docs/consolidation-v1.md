@@ -16,7 +16,7 @@ visée. **Travaux** = ce qu'il faut faire, du plus sûr au plus risqué. Les poi
 | Sauvegardes | Format commun fait ; restent `foyersEco`, `guerreCache`, inventaire des clés | moyenne | 2 (fait en grande partie) |
 | Populations et effectifs | Combattants : une source, transferts ; habitants à rapprocher | moyenne | 2 (fait pour les combattants) |
 | PNJ | Cinq fabriques d'habitants, cinq listes de noms | forte | 3 |
-| Localités et sites | Registre commun fait ; recettes de fermes, hameaux et moulins à fusionner | moyenne | 3A fait, 3B commencé |
+| Localités et sites | Registre commun, composition commune, terrain branché, relief, installations | faible | 3A et 3B faits |
 | Souterrains | Trois générateurs de plans, deux systèmes de morts | moyenne | 4 |
 | Intérieurs | Quatre générateurs | moyenne | 4 |
 | Bâtiments | Six fabriques de pièces, deux palettes | moyenne | 4 |
@@ -147,7 +147,7 @@ commune (`apparenceDe`), un emploi du temps commun paramétré par la fonction.
 - Bouvier et porcher : fonctions à ajouter à `METIERS` (aujourd'hui seulement dans les
   recettes rurales).
 
-## 6. Localités et sites isolés (lot 3A — fait ; 3B — commencé)
+## 6. Localités et sites isolés (lots 3A et 3B — faits)
 
 **Registre territorial commun** (`src/territoire.js`, `npm run test:territoire`). Il référence
 les 2 867 lieux existants **sans les recréer** : 813 localités et lieux-dits, 1 671 sites ruraux,
@@ -190,10 +190,47 @@ distances, correspondances surface / souterrains, métiers de sites absents du r
 Aujourd'hui : aucun défaut dur ; quatre métiers ruraux hors référentiel (Paysan, Bouvier,
 Maraîcher, Porcher : 594 sites) ; trois vigies naines sans passage souterrain.
 
-**Reste à faire (3B).** Faire construire fermes, hameaux et moulins des deux générateurs par
-les mêmes recettes ; remplacer les cinq tests d'emprise de `terrain.js` par `lieuxSurPoint` ;
-pentes et altitudes (le registre ne connaît l'altitude que des lieux remarquables) ; camps et
-sites de campagne (mobiles, tenus par les populations) à référencer.
+**Composition commune** (`src/habitat-rural.js`, `npm run test:habitat-rural`). Fermes, hameaux
+et moulins des deux générateurs sont décrits au même endroit : bâtiments, dimensions,
+matériaux, aménagements. `province.js` (lieux-dits) et `sites-ruraux-recettes.js`
+(dépendances) n'ont plus de composition propre pour ces trois types ; chacun garde son
+dessin (maisons à colombage d'un côté, volumes simples de l'autre).
+
+| Ce qui ne change pas pour un lieu | Ce qui varie d'un lieu à l'autre |
+| --- | --- |
+| identifiant, position, ordre et place des bâtiments, portes, intérieurs, tenancier | murs et toit selon le milieu (plaine, forêt, montagne, marais) et le peuple |
+| capacité économique (aucune production n'est décrite ici) | proportions (±8 %, dépendances seulement) ; deux à quatre aménagements propres au milieu |
+
+Vérifié : les 268 fermes et moulins lieux-dits ont la même empreinte qu'avant (bâtiments,
+tenanciers, caves) ; ils gagnent 814 aménagements sans collision. Un hameau du plan de
+village (lieu-dit) garde ce plan.
+
+**Terrain branché sur le registre** (`empriseAutour`, `npm run test:emprise-terrain`). Le test
+d'emprise du terrain posait cinq questions (ouvrages nains, sites ruraux, lieux remarquables,
+localités, campements) ; il n'en pose plus qu'une. Comparé point par point à l'ancien :
+786 parcelles, 452 736 points, aucun écart. `rurauxEmprise` est supprimée. Le terrain garde
+ses listes propres pour ce qui n'est pas une emprise : relief autour des localités
+(`placesNear`), modèles de la parcelle (`lieuxParcelle`, `rurauxParcelle`).
+
+**Relief et accès** (`reliefDe`). Altitude, pente sur l'emprise, pente de l'accès et condition
+(carrossable ≤ 6°, muletier ≤ 14°, à pied ≤ 25°, escarpé) pour les 2 784 sites de surface :
+1 740 carrossables, 872 muletiers, 162 à pied, 10 escarpés ; altitudes de −21 à 3 505 m ;
+aucun bâti sur pente impraticable.
+
+**Campements et bivouacs** (`installations`). Ce ne sont pas des lieux du registre mais des
+installations lues dans la simulation : campements permanents (site fixe, actif, abandonné ou
+détruit) ; hordes, armées et patrouilles temporaires (bivouac à l'arrêt, colonne en marche).
+Leurs effectifs sont ceux de la simulation, sans copie. En jeu : `api.installations()`.
+
+**Constat à traiter.** En jeu, au jour 4 : 44 campements ont un emplacement (2 004 combattants),
+mais le grand livre compte 2 873 combattants en campement — 869 appartiennent à des campements
+que la simulation n'a pas su placer sur le terrain (`api.installations().sansEmplacement`). Ils
+existent dans les comptes sans exister dans le monde.
+
+**Reste ouvert.** L'implantation des moulins (8 à eau, 85 à vent) sera reprise après la
+consolidation : rivières, petits cours d'eau, biefs et retenues, bassins agricoles, industries
+hydrauliques. Le bivouac de la compagnie n'a pas de position enregistrée. Les deux dessins
+(colombage, volumes simples) restent distincts : les unifier relève du lot 4 (bâtiments).
 
 ## 7. Souterrains
 
@@ -309,3 +346,6 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
 - Lot 3B (début) : catalogue des types et des générateurs ; règle unique des moulins, moulin à eau.
 - Lot 2 (correctif) : les écritures IndexedDB passent l'une après l'autre ; des sauvegardes rapprochées
   empilaient des copies de la province en mémoire (page plantée après 300 lieux visités d'affilée).
+- Lot 3B : composition commune des fermes, hameaux et moulins ; terrain sur le registre (une
+  seule question d'emprise) ; relief et accès de tous les sites de surface ; campements et
+  bivouacs référencés comme installations ; anciennes compositions et `rurauxEmprise` supprimées.

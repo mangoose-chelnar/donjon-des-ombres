@@ -63,7 +63,9 @@
     "test:sauvegarde": "node tools/test-sauvegarde.mjs",
     "test:effectifs": "node tools/test-effectifs.mjs",
     "test:territoire": "node tools/test-territoire.mjs",
-    "verifier:territoire": "node tools/verifier-territoire.mjs"
+    "verifier:territoire": "node tools/verifier-territoire.mjs",
+    "test:habitat-rural": "node tools/test-habitat-rural.mjs",
+    "test:emprise-terrain": "node tools/test-emprise-terrain.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

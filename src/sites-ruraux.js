@@ -8,7 +8,6 @@ for(const s of DATA){const k=key(s.gx,s.gz);if(!grid.has(k))grid.set(k,[]);grid.
 export const siteRural=id=>byId.get(id);
 export const rurauxParcelle=(x,z)=>grid.get(key(x,z))||[];
 export function rurauxProches(x,z,r){return DATA.filter(s=>Math.hypot(s.gx-x,s.gz-z)<=r)}
-export function rurauxEmprise(x,z){const all=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)all.push(...rurauxParcelle(x+i*CHUNK,z+j*CHUNK));return all}
 export function cheminsRuraux(anchor,r=10000){return rurauxProches(anchor.gx,anchor.gz,r).map(s=>{const d=Math.hypot(s.rx-s.gx,s.rz-s.gz)||1;return {ax:s.rx-anchor.gx,az:s.rz-anchor.gz,bx:s.gx+(s.rx-s.gx)*16/d-anchor.gx,bz:s.gz+(s.rz-s.gz)*16/d-anchor.gz,w:2.3,surf:'terre',rank:0,state:'entretenue',rural:s.id}})}
 export function decouvrirRural(flags,id,jour){if(!byId.has(id))return false;const k=flags.sitesRuraux??={};if(k[id]!==undefined)return false;k[id]=jour;return true}
 export const rurauxConnus=flags=>DATA.filter(s=>flags?.sitesRuraux?.[s.id]!==undefined);

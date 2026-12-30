@@ -105,6 +105,7 @@ function sites() {
 }
 // Campements, bivouacs de hordes et de détachements dont le centre tombe dans la parcelle [gx0, gx0 + 96[ × [gz0, gz0 + 96[
 export function sitesIn(gx0, gz0) { return S ? sites().get(Math.floor(gx0 / 96) + ',' + Math.floor(gz0 / 96)) || [] : []; }
+export const tousLesCamps = () => (S ? [...sites().values()].flat() : []); /* tous les campements (sites fixes) : pour le registre territorial */
 export function sitesNear(gx, gz, r) { if (!S) return []; const out = []; for (const l of sites().values()) for (const s of l) if (Math.hypot(s.gx - gx, s.gz - gz) < r) out.push(s); return out; }
 // Un défenseur tué au campement (ou un guerrier de la horde) est retiré de CE groupe
 export function playerKillSpot(id) { const p = S && S.spots.find((q) => q.id === id); if (!p || !live(p)) return null; try { applyEvent(S, { type: 'pertes', id, count: 1 }); if (Math.random() < 0.3) applyEvent(S, { type: 'alerte', sector: p.sector, amount: 10, faction: p.faction }); } catch (e) { return null; } siteDay = -1; return { id, reste: p.pop, faction: p.faction }; }

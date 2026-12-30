@@ -61,6 +61,15 @@ export function lieuxProches(gx, gz, rayon = 1000, filtre = null) { reg(); const
 export const emprise = (r, planDe = null) => r.r ?? (r.source === 'localite' && planDe ? (r.r = planDe(r.ref)) : r.source === 'localite' ? Math.max(30, Math.min(420, 22 * Math.sqrt(Math.max(4, r.ref.pop * SCALE) / 6))) : 0);
 // Un seul test d'emprise pour tous les registres : les lieux dont l'emprise (plus une marge) couvre ce point
 export const lieuxSurPoint = (gx, gz, marge = 0, planDe = null) => lieuxProches(gx, gz, 600 + marge, (r) => true).filter((x) => x.d <= emprise(x.lieu, planDe) + marge).map((x) => x.lieu);
+// Le test d'emprise d'une portion de terrain : tous les lieux qui peuvent la toucher, rassemblés une fois, puis une seule
+// question — « ce point est-il occupé ? ». Remplace les recherches parallèles (localités, sites ruraux, lieux
+// remarquables, ouvrages nains, campements). o : { planDe (localité → rayon aplani exact), formeDe (fiche → test exact
+// (gx, gz, marge) ou null), temporaires ([{ gx, gz, r }] : campements et bivouacs du moment), portee (taille de la portion) }
+// La marge demandée s'ajoute à l'emprise : en entier autour d'une localité, 8 m au plus autour d'un site, 6 m d'un campement.
+export function empriseAutour(gx, gz, rayon, o = {}) { const portee = o.portee ?? 96, C = [];
+  for (const { d, lieu: r } of lieuxProches(gx, gz, rayon)) { const loc = r.source === 'localite', R = loc ? (o.planDe ? o.planDe(r.ref) : emprise(r)) : r.r || 0, forme = o.formeDe ? o.formeDe(r) : null; if (!(R > 0) && !forme) continue; if (d > R + portee * 0.75 + (loc ? 90 : 20) && !forme) continue; /* trop loin pour toucher cette portion */ C.push({ lieu: r, gx: r.gx, gz: r.gz, rayon: R, margeMax: loc ? Infinity : 8, forme }); }
+  for (const t of o.temporaires || []) C.push({ lieu: null, temporaire: true, gx: t.gx, gz: t.gz, rayon: t.r ?? 17, margeMax: 6, forme: null });
+  return { lieux: C, couvre(x, z, m = 0) { for (const c of C) { const mm = Math.min(m, c.margeMax); if ((c.forme && c.forme(x, z, mm)) || Math.hypot(x - c.gx, z - c.gz) < c.rayon + mm) return true; } return false; }, occupant(x, z, m = 0) { for (const c of C) { const mm = Math.min(m, c.margeMax); if ((c.forme && c.forme(x, z, mm)) || Math.hypot(x - c.gx, z - c.gz) < c.rayon + mm) return c; } return null; } }; }
 // L'état d'un lieu, lu dans la simulation (jamais stocké ici). sim : { province (état des populations), alerte(gx,gz) }
 export const ETATS = ['actif', 'menacé', 'endommagé', 'abandonné', 'détruit'];
 export function etatLieu(r, sim = {}) { const S = sim.province; if (!r) return null;
@@ -73,4 +82,20 @@ const menace = (r, sim) => !!sim.alerte && sim.alerte(r.gx, r.gz) >= 25;
 export function lieuConnuDuJoueur(r, flags = {}) { if (!r) return false; if (r.source === 'localite') return !!flags.visited?.[r.id] || !!flags.carte?.lieux?.[r.id]; if (r.source === 'rural') return flags.sitesRuraux?.[r.id] !== undefined; if (r.source === 'remarquable') return !!flags.lieuxRemarquables?.[r.id]; if (r.source === 'galerie') return !!flags.reseauxSouterrains?.[r.id]?.decouvert; if (r.source === 'cite') return !!flags.reseauxSouterrains?.[r.ref.edge]?.decouvert; return false; }
 // Ce qu'un habitant peut savoir d'un lieu : il faut qu'il soit dans son horizon (km), et que le lieu ne soit pas caché sous terre
 export function lieuConnuDe(r, depuis, horizonKm) { if (!r || !depuis) return false; if (r.famille === 'souterrain') return false; const km = Math.hypot(r.gx - depuis.gx, r.gz - depuis.gz) / 1000; return km <= horizonKm * (r.source === 'localite' && !r.ref.type ? 1 : r.rattachement === depuis.id ? 1 : 0.5); }
+// Relief d'un lieu de surface : altitude, pente sur son emprise, pente de son accès, et ce qui peut y monter.
+// H : (gx, gz) → altitude du terrain (terrain.js). Le résultat est gardé sur la fiche (alt, relief).
+export const REGLES_ACCES = { carrossable: 6, muletier: 14, pied: 25 }; /* pentes maximales, en degrés */
+export function reliefDe(r, H) { if (!r || r.famille === 'souterrain' || !H) return null; if (r.relief) return r.relief; const c = H(r.gx, r.gz), rho = Math.max(8, Math.min(40, r.r || 20)); let haut = c, bas = c, pente = 0;
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, h = H(r.gx + Math.cos(a) * rho, r.gz + Math.sin(a) * rho); haut = Math.max(haut, h); bas = Math.min(bas, h); pente = Math.max(pente, Math.abs(h - c) / rho); }
+  /* l'accès : du chemin (site rural) ou de la localité de rattachement vers le lieu, sur 120 m au plus */ const p = r.ref?.rx != null ? [r.ref.rx, r.ref.rz] : null, parent = !p && r.rattachement ? reg().get(r.rattachement) : null, de = p || (parent ? [parent.gx, parent.gz] : null); let acces = 0, eau = false;
+  if (de) { const L = Math.hypot(de[0] - r.gx, de[1] - r.gz) || 1, n = Math.min(12, Math.max(3, Math.round(Math.min(L, 120) / 10))), ux = (de[0] - r.gx) / L, uz = (de[1] - r.gz) / L, pas = Math.min(L, 120) / n; let h0 = c; for (let i = 1; i <= n; i++) { const x = r.gx + ux * pas * i, z = r.gz + uz * pas * i, h = H(x, z); acces = Math.max(acces, Math.abs(h - h0) / pas); h0 = h; const q = riverNear(x, z); if (q && q.d < q.w / 2) eau = true; } }
+  const deg = (t) => +(Math.atan(t) * 180 / Math.PI).toFixed(1), pa = deg(Math.max(acces, pente * 0.5)), A = REGLES_ACCES;
+  r.alt = +c.toFixed(1); r.relief = { alt: r.alt, pente: deg(pente), denivele: +(haut - bas).toFixed(1), penteAcces: deg(acces), condition: pa <= A.carrossable && r.acces.route ? 'carrossable' : pa <= A.muletier ? 'muletier' : pa <= A.pied ? 'à pied' : 'escarpé', franchissement: eau ? 'gué ou pont' : null }; return r.relief; }
+// Campements et bivouacs : des installations, pas des lieux du registre. Les campements sont permanents (un site fixe, qui
+// peut être détruit) ; hordes, armées et patrouilles sont temporaires (là où elles sont en ce moment). Lues dans la
+// simulation, jamais stockées ici. brut : { camps: [{ id, faction, pop, status, gx, gz }], groupes: [{ id, kind, faction, pop, gx, gz, moving, etat }] }
+export function installations(brut = {}) { const out = [];
+  for (const c of brut.camps || []) out.push({ id: 'camp:' + c.id, source: 'installation', type: 'camp', sousType: c.faction, famille: 'militaire', nom: 'Campement', gx: c.gx, gz: c.gz, r: 17, permanent: true, faction: c.faction, effectif: c.pop, etat: c.status === 'detruit' ? 'détruit' : c.pop > 0 ? 'actif' : 'abandonné', ref: c });
+  for (const g of brut.groupes || []) { const halte = !g.moving; out.push({ id: 'groupe:' + g.id, source: 'installation', type: halte ? 'bivouac' : 'colonne', sousType: g.kind, famille: 'militaire', nom: g.kind === 'patrouille' ? 'Patrouille' : g.kind === 'armee' ? 'Détachement' : 'Horde', gx: g.gx, gz: g.gz, r: halte ? 12 : 0, permanent: false, faction: g.faction, effectif: g.pop, etat: 'actif', activite: g.etat || null, ref: g }); }
+  return out; }
 export function bilanTerritoire() { const par = {}; for (const r of reg().values()) { const f = (par[r.famille] ??= { total: 0, types: {} }); f.total++; const k = r.type + (r.sousType && r.type === 'moulin' ? ' à ' + r.sousType : ''); f.types[k] = (f.types[k] || 0) + 1; } return { lieux: reg().size, familles: par, doublons: reg().doublons.length }; }

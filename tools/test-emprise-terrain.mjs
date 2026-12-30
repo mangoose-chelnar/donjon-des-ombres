@@ -1,0 +1,23 @@
+// Le terrain interroge le registre territorial : ce test compare, point par point, l'ancien test d'emprise (cinq recherches
+// parallèles) et le nouveau (une seule). Ils doivent s'accorder ; le nouveau peut seulement voir en plus un lieu remarquable
+// de la parcelle voisine, que l'ancien ignorait.
+import assert from 'node:assert/strict';
+import { DB, registerExtension } from '../src/registry.js';
+import { initProvince, placesNear, layoutOf } from '../src/province.js';
+import { initRivers } from '../src/rivers.js';
+import base from '../content/base.js'; import places from '../content/stirland-localites.js'; import rivers from '../content/stirland-rivieres.js';
+registerExtension(base); initRivers(rivers); initProvince(places);
+const { CHUNK, planArchitectureNaine } = await import('../src/terrain.js'), { rurauxParcelle, SITES_RURAUX } = await import('../src/sites-ruraux.js'), rurauxEmprise = (x, z) => { const all = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) all.push(...rurauxParcelle(x + i * CHUNK, z + j * CHUNK)); return all; } /* l'ancienne recherche, gardée ici comme témoin */, { lieuxParcelle, lieuxProches, LIEUX } = await import('../src/lieux-remarquables.js'), { architectureNaine } = await import('../src/architecture-naine-recettes.js'), { empriseNaine } = await import('../src/architecture-naine.js'), T = await import('../src/territoire.js');
+const flat = (p) => layoutOf(p).flat; let points = 0, accords = 0, enPlus = 0, enMoins = 0, parcelles = 0; const exemples = [];
+function parcelle(cx, cz, camps = []) { const gx0 = cx * CHUNK, gz0 = cz * CHUNK, c = [gx0 + CHUNK / 2, gz0 + CHUNK / 2], P = placesNear(c[0], c[1], 900), nains = lieuxProches(c[0], c[1], 170).filter(architectureNaine).map(planArchitectureNaine), rem = lieuxParcelle(gx0, gz0), rur = rurauxEmprise(gx0, gz0);
+  const ancien = (x, z, m) => !(nains.some((p) => empriseNaine(p, x, z, Math.min(m, 8))) || rur.some((s) => Math.hypot(x - s.gx, z - s.gz) < s.r + Math.min(m, 8)) || rem.some((s) => Math.hypot(x - s.gx, z - s.gz) < s.r + Math.min(m, 8)) || P.some((p) => Math.hypot(x - p.gx, z - p.gz) < flat(p) + m) || camps.some((s) => Math.hypot(x - s.gx, z - s.gz) < 17 + Math.min(m, 6)));
+  const E = T.empriseAutour(c[0], c[1], 1300, { portee: CHUNK, planDe: flat, formeDe: (r) => { const p = nains.find((q) => q.id === r.id); return p ? (x, z, m) => empriseNaine(p, x, z, m) : null; }, temporaires: camps.map((s) => ({ gx: s.gx, gz: s.gz, r: 17 })) }); parcelles++;
+  for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) for (const m of [0, 3, 8, 25]) { const x = gx0 + (i + 0.5) * 8, z = gz0 + (j + 0.5) * 8, a = ancien(x, z, m), n = !E.couvre(x, z, m); points++; if (a === n) accords++; else if (a && !n) { enPlus++; const o = E.occupant(x, z, m); assert.ok(o?.lieu?.source === 'remarquable' && !rem.some((s) => s.id === o.lieu.id), `seul un lieu remarquable de la parcelle voisine peut s'ajouter : ${o?.lieu?.id}`); if (exemples.length < 3) exemples.push(o.lieu.nom); } else { enMoins++; assert.fail(`le registre oublie une emprise en ${x},${z} (marge ${m})`); } } }
+const autour = (s, k = 2) => { const cx = Math.floor(s.gx / CHUNK), cz = Math.floor(s.gz / CHUNK); for (let j = -k; j <= k; j++) for (let i = -k; i <= k; i++) parcelle(cx + i, cz + j); };
+let n = 0; const ok = (nom, f) => { f(); n++; console.log('ok  ' + nom); };
+ok('X01 autour de localités de toutes tailles', () => { for (const id of ['wurtbad', 'leicheberg', 'kaunitz']) autour(DB.province.byId[id], 4); for (const s of DB.province.list.filter((q) => q.type).slice(0, 12)) autour(s, 1); });
+ok('X02 autour de sites ruraux de chaque type', () => { const vus = new Set(); for (const s of SITES_RURAUX) { if (vus.has(s.type)) continue; vus.add(s.type); autour(s, 1); } });
+ok('X03 autour de lieux remarquables et d’ouvrages nains', () => { for (const s of LIEUX.slice(0, 14)) autour(s, 1); for (const s of LIEUX.filter(architectureNaine).slice(0, 8)) autour(s, 2); });
+ok('X04 avec un campement du moment', () => { const s = SITES_RURAUX[40], cx = Math.floor(s.gx / CHUNK) + 3, cz = Math.floor(s.gz / CHUNK) + 3; parcelle(cx, cz, [{ gx: cx * CHUNK + 40, gz: cz * CHUNK + 50 }]); const E = T.empriseAutour(cx * CHUNK + 48, cz * CHUNK + 48, 1300, { temporaires: [{ gx: cx * CHUNK + 40, gz: cz * CHUNK + 50, r: 17 }] }); assert.ok(E.couvre(cx * CHUNK + 40, cz * CHUNK + 50, 0)); assert.ok(E.occupant(cx * CHUNK + 40, cz * CHUNK + 50, 0).temporaire); });
+console.log(`\n${parcelles} parcelles, ${points} points : ${accords} accords, ${enPlus} emprises vues en plus${exemples.length ? ' (' + [...new Set(exemples)].join(', ') + ')' : ''}, ${enMoins} oubliées`);
+assert.equal(enMoins, 0); console.log(`${n} tests réussis`);

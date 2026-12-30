@@ -471,3 +471,7 @@ Le meunier parle de son moulin tel qu'il est : « tant que la Stir coule » prè
 géographie réelle. Le registre territorial (`lieuConnuDe`) dit ce qu'un habitant peut savoir
 d'un lieu : dans son horizon, jamais les souterrains. Il n'ajoute aucun fait aux dialogues
 existants. Tests : `tools/test-territoire.mjs` (T08, T09).
+
+## Lot 3B : composition commune, terrain sur le registre, relief, installations
+
+Aucun impact dialogue : la composition des fermes, hameaux et moulins, le test d'emprise du terrain, le relief et le référencement des campements ne changent ni ce que savent les habitants ni leurs services. Les tenanciers des lieux-dits sont inchangés (même empreinte).
