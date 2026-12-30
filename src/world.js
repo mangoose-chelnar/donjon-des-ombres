@@ -713,12 +713,13 @@ function buildDungeon(id, cfg, flags) {
     } else if (links[ch]) { // escalier vers un autre niveau
       const L = links[ch], up = ch === '+';
       // On arrive dans la case libre voisine, dos à l'escalier.
-      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([i, j]) => at(c + i, r + j) !== '#' && at(c + i, r + j) !== 'D') || [0, 0];
+      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([i, j]) => L.reseau ? at(c+i,r+j)==='.' : at(c + i, r + j) !== '#' && at(c + i, r + j) !== 'D') || [0, 0];
       linkPos[ch] = { x: cx + nb[0] * CS, z: cz + nb[1] * CS, yaw: Math.atan2(-nb[0], -nb[1]) };
       const wx2 = at(c - 1, r) === '#' ? -1 : 1, n = up ? 5 : 1;
       if (up) for (let i = 0; i < n; i++) box(M.wood, CS * 0.32, 0.25 + i * 0.3, CS * 0.9, cx + wx2 * (CS * 0.42 - i * CS * 0.16) * -1 + wx2 * CS * 0.1, (0.25 + i * 0.3) / 2, cz);
+      else if(L.reseau){box(M.iron,CS*.68,.07,CS*.68,cx,.035,cz);box(M.gold,CS*.22,.08,CS*.22,cx,.08,cz);}
       else { box(M.iron, CS * 0.7, 0.06, CS * 0.7, cx, 0.03, cz); box(M.wood, CS * 0.6, 0.08, CS * 0.6, cx, 0.05, cz); }
-      interactables.push({ kind: 'link', to: L.to, link: L.link, x: cx, z: cz, r: Math.min(3, CS * 1.1), label: L.label });
+      interactables.push({ kind: 'link', to: L.to, link: L.link, reseau:L.reseau,depuis:L.depuis,vers:L.vers,x: cx, z: cz, r: Math.min(3, CS * 1.1), label: L.label });
     } else if (ch === 'D') {
       if (flags.doors[key]) { grid[r][c] = '.'; continue; }
       const ns = at(c - 1, r) === '#' && at(c + 1, r) === '#'; // porte barrant un couloir nord-sud

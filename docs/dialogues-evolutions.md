@@ -383,3 +383,10 @@ passages étroits ; ils ne connaissent ni le tracé, ni la présence réelle d'u
 l'occupant ou le trésor. Aucun lieu nouveau n'est annoncé. Les états des pièges sont
 privés au joueur. Les anciennes visites gardent leur description. Tests :
 `npm run test:souterrains-v3`, suites de dialogue existantes.
+
+### Réseaux souterrains V1
+Le sujet **souterrains** existant prend en compte l'existence réelle d'une liaison sous
+le lieu évoqué. Seuls gardes, artisans, forestiers et érudits peuvent rapporter une
+tradition de passages plus longs, sans certitude, coordonnées, débouché, occupation,
+ni information omnisciente. Aucun choix supplémentaire. Aucun renseignement en dehors
+des sites fournis à l'horizon du PNJ. Tests : `test:reseaux` et suites dialogue.

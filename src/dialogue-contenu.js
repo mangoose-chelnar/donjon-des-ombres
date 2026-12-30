@@ -6,6 +6,7 @@ import {DB} from './registry.js';
 import { registerDialoguePack } from './dialogue-registre.js';
 import { etatLocalite } from './consequences.js';
 import { donjonDuLieu } from './donjons.js';
+import { liensDuSite } from './reseaux-souterrains.js';
 import { TRADITIONS, ARCANA } from './magie-catalogue.js';
 import { boatLines, coachLines, produceOf, gamePop } from './province.js';
 import { riverNear } from './rivers.js';
@@ -80,9 +81,11 @@ registerDialoguePack({id:'exploration',description:'Lieux remarquables, géograp
   }},
   {id:'souterrains',topics:['souterrains'],news:true,read:c=>{
    if(!c.here)return [];const s=c.sites.find(p=>donjonDuLieu(p));if(!s)return [];
-   const prudence=['artisan','forestier','garde'].includes(profession(c.npc||{}))?' Méfiez-vous des dalles fissurées et des passages étroits ; mieux vaut examiner le sol.':'';
+   const metier=profession(c.npc||{});
+   const liaison=liensDuSite(s.id).length>0&&['artisan','forestier','garde','erudit'].includes(metier)?' Certains prétendent que les anciens passages allaient bien au-delà des caveaux. Personne ici ne m’a confirmé leur débouché.':'';
+   const prudence=['artisan','forestier','garde'].includes(metier)?' Méfiez-vous des dalles fissurées et des passages étroits ; mieux vaut examiner le sol.':'';
    // Indice uniquement : ni carte du donjon, ni coordonnées d'entrée, ni monstres ou butin.
-   return [f('souterrains','indice:'+s.id,'Des passages anciens pourraient subsister sous '+s.name+'. Je n’ai pas vérifié ce qu’il en reste.'+prudence,'Il se murmure que des galeries anciennes subsistent près d’ici.',{ttl:60,quality:.65,secret:.72,news:true,source:'tradition orale',hops:1})];
+   return [f('souterrains','indice:'+s.id,'Des passages anciens pourraient subsister sous '+s.name+'. Je n’ai pas vérifié ce qu’il en reste.'+prudence+liaison,'Il se murmure que des galeries anciennes subsistent près d’ici.',{ttl:60,quality:.65,secret:.72,news:true,source:'tradition orale',hops:1})];
   }},
   {id:'relief',topics:['relief'],read:c=>{
    if(!c.here)return [];const v=c.here,r=riverNear(v.gx,v.gz),mounts=mountainFeatures(v.gx,v.gz,10000).slice(0,3),out=[];
