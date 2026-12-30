@@ -1,6 +1,6 @@
 import {cibleLocaleRaid} from './defense-localites.js';
 import {SITES_RURAUX,siteRural} from './sites-ruraux.js';
-import {choisirCibleRurale,visitePatrouille,ruralRecord} from './sites-ruraux-vie.js';
+import {choisirCibleRurale,visitePatrouille,ruralRecord,ruralLivestockTick} from './sites-ruraux-vie.js';
 // Populations persistantes de la province : campements, hordes, détachements impériaux et hardes ne « réapparaissent »
 // pas. Ils vivent dans un simulateur stratégique (src/strategie/, Gestionnaire neuronal de province v1, CC0) qui
 // avance d'un jour à chaque jour de jeu : naissances, recrutement, migrations, hordes en marche, alertes et
@@ -230,7 +230,7 @@ const LABEL = { orques: 'orques', gobelins: 'gobelins', morts_vivants: 'morts-vi
 export function daySteps(day, gx, gz, now) {
   if (!S) return []; if (S.day0 === undefined) S.day0 = day - S.day; // day0 : jour du calendrier où la simulation a commencé
   const late = day - (S.day0 + S.day); if (late < 1) return [];
-  let from = 0, before; const parts = dayParts(S), steps = [() => { from = S.day; before = controlAt(gx, gz)?.dominant; parts[0](); if (late > 40) S.day0 = day - S.day; }, ...parts.slice(1), () => { regulate(S);for(const p of mobiles()){p.ruralTarget=null;p.localTarget=null;}for(const evt of S.events)if(evt.jour===S.day&&['raid_reussi','raid_repousse'].includes(evt.type)){const site=choisirCibleRurale(S,evt,sectorAt),p=S.spots.find(p=>p.id===evt.id&&p.kind==='horde');if(site){if(p){p.ruralTarget=site.id;p.localTarget=null;}}else{const id=cibleLocaleRaid(S,evt,S.economie?.settlements?.filter(t=>sectorAt(t.x,t.z)?.id===evt.secteur));if(p){p.localTarget=id;p.ruralTarget=null;}}} }]; // (au-delà de 40 jours de retard, on ne rattrape pas)
+  let from = 0, before; const parts = dayParts(S), steps = [() => { from = S.day; before = controlAt(gx, gz)?.dominant; parts[0](); if (late > 40) S.day0 = day - S.day; }, ...parts.slice(1), () => { regulate(S);ruralLivestockTick(S,S.day);for(const p of mobiles()){p.ruralTarget=null;p.localTarget=null;}for(const evt of S.events)if(evt.jour===S.day&&['raid_reussi','raid_repousse'].includes(evt.type)){const site=choisirCibleRurale(S,evt,sectorAt),p=S.spots.find(p=>p.id===evt.id&&p.kind==='horde');if(site){if(p){p.ruralTarget=site.id;p.localTarget=null;}}else{const id=cibleLocaleRaid(S,evt,S.economie?.settlements?.filter(t=>sectorAt(t.x,t.z)?.id===evt.secteur));if(p){p.localTarget=id;p.ruralTarget=null;}}} }]; // (au-delà de 40 jours de retard, on ne rattrape pas)
   const n = Math.max(1, Math.ceil(mobiles().length / 12) + 1); for (let k = 0; k < n; k++) steps.push(() => { const l = mobiles(); march(l.slice(k * 12, k === n - 1 ? undefined : (k + 1) * 12), now, k === n - 1); });
   steps.push(() => { patrols(now); });
   steps.push(() => { influence(); });

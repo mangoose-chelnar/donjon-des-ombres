@@ -416,3 +416,9 @@ d'effet sur les conversations. Test : `tools/test-bivouac.mjs` (B11).
 - Le sujet existant `sites_ruraux` connaît les nouveaux mots (« étable », « porcherie ») ; les filtres par rôle (paysan, forestier) incluent les nouveaux types. Aucun nouveau sujet au menu.
 - Le bétail (moutons, cochons, vaches, taureau + jeunes au printemps) est matérielisé autour des sites d'élevage ; le PNJ du site peut en parler via le sujet existant, sans fait inventé : seuls l'état réel du site (actif/sinistré) et sa localisation sont exposés.
 - Tests : `test:sites-ruraux`, `test:vie-rurale`, `test:vie-rurale-rendu`, `test:dialogues`, `verifier:dialogues`.
+
+## Vie pastorale : aléas du troupeau, transhumance, murets enrichis
+- Aléa quotidien du bétail (~1 % par site d'élevage et par jour) : naissance, maladie bénigne, production (lait, laine). État agrégé par site dans `sim.rural` (naissances comptées, dernière maladie, production cumulée), jamais individuel. Hooké dans le cycle journalier (`daySteps`).
+- Transhumance : en été, bergers et bouviers (bergerie, étable) montent aux estives. `horaireRural` et `logementRural` prennent la saison en compte : le PNJ loge au chalet d'altitude et garde le troupeau dehors le jour. Le dialogue du PNJ reflète ce changement via le sujet existant `sites_ruraux` (le libellé d'horaire change, aucun fait inventé).
+- Murets des champs enrichis : moellons en assises décalées, hauteur variable, pierres de chant, pierres descellées (terrain.js).
+- Tests : `test:sites-ruraux`, `test:vie-rurale`, `test:vie-rurale-province`, `test:vie-rurale-rendu`, `test:dialogues`, `test:dialogues-province`, `verifier:dialogues`.
