@@ -7,13 +7,13 @@ import { seasonOf, dateOf, doy, doyOf, YEAR, WEEK } from './calendar.js';
 import { createActor } from './models.js';
 import { anDe, corveeDuJour, effortDe, PNJ_MODELS, TAILLE } from './foyers.js';
 import { mendie } from './foyers-economie.js';
-import { apparenceDe, gesteDe, momentDe } from './apparence.js';
+import { apparenceDe, gesteDe, momentDe, peupleDe } from './apparence.js';
 /* Tenues dynamiques (pack V3.2) : ce qui entoure un habitant — heure, pluie, froid, fête, alerte, deuil dans sa maison, faim */
 const deuils = new WeakMap();
 function enDeuil(F, an) { if (!F?.reg) return false; const c = deuils.get(F); if (c && Math.abs(c.an - an) < 0.02) return c.v; const ids = new Set(F.membres.map((m) => m.pid)); let v = false; for (const pid in F.reg.morts) { const o = F.reg.morts[pid]; if (o.loin || an - o.mort > 0.5) continue; if (F.membres.some((m) => m.pere === pid || m.mere === pid || m.feu === pid) || ids.has(o.pere) || ids.has(o.mere)) { v = true; break; } } deuils.set(F, { an, v }); return v; }
 function envTenue(n, ctx) { const saison = ctx.season || seasonOf(ctx.time); return { heure: (ctx.time / 60) % 24, pluie: ['pluie', 'orage'].includes(ctx.weather), froid: saison === 'hiver' || ctx.weather === 'neige', fete: ctx.fest?.kind || null, alerte: !!ctx.alert, deuil: enDeuil(n.foyer, anDe(ctx.time / 1440)), affame: (n.foyer?.eco?.faim ?? 0) > 0.4, grade: n.grade }; }
 function revetir(n, z) { const m = n.membre, M = n.moment, old = n.actor; n.tenueCle = M.cle; if (!old?.estPersonnage) return;
-  const spec = apparenceDe(m.pid || m.cle, n.sexe, n.ans ?? 30, { rang: n.rang, aisance: n.aisance, metier: n.age === 'enfant' ? null : n.job, grade: M.contexte === 'guet' ? n.grade : M.contexte === 'maison' || M.contexte === 'soir' || M.contexte === 'fete' || M.contexte === 'office' ? null : n.grade, lien: m.lien, sante: m.sante, saison: ctx0.saison, ...M });
+  const spec = apparenceDe(m.pid || m.cle, n.sexe, n.ans ?? 30, { rang: n.rang, aisance: n.aisance, metier: n.age === 'enfant' ? null : n.job, grade: M.contexte === 'guet' ? n.grade : M.contexte === 'maison' || M.contexte === 'soir' || M.contexte === 'fete' || M.contexte === 'office' ? null : n.grade, lien: m.lien, sante: m.sante, saison: ctx0.saison, race: m.race, ...M });
   const neuf = createActor({ kind: 'perso', spec }, n.h || 1.76, 'npc:' + n.id), parent = old.obj.parent; neuf.obj.position.copy(old.obj.position); neuf.obj.rotation.copy(old.obj.rotation); neuf.obj.visible = old.obj.visible; neuf.pose(n.walking ? 'walk' : 'idle'); neuf.activite(old.geste()); if (parent) { parent.remove(old.obj); parent.add(neuf.obj); }
   n.actor = neuf; n.sprite = neuf.obj; n.art = { kind: 'perso', spec }; n.face = spec.portrait; }
 const ctx0 = { saison: null };
@@ -330,9 +330,9 @@ export function updateTravellers(z, ctx) {
       const segs = z.roadSegs.filter((q) => q.e === s.e), i = segs.indexOf(s), dir = Math.random() < 0.5 ? 1 : -1, from = dir > 0 ? s.e.a : s.e.b, to = dir > 0 ? s.e.b : s.e.a;
       const kinds = WAYFARERS.filter((k) => k.min <= s.rank && (!ctx.simulatedTrade || k.title !== 'Marchand')), k = kinds[Math.floor(Math.random() * kinds.length)], tint = ['#a08a60', '#8a9a80', '#b09080', '#7c6a58'][T.n % 4];
       const n = { id: `${z.id}:route${T.n++}`, name: NAMES[Math.floor(Math.random() * NAMES.length)], title: k.title, role: 'traveller', travelFrom: from.id, travelTo: to.id, doing: k.does(from.name, to.name, ctx.produce(from)), state: s.state, x: dir > 0 ? s.ax : s.bx, z: dir > 0 ? s.az : s.bz, segs, i, dir, side: (Math.random() - 0.5) * s.w * 0.5 };
-      const fem = FEMMES.includes(n.name), app = k.perso ? apparenceDe(n.id + n.name, fem ? 'femme' : 'homme', 18 + Math.floor(Math.random() * 40), k.perso) : null; if (app) n.face = app.portrait; /* voyageurs : mêmes personnages articulés que les habitants */
-      n.actor = createActor(app ? { kind: 'perso', spec: app } : k.art(tint), app ? (fem ? 1.69 : 1.76) : 1.85, 'npc:' + n.id); n.actor.activite?.(k.geste || 'repos'); n.sprite = n.actor.obj; n.actor.pose('walk'); z.group.add(n.actor.obj);
-      n.it = { kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 3.6, label: `Parler à ${n.name} (${k.title.toLowerCase()} de passage)` };
+      const fem = FEMMES.includes(n.name), u = Math.random(), race = u < 0.08 ? 'halfelin' : u < 0.12 ? 'nain' : u < 0.14 ? 'elfe' : 'humain', app = k.perso ? apparenceDe(n.id + n.name, fem ? 'femme' : 'homme', 18 + Math.floor(Math.random() * 40), { ...k.perso, race, pluie: ['pluie', 'orage'].includes(ctx.weather), froid: (ctx.season || seasonOf(ctx.time)) === 'hiver' || ctx.weather === 'neige' }) : null; if (app) { n.face = app.portrait; if (race !== 'humain') { n.race = race; n.title = `${k.title} ${peupleDe(race).nom[fem ? 1 : 0]}`; } } /* sur les routes de l'Empire : quelques halfelins, nains et elfes ; chacun vêtu pour le temps qu'il fait */ /* voyageurs : mêmes personnages articulés que les habitants */
+      n.actor = createActor(app ? { kind: 'perso', spec: app } : k.art(tint), app ? (fem ? 1.69 : 1.76) * peupleDe(n.race).taille : 1.85, 'npc:' + n.id); n.actor.activite?.(k.geste || 'repos'); n.sprite = n.actor.obj; n.actor.pose('walk'); z.group.add(n.actor.obj);
+      n.it = { kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 3.6, label: `Parler à ${n.name} (${n.title.toLowerCase()} de passage)` };
       z.npcs.push(n); z.interactables.push(n.it); T.list.push(n);
     }
   }

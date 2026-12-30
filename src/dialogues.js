@@ -2,6 +2,7 @@ import { hardiesse } from './dialogue-horizon.js';
 import { anDe, prochesDe, ansDits, vivant, profilDe } from './foyers.js';
 import { prochesReg } from './dynasties.js';
 import { METIERS } from './metiers.js';
+import { ageDuPeuple } from './apparence.js';
 import { recordAid, recordConversation } from './dialogue-social.js';
 import { decide } from './dialogue-reseau.js';
 import { TOPICS, profileOverrides, profileMatchers } from './dialogue-registre.js';
@@ -90,7 +91,11 @@ export function begin(state,npc,ctx){
   const excess=Math.min(old.length,Object.keys(state.npcs).length-1200);for(let i=0;i<excess;i++)delete state.npcs[old[i][0]];
   if(Object.keys(state.npcs).length>1200){const active=Object.entries(state.npcs).filter(([k])=>k!==id).sort((a,b)=>(a[1].seq||0)-(b[1].seq||0));delete state.npcs[active[0][0]];}
  }
- if(npc.age==='enfant')return {id,m,text:m.visits>1?'Ah, c’est encore vous !':'Bonjour… Vous êtes qui, vous ?'}; // un enfant ne reçoit pas comme un boutiquier
+ if(npc.age==='enfant')return {id,m,text:m.visits>1?'Ah, c’est encore vous !':'Bonjour… Vous êtes qui, vous ?'};
+ // Chaque peuple a sa manière d'accueillir un étranger.
+ if(npc.race==='nain')return {id,m,text:m.visits>1?'Encore vous. Parlez, j’ai de l’ouvrage.':'Hm. Que me veut-on ?'};
+ if(npc.race==='halfelin')return {id,m,text:m.visits>1?'Ah, vous revoilà ! Vous avez mangé, au moins ?':'Bien le bonjour ! Entrez, entrez… enfin, façon de parler. Que puis-je pour vous ?'};
+ if(npc.race==='elfe')return {id,m,text:m.visits>1?'Nos chemins se croisent encore. Parlez.':'Vous cherchez quelque chose, voyageur ?'}; // un enfant ne reçoit pas comme un boutiquier
  return {id,m,text:m.visits>1?'Je vous reconnais. Que cherchez-vous aujourd’hui ?':'Bien le bonjour. Que puis-je pour vous ?'};
 }
 function learn(m,f,ctx){
@@ -122,7 +127,7 @@ export function answer(state,npc,ctx,input){
   const parent=proches?.find(p=>/p[èe]re|m[èe]re/.test(p.lien)&&!/grand/.test(p.lien)),grand=parent?(/m[èe]re/.test(parent.lien)?'ma mère':'mon père')+' '+parent.m.prenom:'aux grands',ans=npc.ans??8;
   if(topic==='quotidien'&&npc.foyer?.eco?.faim>.3)return {topic,action:'franc',text:quote('J’ai faim. Y a plus grand-chose dans la marmite, à la maison.')};
   if(topic==='quotidien')return {topic,action:'franc',text:quote(pick(ctx.hour>=18?['Faut que je rentre, sinon je vais me faire gronder.','On soupe bientôt.']:['On joue ! Vous voulez voir ?','J’ai fini ce qu’on m’a demandé, alors je joue.','Je m’ennuie pas, moi.'])+(ctx.festival?' Et aujourd’hui c’est '+ctx.festival+' !':''))};
-  if(topic==='metier')return {topic,action:'franc',text:quote('J’ai pas de métier, j’ai '+ansDits(ans)+' ! '+(parent?(/m[èe]re/.test(parent.lien)?'Ma mère':'Mon père')+', c’est '+parent.occupation+'.'+(npc.membre?.instruction?' Moi j’apprends mes lettres.':' Je l’aide, des fois.'):'Je me débrouille.'))};
+  if(topic==='metier')return {topic,action:'franc',text:quote('J’ai pas de métier, j’ai '+ansDits(npc.ansDits??ans)+' ! '+(parent?(/m[èe]re/.test(parent.lien)?'Ma mère':'Mon père')+', c’est '+parent.occupation+'.'+(npc.membre?.instruction?' Moi j’apprends mes lettres.':' Je l’aide, des fois.'):'Je me débrouille.'))};
   if(topic==='famille')return {topic,action:'franc',text:quote(proches?.length?'À la maison y a '+proches.map(p=>p.lien+' '+p.m.prenom+(p.ans<4?', qui est tout petit':'')).join(', ')+'.':'Y a que moi.')};
   if(topic==='relation')return {topic,action:'franc',text:quote(m.visits>1?'Je vous ai déjà vu, vous !':'Je vous connais pas. On m’a dit de pas parler aux étrangers… mais vous avez l’air gentil.')};
   return {topic,action:'ignorance',text:quote(pick(['Je sais pas, moi.','Ça, c’est des affaires de grands.','J’en sais rien du tout.'],topic)+' Faut demander à '+grand+'.')};
@@ -139,7 +144,7 @@ export function answer(state,npc,ctx,input){
   // Le foyer réel : ceux qui vivent sous le même toit, un deuil récent, et l'état de la maison (son aisance, pas son rang).
   const F=npc.foyer,deuil=PR?PR.defunts[0]:prochesDe(npc.membre,F,an).find(p=>!p.vivant&&p.mortDepuis<2),petits=proches.filter(p=>p.ans<4).length;
   const loin=PR?.ailleurs.slice(0,2).map(p=>p.lien.charAt(0).toUpperCase()+p.lien.slice(1)+' '+p.m.prenom+(p.loin?' est parti'+(p.m.sexe==='femme'?'e':'')+' chercher de l’ouvrage au loin.':' vit chez les '+p.foyer+'.')).join(' ')||'',venu=F.origine&&ctx.placeId&&!String(F.origine).endsWith(ctx.placeId)?' Nous ne sommes pas d’ici : la faim nous a chassés de chez nous.':'';
-  const liste=proches.length?(F.chambree?'Je loge au corps de garde avec ':'Je vis avec ')+proches.map(p=>p.lien+' '+p.m.prenom+(p.ans<13?(p.ans<4?'':', '+ansDits(p.ans)):', '+p.occupation)).join(' ; ')+'.':'Je vis seul'+(npc.sexe==='femme'?'e':'')+'.';
+  const liste=proches.length?(F.chambree?'Je loge au corps de garde avec ':'Je vis avec ')+proches.map(p=>p.lien+' '+p.m.prenom+(p.ans<13?(p.ans<4?'':', '+ansDits(ageDuPeuple(p.ans,p.m.race))):', '+p.occupation)).join(' ; ')+'.':'Je vis seul'+(npc.sexe==='femme'?'e':'')+'.';
   // L'état de la maison vient de son économie réelle (épargne, dettes, ventes, faim) ; les dettes ne se disent qu'en confiance.
   const E=F.eco,ai=E?.ai??F.aisance,recent=(E?.journal||[]).filter(j=>ctx.day-j.jour<60),vente=recent.findLast?.(j=>j.type==='vente'),confie=m.affinity>=.25||m.personality.honesty>.6;
   let etat=F.rang==='noble'&&ai<2?' Notre nom vaut plus que notre bourse, mais cela ne regarde personne.':[' On compte chaque sou.',' On vit de notre ouvrage, sans plus.',' Nous ne manquons de rien.',' La maison est prospère, grâce à Sigmar.'][ai];

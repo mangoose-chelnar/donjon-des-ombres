@@ -327,3 +327,10 @@ si le simulateur existe. Aucun secret ni événement inventé. Les enfants n'ont
 pas accès au sujet ; les autres peuvent ignorer, déformer ou refuser via le
 moteur existant. Les sites ne sont cartographiés qu'après découverte sur place.
 Tests : `npm run test:sites-ruraux`.
+
+## Peuples de l'Empire : nains, halfelins, elfes
+
+Impact dialogue : l'accueil dépend du peuple (bourru chez les nains, chaleureux chez les halfelins,
+distant chez les elfes) ; le titre dit le peuple ; les âges cités (« Vos proches », enfants) sont
+ceux du peuple. Les connaissances restent celles du métier et de la fonction : aucun savoir propre
+à un peuple n'est encore attribué. Test : `tools/test-peuples.mjs` (P10).

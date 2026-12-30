@@ -4,7 +4,8 @@
 // se déduit de la date : les enfants grandissent, les apprentis s'établissent, les anciens meurent, des enfants naissent.
 // Le rang (noble, bourgeois, peuple, marginal) et l'aisance (misère, modeste, aisé, riche) sont deux choses distinctes.
 
-import { apparenceDe } from './apparence.js';
+import { apparenceDe, peupleDe, ageDuPeuple } from './apparence.js';
+export { ageDuPeuple };
 export const AN0 = 2522, JOURS_AN = 400;
 export const anDe = (jour) => AN0 + jour / JOURS_AN; // jour : jours écoulés depuis le début de la partie
 export const RANGS = ['marginal', 'peuple', 'bourgeois', 'noble'], AISANCES = ['misère', 'modeste', 'aisé', 'riche'];
@@ -96,8 +97,9 @@ export function profilDe(m, F, an) { const ans = ageDe(m, an), age = trancheDe(a
   if (age === 'adulte' && noble && m.charge === 'commandement') tenue = 'officier';
   accessoire = age === 'ancien' && m.sante === 'fragile' ? 'canne' : age === 'enfant' && ais >= 2 && hsh(m.cle, 6) < 0.5 ? 'jouet_cheval' : ACCESSOIRE[tenue] || null;
   const pieces = age !== 'adulte' && age !== 'ancien' ? [] : [job && ATELIER.includes(job) || tenue === 'servante' ? 'tablier' : null, f && m.lien !== 'enfant' && !grade && !noble ? 'coiffe' : null, (noble && ais >= 2) || grade === 'veteran' || grade === 'sergent' ? 'cape' : null].filter(Boolean).map((p) => `pt_${cond}_${p}`);
-  return { ans, age, sexe: m.sexe, rang: F.rang, aisance: ais, job, grade, title, name: `${m.prenom} ${m.nom}`, metier: noble ? 'noble' : m.metier || F.metier || '', h: TAILLE[age] * (age === 'enfant' ? 0.78 + 0.035 * Math.min(12, ans) * 0.75 : 1) * (f && age !== 'enfant' ? 0.96 : 1),
-    art: { kind: 'perso', spec: apparenceDe(m.pid || m.cle, m.sexe, ans, { rang: F.rang, aisance: ais, metier: age === 'enfant' ? null : job, grade, lien: m.lien, sante: m.sante, saison: horloge.saison }) }, cond, tenue, accessoire, pieces }; } /* l'allure : décrite par src/apparence.js, construite par src/personnages.js */
+  const race = m.race || 'humain', PE = peupleDe(race); if (race !== 'humain') title = `${title} ${PE.nom[f]}`; /* le peuple se dit dans le titre : « Potier nain », « Boulangère halfeline » */
+  return { race, ansDits: ageDuPeuple(ans, race), ans, age, sexe: m.sexe, rang: F.rang, aisance: ais, job, grade, title, name: `${m.prenom} ${m.nom}`, metier: noble ? 'noble' : m.metier || F.metier || '', h: TAILLE[age] * (age === 'enfant' ? 0.78 + 0.035 * Math.min(12, ans) * 0.75 : 1) * (f && age !== 'enfant' ? 0.96 : 1) * PE.taille,
+    art: { kind: 'perso', spec: apparenceDe(m.pid || m.cle, m.sexe, ans, { rang: F.rang, aisance: ais, metier: age === 'enfant' ? null : job, grade, lien: m.lien, sante: m.sante, saison: horloge.saison, race }) }, cond, tenue, accessoire, pieces }; } /* l'allure : décrite par src/apparence.js, construite par src/personnages.js */
 
 // Qui tire l'eau aujourd'hui : le domestique s'il y en a un ; sinon, à tour de rôle, ceux de la maison qui le peuvent
 // (ni trop jeunes ni trop vieux, ni soldats, ni nobles) — d'abord ceux qui ne travaillent pas au-dehors.
@@ -128,6 +130,6 @@ export function prochesDe(m, F, an) { const moi = m.lien, out = [];
 // L'horloge du monde (l'année en cours), tenue à jour par le jeu ; et l'application d'un profil à un habitant du lieu.
 export const horloge = { an: AN0, saison: null };
 export function appliquer(n, an = horloge.an) { const m = n.membre, F = n.foyer; if (!m || !F) return n; const p = profilDe(m, F, an);
-  Object.assign(n, { name: p.name, title: p.title, age: p.age, ans: p.ans, sexe: p.sexe, rang: p.rang, aisance: p.aisance, job: p.job, grade: p.grade, metier: p.metier, h: p.h, art: p.art, absent: !present(m, an) || !!F.eco?.parti, face: p.art.spec.portrait }); return n; } // (foyer parti chercher fortune ailleurs : absent)
+  Object.assign(n, { name: p.name, title: p.title, age: p.age, ans: p.ans, ansDits: p.ansDits, sexe: p.sexe, rang: p.rang, aisance: p.aisance, job: p.job, grade: p.grade, metier: p.metier, h: p.h, art: p.art, absent: !present(m, an) || !!F.eco?.parti, face: p.art.spec.portrait, race: p.race }); return n; } // (foyer parti chercher fortune ailleurs : absent)
 
 export { PH as PRENOMS_H, PF as PRENOMS_F, NOMS_NOBLES };

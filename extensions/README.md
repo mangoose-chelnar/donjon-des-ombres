@@ -716,6 +716,26 @@ d'une description. Deux modules :
 
 Les 264 modèles `pn_` des packs V1 et V2 ne sont plus utilisés par les habitants.
 
+#### Peuples de l'Empire : nains, halfelins, elfes (`npm run test:peuples`)
+
+- **Allure** (`PEUPLES`, `personneDe(cle, sexe, ans, race)` dans `src/apparence.js`) : chaque peuple
+  déforme la morphologie de base — nain trapu aux jambes courtes, halfelin petit à grosse tête,
+  elfe élancé — et a ses traits : barbe longue des nains, tresses des naines ; boucles, favoris et
+  grands pieds velus des halfelins ; oreilles en pointe, cheveux longs et visage glabre des elfes.
+  Mise : ceinturon et bottes ; gilet et pieds nus ; cape, tête nue, galon d'argent.
+- **Registre** (`peupler`, `donnerPeuple` dans `src/dynasties.js`) : à la création du registre d'un
+  lieu, quelques maisons sont d'un autre peuple (`PART_PEUPLES` : en ville 3,5 % de nains, 6 % de
+  halfelins, 0,6 % d'elfes ; aux champs 7 % de halfelins, 1 % de nains), avec leurs prénoms, leurs
+  noms et leurs métiers. Jamais chez les nobles ni dans les chambrées du guet. On se marie dans son
+  peuple ; les enfants en héritent. Un lieu déjà connu d'une ancienne partie n'est pas modifié.
+- **Âges** : la simulation compte en âges humains ; l'âge *dit* est celui du peuple
+  (`ageDuPeuple` : un nain de quarante ans d'âge humain en a quatre-vingt-huit).
+- **Fonctions** (`PEUPLES_FONCTIONS` dans `src/metiers.js`) : dans les lieux générés, une part des
+  tenanciers est d'un autre peuple — forgerons et armuriers nains, aubergistes et cuisiniers
+  halfelins, parfois un apothicaire ou un tailleur elfe — et en porte le nom et le titre.
+- **Routes** : quelques voyageurs halfelins, nains et elfes.
+- **Dialogue** : chaque peuple accueille à sa façon ; le titre dit le peuple (« Potière naine »).
+
 #### V3.2 — Tenues dynamiques
 
 Un habitant change de tenue selon le moment, sans changer de visage. `momentDe(activité, alentours)`

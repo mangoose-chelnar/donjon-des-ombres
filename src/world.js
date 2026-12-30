@@ -9,7 +9,7 @@ import { PNJ_MODELS } from './people.js';
 import { appliquer } from './foyers.js';
 import { habiller, apparenceMetier } from './metiers.js';
 /* Un personnage particulier (ni habitant d'un foyer, ni compagnon à recruter, ni créature) prend l'allure de sa fonction ; son ancien modèle est gardé en secours */
-function vetir(n) { if (n.membre || n.recrue || n.vetu || n.role === 'traveller' || n.art?.kind === 'perso') return; const v = habiller(n); n.vetu = true; if (!v) return; n.artAncien = n.art; n.art = v.art; n.face = v.face; n.h = v.h; n.geste = v.geste; n.fonction = v.fonction; }
+function vetir(n) { if (n.membre || n.recrue || n.vetu || n.role === 'traveller' || n.art?.kind === 'perso') return; const v = habiller(n, { peuples: /^bourg:/.test(String(n.id)) }); n.vetu = true; if (!v) return; n.artAncien = n.art; n.art = v.art; n.face = v.face; n.h = v.h; n.geste = v.geste; n.fonction = v.fonction; if (v.nom) { n.race = v.race; n.name = v.nom; n.title = v.titre; } } /* dans les lieux générés, certains tenanciers sont d'un autre peuple : ils en portent le nom */
 const sentinelle = (cle, fonction) => ({ kind: 'perso', spec: apparenceMetier(cle, fonction, { sexe: 'homme' }) });
 import { ROLES, settlement, localRoads, roadExits, roadKm, crossroadsNear } from './province.js';
 import { createStreamer, FLORA_ALL, ROCK_MODELS, HYDRO_MODELS } from './terrain.js';

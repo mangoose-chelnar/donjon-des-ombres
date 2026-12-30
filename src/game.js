@@ -427,7 +427,7 @@ const foyersDe = (zid) => dyn().lieux[zid]?.foyers || [];
 // Le registre d'un lieu : créé une seule fois, à partir des foyers générés ; ensuite c'est lui qui fait foi.
 function registreDe(zid, z) { const D = dyn(); let reg = D.lieux[zid]; if (reg) return reg; const base = z.npcsGeneres || z.npcs.filter((n) => n.membre && !n.dyn); if (!base.length) return null;
   z.npcsGeneres = base; const gen = [...new Set(base.map((n) => n.foyer))], an = anDe(G.time / 1440), jour = Math.floor(G.time / 1440), posDe = new Map(); for (const n of base) if (!posDe.has(n.foyer)) posDe.set(n.foyer, { x: n.x, z: n.z });
-  for (const F of gen) delete F.eco; reg = creerRegistre(D, zid, gen, an, { etats: G.flags.foyersEco?.[zid]?.f || {}, pos: (F) => posDe.get(F) }); reg.sid = z.settlement || z.place; doter(reg, an); if (G.flags.foyersEco) delete G.flags.foyersEco[zid];
+  for (const F of gen) delete F.eco; reg = creerRegistre(D, zid, gen, an, { etats: G.flags.foyersEco?.[zid]?.f || {}, pos: (F) => posDe.get(F), races: !G.flags.foyersEco?.[zid] }); /* un lieu déjà connu d'une ancienne partie garde ses habitants tels qu'on les y a vus */ reg.sid = z.settlement || z.place; doter(reg, an); if (G.flags.foyersEco) delete G.flags.foyersEco[zid];
   // ce qui existait déjà pour ces habitants les suit sous leur identité permanente : la mémoire des conversations
   const mem = stateOf(G.flags).npcs, parCle = new Map(reg.foyers.flatMap((F) => F.membres.map((m) => [m.cle, m]))); for (const n of base) { const m = parCle.get(n.membre.cle); if (m && mem['p:' + n.id]) { mem['p:' + m.pid] = mem['p:' + n.id]; delete mem['p:' + n.id]; } }
   // un lieu qui souffrait avant qu'on y vienne : ses foyers ont vécu cette disette (au plus 120 jours, aux conditions du jour)
