@@ -394,3 +394,11 @@ le lieu évoqué. Seuls gardes, artisans, forestiers et érudits peuvent rapport
 tradition de passages plus longs, sans certitude, coordonnées, débouché, occupation,
 ni information omnisciente. Aucun choix supplémentaire. Aucun renseignement en dehors
 des sites fournis à l'horizon du PNJ. Tests : `test:reseaux` et suites dialogue.
+
+## Défense locale et cités souterraines V1
+- Le raid stratégique conserve sa cible (rurale **ou** urbaine). Pour une cible urbaine, la destination est inscrite dans l'événement et la perte économique n'est comptée qu'une fois ; un raid repoussé ne détruit pas de stock. Les événements urbains alimentent un registre léger par localité, persistant dans l'état provincial.
+- Les signaux confirmés du canton et les raids récents alimentent le guet, les portes et les barricades existantes. Un signal régional n'est pas présenté comme un pillage local ; état de combat en direct et occupation ne sont pas simulés. Les barricades sont remises à jour à l'entrée dans la zone.
+- Les sujets existants sécurité/garnison lisent uniquement les incidents locaux et le signal du canton, sans ajouter de sujets au menu. Les habitants nains peuvent décrire leur propre cité dans les sujets souterrains/garnison ; les gens de la surface ne connaissent pas automatiquement le réseau.
+- Dix cités (cinq naines habitées, trois repaires d'hommes-rats, une nécropole, une citadelle de brigands), deux niveaux chacune, branchées sur des galeries existantes. Géométrie, modules, personnages et monstres déjà présents dans le projet ; aucune nouvelle économie ni population provinciale. Pas de nouveau chemin dans les donjons déjà générés. Les ennemis tués restent morts au repos ; les zones se reconstruisent à la lecture par identifiant stable. Le temps provincial suit le lieu de rattachement lorsque disponible.
+- Limites : plans de base réutilisés, pas de commerce souterrain, pas de sièges ni de guerre entre cités, pas de nouveaux modèles, pas de carte ou d'indication publique des accès. Seuil d'alerte 40 et durée deux jours : choix de réglage V1.
+- Tests : `npm run test:defense-cites`, vérification des seuils, destinations, accès réciproques, construction 3D, PNJ et types de monstres.

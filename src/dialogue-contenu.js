@@ -1,3 +1,5 @@
+import {defenseLocale} from './defense-localites.js';
+import {citeSouterraine} from './cites-souterraines.js';
 import {ruralRecord,horaireRural,etatRural} from './sites-ruraux-vie.js';
 import {siteRural,rurauxProches,contexteRural} from './sites-ruraux.js';
 import {profession} from './dialogues.js';
@@ -80,6 +82,7 @@ registerDialoguePack({id:'exploration',description:'Lieux remarquables, géograp
    return [f('lieux','site:'+s.id,'On connaît '+s.name+', à environ '+km+' km à vol d’oiseau.','On parle de '+s.name+' dans les environs.',{ttl:60,quality:.84,source:'mémoire locale'})];
   }},
   {id:'souterrains',topics:['souterrains'],news:true,read:c=>{
+   const cite=citeSouterraine(c.npc?.citeSouterraine);if(cite)return [f('souterrains','cite:'+cite.id,'Vous êtes à '+cite.name+'. Les halles, ateliers et quartiers profonds sont reliés par la place centrale.','Les quartiers profonds sont accessibles depuis la halle.',{ttl:30,source:'habitant de la cité'})];
    if(!c.here)return [];const s=c.sites.find(p=>donjonDuLieu(p));if(!s)return [];
    const metier=profession(c.npc||{});
    const liaison=liensDuSite(s.id).length>0&&['artisan','forestier','garde','erudit'].includes(metier)?' Certains prétendent que les anciens passages allaient bien au-delà des caveaux. Personne ici ne m’a confirmé leur débouché.':'';
@@ -107,7 +110,10 @@ registerDialoguePack({id:'institutions',description:'Garnisons, population civil
  ],
  providers:[
   {id:'garnison',topics:['garnison'],read:c=>{
+   const cite=citeSouterraine(c.npc?.citeSouterraine);if(cite)return [f('garnison','cite:'+cite.id,'Le guet garde les seuils de '+cite.name+'.','Le guet veille sur les seuils.',{ttl:3,source:'guet de la cité'})];
    const q=c.sector;if(!q)return [];
+   const d=defenseLocale(c.sim,c.here?.id,q),message={pillee:'Un pillage récent a touché cette localité.',repoussee:'Un raid a été repoussé ici.',alerte:'Le guet est en alerte.'}[d.etat];
+   if(message)return [f('garnison','local:'+c.here?.id+':'+d.etat+':'+d.dernier,message,message,{ttl:2,source:'observation locale'})];
    return [f('garnison','defense:'+c.day,q.garrison>0?'Une garnison est en place dans le canton'+(q.alert>15?' et la vigilance est renforcée.':'.'):'Aucune garnison active n’est signalée dans ce canton.',q.alert>15?'Les soldats surveillent de près les environs.':'La défense relève des autorités du canton.',{quality:.82,secret:.35,ttl:3,source:'observation et nouvelles de la garde'})];
   }},
   {id:'habitants',topics:['localite'],read:c=>c.here?[f('localite','population','Le bourg compte environ '+gamePop(c.here)+' habitants.','C’est un lieu où vivent des familles et des gens de métier.',{ttl:30,source:'connaissance locale'})]:[]},

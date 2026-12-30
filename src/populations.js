@@ -1,3 +1,4 @@
+import {cibleLocaleRaid} from './defense-localites.js';
 import {SITES_RURAUX,siteRural} from './sites-ruraux.js';
 import {choisirCibleRurale,visitePatrouille,ruralRecord} from './sites-ruraux-vie.js';
 // Populations persistantes de la province : campements, hordes, détachements impériaux et hardes ne « réapparaissent »
@@ -142,7 +143,7 @@ export function routeFor(faction, x0, z0, x1, z1) {
 }
 const PACE = { orques: 10000, gobelins: 8000, brigands: 11000, hommes_betes: 12000, morts_vivants: 6000, empire: 16000 }; // mètres par jour
 const num = (id) => +String(id).replace(/\D/g, '') || 0;
-function goal(p) { const q = S.sectors[p.sector];const rural=p.ruralTarget&&siteRural(p.ruralTarget);if(rural&&sectorAt(rural.gx,rural.gz)?.id===p.sector)return [rural.rx,rural.rz];
+function goal(p) { const q = S.sectors[p.sector];const local=DB.province.byId?.[p.localTarget];if(local&&sectorAt(local.gx,local.gz)?.id===p.sector)return [local.gx+260,local.gz+180];const rural=p.ruralTarget&&siteRural(p.ruralTarget);if(rural&&sectorAt(rural.gx,rural.gz)?.id===p.sector)return [rural.rx,rural.rz];
   if (p.faction === 'empire' && q.settlements[0]) { const s = DB.province.byId?.[q.settlements[0].id] || DB.province.list.find((x) => x.id === q.settlements[0].id); if (s) return [s.gx + 260, s.gz + 180]; }
   return findSite(q, num(p.id) * 7 + Math.floor(S.day / 3), p.faction === 'empire' ? null : p.faction) || [origin.x0 + q.x, origin.z0 + q.z]; }
 const mobiles = () => S.spots.filter((p) => (p.kind === 'horde' || p.kind === 'armee') && live(p));
@@ -150,7 +151,7 @@ function march(list = mobiles(), now, last = true) { S.pos = S.pos || {};
   for (const p of list) { let m = S.pos[p.id]; if (m) m.t0 = now;
     if (!m) { const g = goal(p); m = S.pos[p.id] = { x: g[0], z: g[1], px: g[0], pz: g[1], tx: g[0], tz: g[1], sec: p.sector, since: S.day, t0: now }; continue; }
     m.px = m.x; m.pz = m.z;
-    const ordreChange=(m.ruralTarget||null)!==(p.ruralTarget||null);m.ruralTarget=p.ruralTarget||null;
+    const ordreChange=(m.ruralTarget||null)!==(p.ruralTarget||null)||(m.localTarget||null)!==(p.localTarget||null);m.ruralTarget=p.ruralTarget||null;m.localTarget=p.localTarget||null;
     if (ordreChange || m.sec !== p.sector || !m.path || (m.pi >= m.path.length && S.day - m.since >= 3)) { const g = goal(p); m.tx = g[0]; m.tz = g[1]; m.sec = p.sector; m.since = S.day; m.path = routeFor(p.faction, m.x, m.z, g[0], g[1]); m.pi = 0;
       if (!m.path) { m.path = []; m.bloque = true; } else m.bloque = false; } // pas de passage : le groupe reste sur sa rive jusqu'au prochain ordre
     let budget = PACE[p.faction] || 9000; const W = MOVE[p.faction] || MOVE.orques;
@@ -196,7 +197,7 @@ const STATE = { repli: 'repli', migrer: 'migration', objectif_hostile: 'raid', r
 export function groupsNear(gx, gz, r, now) { if (!S || !S.pos) return []; const out = [];
   for (const p of S.spots) { const m = S.pos[p.id]; if (!m || !live(p)) continue; const frac = now === undefined || m.t0 === undefined ? 1 : Math.max(0, Math.min(1, (now - m.t0) / 1440)), x = m.px + (m.x - m.px) * frac, z = m.pz + (m.z - m.pz) * frac; if (Math.hypot(x - gx, z - gz) > r) continue;
     const moving = Math.hypot(m.x - m.px, m.z - m.pz) > 30, act = p.memoire?.derniere_action;
-    out.push({ id: p.id, kind: p.kind, faction: p.faction, pop: p.pop, terrain: terrainName(x, z), bloque: !!m.bloque, gx: x, gz: z, dx: m.x - m.px, dz: m.z - m.pz, moving, cible:siteRural(p.ruralTarget)?.name, etat: p.ruralTarget?'raid':p.age < 2 ? 'formation' : moving ? (STATE[act] === 'repli' ? 'repli' : STATE[act] === 'migration' ? 'migration' : 'marche') : STATE[act] === 'raid' && S.sectors[p.sector].settlements.length ? 'raid' : 'bivouac', vers: S.sectors[m.sec]?.settlements?.[0]?.nom || null }); }
+    out.push({ id: p.id, kind: p.kind, faction: p.faction, pop: p.pop, terrain: terrainName(x, z), bloque: !!m.bloque, gx: x, gz: z, dx: m.x - m.px, dz: m.z - m.pz, moving, cible:siteRural(p.ruralTarget)?.name||DB.province.byId?.[p.localTarget]?.name, etat: (p.ruralTarget||p.localTarget)?'raid':p.age < 2 ? 'formation' : moving ? (STATE[act] === 'repli' ? 'repli' : STATE[act] === 'migration' ? 'migration' : 'marche') : STATE[act] === 'raid' && S.sectors[p.sector].settlements.length ? 'raid' : 'bivouac', vers: S.sectors[m.sec]?.settlements?.[0]?.nom || null }); }
   for (const pt of S.patrols || []) { const frac = now === undefined || pt.t0 === undefined ? 1 : Math.max(0, Math.min(1, (now - pt.t0) / 1440)), len = routePatrouille(pt).len, s = pt.s0 + Math.sign(pt.s - pt.s0) * Math.min(Math.abs(pt.s - pt.s0), PATROL_PACE * frac), at = along(pt.edge, pt.rev ? len - s : s,pt);
     if (!at || Math.hypot(at[0] - gx, at[1] - gz) > r) continue;
     const sg = (pt.etat === 'retour' ? -1 : 1) * (pt.rev ? -1 : 1); out.push({ id: pt.id, kind: 'patrouille', faction: 'empire', pop: pt.n, gx: at[0], gz: at[1], dx: at[2] * sg, dz: at[3] * sg, moving: Math.abs(pt.s - pt.s0) > PATROL_PACE * frac, etat: pt.etat === 'halte' ? 'bivouac' : pt.etat === 'retour' ? 'retour' : 'marche', de: pt.de, vers: pt.vers, visite:siteRural(pt.ruralStop)?.name, terrain: 'route' }); }
@@ -229,7 +230,7 @@ const LABEL = { orques: 'orques', gobelins: 'gobelins', morts_vivants: 'morts-vi
 export function daySteps(day, gx, gz, now) {
   if (!S) return []; if (S.day0 === undefined) S.day0 = day - S.day; // day0 : jour du calendrier où la simulation a commencé
   const late = day - (S.day0 + S.day); if (late < 1) return [];
-  let from = 0, before; const parts = dayParts(S), steps = [() => { from = S.day; before = controlAt(gx, gz)?.dominant; parts[0](); if (late > 40) S.day0 = day - S.day; }, ...parts.slice(1), () => { regulate(S);for(const p of mobiles())p.ruralTarget=null;for(const evt of S.events)if(evt.jour===S.day&&['raid_reussi','raid_repousse'].includes(evt.type)){const site=choisirCibleRurale(S,evt,sectorAt),p=S.spots.find(p=>p.id===evt.id&&p.kind==='horde');if(site&&p)p.ruralTarget=site.id;} }]; // (au-delà de 40 jours de retard, on ne rattrape pas)
+  let from = 0, before; const parts = dayParts(S), steps = [() => { from = S.day; before = controlAt(gx, gz)?.dominant; parts[0](); if (late > 40) S.day0 = day - S.day; }, ...parts.slice(1), () => { regulate(S);for(const p of mobiles()){p.ruralTarget=null;p.localTarget=null;}for(const evt of S.events)if(evt.jour===S.day&&['raid_reussi','raid_repousse'].includes(evt.type)){const site=choisirCibleRurale(S,evt,sectorAt),p=S.spots.find(p=>p.id===evt.id&&p.kind==='horde');if(site){if(p){p.ruralTarget=site.id;p.localTarget=null;}}else{const id=cibleLocaleRaid(S,evt,S.economie?.settlements?.filter(t=>sectorAt(t.x,t.z)?.id===evt.secteur));if(p){p.localTarget=id;p.ruralTarget=null;}}} }]; // (au-delà de 40 jours de retard, on ne rattrape pas)
   const n = Math.max(1, Math.ceil(mobiles().length / 12) + 1); for (let k = 0; k < n; k++) steps.push(() => { const l = mobiles(); march(l.slice(k * 12, k === n - 1 ? undefined : (k + 1) * 12), now, k === n - 1); });
   steps.push(() => { patrols(now); });
   steps.push(() => { influence(); });
@@ -242,8 +243,8 @@ export function daySteps(day, gx, gz, now) {
       else if (e.type === 'mobilisation_empire') news.push(`L'Empire lève un détachement ${place(e.secteur)}.`);
       else if (e.type === 'escarmouche') news.push(`Une patrouille a accroché des ${f} ${place(e.secteur)}.`);
     else if (e.type === 'camp_detruit') news.push(`Un campement de ${f} a été détruit ${place(e.secteur)}.`);
-      else if (e.type === 'raid_reussi') news.push(`Des ${f || 'pillards'} ont pillé ${siteRural(e.rural)?.name||place(e.secteur)}.`);
-      else if (e.type === 'raid_repousse') news.push(`Un raid a été repoussé ${place(e.secteur)}.`);
+      else if (e.type === 'raid_reussi') news.push(`Des ${f || 'pillards'} ont pillé ${siteRural(e.rural)?.name||DB.province.byId?.[e.localite]?.name||place(e.secteur)}.`);
+      else if (e.type === 'raid_repousse') news.push(`Un raid a été repoussé ${siteRural(e.rural)?.name?"près de "+siteRural(e.rural).name:DB.province.byId?.[e.localite]?.name?"à "+DB.province.byId[e.localite].name:place(e.secteur)}.`);
       else if (e.type === 'camp_evacue') news.push(`Des ${f} ont abandonné leur campement ${place(e.secteur)}.`); }
     const now = controlAt(gx, gz); if (now && now.dominant !== before && before !== undefined && now.dominant) news.push(now.dominant === 'empire' ? "L'Empire reprend la main sur ce canton." : `Les ${LABEL[now.dominant] || now.dominant} pèsent désormais plus que l'Empire dans ce canton.`);
     return [...new Set(news)].slice(-4); });

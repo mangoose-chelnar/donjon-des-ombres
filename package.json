@@ -49,7 +49,8 @@
     "test:souterrains-rendu": "node tools/test-souterrains-rendu.mjs",
     "exporter:souterrains": "node tools/exporter-souterrains.mjs",
     "test:reseaux": "node tools/test-reseaux-souterrains.mjs",
-    "test:reseaux-rendu": "node tools/test-reseaux-rendu.mjs"
+    "test:reseaux-rendu": "node tools/test-reseaux-rendu.mjs",
+    "test:defense-cites": "node tools/test-defense-cites.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

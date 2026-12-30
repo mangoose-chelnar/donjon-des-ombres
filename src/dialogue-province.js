@@ -1,3 +1,4 @@
+import {defenseLocale} from './defense-localites.js';
 import {siteRural} from './sites-ruraux.js';
 // Adaptateur du simulateur de province : aucun événement inventé par le réseau.
 import { populationsState, sectorAt, threatAt } from './populations.js';
@@ -81,6 +82,7 @@ export function makeDialogueContext(G,api,npc,requested=null){
  if(here){
   
   const h=sector=sectorAt(here.gx,here.gz),s=sim=populationsState(),th=threat=threatAt(here.gx,here.gz);
+  const defense=defenseLocale(s,here.id,h);const msg={pillee:'Le bourg a subi un pillage récent.',repoussee:'La garde a repoussé un raid ici.',alerte:'Le guet a donné l’alerte.'}[defense.etat];if(msg)add('securite','defense:'+defense.etat+':'+defense.dernier,msg,msg,{news:true,urgency:.85,ttl:2,source:'observation locale'});
   if(th?.faction&&th.level>.25)add('securite','menace:'+day,'Des signes de présence de '+(FACTION[th.faction]||'bandes armées')+' ont été relevés dans le canton.','La garde signale des mouvements inquiétants.',{quality:.7,source:'signalements locaux',news:true,urgency:th.level,ttl:4});
   // Pas de téléportation par distance : seuls les courriers arrivés sont visibles.
   if(s?.dialogueNews)facts.push(...localNews(s,here.id,day,api.DB?.province?.list||DB.province.list));

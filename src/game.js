@@ -1,3 +1,5 @@
+import {defenseLocale} from './defense-localites.js';
+import {citeSouterraine,zoneDeCite,raccorderCite} from './cites-souterraines.js';
 import {apparenceDe as apparenceRurale} from './apparence.js';
 import {ruralRecord,horaireRural,etatRural} from './sites-ruraux-vie.js';
 import {ruralInteriorBase,ruralInteriorId,zonesRurales} from './sites-ruraux-interieurs.js';
@@ -37,7 +39,7 @@ import { vegSeason, dateOf } from './calendar.js';
 import { soldat, HAUTEUR } from './soldats.js';
 import { updateConvois, retirerConvois, convoiVisible, bilanConvoisVisibles } from './convois.js';
 import { economieEtapes, economieReport, economieState, offreRation, acheterRation, GOODS } from './economie-province.js';
-import { initPopulations, resetPopulations, populationsState, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
+import { initPopulations, resetPopulations, populationsState, sectorAt, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
 import { VueTactique } from './vue-tactique.js';
 import { etatLocalite, constat } from './consequences.js';
@@ -234,7 +236,7 @@ function updateGroups(dt, light) {
 // La province vit : un jour de simulation par jour de jeu (rattrapé un jour à la fois après un voyage ou un repos)
 let popTick = 0, dayPlan = null;
 function updatePopulations(dt) {
-  popTick -= dt; const anchor=G.zone?.place||currentSettlement();if (popTick > 0 || !G.started || !anchor) return; popTick = 2.5;
+  popTick -= dt; const anchor=G.zone?.place||currentSettlement()||settlement(G.zone?.cfg?.anchor);if (popTick > 0 || !G.started || !anchor) return; popTick = 2.5;
   if (!populationsReady()) {
     // partie reprise sans copie dans le navigateur : on demande celle du disque avant de construire la province
     // le disque fait référence : sa copie est prise avant celle du navigateur, qui peut être périmée
@@ -312,6 +314,7 @@ export function loadGame(d) {
   for (const c of G.party) { for (const k in c.equip) if (!ok(c.equip[k])) c.equip[k] = null; c.rec = 0; progressionDe(c); } // (ancienne partie : la carrière est créée à partir de la classe, sans rien retirer)
   Object.assign(G, { bag: d.bag.filter(ok), gold: d.gold, food: d.food, time: d.time, sel: d.sel || 0, quests: d.quests || {}, buffs: d.buffs || { bless: 0, shield: 0 } });
   G.flags = Object.assign({ dead: {}, doors: {}, chests: {}, relic: false, explored: {}, visited: {} }, d.flags);
+  if(d.zone?.startsWith('cite:'))ouvrirCite(d.zone);
   if(d.zone?.startsWith('reseau:'))ouvrirReseau(d.zone);
   if(d.zone?.startsWith('rural-interior:'))ouvrirInterieurRural(d.zone);
   if (d.zone?.startsWith('abri:')) { G.flags.abris = d.flags?.abris || {}; ouvrirAbri(d.zone); }
@@ -352,7 +355,7 @@ export const api = {
     if (!api.pay(cost)) return;
     restore(1);
     G.time = (Math.floor(G.time / 1440) + 1) * 1440 + 8 * 60;
-    for (const k in G.flags.dead) if (!k.startsWith('reseau:') && !k.startsWith('donjon:') && !k.startsWith('rural-interior:') && (!DB.zones[k.split(':')[0]] || DB.zones[k.split(':')[0]].kind === 'outdoor')) delete G.flags.dead[k];
+    for (const k in G.flags.dead) if (!k.startsWith('cite:') && !k.startsWith('reseau:') && !k.startsWith('donjon:') && !k.startsWith('rural-interior:') && (!DB.zones[k.split(':')[0]] || DB.zones[k.split(':')[0]].kind === 'outdoor')) delete G.flags.dead[k];
     enterZone(G.zone.id, { x: G.pos.x, z: G.pos.z, yaw: G.yaw }, true);
     log('Une nuit de repos. La compagnie est fraîche et dispose.', 'good');
     return 'close';
@@ -650,7 +653,7 @@ function preparerIssueReseau(id){
 }
 function ouvrirReseau(id){
  const e=reseau(id.split(':')[1]);if(!e)return false;
- const cfg=zoneDuReseau(e),o=occupationReseau(e,G.flags);cfg.sub+=(o.vivants?' · '+o.faction:' · galerie sécurisée');DB.zones[id]=cfg;return true;
+ const cfg=raccorderCite(zoneDuReseau(e),e),o=occupationReseau(e,G.flags);cfg.sub+=(o.vivants?' · '+o.faction:' · galerie sécurisée');DB.zones[id]=cfg;return true;
 }
 // L'entrée, à la surface : une trappe de pierre près du lieu, à un endroit libre
 function descente(z, id, x0, z0) { z.descentes = z.descentes || new Map(); let o = z.descentes.get(id); if (o) return [o.x, o.z];
@@ -659,7 +662,9 @@ function descente(z, id, x0, z0) { z.descentes = z.descentes || new Map(); let o
   const b = (mat, w, h, d, px, py, pz) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); q.position.set(px, py, pz); m.add(q); };
   b(stone, 2.6, 0.3, 0.4, 0, 0.15, -1.1); b(stone, 2.6, 0.3, 0.4, 0, 0.15, 1.1); b(stone, 0.4, 0.3, 2.6, -1.1, 0.15, 0); b(stone, 0.4, 0.3, 2.6, 1.1, 0.15, 0); b(dark, 1.8, 0.04, 1.8, 0, 0.06, 0); for (let i = 0; i < 3; i++) b(stone, 1.7, 0.12, 0.45, 0, 0.02 - i * 0.02, 0.6 - i * 0.5);
   m.position.set(x, z.heightAt(x, zz), zz); z.group.add(m); z.descentes.set(id, { mesh: m, x, z: zz }); return [x, zz]; }
+function ouvrirCite(id){const [,key,n]=id.split(':'),cfg=zoneDeCite(citeSouterraine(key),+n);if(!cfg)return false;DB.zones[id]=cfg;return true;}
 export function enterZone(id, at, quiet) {
+  if(id?.startsWith('cite:'))ouvrirCite(id);
   if(id?.startsWith('reseau:'))ouvrirReseau(id);
   if(id?.startsWith('rural-interior:'))ouvrirInterieurRural(id);
   if (id?.startsWith('donjon:')) ouvrirDonjon(id.split(':')[1]);
@@ -1298,7 +1303,7 @@ function updateFestival() {
   }
   z.festGroup = grp; z.group.add(grp);
 }
-export const alertAt = (placeId) => !!placeId && (G.flags.alerts?.[placeId] || 0) > G.time;
+export const alertAt = (placeId) => {if(!placeId)return false;const p=settlement(placeId);return (G.flags.alerts?.[placeId]||0)>G.time||!!p&&defenseLocale(populationsState(),placeId,sectorAt(p.gx,p.gz)).alerte;};
 export const gatesClosed = () => { const h = hourOf(), f = festNow(); return (f?.kind === 'crainte' ? h >= 17 || h < 7 : f?.kind === 'joie' ? h >= 23.5 || h < 6 : h >= 21 || h < 6) || alertAt(G.zone?.place?.id); }; // jour de crainte : on ferme tôt ; jour de fête : tard
 // Végétation réglée sur la fluidité. On mesure le temps d'image ; s'il reste court, les arbres détaillés s'affichent plus
 // loin (et le passage à l'image plate recule d'autant) ; s'il s'allonge, on rapproche. Les pas sont petits et espacés :
