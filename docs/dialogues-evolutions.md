@@ -344,3 +344,7 @@ nomment le site effectivement attribué puis suivent le courrier existant.
 La carte conserve uniquement le dernier état observé, pas l'état omniscient.
 Les profils souterrains génériques n'annoncent aucun secret. Tests :
 `test:vie-rurale`, `test:vie-rurale-province`.
+
+## Pack PNJ V3.3 : vie collective (premier volet)
+
+Aucun impact dialogue : seuls changent l'endroit où l'on se tient sur la place et au temple, et la direction du regard. Un habitant se tourne vers le voyageur quand il s'approche, comme avant, mais de plus près (4,5 m).

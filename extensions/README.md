@@ -716,6 +716,18 @@ d'une description. Deux modules :
 
 Les 264 modèles `pn_` des packs V1 et V2 ne sont plus utilisés par les habitants.
 
+#### V3.3 — Vie collective (premier volet)
+
+Sur la place, on ne se tient plus chacun dans son coin (`spotOf` dans `src/people.js`) : ceux qui
+causent forment de petits cercles et se font face ; les enfants jouent en rondes ; les recrues
+s'alignent pour l'exercice, face au sergent ; on danse en rond les jours de fête ; on s'assied à
+trois par banc au bord de la place ; les mendiants se tiennent au bord ; au temple, les fidèles se
+rangent face au portail. Les groupes changent chaque jour. Un habitant immobile regarde son groupe
+et ne se tourne vers le voyageur que s'il s'approche à moins de 4,5 m.
+
+Restent à faire : repas familiaux, marché animé autour des étals, patrouilles et relèves,
+enterrements, mariages et processions.
+
 #### Peuples de l'Empire : nains, halfelins, elfes (`npm run test:peuples`)
 
 - **Allure** (`PEUPLES`, `personneDe(cle, sexe, ans, race)` dans `src/apparence.js`) : chaque peuple

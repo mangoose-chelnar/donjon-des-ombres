@@ -245,11 +245,22 @@ function route(g, x0, z0, x1, z1) {
 }
 
 // Où se trouve un lieu d'activité pour cet habitant
-function spotOf(n, at, z) {
+function spotOf(n, at, z, geste = 'repos', jour = 0) {
   const cfg = z.cfg, j = (k, r) => (hsh(n.id, k) - 0.5) * 2 * r, P = z.people;
   const front = (b, d = 2.2) => { const fx = b.rot != null ? Math.sin(b.rot) : { e: 1, w: -1 }[b.door] || 0, fz = b.rot != null ? Math.cos(b.rot) : { s: 1, n: -1 }[b.door] || 0, dd = (b.rot != null ? b.d : fx ? b.w : b.d) / 2; return { x: b.x + fx * (dd + d) + j(21, 2.2) * fz, z: b.z + fz * (dd + d) - j(21, 2.2) * fx }; };
   const nearestB = (list) => list.slice().sort((a, b) => Math.hypot(a.x - n.home.x, a.z - n.home.z) - Math.hypot(b.x - n.home.x, b.z - n.home.z))[0];
   const plaza = () => { const p = cfg.plaza || { x: 0, z: 0, r: 8 }, a = hsh(n.id, 22) * 6.283, r = 2.5 + hsh(n.id, 23) * Math.max(1, p.r - 3.5); return { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }; };
+  /* Vie collective (pack V3.3) : sur la place, on ne se tient pas chacun dans son coin. Ceux qui causent forment de petits
+     cercles, les enfants jouent ensemble, les recrues s'alignent pour l'exercice, on danse en rond les jours de fête, on
+     s'assied côte à côte sur les bancs ; au temple, les fidèles se rangent face au portail. Chaque jour, d'autres groupes. */
+  if (at === 'plaza' || !at) { const p = cfg.plaza || { x: 0, z: 0, r: 8 }, cz = z.id + ':' + jour, R = Math.max(1.5, p.r - 3.5), pt = (a, d) => ({ x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d });
+    if (geste === 'parler' || geste === 'repos') { const N = Math.max(2, Math.round(p.r / 4.5)), g = Math.floor(hsh(n.id, 50 + jour) * N), c = pt(hsh(cz + 'c' + g, 1) * 6.283, 2.2 + hsh(cz + 'c' + g, 2) * R), a = hsh(n.id, 51) * 6.283, d = 0.75 + hsh(n.id, 55) * 0.35; return { x: c.x + Math.cos(a) * d, z: c.z + Math.sin(a) * d, face: c }; }
+    if (geste === 'jouer') { const g = Math.floor(hsh(n.id, 52 + jour) * 2), c = pt(hsh(cz + 'j' + g, 1) * 6.283, 2 + hsh(cz + 'j' + g, 2) * R * 0.8), a = hsh(n.id, 51) * 6.283; return { x: c.x + Math.cos(a) * 1.3, z: c.z + Math.sin(a) * 1.3, face: c }; }
+    if (geste === 'exercice') { const a = hsh(z.id, 53) * 6.283, c = pt(a, R + 1), i = Math.floor(hsh(n.id, 53) * 8) - 3.5, tx = -Math.sin(a), tz = Math.cos(a); return { x: c.x + tx * i * 1.15, z: c.z + tz * i * 1.15, face: pt(a, R - 4) }; } /* en ligne, face au sergent */
+    if (geste === 'danser') { const a = hsh(n.id, 56) * 6.283; return { ...pt(a, Math.min(3.2, R)), face: p }; }
+    if (geste === 'assis') { const a = Math.floor(hsh(n.id, 57) * 14) / 14 * 6.283 + hsh(z.id, 58), q = pt(a, p.r - 1.2), k = (Math.floor(hsh(n.id, 59) * 3) - 1) * 0.62; return { x: q.x - Math.sin(a) * k, z: q.z + Math.cos(a) * k, face: p }; } /* trois par banc, tournés vers la place */
+    if (geste === 'mendier') { const a = Math.floor(hsh(n.id, 60) * 6) / 6 * 6.283; return { ...pt(a, p.r - 0.8), face: p }; } }
+  if (at === 'temple' && geste === 'prier') { const b = nearestB(P.temples); if (b) { const fx = b.rot != null ? Math.sin(b.rot) : { e: 1, w: -1 }[b.door] || 0, fz = b.rot != null ? Math.cos(b.rot) : { s: 1, n: -1 }[b.door] || 0, dd = (b.rot != null ? b.d : fx ? b.w : b.d) / 2, i = Math.floor(hsh(n.id, 54) * 30), rang = Math.floor(i / 6), col = i % 6 - 2.5; return { x: b.x + fx * (dd + 2.6 + rang * 1.05) + fz * col * 0.9, z: b.z + fz * (dd + 2.6 + rang * 1.05) - fx * col * 0.9, face: b }; } } /* en rangs devant le portail */
   if (at === 'home') return { x: n.home.x + j(24, 0.8), z: n.home.z + j(25, 0.8) };
   if (at === 'tavern') { const b = nearestB(P.taverns); return b ? front(b) : plaza(); }
   if (at === 'stable') { const b = nearestB(P.stables); return b ? front(b, 2.8) : plaza(); }
@@ -277,7 +288,7 @@ export function updatePeople(z, ctx) {
     const n = L[P.cursor = (P.cursor + 1) % L.length], a = activity(n, ctx), key = a.at + (a.inside ? '!' : '');
     n.doing = a.label; n.actor?.activite?.(gesteDe(a.label)); n.moment = n.membre ? momentDe(a, envTenue(n, ctx)) : null; if (n.it) n.it.label = `Parler à ${n.name} (${n.title.toLowerCase()}, ${a.label})`;
     if (key === n.goalKey && !n.fresh && !jump) continue;
-    const s = spotOf(n, a.at, z), far = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z) > 150 && Math.hypot(s.x - ctx.pos.x, s.z - ctx.pos.z) > 150;
+    const s = spotOf(n, a.at, z, gesteDe(a.label), Math.floor(ctx.time / 1440)); n.faceTo = s.face || null; const far = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z) > 150 && Math.hypot(s.x - ctx.pos.x, s.z - ctx.pos.z) > 150;
     if (!(n.fresh || jump || far) && plans >= 3) continue; // trop de trajets à calculer d'un coup : il y repensera au prochain tour, sans jamais sauter d'un lieu à l'autre sous nos yeux
     n.goalKey = key; n.goal = s; n.goInside = !!a.inside;
     if (n.fresh || jump || far) { n.fresh = false; n.x = s.x; n.z = s.z; n.path = null; n.inside = n.goInside; place(n, z); }
@@ -299,7 +310,7 @@ export function updatePeople(z, ctx) {
     }
     if (n.moment && n.moment.cle !== n.tenueCle && (n.inside || d > 28 || n.tenueCle === undefined)) revetir(n, z); /* on change de tenue hors de vue : chez soi, ou au loin */
     const vis = !n.inside && d < 230; n.actor.obj.visible = vis; if (n.it) n.it.hidden = !vis;
-    if (vis && d < 110) { if (!n.path && d < 8) n.actor.face(Math.atan2(ctx.pos.x - n.x, ctx.pos.z - n.z)); else if (n.path) n.actor.face(n.yaw || 0); n.actor.update(ctx.dt, ctx.light, false); }
+    if (vis && d < 110) { if (!n.path && d < 4.5) n.actor.face(Math.atan2(ctx.pos.x - n.x, ctx.pos.z - n.z)); else if (n.path) n.actor.face(n.yaw || 0); else if (n.faceTo) n.actor.face(Math.atan2(n.faceTo.x - n.x, n.faceTo.z - n.z)); /* immobile, on regarde son groupe ; on ne se tourne vers le voyageur que s'il s'approche */ n.actor.update(ctx.dt, ctx.light, false); }
   }
 }
 function place(n, z) { n.actor.obj.position.set(n.x, z.heightAt(n.x, n.z), n.z); if (n.it) { n.it.x = n.x; n.it.z = n.z; } }
