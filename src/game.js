@@ -37,7 +37,7 @@ import { deDegats, debordement, degats, profilMonstre, toucherMonstre, gravite, 
 import { explorer, voirEnseignes } from './carte.js';
 import { faceDe } from './province.js';
 import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REACH_KM, nearestPlace, coachLines, routes, coachPath, COACH, boatLines, boatPath, BOAT, produceOf } from './province.js';
-import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse } from './terrain.js';
+import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse, planArchitectureNaine } from './terrain.js';
 import { vegSeason, dateOf } from './calendar.js';
 import { soldat, HAUTEUR } from './soldats.js';
 import { updateConvois, retirerConvois, convoiVisible, bilanConvoisVisibles } from './convois.js';
@@ -440,7 +440,7 @@ function roam(dt) {
     const known=d<45&&decouvrirLieu(G.flags,s.id,Math.floor(G.time/1440));
     if(known){log('Lieu découvert : '+s.name,'good');}
     z.interactables.push({kind:'remarquable',id:s.id,x:a.x,z:a.z,r:4.2,label:G.flags.lieuxRemarquables?.[s.id]?.etudie?'Relire la borne':'Examiner '+infoLieu(s).nom});
-    const dj=descriptionSouterrain(s,G.flags.donjons?.[s.id]);if(dj){const [ex,ez]=descente(z,s.id,a.x,a.z);vus.add(s.id);z.interactables.push({kind:'descente',id:s.id,x:ex,z:ez,r:3,label:'Descendre : '+dj.nom})} // une entrée s'ouvre sous certains lieux
+    const dj=descriptionSouterrain(s,G.flags.donjons?.[s.id]);if(dj){const [ex,ez]=a.entree?[a.entree.x,a.entree.z]:descente(z,s.id,a.x,a.z);if(!a.entree)vus.add(s.id);z.interactables.push({kind:'descente',id:s.id,x:ex,z:ez,r:3,label:(a.entree?'Franchir le portail : ':'Descendre : ')+dj.nom})} // une entrée s'ouvre sous certains lieux
   }
   if(z.descentes)for(const [id,o] of z.descentes)if(!vus.has(id)){z.group.remove(o.mesh);z.descentes.delete(id)}
   for (const m of G.monsters) if (m.wild && m.state !== 'chase' && distTo(m) > 340) { scene.remove(m.sprite); m.gone = true; }
@@ -689,7 +689,7 @@ function preparerIssueReseau(id){
  const visites=G.flags.donjons??={};if(visites[id])return ouvrirDonjon(id);
  const d=descriptionSouterrain(site),p=settlement(site.proche)||nearestPlace(site.gx,site.gz)?.s;
  if(!d||!p)return false;
- visites[id]={version:3,description:d,exitTo:zoneOf(p),exitPos:{x:site.gx-p.gx,z:site.gz-p.gz,yaw:0,reseauSurface:true}};
+ const plan=planArchitectureNaine(site),[gx,gz]=plan?.retour||[site.gx,site.gz];visites[id]={version:3,description:d,exitTo:zoneOf(p),exitPos:{x:gx-p.gx,z:gz-p.gz,yaw:plan?.angle??0,reseauSurface:true}};
  return ouvrirDonjon(id);
 }
 function guerreActuelle(){if(populationsReady())return assurerGuerre(populationsState(),G.flags);if(G.flags.guerreCache?.version===1)return G.flags.guerreCache;const tmp={day:0,guerreSouterraine:creerGuerreSouterraine(0)};return G.flags.guerreCache=assurerGuerre(tmp,G.flags);}
@@ -1127,7 +1127,7 @@ export function interact() {
         log(`Vous mettez le feu aux tentes : le campement de ${NAME} est détruit, les ${s.pop} survivants se dispersent. Butin : ${gold} co.`, 'good'); }
       break; }
     case 'enter': { const zi = it.back && resolveZone(it.to); if (zi && zi.exitTo === z.id) zi.exitPos = { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI }; else if (zi === false) { /* façade : sortie d'origine */ } /* porte de derrière : on ressortira par là */ enterZone(it.to, it.at); break; }
-    case 'exit': enterZone(z.cfg.exitTo, z.cfg.exitPos); break;
+    case 'exit': {let pos=z.cfg.exitPos;const site=z.id.startsWith('donjon:')?lieuRemarquable(z.id.split(':')[1]):null,plan=site&&planArchitectureNaine(site);if(plan){const cfg=DB.zones[z.cfg.exitTo?.split('~')[0]],p=settlement(cfg?.settlement||cfg?.place)||DB.province.list.find(p=>zoneOf(p)===z.cfg.exitTo?.split('~')[0]);if(p)pos={x:plan.retour[0]-p.gx,z:plan.retour[1]-p.gz,yaw:plan.angle,reseauSurface:true};}enterZone(z.cfg.exitTo,pos);break;}
     case 'link': {
       if(!it.reseau){enterZone(it.to,{link:it.link});break;}
       const e=reseau(it.reseau);if(!e)break;
