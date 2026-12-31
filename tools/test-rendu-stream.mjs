@@ -22,6 +22,11 @@ function check(){
 }
 for(let i=0;i<5;i++)stream.update(0,0,false);
 const before=check(), h=stream.heightAt(0,0), solid=stream.solidAt(0,0);
+// Les UV du terrain effectivement construit ne doivent jamais reprendre les
+// millions de mètres des coordonnées provinciales.
+const solUV=stream.chunkAt(0,0).objs[0].geometry.attributes.uv.array;
+assert.ok(solUV.length>0&&solUV.every(u=>Number.isFinite(u)&&Math.abs(u)<40));
+console.log('UV du terrain réel bornées, max',Math.max(...solUV));
 const couverture=stream.detail().couverture;
 assert.ok(couverture.total>0&&couverture.total<2048&&couverture.lots<=8);
 for(const x of [-10,0,10])assert.equal(stream.chunkAt(x,0).couvertureAt({gx:s.gx+x,gz:s.gz,u:0,v:.9,patch:.5}),null,'route sans végétation décorative');

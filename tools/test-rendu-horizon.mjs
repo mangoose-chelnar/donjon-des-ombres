@@ -57,3 +57,15 @@ const total=horizon.stats();horizon.actualiser(1e6,1e6,opt);horizon.dispose();as
 assert.ok(HORIZON_FAR>Math.sqrt(2)*65536);
 console.log({framesInitiales:frames,initial:s,apres16Deplacements:total,geometriesInitialesLiberees:disposes});
 console.log('OK budgets, stabilité immobile, changement de quadrant, brouillard, tactique, disposition et annulation');
+
+const {poidsPanorama,PROFIL_PANORAMA}=await import('../src/rendu-horizon.js');
+for(const d of [200,400,679,740,1000,2200,8000,16000,60000]){
+  assert.equal(poidsPanorama(d,0),0,'une plaine ne doit pas revenir verte derrière la brume');
+  assert.equal(poidsPanorama(d,-100),0);
+}
+assert.equal(poidsPanorama(679,500),0,'aucun panorama dans les parcelles proches');
+assert.ok(poidsPanorama(1500,200)>0,'silhouette de montagne visible');
+assert.ok(poidsPanorama(1500,200,.5)<poidsPanorama(1500,200,1));
+assert.ok(poidsPanorama(30000,2000)<poidsPanorama(1500,200));
+assert.ok(PROFIL_PANORAMA.debut>Math.hypot(480,480));
+console.log('OK fond de vallée invisible après la brume, relief élevé seulement, aucun retour de bande verte');

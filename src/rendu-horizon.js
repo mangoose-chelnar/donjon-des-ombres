@@ -6,6 +6,15 @@ import {hasardSol} from './rendu-sol.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const HORIZON_FAR=112000, NIVEAUX_HORIZON=8, BUDGET_HORIZON=96;
 const N=16, START=64, CACHE_MAX=12000;
+// Le panorama ne doit jamais peindre le sol proche. Les basses terres
+// entièrement noyées dans le brouillard restent noyées au-delà de celui-ci.
+export const PROFIL_PANORAMA=Object.freeze({debut:740,plein:1500,angleBas:.012,angleHaut:.065,contraste:.40,portee:18000});
+const doux=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+export function poidsPanorama(d,deltaY,vue=1,entree=1){
+  const p=PROFIL_PANORAMA;
+  return doux(p.debut,p.plein,d)*doux(p.angleBas,p.angleHaut,deltaY/Math.max(1,d))*Math.exp(-d/(p.portee*Math.max(.15,vue)))*vue*entree*p.contraste;
+}
+
 export function planHorizon(gx,gz,n=NIVEAUX_HORIZON){
   const out=[];
   for(let i=0;i<n;i++){
@@ -41,25 +50,27 @@ function cellules(b,indices){
 function geometrie(pos,col,idx){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));if(idx)g.setIndex(idx);g.computeBoundingSphere();return g;
 }
-function materiauHorizon(u,debut=235){
+function materiauHorizon(u){
   const m=new THREE.MeshBasicMaterial({vertexColors:true,fog:false,side:THREE.DoubleSide});
   m.onBeforeCompile=s=>{
-    s.uniforms.horizonCentre=u.centre;s.uniforms.horizonCiel=u.ciel;s.uniforms.horizonClarte=u.clarte;s.uniforms.horizonVue=u.vue;s.uniforms.horizonEntree=u.entree;s.uniforms.horizonDebut={value:debut};
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vHorizonXZ;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHorizonXZ=(modelMatrix*vec4(transformed,1.0)).xz;');
+    s.uniforms.horizonCentre=u.centre;s.uniforms.horizonCiel=u.ciel;s.uniforms.horizonClarte=u.clarte;s.uniforms.horizonVue=u.vue;s.uniforms.horizonEntree=u.entree;
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vHorizonPosition;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHorizonPosition=(modelMatrix*vec4(transformed,1.0)).xyz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-varying vec2 vHorizonXZ;
+varying vec3 vHorizonPosition;
 uniform vec2 horizonCentre;
 uniform vec3 horizonCiel;
 uniform float horizonClarte;
 uniform float horizonVue;
-uniform float horizonEntree;
-uniform float horizonDebut;`).replace('#include <color_fragment>',`#include <color_fragment>
-float dH=length(vHorizonXZ-horizonCentre);
-if(dH<horizonDebut)discard;
-float airH=smoothstep(horizonDebut,horizonDebut+415.0,dH)*exp(-dH/(18000.0*max(.15,horizonVue)))*horizonVue*horizonEntree;
-diffuseColor.rgb=mix(horizonCiel,diffuseColor.rgb*(.12+.88*horizonClarte),airH);
+uniform float horizonEntree;`).replace('#include <color_fragment>',`#include <color_fragment>
+float dH=length(vHorizonPosition.xz-horizonCentre);
+float angleH=(vHorizonPosition.y-cameraPosition.y)/max(1.0,dH);
+float airH=smoothstep(${PROFIL_PANORAMA.debut}.0,${PROFIL_PANORAMA.plein}.0,dH)*smoothstep(${PROFIL_PANORAMA.angleBas},${PROFIL_PANORAMA.angleHaut},angleH)*exp(-dH/(${PROFIL_PANORAMA.portee}.0*max(.15,horizonVue)))*horizonVue*horizonEntree*${PROFIL_PANORAMA.contraste};
+if(airH<.001)discard;
+// Teinte atmosphérique bleutée, avec un peu de couleur locale, sans bande verte.
+vec3 teinteH=mix(horizonCiel*vec3(.58,.65,.76),diffuseColor.rgb*(.12+.88*horizonClarte),.25);
+diffuseColor.rgb=mix(horizonCiel,teinteH,airH);
 `);
-  };m.customProgramCacheKey=()=> 'horizon-v7';return m;
+  };m.customProgramCacheKey=()=> 'horizon-v7-raccord';return m;
 }
 // Hauteur du triangle effectivement dessiné, pas du sol détaillé. Sert seulement aux silhouettes et rubans.
 export function surfaceHorizon(lots,x,z){
@@ -104,7 +115,7 @@ function rubans(b,segments,surface,ax,az,centre,water=false){
 export function creerHorizon(group,anchor,{haut,biome,localites=()=>[],batiments=()=>[],description=null,nains=()=>[],rivieres=()=>[],routes=[]}){
   const root=new THREE.Group();root.name='Horizon V7';group.add(root);
   const ax=anchor.gx,az=anchor.gz,u={centre:{value:new THREE.Vector2()},ciel:{value:new THREE.Color()},clarte:{value:1},vue:{value:0},entree:{value:0}};
-  const mat=materiauHorizon(u),matDecor=materiauHorizon(u,410),cache=new Map();let lots=[],decor=null,job=null,cle='',visible=false,entree=0,disposed=false,samples=0,lastMs=0,renouvellements=0,compteurs={};
+  const mat=materiauHorizon(u),cache=new Map();let lots=[],decor=null,job=null,cle='',visible=false,entree=0,disposed=false,samples=0,lastMs=0,renouvellements=0,compteurs={};
   function sample(x,z){
     const k=x+','+z;if(cache.has(k))return cache.get(k);
     const h=haut(x,z),teinte=teinteHorizon(biome(x,z),h),v=[h-1.6,...teinte];cache.set(k,v);samples++;if(cache.size>CACHE_MAX)cache.delete(cache.keys().next().value);return v;
@@ -176,7 +187,7 @@ export function creerHorizon(group,anchor,{haut,biome,localites=()=>[],batiments
     }}
     const chemins=rubans(b,routes,surface,ax,az,[cx,cz]);yield;
     const cours=rubans(b,rivieres(cx,cz,2300),surface,0,0,[cx,cz],true);yield;
-    const mesh=new THREE.Mesh(b.geo(),matDecor);
+    const mesh=new THREE.Mesh(b.geo(),mat);
     return {mesh,triangles:b.triangles(),compteurs:{maisons,murs,foret,ouvrages,chemins,cours}};
   }
   function annuler(){if(!job)return;for(const o of job.done)if(!lots.includes(o))o.mesh.geometry.dispose();job=null;}
@@ -205,6 +216,6 @@ export function creerHorizon(group,anchor,{haut,biome,localites=()=>[],batiments
   }
   return {actualiser,root,
     stats:()=>({visible,grilles:lots.length,triangles:lots.reduce((a,b)=>a+b.triangles,0)+(decor?.triangles||0),cache:cache.size,samples,renouvellements,attente:job?Math.max(1,job.plan.length-job.index):0,ms:+lastMs.toFixed(2),...compteurs}),
-    dispose(){if(disposed)return;disposed=true;annuler();for(const o of lots)effacer(o);if(decor)effacer(decor);lots=[];decor=null;cache.clear();root.removeFromParent();mat.dispose();matDecor.dispose();}
+    dispose(){if(disposed)return;disposed=true;annuler();for(const o of lots)effacer(o);if(decor)effacer(decor);lots=[];decor=null;cache.clear();root.removeFromParent();mat.dispose();}
   };
 }

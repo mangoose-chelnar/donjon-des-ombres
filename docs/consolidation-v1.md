@@ -515,3 +515,18 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   visuelle WebGL reste requise sur une machine disposant d'un navigateur.
 - Rendu V1 à V7 (branche économie) fusionné et vérifié en jeu : captures, liste de contrôle de
   `docs/audit-rendu-final.md`, audit des portes, cadence avant / après.
+
+### Correctif V7.1 — bande claire et stries au sol
+- Capture joueur : la vallée noyée dans le brouillard était suivie d'un fond
+  vert opaque ; le panorama pouvait également chevaucher les parcelles.
+  Le fond ne dessine désormais rien avant 740 m, ni les terres situées
+  sous l'angle de 0,012 rad au-dessus de l'œil. Relief élevé atténué et
+  désaturé selon la distance et la météo ; aucune réapparition de plaine
+  verte derrière la brume. Les silhouettes basses deviennent volontairement
+  invisibles ; le paysage détaillé et ses collisions ne changent pas.
+- Les UV répétées du sol et des voies ne sont plus écrites en Float32 depuis
+  les coordonnées absolues (`gz` peut dépasser trois millions de mètres).
+  Phase absolue calculée en double, puis UV locales bornées par parcelle ;
+  la texture garde exactement sa période et son raccord.
+- Tests : profil atmosphérique, coutures UV positives et négatives, UV du
+  vrai maillage. Contrôle visuel WebGL après ce correctif encore nécessaire.

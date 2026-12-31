@@ -71,3 +71,16 @@ Les maillages remplacés et ceux d'une construction annulée sont disposés.
    Tester à 30 et 60 FPS réels, si la machine le permet.
 
 Priorité après cette clôture : exploration, combats, donjons et quêtes.
+
+## Correctif V7.1 après capture du joueur
+
+La capture montrait des surfaces pâles découpées devant une bande verte, et
+des stries de texture. Le retour de contraste après la brume du V7 initial
+est supprimé pour les basses terres ; seul le relief situé au-dessus de
+l'horizon angulaire ressort, avec teinte atmosphérique. Le décor lointain
+ne dessine plus dans le rayon des parcelles proches. Les anciens seuils
+235/410 m sont remplacés par 740 m (fondu jusqu'à 1 500 m). Les coordonnées
+UV sont ramenées à la phase locale de chaque parcelle ; raccords modulo 1
+préservés. Ni le mode tactique, ni les textures source, ni le jeu ne changent.
+Les tests automatiques visent les deux causes ; le résultat à l'écran
+reste à vérifier sur la machine du joueur.
