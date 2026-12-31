@@ -100,4 +100,12 @@ click('dialogueTopic','quotidien');assert.match(html(),/Relire/);assert.match(ht
 click('dialogueReturn');assert.match(html(),/Sous-conversation/);assert.match(html(),/Suite écrite/);
 click('opt','0');assert.equal(called,2);assert.match(html(),/Terminé/);
 G.ui.closePanel();
-console.log('Choix ciblés : métiers, âges, disette, service, répétitions, relais, pagination, extensions, mots-clés et options scénarisées OK.');
+// Relances : après une réponse qui apprend quelque chose, la suite passe en tête avec sa question ; rien après un refus
+const auberge=npc('Aubergiste'),apres=choixDialogue(auberge,{...mem,asked:{rumeurs:1}},ctx,{lastTopic:'rumeurs',lastAction:'rumeur'});
+assert.ok(['orientation','lieux','securite'].includes(apres.suggested[0].id),'une relance de la rumeur vient en premier');
+assert.ok(apres.suggested.some(t=>/de quel côté|vous le connaissez|inquiéter/.test(t.label)),'la relance est posée comme une question de suite');
+const refus=choixDialogue(auberge,{...mem,asked:{rumeurs:1}},ctx,{lastTopic:'rumeurs',lastAction:'refus'});
+assert.ok(!refus.suggested.some(t=>/de quel côté|vous le connaissez|inquiéter/.test(t.label)),'pas de relance après un refus');
+assert.ok(!choixDialogue(auberge,{...mem,asked:{rumeurs:1,orientation:1,lieux:1,securite:1}},ctx,{lastTopic:'rumeurs',lastAction:'rumeur'}).suggested.some(t=>/de quel côté|vous le connaissez|inquiéter/.test(t.label)),'une relance déjà suivie ne revient pas');
+assert.ok(apres.suggested.length<=MAX_CHOIX);
+console.log('Choix ciblés : métiers, âges, disette, service, répétitions, relais, pagination, extensions, mots-clés, relances et options scénarisées OK.');

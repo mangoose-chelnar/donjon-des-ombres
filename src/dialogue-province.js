@@ -9,7 +9,9 @@ import { nearest, stateOf, zoneOf } from './province.js';
 import { DB } from './registry.js';
 import { advanceNews, localNews } from './dialogue-nouvelles.js';
 import { socialFacts, seedLocalConversations } from './dialogue-social.js';
-import { mentalMap, orientationFacts } from './dialogue-horizon.js';
+import { mentalMap, orientationFacts, horizon } from './dialogue-horizon.js';
+import { contextePolitique } from './politique-sources.js';
+import { nouvelleDActe } from './politique.js';
 import { boatLines } from './province.js';
 import { stateOf as dialogueState, skillFor, profession } from './dialogues.js';
 import { collectDialogueFacts } from './dialogue-registre.js';
@@ -42,7 +44,8 @@ export function eventFacts(state,sector,day){
   const place=state.sectors[e.secteur]?.settlements?.[0]?.nom,target=e.localite&&state.sectors[e.secteur]?.settlements?.find(t=>t.id===e.localite)?.nom;
   const location=siteRural(e.rural)?' au site '+siteRural(e.rural).name:target?' à '+target:place?' près de '+place:' dans les terres sauvages';
   const f=FACTION[e.faction],descr=EVENT[e.type]+location;
-  out.push({id:'evt:'+e.jour+':'+e.secteur+':'+e.type+':'+(e.id||e.faction||''),topic:'securite',day:(state.day0??(day-state.day))+e.jour,news:true,hops,quality:Math.max(.35,.98-.19*hops),source:hops?'relais routiers':'nouvelles du canton',ttl:18,secret:e.type==='mobilisation_empire'?.38:.12,urgency:e.type==='raid_reussi'?.9:.55,
+  out.push({id:'evt:'+e.jour+':'+e.secteur+':'+e.type+':'+(e.id||e.faction||''),topic:'securite',day:(state.day0??(day-state.day))+e.jour,news:true,hops,quality:Math.max(.35,.98-.19*hops),source:hops?'relais routiers':'nouvelles du canton',ttl:18,secret:e.type==='mobilisation_empire'?.38:.12,urgency:e.type==='raid_reussi'?.9:.55,ref:{type:'evenement',evt:e.type,faction:e.faction||null,secteur:e.secteur,spot:e.id||null,localite:e.localite||null,jour:e.jour}, // pour les gestionnaires (missions) : jamais dit tel quel
+   
    detail:descr.charAt(0).toUpperCase()+descr.slice(1)+(f?' ; il est question de '+f:'')+'.',
    short:descr.charAt(0).toUpperCase()+descr.slice(1)+'.',distorted:'Certains disent que tout le canton serait en danger. '+descr.charAt(0).toUpperCase()+descr.slice(1)+'.'});
  }
@@ -50,8 +53,10 @@ export function eventFacts(state,sector,day){
 }
 export function advanceProvinceNews(flags){
  const sim=populationsState();if(!sim||!sim.economie||sim.day0===undefined)return null;
- const places=DB.province.list.filter(p=>!p.gate).map(p=>({id:p.id,name:p.name,pop:p.pop,sector:sectorAt(p.gx,p.gz)?.id}));
- const previous=sim.dialogueNews?.day, now=sim.day0+sim.day,news=advanceNews(sim,now,places);
+ const places=DB.province.list.filter(p=>!p.gate).map(p=>({id:p.id,name:p.name,pop:p.pop,relay:!!p.relay,sector:sectorAt(p.gx,p.gz)?.id}));
+ const previous=sim.dialogueNews?.day, now=sim.day0+sim.day;
+ const actes=(flags?.politique?.actes||[]).filter(a=>a.lieu&&now-a.jour<=2).map(nouvelleDActe); // les actes de la compagnie partent de leur lieu
+ const news=advanceNews(sim,now,places,actes);
  if(flags&&news&&previous!==news.day){
   const state=dialogueState(flags);
   // Seuls les bourgs visités et déjà générés participent au réseau individuel.
@@ -77,14 +82,14 @@ export function makeDialogueContext(G,api,npc,requested=null){
   if(Number.isFinite(price)&&Number.isFinite(coverage))add('commerce','marché:'+day,
    'Le pain se négocie autour de '+price.toFixed(1)+' couronnes le lot. '+(shortage?'Les vivres manquent aux foyers.':'Le marché couvre les besoins ordinaires.'),
    shortage?'Les vivres deviennent difficiles à trouver.':'Les étals sont approvisionnés.',
-   {news:shortage,urgency:shortage?.85:.25,ttl:3,distorted:shortage?'On craint que les réserves ne s’épuisent bientôt.':'Les prix bougent, à en croire les gens du marché.'});
+   {news:shortage,urgency:shortage?.85:.25,ttl:3,distorted:shortage?'On craint que les réserves ne s’épuisent bientôt.':'Les prix bougent, à en croire les gens du marché.',ref:{type:'marche',localite:market.id,penurie:shortage,prix:+price.toFixed(1)}});
   if(market.damage>.08)add('securite','degats:'+day,'Les bâtiments et les ateliers ont subi des dégâts. On reconstruit comme on peut.','Il reste des dégâts dans le bourg.',{news:true,urgency:.7});
  }
  if(here){
   
   const h=sector=sectorAt(here.gx,here.gz),s=sim=populationsState(),th=threat=threatAt(here.gx,here.gz);
   const signal=signalLocalSousSol(s?.guerreSouterraine,here.id);if(signal)add('securite','sous-sol:'+signal.last,'Le guet a signalé de l’activité inquiétante près d’un débouché souterrain.','Le guet surveille un passage ancien.',{news:true,ttl:3,source:'signalement du guet',quality:.72,urgency:.7});
-  const defense=defenseLocale(s,here.id,h);const msg={pillee:'Le bourg a subi un pillage récent.',repoussee:'La garde a repoussé un raid ici.',alerte:'Le guet a donné l’alerte.'}[defense.etat];if(msg)add('securite','defense:'+defense.etat+':'+defense.dernier,msg,msg,{news:true,urgency:.85,ttl:2,source:'observation locale'});
+  const defense=defenseLocale(s,here.id,h);const msg={pillee:'Le bourg a subi un pillage récent.',repoussee:'La garde a repoussé un raid ici.',alerte:'Le guet a donné l’alerte.'}[defense.etat];if(msg)add('securite','defense:'+defense.etat+':'+defense.dernier,msg,msg,{news:true,urgency:.85,ttl:2,source:'observation locale',temoin:true,ref:{type:'defense',etat:defense.etat,localite:here.id,secteur:h?.id??null,faction:defense.faction||null,spot:defense.auteur||null,jour:defense.dernier??null}});
   if(th?.faction&&th.level>.25)add('securite','menace:'+day,'Des signes de présence de '+(FACTION[th.faction]||'bandes armées')+' ont été relevés dans le canton.','La garde signale des mouvements inquiétants.',{quality:.7,source:'signalements locaux',news:true,urgency:th.level,ttl:4});
   // Pas de téléportation par distance : seuls les courriers arrivés sont visibles.
   if(s?.dialogueNews)facts.push(...localNews(s,here.id,day,api.DB?.province?.list||DB.province.list));
@@ -121,7 +126,14 @@ export function makeDialogueContext(G,api,npc,requested=null){
   if(!requested||requested==='routes')for(const f of orientation.slice(0,6))facts.push({...f,id:'orientation:'+here.id+':'+f.key,topic:'routes',day});
  }
 
- const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,war:sim?.guerreSouterraine||G.flags?.guerreCache,sites,npc,social,orientation,threat},requested);
+ // Politique et réputation : seulement ce que l'horizon de ce PNJ lui laisse savoir
+ let politique=null;
+ if(!requested||['politique','reputation_locale'].includes(requested)){
+  const role=profession(npc),proches=sim&&sector?new Set([sector.id,...(sector.roadNeighbors||[])]):null;
+  const factionsProches=proches?[...new Set(sim.spots.filter(p=>p.kind!=='faune'&&p.pop>0&&proches.has(p.sector)).map(p=>p.faction))]:[];
+  politique=contextePolitique(G.flags,{econ:economy,x:market?market.x/1000:null,z:market?market.z/1000:null,factionsProches,nouvelles:sim?.dialogueNews??null},npc,{role,jour:day,horizonKm:horizon(npc,role).km,ou:{id:here?.id}});
+ }
+ const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,war:sim?.guerreSouterraine||G.flags?.guerreCache,sites,npc,social,orientation,threat,politique},requested);
  // Les nouvelles de voisinage conservent leur identifiant original et leur date.
  facts.push(...social.filter(f=>f.news));
  // Les anciennes sources restent compatibles. Les packs nouveaux ne lisent

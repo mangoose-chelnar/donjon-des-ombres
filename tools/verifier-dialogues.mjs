@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import '../src/dialogue-contenu.js';
+import '../src/politique-sources.js'; // pack « politique » (lot 2)
 import { TOPICS, dialoguePacks } from '../src/dialogue-registre.js';
 const journal='docs/dialogues-evolutions.md';
 export function checkEvolution(files,addedText=''){

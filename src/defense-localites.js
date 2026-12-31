@@ -11,7 +11,7 @@ export function consignerRaidLocal(sim,evt,id){
  if(evt.jour<r.jour)return false;
  if(evt.jour!==r.jour)r.cles=[];
  const key=evt.id+':'+evt.type;if(r.cles.includes(key))return false;
- r.cles.push(key);r.jour=evt.jour;r.faction=evt.faction;
+ r.cles.push(key);r.jour=evt.jour;r.faction=evt.faction;r.auteur=evt.id??null; // la bande qui a frappé : une mission peut la viser
  if(evt.type==='raid_reussi'){r.raids++;r.dernierPillage=evt.jour;}else {r.repousses++;r.dernierRepli=evt.jour;}
  return true;
 }
@@ -23,5 +23,5 @@ export function defenseLocale(sim,id,secteur){
  const regional=!!secteur&&secteur.alert>=40&&day-(secteur.lastReport??-100)<=2;
  const alerte=age>=0&&age<=1||regional;
  const etat=r&&day-r.dernierPillage<=3?'pillee':r&&day-r.dernierRepli<=3?'repoussee':alerte?'alerte':secteur?.alert>=15?'vigilance':'paisible';
- return {alerte,etat,dernier:r?.jour,faction:r?.faction};
+ return {alerte,etat,dernier:r?.jour,faction:r?.faction,auteur:r?.auteur??null};
 }

@@ -1,0 +1,9 @@
+{
+ "mission": {"label": "Demander une mission", "description": "le voyageur demande du travail, une tâche, une mission ou un service rémunéré", "exemples": ["Vous auriez du travail pour moi ?", "Je cherche une mission.", "Il y a quelque chose à faire contre de l'argent ?"]},
+ "negociation": {"label": "Négocier", "description": "le voyageur discute un prix, une récompense, un délai, ou fait une contre-proposition", "exemples": ["C'est trop peu.", "Je veux le double.", "Donnez-moi une avance et j'accepte."]},
+ "salutation": {"label": "Saluer", "description": "le voyageur dit bonjour ou salue, sans poser d'autre question", "exemples": ["Bonjour !", "Salut.", "Le bonjour à vous."]},
+ "adieu": {"label": "Prendre congé", "description": "le voyageur dit au revoir et s'en va", "exemples": ["Au revoir.", "À bientôt.", "Je m'en vais."]},
+ "remerciement": {"label": "Remercier", "description": "le voyageur remercie son interlocuteur", "exemples": ["Merci.", "Merci bien.", "Je vous remercie."]},
+ "menace": {"label": "Menacer", "description": "le voyageur menace, intimide ou insulte son interlocuteur pour obtenir quelque chose", "exemples": ["Réponds ou tu le regretteras.", "Ta bourse, vite !", "Je vais te faire parler."]},
+ "hors_sujet": {"label": "Hors sujet", "description": "une question sans rapport avec la vie du village ni avec le monde du jeu : science moderne, technologie, philosophie abstraite, jeux de mots, questions absurdes", "exemples": ["Quelle est la capitale de l'Australie ?", "Tu connais internet ?", "Combien font 37 fois 12 ?"]}
+}

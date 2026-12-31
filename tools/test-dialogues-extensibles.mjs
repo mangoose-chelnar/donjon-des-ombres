@@ -4,8 +4,8 @@ import { TOPICS, topicOf, skillFor, profession, topicsFor, stateOf, begin, answe
 import { registerDialoguePack, dialoguePacks, collectDialogueFacts, dialogueErrors } from '../src/dialogue-registre.js';
 import { makeDialogueContext } from '../src/dialogue-province.js';
 const installed=dialoguePacks();
-assert.equal(installed.length,9);
-assert.equal(Object.keys(TOPICS).length,30);
+assert.equal(installed.length,10); // + politique (lot 2)
+assert.equal(Object.keys(TOPICS).length,31);
 assert.equal(topicOf('prix des outils'),'artisanat');assert.equal(topicOf('passage en bateau'),'navigation');
 assert.equal(topicOf('souvenir'),'relation');assert.equal(topicOf('prix du pain'),'commerce');
 assert.equal(profession({title:'Apothicaire'}),'herboriste');

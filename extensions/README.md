@@ -1410,6 +1410,10 @@ et de profils doivent être uniques. Un fournisseur reçoit le contexte
 de lecture (`day`, `hour`, `here`, `market`, `economy`, `sector`, `sim`,
 `sites`, `npc`). Il renvoie au plus 16 faits utiles ; `day`, `quality`,
 `ttl`, `hops`, `secret`, `urgency`, `news`, `distorted` sont optionnels.
+`lieu` (texte court, 80 caractères au plus) dit où le fait se situe, et `temoin: true` qu'il vient d'une
+observation directe (avec `hops: 0`). Le degré de certitude n'est pas fourni : le moteur le déduit (`certitude` :
+observé, rapporté, rumeur, périmé, erroné). Ces champs nourrissent les relances « Qui vous l'a dit ? » et
+« Où exactement ? » sans exposer davantage : un fait secret reste refusé par la relance comme par la réponse.
 Déclarer `news: true` sur le fournisseur pour qu'il soit interrogé sur les
 rumeurs, et sur les faits réellement nouveaux pour qu'ils soient proposés.
 Les faits d'un pack sont identifiés et datés pour la mémoire du personnage.
@@ -1418,3 +1422,41 @@ du JavaScript de confiance, non isolé dans un bac à sable de sécurité.
 
 Un métier déclaré ici est reconnu dans les conversations mais doit encore
 être ajouté au générateur d'habitants si on souhaite le faire apparaître.
+
+## Missions et politique : ajouter des modèles et des sources
+
+Le gestionnaire des missions (`src/missions.js`) est la seule source des offres, accords, issues et récompenses ;
+le dialogue (`src/dialogue-missions.js`) ne fait que les relayer. Une extension ajoute un modèle :
+
+```js
+import { registerMissionModel } from '../../src/missions.js';
+registerMissionModel({
+  id: 'escorte_pelerins', nom: 'Escorter des pèlerins', approches: ['combat', 'diplomatie'],
+  commanditaires: ['pretre'],                       // rôles du moteur (profession)
+  depuis(c) {                                       // c : { npc, role, m, ctx, monde, skill }
+    // Ne lire que ce que le PNJ sait (c.m.knowledge, c.ctx.facts avec `ref`) ou un besoin réel du monde.
+    return null | { cle, raison, texte, base, urgence, jours, objectif, conditions, consequences };
+  },
+  resolu: (offre, monde) => false,                  // le monde montre-t-il que c'est fait ?
+  obsolete: (offre, monde) => false,                // l'affaire s'est-elle réglée sans la compagnie ?
+});
+```
+
+Règles : l'identifiant d'une offre est `mission:<modèle>:<cle>` ; une même clé ne donne jamais deux offres. Le prix
+est borné par les moyens du commanditaire (`BOURSE`, aisance, sinistres). Les approches possibles sont `combat`,
+`enquete`, `negociation`, `infiltration` et `diplomatie` ; la négociation porte sur `prix`, `delai`, `avance` et
+`conditions` (une fois chacune). Les conséquences (`{ succes: [...], echec: [...] }`) sont des effets `or`, `objet`,
+`affinite`, `reputation` (`niveau`, `ref`, `delta`, `raison`) ou `economie`, appliqués une seule fois par les
+gestionnaires concernés.
+
+Une source politique (`src/politique.js`) rend des relations entre puissances, sans rien écrire :
+
+```js
+registerSourcePolitique({ id: 'conseils_du_sud', read: (monde) => [{ id: 'pacte', type: 'alliance', niveau: 'village',
+  a: 'village:leicheberg', b: 'village:hirschfeld', x: 100, z: 100, secret: .8, membres: ['individu:<pid>'],
+  detail: 'Les deux conseils se sont promis le grain du moulin.' }] });
+```
+
+Niveaux : individu, famille, guilde, village, ville, faction, province, empire. Un PNJ ne connaît une relation que si
+son métier suit ce niveau (`RANG_POLITIQUE`, un cran de plus par ouï-dire), qu'elle est à portée de son horizon, et,
+si elle est secrète (`secret` > 0,5), qu'il en est membre lui-même (individu, famille ou guilde). Coordonnées en km.
