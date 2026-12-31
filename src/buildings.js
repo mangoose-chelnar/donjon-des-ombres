@@ -77,6 +77,7 @@ function roof(g, v, x, y, z, W, D, R) {
     geo.dispose();
   }
   g.add(o);
+  box(g, T(), W - 0.04, 0.1, D - 0.04, x, y - 0.03, z); /* sous-face de planches : ferme le raccord entre le haut du mur et le toit (on y voyait un liseré clair) */
   return rh;
 }
 
@@ -169,7 +170,7 @@ function plan(b, F, Dp, R, A) {
   const plaster = wealth === 'poor' && R() < 0.6 ? pick(R, ['sale', 'gris']) : pick(R, A.plaster);
   const t = R(), wall = b.wall || (use === 'forge' ? 'pierre' : use === 'stable' ? 'bois' : wealth === 'rich' ? pick(R, ['pierre', A.brick ? 'brique' : 'pierre', 'brique', plaster, plaster]) : t < (b.stone ?? A.stone) ? 'pierre' : t < (b.stone ?? A.stone) + (A.brick || 0) ? 'brique' : t < (b.stone ?? A.stone) + (A.brick || 0) + (A.wood || 0) ? 'bois' : plaster);
   const town = (list) => { const l = list.filter((r) => r !== 'chaume' || wealth === 'poor'); return l.length ? l : ['tuile']; }; // pas de chaume en ville, sauf chez les pauvres
-  const base = { x: 0, z: 0, w: F, d: Dp, storeys, sh: wealth === 'poor' ? 2.5 : wealth === 'rich' ? 3 : 2.75, wall, timber: !!PLASTER[wall], pattern: pick(R, A.patterns), wealth, winW: A.win || 1, rhMul: A.rh || 1,
+  const base = { x: 0, z: 0, w: F, d: Dp, storeys, sh: b.sh ?? (wealth === 'poor' ? 2.5 : wealth === 'rich' ? 3 : 2.75), wall, timber: !!PLASTER[wall], pattern: pick(R, A.patterns), wealth, winW: A.win || 1, rhMul: A.rh || 1,
     roof: 'gable', ridge: F >= Dp ? 'x' : 'z', roofMat: b.roof || (b.row ? (wealth === 'rich' && R() < 0.5 ? 'ardoise' : pick(R, town(A.roofs))) : pick(R, A.roofs)),
     win: { f: true, b: true, l: !b.row, r: !b.row }, shutters: wealth !== 'poor' && R() < A.shut ? 1 + (A.shutCols ? pick(R, A.shutCols) : Math.floor(R() * SHUT.length)) : 0, chimney: R() < 0.7, doorX: 0, shop: use === 'shop' };
   const V = [], Rd = [];
@@ -190,7 +191,7 @@ function plan(b, F, Dp, R, A) {
     V.push({ ...base });
     Rd.push({ x: sgn * (F / 2 - 1.3), z: -Dp / 2 + 1.3, r: 1.5, h: storeys * base.sh + 1.6, wall: 'pierre', roofMat: base.roofMat === 'chaume' ? 'tuile' : base.roofMat });
   } else if (shape === 'longere') { // longue maison basse, toit de chaume à quatre pans
-    V.push({ ...base, storeys: 1, sh: 2.6, roof: 'hip', roofMat: b.roof || 'chaume', rh: Math.min(F, Dp) * 0.6 });
+    V.push({ ...base, storeys: 1, sh: b.sh ?? 2.6, roof: 'hip', roofMat: b.roof || 'chaume', rh: Math.min(F, Dp) * 0.6 });
   } else if (shape === 'forge') { // atelier de pierre, grosse cheminée, auvent ouvert
     V.push({ ...base, x: -sgn * F * 0.14, w: F * 0.72, wall: 'pierre', timber: false, chimney: 'pierre', doorX: -sgn * F * 0.14 }, { ...base, x: sgn * F * 0.36, z: Dp * 0.1, w: F * 0.28, d: Dp * 0.6, storeys: 1, sh: 2.6, wall: 'bois', timber: false, roof: 'lean', ridge: 'z', lean: -sgn, rh: 1, chimney: false, posts: true, open: true, doorX: null, win: { f: false, b: false, l: false, r: false } });
     door.x = -sgn * F * 0.14;
@@ -213,6 +214,7 @@ function plan(b, F, Dp, R, A) {
     door = { x: 0, z: Dp / 2, w: 1.6, h: 2.6 };
   } else V.push({ ...base });
   for (const v of V) if (v.doorX != null) v.doorW = door.w;
+  if (b.etat === 'delabre' || b.etat === 'abandonne') for (const v of V) { if (PLASTER[v.wall]) v.wall = 'sale'; v.shutters = 0; if (b.etat === 'abandonne') v.chimney = false; } /* maison mal tenue : enduit sali, plus de volets ; abandonnée : plus de feu */
   return { V, Rd, door, use };
 }
 
@@ -229,6 +231,7 @@ function canvasMat(key, w, h, draw) {
 }
 function sign(g, use, name, door, R) {
   const z = door.z;
+  if (typeof document === 'undefined') return; /* hors du jeu (contrôles, export) : pas d'enseigne peinte */
   if (ICONS[use]) { // enseigne pendue à une potence, perpendiculaire à la rue
     const sx = door.x + (R() < 0.5 ? -1 : 1) * (door.w / 2 + 0.7), col = pick(R, ['#7a2a20', '#274a36', '#2c3e5c', '#5a4a1c']);
     box(g, T(), 0.1, 0.1, 1.2, sx, 3.25, z + 0.6); box(g, T(), 0.08, 0.5, 0.08, sx, 3.0, z + 0.25, 0);
@@ -270,7 +273,8 @@ export function buildBuilding(env, b) {
     box(g,T(),.10,door.h,.09,door.x,door.h/2,zf);
     for(const sx of [-1,1]) box(g,T(),.13,door.h,.09,door.x+sx*(door.w*.5-.08),door.h/2,zf);
   }
-  box(g, wallMat('pierre'), door.w + 0.6, 0.16, 0.7, door.x, 0.08, door.z + 0.4); // seuil
+  box(g, wallMat('pierre'), door.w + 0.6, 1.36, 0.7, door.x, -0.52, door.z + 0.4); // seuil : il descend dans le sol, pour ne jamais flotter quand le terrain baisse devant la porte
+  if (b.etat === 'abandonne') for (const [dy, rz] of [[0.75, 0.32], [1.45, -0.28]]) box(g, T(), door.w + 0.5, 0.16, 0.07, door.x, dy, door.z + 0.2, rz); // maison abandonnée : deux planches clouées en travers de la porte
   if (door.emblem) { box(g, GOLD(), 0.26, 1.9, 0.12, door.x, door.h + 2, door.z + 0.1); box(g, GOLD(), 1.1, 0.5, 0.14, door.x, door.h + 2.9, door.z + 0.1); } // marteau de Sigmar, ou armes du seigneur
   // Coursive : galerie de bois à l'étage, sur l'arrière, avec son escalier (auberges, maisons de ville aisées)
   const v0 = V[0], surfs = []; let stairAt = null;

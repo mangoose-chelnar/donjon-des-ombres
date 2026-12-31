@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { alea } from './lieux-remarquables-types.js';
+import { MATERIAUX, palette } from './construction-regles.js';
 export const KIT={
  mur_ruine:{mat:'stone',size:[3,3,1]}, mur_plein:{mat:'stone',size:[4,2.4,.8]}, pilier:{mat:'stone',size:[1.2,4,1.2]},
  arche:{mat:'pale',size:[4.8,4.2,1.1]}, linteau:{mat:'pale',size:[4,.65,1.2]}, stele:{mat:'stone',size:[.9,2.1,.55]},
@@ -13,7 +14,7 @@ export const KIT={
  cristal:{mat:'violet',size:[2,5,2]}, tronc_petrifie:{mat:'pale',size:[1.1,5,1.1]},
  disque:{mat:'pale',size:[3.2,.35,3.2]}, cairn:{mat:'stone',size:[1.5,1.6,1.5]}, ossement:{mat:'pale',size:[.35,.8,.35]}
 };
-const colors={stone:0x85867c,pale:0xb8ab94,dark:0x4c4942,wood:0x79543b,earth:0x747c53,leaf:0x536e3c,violet:0x9372be,metal:0x57595c,moss:0x68744a};
+const colors={...palette('stone','pale','wood','leaf','violet','metal','moss'),dark:MATERIAUX.sombre,earth:MATERIAUX.tertre}; /* la palette commune ; ici « dark » est une pierre sombre et « earth » un tertre enherbé */
 const cap=(x,a,b)=>Math.max(a,Math.min(b,x));
 function norm(g){let q=g.index?g.toNonIndexed():g;if(q!==g)g.dispose();q.deleteAttribute('uv');q.deleteAttribute('uv1');q.clearGroups();q.computeVertexNormals();return q}
 function paint(g,mat,R,tint=1,moss=false){g=norm(g);const p=g.attributes.position,A=new Float32Array(p.count*3),base=new THREE.Color(colors[mat]??colors.stone);

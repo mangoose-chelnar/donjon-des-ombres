@@ -10,6 +10,7 @@ import {rurauxParcelle,cheminsRuraux} from './sites-ruraux.js';
 import {empriseAutour} from './territoire.js';
 import {modeleRural} from './sites-ruraux-modeles.js';
 import {milieuDe} from './habitat-rural.js';
+import {maisonFusionnee} from './construction-maisons.js';
 // Terrain continu de la province. Le relief, les milieux (plaine, forêt, collines, marais), les
 // arbres, les mares et les routes dépendent de la position absolue sur la carte : on retrouve donc
 // exactement le même paysage d'où qu'on vienne. Le terrain est construit par carrés (« parcelles »
@@ -378,10 +379,11 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
                 const t = (s + 0.5) * segLen - 3.7 / 2, sx = px + t * mcs, sz = pz + t * msn;
                 const so = hash(Math.round(sx * 1.7) + 11, Math.round(sz * 2.3) + 7);
                 const h1 = 0.4 + so * 0.2;
-                piece(walls, segLen + 0.05, h1, 0.55, sx, y + h1 / 2, sz, l.ea + (so - 0.5) * 0.08);
+                const ys = H(sx, sz), ancre = Math.max(0.25, ys - Math.min(H(sx - mcs * segLen / 2, sz - msn * segLen / 2), H(sx + mcs * segLen / 2, sz + msn * segLen / 2)) + 0.2); /* chaque tronçon suit le sol à sa place, et son pied s'y enfonce */
+                piece(walls, segLen + 0.05, h1 + ancre, 0.55, sx, ys + (h1 - ancre) / 2, sz, l.ea + (so - 0.5) * 0.08);
                 if (so > 0.2) { // assise supérieure, parfois manquante (pierre descellée)
                   const h2 = 0.3 + so * 0.25;
-                  piece(walls, segLen * 0.7, h2, 0.45, sx + (so - 0.5) * 0.3, y + h1 + h2 / 2, sz + (so - 0.5) * 0.2, l.ea + (so - 0.5) * 0.12);
+                  piece(walls, segLen * 0.7, h2, 0.45, sx + (so - 0.5) * 0.3, ys + h1 + h2 / 2, sz + (so - 0.5) * 0.2, l.ea + (so - 0.5) * 0.12);
                 }
               }
               if (o > 0.75) piece(walls, 0.6, 1.0 + o * 0.25, 0.6, px, y + 0.5, pz, l.ea); // pierre de chant
@@ -400,7 +402,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       if (terr && tcell.some((v) => v)) { const hv = new Float32Array(33 * 33); for (let j = 0; j <= 32; j++) for (let i = 0; i <= 32; i++) hv[j * 33 + i] = H0(lx0 + i * 3, lz0 + j * 3) / TB - 0.9;
         for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { if (!tcell[j * 32 + i]) continue; const q = [hv[j * 33 + i], hv[j * 33 + i + 1], hv[(j + 1) * 33 + i + 1], hv[(j + 1) * 33 + i]], P = [[0, 0], [1, 0], [1, 1], [0, 1]];
           for (let k = Math.ceil(Math.min(...q)); k < Math.max(...q); k++) { const pts = []; for (let e = 0; e < 4; e++) { const a = q[e] - k, b = q[(e + 1) % 4] - k; if ((a < 0) !== (b < 0)) { const s = a / (a - b); pts.push([lx0 + (i + P[e][0] + (P[(e + 1) % 4][0] - P[e][0]) * s) * 3, lz0 + (j + P[e][1] + (P[(e + 1) % 4][1] - P[e][1]) * s) * 3]); } }
-            for (let e = 0; e + 1 < pts.length; e += 2) { const [a, b] = [pts[e], pts[e + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.05) continue; piece(walls, len + 0.35, TB * 0.92, 0.7, (a[0] + b[0]) / 2, (k + 0.56) * TB, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0])); } } } }
+            for (let e = 0; e + 1 < pts.length; e += 2) { const [a, b] = [pts[e], pts[e + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.05) continue; { const haut = (k + 1.02) * TB, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, pied = Math.min(haut - TB * 0.92, H(a[0], a[1]), H(b[0], b[1]), H(mx, mz)) - 0.4; piece(walls, len + 0.35, haut - pied, 0.7, mx, (haut + pied) / 2, mz, Math.atan2(b[1] - a[1], b[0] - a[0])); } /* même sommet qu'avant ; le pied descend sous le sol le plus bas du tronçon, pour qu'aucun mur ne flotte */ } } } }
       for (const l of parcels.values()) { const x = l.cx - ax, z = l.cz - az; if (x < lx0 || x >= lx0 + CHUNK || z < lz0 || z >= lz0 + CHUNK || !clear(x,z,13) || !offRoad(x, z, 4) || !dry(x, z, 8) || !landOf(x, z)) continue; const y = H(x, z), at = (g, dx, dy, dz) => { g.translate(x + dx, y + dy, z + dz); return g; };
         // meules : une rangée dans le sens de la lanière, sur un sol à peu près plat, le pied enfoncé dans le chaume
         if ((l.kind === 'cereale' || l.kind === 'fauche') && l.h2 > 0.35) { const ux = Math.cos(l.th + Math.PI / 2), uz = Math.sin(l.th + Math.PI / 2), nb = 2 + Math.floor(l.h * 3);
@@ -408,9 +410,10 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
             const base = new THREE.CylinderGeometry(0.95, 1.15, 1.3, 9), top = new THREE.ConeGeometry(1.05, 0.9, 9); base.translate(hx, hy + 0.3, hz); top.translate(hx, hy + 1.4, hz); hay.push(base, top); } }
         if ((l.kind === 'cereale' || l.kind === 'potager' || l.kind === 'legume') && l.h < 0.3) { props.push(at(new THREE.BoxGeometry(0.1, 2.1, 0.1), 7, 1.05, 9), at(new THREE.BoxGeometry(1.5, 0.1, 0.1), 7, 1.6, 9), at(new THREE.BoxGeometry(0.34, 0.34, 0.34), 7, 2.2, 9)); } // épouvantail
         if (l.f > 0.25 && l.h2 > 0.9 && ['cereale', 'fauche', 'pature'].includes(l.kind)) { const bx = x + Math.cos(l.th) * 6, bz = z + Math.sin(l.th) * 6, by = H(bx, bz), open = l.kind === 'pature'; // grange des champs, ou abri à bêtes
-          if (offRoad(bx, bz, 6) && Math.abs(H(bx + 3, bz) - by) + Math.abs(H(bx, bz + 3) - by) < 1.6) { piece(barns, open ? 6 : 7.5, open ? 2.2 : 3.2, open ? 4 : 5.5, bx, by + (open ? 1.1 : 1.6) - 0.3, bz, l.th);
-            const rg = new THREE.ConeGeometry(open ? 4.4 : 5.6, open ? 1.6 : 2.6, 4); rg.rotateY(Math.PI / 4); rg.scale(1.15, 1, 0.85); rg.rotateY(-l.th); rg.translate(bx, by + (open ? 2.7 : 4.2), bz); roofs.push(rg); c.blocks.push({ x: bx, z: bz, r: open ? 2.6 : 3.4 });
-            const dz = (open ? 4 : 5.5) / 2, ex = bx - Math.sin(l.th) * dz, ez = bz + Math.cos(l.th) * dz; piece(bdoors, 1.5, 2.1, 0.14, ex - Math.sin(l.th) * 0.04, by + 0.75, ez + Math.cos(l.th) * 0.04, l.th); // sa porte, sur le long côté
+          if (offRoad(bx, bz, 6) && Math.abs(H(bx + 3, bz) - by) + Math.abs(H(bx, bz + 3) - by) < 1.6) { c.blocks.push({ x: bx, z: bz, r: open ? 2.6 : 3.4 });
+            const dz = (open ? 4 : 5.5) / 2, ex = bx - Math.sin(l.th) * dz, ez = bz + Math.cos(l.th) * dz;
+            if (open) { piece(barns, 6, 2.2, 4, bx, by + 0.8, bz, l.th); const rg = new THREE.ConeGeometry(4.4, 1.6, 4); rg.rotateY(Math.PI / 4); rg.scale(1.15, 1, 0.85); rg.rotateY(-l.th); rg.translate(bx, by + 2.7, bz); roofs.push(rg); piece(bdoors, 1.5, 2.1, 0.14, ex - Math.sin(l.th) * 0.04, by + 0.75, ez + Math.cos(l.th) * 0.04, l.th); } // abri à bêtes : un toit sur quatre murs bas
+            else { const gx = Math.round(bx + ax), gz = Math.round(bz + az), { objets, soubassement } = maisonFusionnee({ id: 'grange', graine: 'grange:' + gx + ':' + gz, kind: 'house', use: 'stable', dep: true, shape: 'simple', w: 7.5, d: 5.5, x: bx, z: bz, rot: -l.th }, { tex: veg?.tex, arch: archOf({ gx, gz }), sol: H }); c.objs.push(...objets); if (soubassement) walls.push(soubassement); } // grange des champs : la grange du moteur commun, à la mode du pays ; sa porte reste sur le long côté
             (c.granges = c.granges || []).push({ x: ex - Math.sin(l.th) * 1.3, z: ez + Math.cos(l.th) * 1.3, gx: Math.round(bx + ax), gz: Math.round(bz + az), open, yaw: Math.atan2(Math.sin(l.th), -Math.cos(l.th)) }); } }
         if (l.kind === 'pature' && l.h < 0.35) props.push(at(new THREE.BoxGeometry(2.2, 0.5, 0.7), 0, 0.25, 0)); // abreuvoir
         if (l.kind === 'verger' && l.h < 0.5) for (let q = 0; q < 3; q++) props.push(at(new THREE.BoxGeometry(0.5, 0.6, 0.5), q * 0.9 - 0.9, 0.5, -4)); } // ruches
@@ -478,7 +481,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     c.remarquables=[];
     for(const s of remarquables){const p=nains.find(p=>p.id===s.id),model=p?modeleNaine(p,ax,az,H):modeleDuLieu(s,s.gx-ax,s.gz-az,H,biomeAt(s.gx,s.gz));c.objs.push(...model.objects);if(p)c.nainBlocks=(c.nainBlocks||[]).concat(model.blocks);else c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point,entree:model.entree,architecture:model.architecture});}
     c.ruraux=[];
-    for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H,milieuDe(biomeAt(s.gx,s.gz)),{tex:veg?.tex,arch:archOf(s)}); /* les maisons d'un site isolé sont celles du pays, comme au village */c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor,doors:model.doors,applyDamage:model.applyDamage});group.add(model.actor.obj)}
+    for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H,milieuDe(biomeAt(s.gx,s.gz)),{tex:veg?.tex,arch:archOf(s),...(veg?.etatSite?.(s)||{})}); /* les maisons d'un site isolé sont celles du pays, comme au village */c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor,doors:model.doors,applyDamage:model.applyDamage});group.add(model.actor.obj)}
     // Animaux domestiques : le bétail des sites d'élevage. Seuls les sites actifs ont leurs bêtes ;
     // un site sinistré perd son troupeau. Le taureau est le seul agressif.
     // Au printemps, les jeunes (agneaux, porcelets, veaux) accompagnent les adultes.

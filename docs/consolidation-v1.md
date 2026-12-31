@@ -321,11 +321,32 @@ pièces sont posées à leur angle (les murets d'enclos étaient tous parallèle
 incendiée des bourgs prend le même matériau. « Délabré » et « abandonné » existent dans le
 vocabulaire mais aucune donnée de simulation ne les produit encore.
 
-**Reste (lot 4B).** Lieux remarquables (`lieux-remarquables-kit.js`, couleurs par sommets) et
-objets construits à la main dans `world.js` et `terrain.js` : à ramener sur la fabrique commune ;
-fermes et granges des lieux-dits (`terrain.js`, BARN/THATCH) ; variations par peuple (aucune ferme
-naine ou halfeline n'existe) ; niveau de détail commun aux sites isolés ; incendie des bourgs à
-faire passer entièrement par `aspectEtat`.
+**Architecture V3 — dernier lot, fait.**
+- *Rendu unifié* : granges des champs construites par le moteur commun (`construction-maisons.js`,
+  `maisonFusionnee`), à la mode du pays ; lieux remarquables sur la palette commune ; un lot par
+  matériau pour tout un site. Restent hors du moteur, comme ouvrages : abris à bêtes ouverts,
+  tours de moulin, kit des lieux remarquables (pierres biseautées, couleurs par sommets).
+- *Peuples* : `sites-ruraux-peuples.js` tire le peuple de chaque site de son type et de son
+  implantation (`partsPeuples`, base `PART_PEUPLES.campagne`) : 95 sites halfelins (plaine, plus
+  vers le Moot), 44 nains (montagne : mines, carrières, bergeries), 1 532 humains. Maison halfeline
+  basse, longue, sous le chaume, porte ronde peinte ; maison naine trapue, pierre et ardoise,
+  encadrement massif. L'habitant du site est du même peuple. Mêmes places, mêmes portes.
+- *Fonction, aisance* : étable, grange, auberge de relais, atelier ; une localité prospère tire les
+  sites modestes vers le haut.
+- *États* : `etatDepuisDonnees` (dégâts du site, dégâts et jours de pénurie de la localité) donne
+  délabré et abandonné aux sites ruraux ; `sortDuBatiment` les répartit sur les maisons d'un bourg
+  (`partsDeclin`), hors maisons de service. Aucun entretien simulé, aucune donnée nouvelle
+  enregistrée. L'aspect d'un lieu est fixé quand sa parcelle se charge.
+- *Silhouettes* : les détails ne s'estompent plus en trame entre 42 et 72 m ; ils restent affichés
+  jusqu'à 170 m puis disparaissent d'un coup, lot par lot, avec zone morte (`rendu-architecture.js`).
+- *Raccords* : sous-face de toit, seuils et soubassements descendus jusqu'au sol (bourgs, sites,
+  granges), murs de soutènement et murets ancrés dans la pente.
+- *Architecture naine* : inchangée (catalogue propre, terrasses et rampes de `architecture-naine.js`),
+  sur la fabrique et la palette communes.
+- *Retiré* : recette de maison rurale, grange en boîte, matériau de fondu des détails.
+
+**Non fait.** Objets construits à la main dans `world.js` (étals, puits, portes de ville) ; incendie
+des bourgs toujours appliqué par `world.js` (matériau commun, logique propre).
 
 ## 10. Routes et chemins
 

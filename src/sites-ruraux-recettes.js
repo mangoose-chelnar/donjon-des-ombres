@@ -21,7 +21,7 @@ const MURS={torchis:'plaster',bois:'wood',pierre:'stone'};
 // o : { cle (identifiant du site), milieu, peuple, nature (moulin) } — les mêmes entrées que pour un lieu-dit (habitat-rural.js)
 export function recetteRurale(type,o={}){
  const a=[],put=(shape,mat,x,z,w,h,d,y=0,angle=0,solid=true)=>a.push({shape,mat,x,z,w,h,d,y,angle,solid});
- const b=(...v)=>put('box',...v), roof=(x,z,w,d,y)=>put('roof','roof',x,z,w,2,d,y,0,false);
+ const b=(...v)=>put('box',...v);
  /* un bâtiment est une seule pièce : le moteur commun (buildings.js) en fait les murs, le toit, la porte et les fenêtres, à la mode du pays */
  const house=(x,z,w=7,d=6,murs='torchis',h=3,toit='roof')=>{put('batiment',MURS[murs]||'plaster',x,z,w,h+.7,d);Object.assign(a[a.length-1],{porte:true,murs,toit});};
  const log=(x,z)=>{put('cyl','wood',x,z,1.0,4,1);a[a.length-1].couche=true;};

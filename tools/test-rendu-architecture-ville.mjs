@@ -13,7 +13,7 @@ z.architectureLOD.update(0,0);const near=z.architectureLOD.stats();assert.ok(nea
 z.architectureLOD.update(10000,10000);assert.equal(z.architectureLOD.stats().visibles,0);
 assert.deepEqual(z.group.children.filter(o=>o.isMesh&&!o.userData.archDetail).map(o=>[o.uuid,o.geometry.uuid,o.visible]),core);
 assert.deepEqual(z.interactables.filter(i=>i.kind==='enter').map(i=>({x:i.x,z:i.z,to:i.to,solid:z.solidAt(i.x,i.z)})),entries);
-z.architectureLOD.update(0,0);assert.deepEqual(z.architectureLOD.stats(),near);
+z.architectureLOD.update(0,0);const retour=z.architectureLOD.stats();assert.ok(retour.visibles<=near.visibles&&retour.visibles>=near.visibles*.8,'au retour, seuls les lots de la zone morte restent masqués');z.architectureLOD.update(0,0);assert.deepEqual(z.architectureLOD.stats(),retour);
 z.stream.setDetail(.5);assert.ok(z.architectureLOD.stats().visibles<=near.visibles);
 console.log({ville:p.name,entrees:entries.length,lots:count.lots,totalTriangles:count.totalTriangles,centre:near,faible:z.architectureLOD.stats()});
 z.stream.dispose();assert.equal(z.architectureLOD.stats().lots,0);

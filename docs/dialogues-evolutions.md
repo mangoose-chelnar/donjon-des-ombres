@@ -556,3 +556,12 @@ Aucun impact dialogue : réglage de rendu (le flou masquait le lointain ; il res
 ## Construction commune (lot 4A) : une palette, une fabrique de pièces, les maisons des sites isolés par le moteur des villes
 
 Aucun impact dialogue : les sites ruraux gardent leurs identifiants, leurs portes, leurs intérieurs et leurs habitants ; seul l'aspect extérieur de leurs maisons change (celui du pays).
+
+## Architecture V3 : peuples des sites ruraux, états délabré et abandonné, raccords
+
+- Sites ruraux tenus par des halfelins (95) ou des nains (44) : leur habitant porte ce peuple (`pnjRural().race`), tiré
+  de l'implantation. Les conversations existantes par peuple s'appliquent (accueil halfelin de `dialogues.js`) ; aucun
+  fait nouveau n'est ajouté aux sujets, aucun secret. Contrôle : `test-construction.mjs` C08 (le peuple de l'habitant est
+  celui du site), `test-pnj.mjs` (nom inchangé).
+- Aucun impact dialogue pour le reste : aspect des bâtiments (fonction, aisance, délabré, abandonné), niveau de détail,
+  raccords au sol. Les états viennent des dégâts et de la pénurie que les habitants commentent déjà.
