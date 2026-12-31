@@ -617,3 +617,12 @@ Aucun impact dialogue : aspect et comportement des brigands dans leurs camps. Ce
 
 Aucun impact dialogue : modèles, animations et affichage des bêtes de la compagnie. Les services d'écurie et de ferrage
 ont été inscrits au lot 4.
+
+## Cavaliers, attelages et véhicules
+
+- Un nouveau voyageur de la route : le postillon (fonction `postillon`, déjà au référentiel des métiers), qui mène une
+  diligence sur les grandes voies. Il parle comme les autres voyageurs : d'où il vient, où il va, l'état de la voie qu'il
+  suit (`state` du tronçon réel). Aucun fait nouveau, aucun secret. Contrôle : `test-montures.mjs` M12.
+- Chariots embourbés ou abandonnés : un constat au journal, tiré de l'état réel de la voie ; les habitants n'en disent
+  rien de plus que ce qu'ils savaient déjà de l'état des routes.
+- Aucun impact dialogue pour les cavaliers visibles et les bêtes d'écurie.

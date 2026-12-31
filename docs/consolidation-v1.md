@@ -726,8 +726,8 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
 Constat : mon script de contrôle (tuer un défenseur dans une cité, recharger la page, dix nuits d'auberge) finissait par
 « page fermée » depuis le lot Architecture V3. Vérifié étape par étape : le rechargement sous terre, les dix nuits, la
 lecture du rapport et le retour du résultat passent tous ; la « fermeture » était ma propre limite de temps (500 s)
-qui arrêtait le script. Sans cette limite, le contrôle va au bout. Il est devenu plus lent parce que, sur un rendu
-logiciel, les détails des bâtiments sont désormais dessinés jusqu'à 170 m au lieu de 72 m (correction du fondu tramé).
+qui arrêtait le script. Sans cette limite, le contrôle va au bout. Il est devenu plus lent ; je l'avais attribué aux détails des bâtiments dessinés jusqu'à 170 m au lieu de 72 m, mais la
+mesure ci-dessous ne le confirme pas : la cause du ralentissement du script reste inconnue.
 Mémoire inchangée (600 Mo avant, 622 Mo après dans la même ville). Aucun défaut du jeu trouvé. À surveiller sur une
 vraie carte graphique : la cadence en ville avec les détails affichés plus loin.
 
@@ -750,3 +750,25 @@ vraie carte graphique : la cadence en ville avec les détails affichés plus loi
 
 Rondes des guetteurs, relèves, défense organisée du camp, embuscades ; plateforme de guet praticable ; rôle conservé
 après la mort d'un défenseur.
+
+
+## Cavaliers, attelages et véhicules (Voyage et logistique V2, lot 5, seconde partie)
+
+- `montures.js` : `passageVehicule` (largeur de la voie, pente, gué, pont, voie boueuse ou abandonnée ; vitesse reprise du
+  coefficient de la voie), `attelage` (assez de bêtes pour tirer, au pas de la plus lente), `EQUIPAGES` (qui va monté ou
+  en voiture), `lodMonture` (bascule nette à 46 m, retour à 36 m, seuil décalé par bête).
+- `montures-rendu.js` : `creerBete` (deux niveaux de détail), `monterActeur` (le personnage existant, assis sur la
+  selle), `attelerActeur` (véhicule, bêtes devant le timon, meneur sur le siège), `beteALAttache`.
+- En jeu : messagers, éclaireurs et patrouilleurs vont à cheval, le marchand à dos de mule ; le charretier mène sa
+  charrette et le postillon une diligence à quatre chevaux, seulement si la voie le permet (sinon ils vont à pied) ;
+  bêtes à l'attache et charrette dételée devant les écuries et relais ; chariots embourbés ou abandonnés au bord des
+  voies boueuses ou abandonnées (état porté par le réseau).
+- Mesure du rendu en ville (Wurtbad, rendu logiciel, 1000 × 560) : 6,8 images/s avec les détails des bâtiments à 170 m
+  (237 000 triangles de détail), 6,8 à 110 m, 7,0 détails cachés ; 7,0 sans les quinze bêtes d'écurie. Ni les détails ni
+  les bêtes ne pèsent de façon mesurable ici. À refaire sur une vraie carte graphique.
+- **Non fait** : les convois économiques gardent leur attelage propre (`convois.js`, `creerAttelage`) — à ramener sur les
+  modèles du pack ; convois militaires, ravitaillement et patrouilles de la simulation ne sont pas dessinés avec ces
+  équipages (seuls les voyageurs de la route le sont) ; caravanes ; animaux et véhicules sur les marchés ; roues qui
+  tournent ; cavaliers à califourchon (ils sont assis, jambes devant) ; passagers visibles dans la diligence ;
+  risque d'embourbement appliqué en jeu ; véhicules de la compagnie.
+- **Prévu plus tard** : animaux en low-poly plus anatomique, moins cubique.

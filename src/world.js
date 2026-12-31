@@ -4,7 +4,7 @@ import { MODULES, STATIONS, MOBILIER } from './atelier-metiers-recettes.js';
 import { modeleAtelier } from './atelier-metiers-modeles.js';
 import { materiauCalcine } from './construction.js';
 import { MODELES_BRIGANDS } from './camp-brigands.js';
-import { MODELES_MONTURES } from './montures-rendu.js';
+import { MODELES_MONTURES, beteALAttache } from './montures-rendu.js';
 import { ANIMAUX } from './montures.js';
 import { METIERS } from './metiers.js';
 import {RURAL_RECIPES} from './sites-ruraux-interieurs.js';
@@ -264,6 +264,10 @@ function buildOutdoor(id, cfg, flags) {
       const n0 = group.children.length, sort = sortDuBatiment(etat, b);
       const built = buildBuilding({ group, tex, y: y0, arch: cfg.arch }, sort === 'delabre' || sort === 'abandonne' ? { ...b, etat: sort } : b);
       for (const q of built.boxes) { const c = Math.cos(q.rot), s = Math.sin(q.rot), bas = Math.min(...[[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => heightAt(q.x + c * u * q.hw + s * v * q.hd, q.z - s * u * q.hw + c * v * q.hd))); if (y0 - bas > 0.05) { const m = box(M.stone, q.hw * 2 - 0.2, y0 - bas + 0.5, q.hd * 2 - 0.2, q.x, (y0 + bas - 0.5) / 2 - 0.02, q.z); m.rotation.y = q.rot; } } /* soubassement de pierre : le bâtiment ne flotte pas quand le terrain baisse sous lui */ // forme, murs, toit, fenêtres, enseigne : voir buildings.js ; une maison délabrée ou abandonnée garde sa forme, sa porte et son intérieur
+      if (b.use === 'stable' && !b.dep && sort !== 'brule' && hasModel('mt_mule')) { /* écurie ou relais : des bêtes à l'attache devant la porte, une charrette dételée — pris au tirage du lieu, rien de simulé */
+        const dansBati = (x, z) => aabbs.some((q) => x > q.x0 - 0.6 && x < q.x1 + 0.6 && z > q.z0 - 0.6 && z < q.z1 + 0.6), u = (k) => tirage(id, `ecurie${k}:${Math.round(b.x)},${Math.round(b.z)}`), dx = built.out.x - built.door.x, dz = built.out.z - built.door.z, L = Math.hypot(dx, dz) || 1, nx = dx / L, nz = dz / L, n = 1 + Math.floor(u(0) * 2.6);
+        for (let k = 0; k < n; k++) { const t = ['cheval_voyage', 'mule', 'cheval_trait', 'ane', 'poney', 'cheval_selle'][Math.floor(u(k + 1) * 6)], cote = (k % 2 ? 1 : -1) * (2.6 + Math.floor(k / 2) * 1.9), x = built.out.x + nx * 1.6 - nz * cote, z = built.out.z + nz * 1.6 + nx * cote; if (dansBati(x, z)) continue; const a = beteALAttache(t, u(k + 7) < 0.5 ? ['bride'] : ['bride', 'couverture'], id + ':e' + k, u(k + 4) < 0.4 ? 'graze' : 'rest'); if (!a) continue; a.obj.position.set(x, heightAt(x, z), z); a.obj.rotation.y = Math.atan2(-nx, -nz) + (u(k + 9) - 0.5) * 0.5; group.add(a.obj); conseqActors.push(a); }
+        if (u(20) < 0.6) { const x = built.out.x + nx * 5.5 + nz * 3.2, z = built.out.z + nz * 5.5 - nx * 3.2, p = !dansBati(x, z) && prop('mt_charrette'); if (p) { const w = new THREE.Group(); w.add(p); w.position.set(x, heightAt(x, z), z); w.rotation.y = Math.atan2(nz, -nx); group.add(w); aabbs.push({ x0: x - 1.4, x1: x + 1.4, z0: z - 1.4, z1: z + 1.4 }); } } }
       if (sort === 'brule') { // incendiée lors d'un raid : la carcasse noircie, le toit effondré, des poutres en travers ; on n'y entre plus
         for (const o of group.children.slice(n0)) { o.traverse((q) => { if (q.isMesh) q.material = Mchar; }); o.scale.y = 0.62; o.position.y = y0 + (o.position.y - y0) * 0.62; }
         for (let k = 0; k < 4; k++) { const u = tirage(etat.id, `p${k}:${Math.round(b.x)},${Math.round(b.z)}`), m = box(Mchar, 0.22, 0.22, Math.max(b.w, b.d) * (0.5 + u * 0.4), b.x + (u - 0.5) * b.w * 0.6, y0 + 1.2 + k * 0.5, b.z + (k % 2 - 0.5) * b.d * 0.4); m.rotation.set(0.5 - u, u * 3, 0.3); }
@@ -690,6 +694,10 @@ function buildOutdoor(id, cfg, flags) {
       break;
     }
   }
+  /* chariots immobilisés : sur les voies boueuses ou abandonnées des environs (état porté par le réseau), un véhicule versé au bord du chemin */
+  if (place && hasModel('mt_chariot')) { const vus = new Set(); let n = 0; for (const s of localRoads(place, 2500)) { if (n >= 3) break; if (!['boueuse', 'abandonnée'].includes(s.state) || vus.has(s.e)) continue; const mx = (s.ax + s.bx) / 2, mz = (s.az + s.bz) / 2, L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1; if (Math.hypot(mx, mz) < 220 || tirage(id, 'epave:' + Math.round(mx) + ',' + Math.round(mz)) > 0.3) continue; vus.add(s.e);
+      const nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L, x = mx + nx * (s.w / 2 + 1.3), z = mz + nz * (s.w / 2 + 1.3), p = prop(s.w >= 2.6 ? 'mt_chariot' : 'mt_charrette'); if (!p) continue; const g = new THREE.Group(); g.add(p); g.position.set(x, heightAt(x, z) - 0.12, z); g.rotation.set(0.08, Math.atan2(s.bx - s.ax, s.bz - s.az) + 0.5, s.state === 'boueuse' ? 0.16 : 0.34); group.add(g); n++;
+      interactables.push({ kind: 'epave', x, z, r: 3.6, etat: s.state, label: s.state === 'boueuse' ? 'Examiner le chariot embourbé' : 'Examiner le chariot abandonné' }); } }
   return { group, indoor: false, architectureLOD, ateliers, conseq: etat ? { etat, ...conseq } : null, etals, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); else if(pos)architectureLOD.update(pos.x,pos.z); } };
 }

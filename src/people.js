@@ -3,6 +3,8 @@
 // office et repos le Festag), le temps qu'il fait (sous la pluie, ceux du dehors restent à l'abri) et les
 // événements (la nuit et sous alerte, chacun rentre et le guet tient les portes). Les trajets suivent les rues.
 // Seuls les habitants proches de la compagnie marchent vraiment ; les autres sont replacés d'un coup.
+import { equiperVoyageur } from './montures-rendu.js';
+import { passageVehicule } from './montures.js';
 import { seasonOf, dateOf, doy, doyOf, YEAR, WEEK } from './calendar.js';
 import { createActor } from './models.js';
 import { anDe, corveeDuJour, effortDe, PNJ_MODELS, TAILLE } from './foyers.js';
@@ -348,6 +350,7 @@ const WAYFARERS = [
   { title: 'Marchand', min: 2, fonction: 'marchand', art: vieux('barbarian'), does: (a, b, p) => `mène ${p} de ${a} à ${b}` },
   { title: 'Éclaireur', min: 2, fonction: 'eclaireur', art: vieux('rogue_hooded'), does: (a, b) => `reconnaît la route entre ${a} et ${b} pour la garnison` },
   { title: 'Patrouilleur', min: 2, fonction: 'patrouilleur', art: () => ({ kind: 'model', model: 'sd_patrouilleur', clips: SD }), does: (a, b) => `patrouille la route entre ${a} et ${b}` },
+  { title: 'Postillon', min: 2, fonction: 'postillon', art: vieux('rogue_hooded'), does: (a, b) => `mène la diligence de ${a} à ${b}, des voyageurs plein la caisse` },
   { title: 'Contrebandier', min: 0, fonction: 'contrebandier', nuit: true, art: vieux('rogue_hooded'), does: (a, b) => `dit porter du sel de ${a} à ${b}, et presse le pas` },
 ];
 const FEMMES = ['Berta', 'Dietlinde', 'Frida', 'Hedwig', 'Jutta', 'Lene', 'Notburga', 'Petra'];
@@ -366,15 +369,17 @@ export function updateTravellers(z, ctx) {
       const n = { id: `${z.id}:route${T.n++}`, name: NAMES[Math.floor(Math.random() * NAMES.length)], title: k.title, role: 'traveller', travelFrom: from.id, travelTo: to.id, doing: k.does(from.name, to.name, ctx.produce(from)), state: s.state, x: dir > 0 ? s.ax : s.bx, z: dir > 0 ? s.az : s.bz, segs, i, dir, side: (Math.random() - 0.5) * s.w * 0.5 };
       const fem = FEMMES.includes(n.name), u = Math.random(), race = ['patrouilleur', 'eclaireur', 'messager'].includes(k.fonction) ? 'humain' : u < 0.08 ? 'halfelin' : u < 0.12 ? 'nain' : u < 0.14 ? 'elfe' : 'humain', app = apparenceMetier(n.id + n.name, k.fonction, { sexe: fem ? 'femme' : 'homme', race, pluie: ['pluie', 'orage'].includes(ctx.weather), froid: (ctx.season || seasonOf(ctx.time)) === 'hiver' || ctx.weather === 'neige' }); /* chacun a l'allure de sa fonction, est de son peuple, et s'habille pour le temps qu'il fait */
       if (app) { n.face = app.portrait; n.fonction = k.fonction; n.title = METIERS[k.fonction].nom[fem ? 1 : 0] === k.title || fem ? METIERS[k.fonction].nom[fem ? 1 : 0] : k.title; if (race !== 'humain') { n.race = race; n.title = `${n.title} ${peupleDe(race).nom[fem ? 1 : 0]}`; } }
-      n.actor = createActor(app ? { kind: 'perso', spec: app } : k.art(tint), app ? (fem ? 1.69 : 1.76) * peupleDe(n.race).taille : 1.85, 'npc:' + n.id); n.actor.activite?.(k.geste || 'repos'); n.sprite = n.actor.obj; n.actor.pose('walk'); z.group.add(n.actor.obj);
+      n.actor = createActor(app ? { kind: 'perso', spec: app } : k.art(tint), app ? (fem ? 1.69 : 1.76) * peupleDe(n.race).taille : 1.85, 'npc:' + n.id); n.actor.activite?.(k.geste || 'repos');
+      { const eq = equiperVoyageur(n.actor, k.fonction, app ? (fem ? 1.69 : 1.76) * peupleDe(n.race).taille : 1.85, n.id, { w: s.w, tier: s.e?.tier || (s.e?.cls === 'grande' ? 'grande' : s.e?.cls === 'route' ? 'route' : 'chemin'), surf: s.surf, state: s.state }, passageVehicule); n.actor = eq.acteur; n.vitesse = eq.vitesse; n.allure = eq.allure || 'walk'; if (eq.vehicule) { n.side = 0; n.vehicule = eq.vehicule; } } /* messagers, éclaireurs et patrouilleurs vont à cheval, le marchand à dos de mule, le charretier et le postillon mènent leur attelage — si la voie le permet */
+      n.sprite = n.actor.obj; n.actor.pose(n.allure); z.group.add(n.actor.obj);
       n.it = { kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 3.6, label: `Parler à ${n.name} (${n.title.toLowerCase()} de passage)` };
       z.npcs.push(n); z.interactables.push(n.it); T.list.push(n);
     }
   }
   for (const n of [...T.list]) {
     const s = n.segs[n.i], tx = n.dir > 0 ? s.bx : s.ax, tz = n.dir > 0 ? s.bz : s.az, l = Math.hypot(tx - n.x, tz - n.z), d = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z), talk = d < 4.5;
-    if (!talk) { const step = 1.9 * ctx.dt; if (l <= step) { n.x = tx; n.z = tz; n.i += n.dir; } else { n.x += (tx - n.x) / l * step; n.z += (tz - n.z) / l * step; } }
-    if (talk !== n.stopped) { n.stopped = talk; n.actor.pose(talk ? 'idle' : 'walk'); }
+    n.actor.distance?.(d); if (!talk) { const step = (n.vitesse || 1.9) * ctx.dt; if (l <= step) { n.x = tx; n.z = tz; n.i += n.dir; } else { n.x += (tx - n.x) / l * step; n.z += (tz - n.z) / l * step; } }
+    if (talk !== n.stopped) { n.stopped = talk; n.actor.pose(talk ? 'idle' : n.allure || 'walk'); }
     const gone = n.i < 0 || n.i >= n.segs.length || d > 330 || (quiet && d > 120);
     if (gone) { z.group.remove(n.actor.obj); T.list.splice(T.list.indexOf(n), 1); z.npcs.splice(z.npcs.indexOf(n), 1); z.interactables.splice(z.interactables.indexOf(n.it), 1); continue; }
     const ox = -(tz - n.z) / (l || 1) * n.side, oz = (tx - n.x) / (l || 1) * n.side;
