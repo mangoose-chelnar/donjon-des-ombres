@@ -1,10 +1,46 @@
-// Flou des lointains. Le décor est rendu dans une image avec sa profondeur, puis une passe plein écran adoucit ce qui est
-// loin : net de près, de plus en plus flou à mesure qu'on s'éloigne. Les changements de représentation des arbres lointains
-// (modèle → image) et la limite du décor s'y fondent. Rien n'est flou à courte distance : on doit lire le terrain et les
-// ennemis. La passe coûte une image plein écran de plus ; elle se coupe d'elle-même quand la cadence baisse.
+// Flou atmosphérique léger, indépendant des silhouettes des arbres.
+// Estimation spatiale des objets affichés, actualisée à cadence lente.
 import * as THREE from '../vendor/three.module.min.js';
-// Où commence le flou et où il est complet, en mètres, selon la qualité du rendu (q de 0,5 à 1) ; force en pixels
-export function reglagesFlou(q = 1, seuilImage = 105) { const debut = Math.max(40, seuilImage * 0.55), fin = Math.max(debut + 30, seuilImage * 1.1); /* le flou est complet là où les arbres deviennent des images : leur grain et leur changement s'y fondent */ return { debut: +debut.toFixed(1), fin: +fin.toFixed(1), force: q >= 0.95 ? 3 : 2.4, actif: q >= 0.74 }; }
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+export function reglagesFlou(q=1,objets=0){
+  const n=Number.isFinite(objets)?Math.max(0,objets):0,densite=clamp((n-150)/1050,0,1);
+  // Même dans une forêt dense, rien ne devient flou avant 110 m.
+  const debut=180-70*densite,fin=debut+110;
+  return {debut:+debut.toFixed(1),fin:+fin.toFixed(1),force:+(1.1+1.1*densite).toFixed(2),actif:q>=.74,objets:Math.round(n)};
+}
+// Estimation : seuls les objets dont le volume touche le champ de caméra et
+// le volume de visibilité comptent. Un lot instancié contribue ses instances
+// (approximation conservative aux bords), pas une seule commande GPU.
+export function estimerObjetsVisibles(scene,camera,limite=Infinity){
+  scene.updateMatrixWorld();camera.updateMatrixWorld();
+  const frustum=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  const centre=new THREE.Vector3(),sphere=new THREE.Sphere();
+  let n=0;
+  scene.traverseVisible(o=>{
+    if(!o.isMesh&&!o.isSprite)return;
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    if(mats.every(m=>m?.fog===false||m?.visible===false))return;
+    if(o.isInstancedMesh&&o.count===0)return;
+    let b;
+    if(o.isInstancedMesh){if(!o.boundingSphere)o.computeBoundingSphere();b=o.boundingSphere;}
+    else{if(!o.geometry?.boundingSphere)o.geometry?.computeBoundingSphere();b=o.geometry?.boundingSphere;}
+    if(!b)return;
+    sphere.copy(b).applyMatrix4(o.matrixWorld);
+    if(!frustum.intersectsSphere(sphere))return;
+    centre.copy(sphere.center).applyMatrix4(camera.matrixWorldInverse);
+    if(-centre.z-sphere.radius>limite)return;
+    n+=o.isInstancedMesh?o.count:1;
+  });
+  return n;
+}
+export function creerDensiteFlou(){return {objets:0,cible:0,attente:0,initialise:false};}
+export function actualiserDensiteFlou(s,dt,mesurer){
+  const t=clamp(Number.isFinite(dt)?dt:0,0,.25);
+  s.attente-=t;
+  if(s.attente<=0){s.cible=Math.max(0,mesurer());s.attente=.65;if(!s.initialise){s.objets=s.cible;s.initialise=true;}}
+  s.objets+=(s.cible-s.objets)*(1-Math.exp(-t/1.5));
+  return s.objets;
+}
 // Part de flou (0 à 1) à une distance donnée : la même courbe que dans le nuanceur, pour les essais
 export function partDeFlou(distance, { debut, fin }) { const t = Math.max(0, Math.min(1, (distance - debut) / (fin - debut))); return t * t * (3 - 2 * t); }
 const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';

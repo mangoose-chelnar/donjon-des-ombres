@@ -538,6 +538,10 @@ Aucun impact dialogue : chaque arbre change de représentation d'un coup, à son
 
 Aucun impact dialogue : passe de rendu (flou progressif au loin) et correction d'un tirage calculé au pixel dans le nuanceur de la végétation.
 
+## Végétation : seuil propre à chaque arbre, hystérésis, fondu étroit, modèles accordés
+
+Aucun impact dialogue : transitions de niveau de détail des arbres (rendu seulement).
+
 ## Correctif graphique V7.1
 Aucun impact dialogue : raccord atmosphérique et précision des UV répétées,
 sans effet sur la simulation, les accès ou la découverte.
@@ -555,3 +559,10 @@ Les boutons de sujets gardent leurs réponses immédiates. Le modèle ne modifie
 récompenses restent décidés par les règles. Les poids du réseau de dialogue ne changent pas. Format de sauvegarde
 inchangé : une prime est une demande personnelle (`task`) d'un nouveau type. Seuls les ennemis tués en surface comptent.
 Tests : `npm run test:dialogues-ia` (faux modèle, aucun téléchargement).
+
+## Rendu V7.2
+Aucun impact dialogue : géométrie végétale fixe, élimination des lots hors champ et flou adaptatif, sans effet sur la simulation.
+
+## Flou des lointains coupé par défaut
+
+Aucun impact dialogue : réglage de rendu (le flou masquait le lointain ; il reste disponible par `api.flou(true)`).

@@ -59,6 +59,15 @@ export function modelGeometry(name) {
 // centaines). Elle est dessinée à partir de la géométrie elle-même, triangle par triangle : même silhouette, mêmes
 // couleurs que le modèle. Renvoie { tex, w, h } en mètres, ou null.
 const impCache = {};
+// Accorde le modèle simplifié d'un arbre à son modèle détaillé : même hauteur, même largeur, même pied, même axe, mêmes
+// teintes en moyenne. Sans cela, le passage de l'un à l'autre se voit quel que soit le réglage des distances (sur 80
+// paires, 43 différaient en hauteur de plus de 6 %). Fait une seule fois, avant que l'image lointaine en soit tirée.
+const accordes = new Set();
+export function accorderModeles(nomSimple, nomDetaille) { const ns = low(nomSimple); if (accordes.has(ns)) return; accordes.add(ns); const lo = modelGeometry(nomSimple), hi = modelGeometry(nomDetaille); if (!lo || !hi) return;
+  const mesure = (g) => { g.computeBoundingBox(); const b = g.boundingBox, C = g.attributes.color; let r = 0, v = 0, bl = 0; if (C) for (let i = 0; i < C.count; i++) { r += C.getX(i); v += C.getY(i); bl += C.getZ(i); } return { h: b.max.y - b.min.y, base: b.min.y, l: Math.max(b.max.x - b.min.x, b.max.z - b.min.z), cx: (b.max.x + b.min.x) / 2, cz: (b.max.z + b.min.z) / 2, col: C ? [r / C.count, v / C.count, bl / C.count] : null }; };
+  const A = mesure(hi), B = mesure(lo), borne = (k) => Math.max(0.75, Math.min(1.33, k)), sy = borne(A.h / (B.h || 1)), sl = borne(A.l / (B.l || 1));
+  lo.translate(-B.cx, -B.base, -B.cz); lo.scale(sl, sy, sl); lo.translate(A.cx, A.base, A.cz); lo.computeBoundingBox(); lo.computeBoundingSphere();
+  if (A.col && B.col) { const C = lo.attributes.color, k = A.col.map((c, i) => borne(c / (B.col[i] || 1))); for (let i = 0; i < C.count; i++) C.setXYZ(i, Math.min(1, C.getX(i) * k[0]), Math.min(1, C.getY(i) * k[1]), Math.min(1, C.getZ(i) * k[2])); C.needsUpdate = true; } }
 export function impostor(name) {
   const n = low(name); if (impCache[n] !== undefined) return impCache[n];
   const g = modelGeometry(n); if (!g) return (impCache[n] = null);

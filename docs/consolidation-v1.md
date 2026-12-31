@@ -533,3 +533,33 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   la texture garde exactement sa période et son raccord.
 - Tests : profil atmosphérique, coutures UV positives et négatives, UV du
   vrai maillage. Contrôle visuel WebGL après ce correctif encore nécessaire.
+
+### Rendu V7.2 — arbres stables et flou adaptatif
+- Les captures du joueur montrent un changement de silhouette du sapin
+  à l'approche : le seuil et le flou ne corrigent pas les différences
+  géométriques entre LOD0 et LOD1. Le moteur utilise désormais une seule
+  géométrie 3D par espèce et saison, choisie une fois : low-poly d'abord,
+  détaillée seulement si elle manque, arbre de secours si aucune n'existe.
+  Plus de passage vers les imposteurs, ni de shader de fondu par arbre.
+- Lots spatiaux instanciés de 192 m, bornes recalculées au remplissage pour
+  éliminer les lots hors champ, retrait des lots devenus vides. Les
+  reconstructions ne suivent plus la position ni la qualité : uniquement
+  quand les parcelles ou la saison changent. La géométrie low-poly est
+  volontairement conservée aussi à courte distance pour limiter le coût.
+- Le flou des lointains ne sert plus à cacher un changement de modèle.
+  Début à 180 m pour une scène rare (150 objets ou moins), à 110 m pour
+  une scène dense (1 200 et plus), fin 110 m plus loin. La force reste
+  légère (1,1–2,2 px). Le nombre d'objets est estimé par intersections
+  des bornes avec le champ de caméra et la portée de brume ; un lot
+  compte ses instances (estimation conservative en bordure, pas un
+  comptage par pixel). Mesure toutes les 0,65 s, lissage à 1,5 s.
+  Coupé sous terre, en tactique, par basse qualité et quand la brume
+  masque déjà les distances de flou. Le flou n'est pas une optimisation
+  GPU en soi ; il coûte une passe de post-traitement.
+- Atelier et diagnostic mis à jour. Aucun changement de sauvegarde,
+  de terrain, de population, de collision ou de densité d'arbres.
+  Tests : `test-rendu-vegetation.mjs`, `test-rendu-flou.mjs`,
+  `test-rendu-stream.mjs`. Mesures GPU et confirmation visuelle non faites.
+- Élimination supplémentaire des lots dont la sphère est entièrement au-delà
+  de la profondeur de brume, avec marge de 10 m et restauration en tactique.
+  Aucun arbre encore visible ne change de maillage ni ne disparaît par ce test.

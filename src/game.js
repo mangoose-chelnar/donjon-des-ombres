@@ -1,8 +1,8 @@
 import {HORIZON_FAR} from './rendu-horizon.js';
-import {creerFlou,reglagesFlou} from './rendu-flou.js';
+import {creerFlou,reglagesFlou,estimerObjetsVisibles,creerDensiteFlou,actualiserDensiteFlou} from './rendu-flou.js';
 import {horizonDeProvince} from './rendu-horizon-province.js';
 import {cycleSoleil,profilLumiere,creerOmbres} from './rendu-lumiere.js';
-import {creerReglageRendu,reglerRendu,observerRendu,seuilsVegetation} from './rendu-vegetation.js';
+import {creerReglageRendu,reglerRendu,observerRendu} from './rendu-vegetation.js';
 import {assurerGuerre,creerGuerreSouterraine,decorerGuerre,tuerSousSol,seuilCondamne,rapportGuerre} from './guerre-souterraine.js';
 import {defenseLocale} from './defense-localites.js';
 import {citeSouterraine,zoneDeCite,raccorderCite} from './cites-souterraines.js';
@@ -413,7 +413,7 @@ export const api = {
   festival: () => festNow(), nextFestival: () => { const z = G.zone, base = z && DB.zones[z.id.split('~')[0]]; return nextFestival(G.time, z?.place ? { id: z.place.id, name: z.place.name } : null, base?.role); }, day: () => G.time / 1440,
   alert: (placeId, minutes = 240) => { (G.flags.alerts = G.flags.alerts || {})[placeId] = minutes ? G.time + minutes : 0; },
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
-  flou: (v) => { if (v != null) FLOU.voulu = !!v; return { voulu: FLOU.voulu, actif: FLOU.actif, disponible: FLOU.passe ? FLOU.passe.disponible : null, reglages: reglagesFlou(FLUIDE.q, seuilsVegetation(FLUIDE.q).image) }; },
+  flou: (v) => { if (v != null) FLOU.voulu = !!v; return { voulu: FLOU.voulu, actif: FLOU.actif, disponible: FLOU.passe ? FLOU.passe.disponible : null, reglages: FLOU.reglages||reglagesFlou(FLUIDE.q,0) }; },
   detail: (q) => { const s = G.zone?.stream; if (!s?.setDetail) return null; if (q != null) s.setDetail(reglerRendu(FLUIDE,q)); return { ...s.detail(), ombres:G.zone.ombres?.stats(), horizon:G.zone.horizon?.stats(), automatique: FLUIDE.auto, ips: Math.round(1000 / FLUIDE.ms), rendu: renderer ? { appels:renderer.info.render.calls, triangles:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures } : null }; }, // nombre = qualité fixe ; 'auto' = adaptation conservatrice
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
@@ -1422,7 +1422,7 @@ function updateFestival() {
 export const alertAt = (placeId) => {if(!placeId)return false;const p=settlement(placeId);return (G.flags.alerts?.[placeId]||0)>G.time||!!p&&defenseLocale(populationsState(),placeId,sectorAt(p.gx,p.gz)).alerte;};
 export const gatesClosed = () => { const h = hourOf(), f = festNow(); return (f?.kind === 'crainte' ? h >= 17 || h < 7 : f?.kind === 'joie' ? h >= 23.5 || h < 6 : h >= 21 || h < 6) || alertAt(G.zone?.place?.id); }; // jour de crainte : on ferme tôt ; jour de fête : tard
 // Politique stable : pas de remontée automatique des distances en pleine session.
-const FLUIDE = creerReglageRendu(), FLOU = { voulu: true, actif: false, passe: null }; /* flou des lointains : réglable par api.flou(false) */
+const FLUIDE = creerReglageRendu(), FLOU = { voulu: false, actif: false, passe: null, densite:creerDensiteFlou(),zone:null,reglages:null }; /* flou des lointains : coupé par défaut (retour du joueur : il masquait le lointain) ; api.flou(true) le rétablit */
 function updateDetail(dtReel) {
   const z = G.zone;
   if (!z?.stream?.setDetail || tactical.active) return;
@@ -1560,9 +1560,14 @@ export function frame(now) {
     scene.fog.near=Math.min(fn,scene.fog.far*.2);
   }
   if(G.zone.horizon)G.zone.horizon.root.visible=!tactical.active&&G.zone.horizon.stats().visible;
+  G.zone.stream?.visibiliteVegetation?.(camera,tactical.active?Infinity:scene.fog.far);
   const hi = hemi.intensity; if (tactical.active && G.zone.indoor) hemi.intensity = Math.max(hi, 0.85); // sous terre, vue de haut : assez de jour pour lire les lieux
   /* flou des lointains : dehors, hors vue tactique, quand la cadence le permet ; sinon rendu direct */
-  const RF = FLOU.voulu && !tactical.active && !G.zone.indoor ? reglagesFlou(FLUIDE.q, seuilsVegetation(FLUIDE.q).image) : null; FLOU.actif = !!RF?.actif && (FLOU.passe ??= creerFlou(renderer)).disponible;
+  if(FLOU.zone!==G.zone){FLOU.zone=G.zone;FLOU.densite=creerDensiteFlou();FLOU.reglages=null;}
+  const RF=FLOU.voulu&&!tactical.active&&!G.zone.indoor&&FLUIDE.q>=.74
+    ?reglagesFlou(FLUIDE.q,actualiserDensiteFlou(FLOU.densite,dt,()=>estimerObjetsVisibles(scene,camera,scene.fog.far))):null;
+  FLOU.reglages=RF;
+  FLOU.actif=!!RF?.actif&&scene.fog.far>RF.debut&&(FLOU.passe??=creerFlou(renderer)).disponible;
   try { if (!(FLOU.actif && FLOU.passe.rendre(scene, camera, RF))) { FLOU.actif = false; renderer.render(scene, tactical.active?tactical.camera:camera); } } catch (e) { window.bootError?.(e.message); }
   scene.fog.near = fn; scene.fog.far = ff; hemi.intensity = hi;
   hudT += dt; if (hudT > 0.08) { hudT = 0; G.ui.refresh?.(); }

@@ -84,3 +84,18 @@ UV sont ramenées à la phase locale de chaque parcelle ; raccords modulo 1
 préservés. Ni le mode tactique, ni les textures source, ni le jeu ne changent.
 Les tests automatiques visent les deux causes ; le résultat à l'écran
 reste à vérifier sur la machine du joueur.
+
+## V7.2 — retour du joueur sur les arbres et le flou
+
+Deux captures successives montrent que le tronc et les ramures du sapin
+restent à leur place, mais changent de représentation. L'instanciation
+3D fixe supprime cette transition plutôt que la masquer. Les 13 tests
+végétation incluent l'aller-retour de 300 m, trois qualités, les modèles
+manquants, 6 501 arbres et les lots spatiaux libérés. Les cinq tests du
+flou couvrent la densité, le premier plan net, le champ de caméra,
+la brume et le lissage. Le contrôle streaming de la forêt réelle passe.
+Le choix low-poly fixe est un compromis : plus de triangles lointains
+qu'avec les imposteurs, moins de détail près qu'avec les anciens LOD0 ;
+la césure visuelle ne se produit plus par changement de modèle.
+Le flou commence à 110–180 m selon la densité estimée de l'affichage.
+La confirmation en WebGL reste à faire.

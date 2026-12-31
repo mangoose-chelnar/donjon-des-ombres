@@ -555,11 +555,11 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     },
     solOmbre:solVisuel,
     setLight(f){vegetation.setLight(f);},
+    visibiliteVegetation(camera,portee){vegetation.visibilite(camera,portee);},
     // Changement de saison : chaque espèce prend le feuillage du moment (les positions ne bougent pas)
     setDetail(q) {
-      const old = vegetation.detail().qualite, nouveau = vegetation.setDetail(q);
+      const nouveau = vegetation.setDetail(q);
       couverture.setDetail(nouveau);architectureLOD.setDetail(nouveau);
-      if (nouveau !== old && plantAt) plant();
       return nouveau;
     },
     detail: () => ({ ...vegetation.detail(), vegetation: vegetation.stats(), couverture:couverture.stats(), architecture:architectureLOD.stats(), parcelles: chunks.size, streaming:{...mesuresParcelles} }),
@@ -624,7 +624,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         chunks.delete(k); changed = true;
       }
       if(changed)revisionOmbres++;
-      if (changed || !plantAt || (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 49) { plantAt = [px, pz]; plant(); } // mise à jour des niveaux de détail tous les 7 m ou lors d'un changement de parcelle
+      if (changed || !plantAt) { plantAt = [px, pz]; plant(); } // géométrie fixe : reconstruction seulement lors des changements de parcelles
       couverture.update(px,pz,revisionOmbres,all);architectureLOD.update(px,pz);
       mesuresParcelles.ms=Math.round((performance.now()-debut)*10)/10;
     },
