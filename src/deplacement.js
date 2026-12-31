@@ -50,4 +50,8 @@ export const ALLURES = {
 export const ORDRE_ALLURES = ['prudente', 'normale', 'rapide', 'course']; /* celles qu'on choisit ; le sprint se tient à la touche */
 // Vitesse du groupe en mètres par seconde : M moyen des valides × terrain × allure × ce que la fatigue retire
 export function vitesseGroupe(Ms, terrain, allure = 'normale', malusFatigue = 1) { const m = Ms.length ? Ms.reduce((a, b) => a + b, 0) / Ms.length : MOUVEMENT.humain; return m * (terrain?.vitesse ?? 1) * (ALLURES[allure] || ALLURES.normale).vitesse * malusFatigue; }
+// La carte de bivouac du jour peut aider la marche : une seule carte, un seul bonus, plafonné. V : { vitesse (part en
+// plus), terrains: { id: part de vitesse en plus }, endurance (part de fatigue en moins) } ; rend le terrain corrigé.
+export const PLAFOND_CARTE = { vitesse: 0.1, terrain: 0.3, endurance: 0.25 };
+export function avecCarte(terrain, V) { if (!V || !terrain) return terrain; const P = PLAFOND_CARTE, t = Math.min(P.terrain, V.terrains?.[terrain.id] || 0), g = Math.min(P.vitesse, V.vitesse || 0), k = Math.max(1 + g, 1 + t); /* le plus fort des deux, pas leur somme */ return k === 1 ? terrain : { ...terrain, vitesse: +(terrain.vitesse * k).toFixed(3), notes: [...(terrain.notes || []), 'carte de bivouac'] }; }
 export const minutesPour = (km, ms) => km * 1000 / ms / 60;

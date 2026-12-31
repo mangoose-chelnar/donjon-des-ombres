@@ -53,6 +53,7 @@ const ACTIONS = {
   soigner: () => { Game.premiersSoins(tab); render(); },
   bivTache: (v) => { Game.bivouacTache(+v); render(); }, bivGarder: (v) => { Game.bivouacGarder(v); render(); },
   bivCarte: (v) => { close(); Game.bivouacNuit(v); }, bivDormir: () => { close(); Game.bivouacNuit(null); },
+  bivHalte: () => { close(); Game.halte(); }, bivRepas: () => { close(); Game.pauseRepas(); },
   tab: (v) => { tab = +v; render(); },
   open: (v) => open(v),
   ...Object.fromEntries(CAR_ACTIONS.map((a) => [a, (v) => { const m = carriereAction(G, tab, a, v, 'tx' + Date.now() + ':' + (carTx++), 1 + Math.floor(Math.random() * 100)); if (m) { log(m[0], m[1]); if (m[1] === 'good') { Game.sfx('level'); Game.save(true); } } const c = G.party[tab]; c.hp = Math.min(c.hp, Game.maxHp(c)); render(); }])),
@@ -272,7 +273,10 @@ function bivouacPanel() { const E = Game.bivouacEtat(), B = E.B, nx = E.suivant,
   <p><b>${esc(E.site.dit)}</b>${E.site.notes.length ? ' : ' + esc(E.site.notes.join(', ')) : ''}. ${E.menace > 0.6 ? 'Des ennemis rôdent tout près.' : E.menace > 0 ? 'Quelque chose rôde dans les parages.' : 'Rien ne rôde alentour.'} Rations : ${E.rations}.</p>
   <h3>Tâches du soir</h3><div class="biv-taches">${E.cie.map((c, i) => (c.mort ? '' : `<button data-a="bivTache" data-v="${i}" title="${esc(TACHES[E.taches[i]].dit)}">${esc(c.name)} : ${esc(TACHES[E.taches[i]].nom)}</button>`)).join('')}</div><p class="hint">Chacun garde sa tâche d’un soir à l’autre ; touchez un nom pour en changer.</p>
   <h3>Cartes du soir</h3><div class="biv-cartes">${E.main.map(carte).join('')}</div>
-  <div class="menu"><button data-a="bivDormir">Dormir sans jouer de carte</button></div>`; }
+  <div class="menu"><button data-a="bivDormir">Dormir sans jouer de carte</button></div>
+  <h3>Sans dormir</h3><p class="hint">${esc(chargeDite())}</p><div class="menu"><button data-a="bivHalte">Courte halte (10 minutes : on reprend son souffle)</button><button data-a="bivRepas">Pause repas (une demi-heure, une ration : un peu d’endurance)</button></div>`; }
+// La charge, dite en une phrase : qui porte trop
+function chargeDite() { const L = Game.etatMarche().charge || [], lourds = L.filter((q) => q.etat !== 'leger'); return lourds.length ? 'Charge : ' + lourds.map((q) => `${q.nom} est ${q.etat === 'surcharge' ? 'surchargé' : 'chargé'} (${Math.round(q.total)} sur ${Math.round(q.portage)})`).join(', ') + '.' : 'Personne ne porte trop.'; }
 function menuPanel() {
   const ext = DB.extensions.map((e) => `${esc(e.name)} ${esc(e.version)}`).join(' · ');
   return `${head('Menu')}<div class="menu"><button data-a="close">Reprendre</button><button data-a="save">Sauvegarder</button><button data-a="exporter">Exporter la partie</button><button data-a="importer">Importer une partie</button>${confirmNew ? '<button data-a="restart" class="danger">Confirmer : tout recommencer</button>' : '<button data-a="asknew">Nouvelle partie</button>'}</div>

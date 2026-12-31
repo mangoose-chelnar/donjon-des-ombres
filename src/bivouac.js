@@ -28,6 +28,17 @@ export const CARTES = {
   abri: { nom: 'Abri de branchages', texte: 'Une hutte montée à la hâte : la pluie et le froid ne comptent plus.', effet: { abri: 1 }, source: 'rang', rang: 2 },
   cache: { nom: 'Camp dissimulé', texte: 'Appris d’un braconnier. Le camp ne se voit pas à dix pas, et l’on n’y est jamais surpris.', effet: { discret: 0.5, garde: 1 }, source: 'decouverte' },
   tisane: { nom: 'Tisane des bois', texte: 'Recette d’une herboriste. Une Blessure de plus pour chacun, et la fatigue s’efface.', effet: { soin: 1, repos: 1 }, source: 'decouverte' },
+  /* --- Voyage : une carte, un bonus pour la journée du lendemain (jamais cumulé avec une autre ; plafonds dans deplacement.js) */
+  pas_cadence: { nom: 'Pas cadencé', texte: 'Le soldat règle le pas de tous. Demain, la route fatigue moins.', effet: { voyage: { endurance: 0.15 } }, source: 'classe', classe: 'soldat' },
+  marche_forcee: { nom: 'Marche forcée', texte: 'On partira d’un pas vif et on le tiendra : la compagnie va plus vite demain.', effet: { voyage: { vitesse: 0.1 } }, cout: { sommeil: 1 }, source: 'rang', rang: 2 },
+  charges: { nom: 'Charges réparties', texte: 'On refait les sacs : chacun porte ce qu’il peut, et un peu mieux.', effet: { voyage: { charge: 0.15 } }, source: 'base' },
+  grasse_matinee: { nom: 'Lever tard', texte: 'On laisse le soleil monter. La nuit repose davantage, mais la journée commence tard.', effet: { recuperation: 12, marche: -1 }, source: 'base' },
+  itineraire: { nom: 'Itinéraire reconnu', texte: 'Le forestier a repéré les passages : bois et collines se traversent mieux demain.', effet: { voyage: { terrains: { foret_claire: 0.15, foret_dense: 0.25, collines: 0.15, pierrier: 0.2 } } }, source: 'classe', classe: 'forestier' },
+  pas_nain: { nom: 'Pas des montagnes', texte: 'Le nain mène la marche : lent, régulier, sans une halte de trop. La route fatigue moins, la montagne aussi.', effet: { voyage: { endurance: 0.12, terrains: { montagne: 0.25, pierrier: 0.25 } } }, source: 'classe', classe: 'brisefer' },
+  passes_marais: { nom: 'Passes du marais', texte: 'Appris d’un tourbier : où poser le pied, où ne pas le poser.', effet: { voyage: { terrains: { marais: 0.3 } } }, source: 'decouverte' },
+  raquettes: { nom: 'Trace dans la neige', texte: 'Appris d’un charbonnier des hauts : on ouvre la trace à tour de rôle.', effet: { voyage: { terrains: { neige: 0.3 } } }, source: 'decouverte' },
+  onguent: { nom: 'Onguent des marcheurs', texte: 'Recette d’un colporteur : pieds graissés, courroies refaites. La nuit repose davantage.', effet: { recuperation: 10 }, source: 'decouverte' },
+  bat: { nom: 'Bâts et courroies', texte: 'Avec de bonnes sangles, la charge se porte mieux.', effet: { voyage: { charge: 0.25 } }, source: 'objet', objet: 'sangles' },
   chants: { nom: 'Vieux chants de marche', texte: 'Appris d’un routier. La compagnie repart d’un bon pas : deux heures gagnées, +3 pour toucher.', effet: { marche: 2, toucher: 3 }, source: 'decouverte' },
 };
 export const REGLES_BIVOUAC = { risqueBase: 0.12, risqueHostile: 0.3, feu: 0.08, guet: 0.5, discretRang: 0.7, xpNuit: 3, xpDure: 3, xpAttaque: 6, fatigueMax: 3, malusFatigue: 0, /* le malus de fatigue vient désormais de l'état de chacun (fatigue.js) : une seule source */ heures: 8 };
@@ -38,9 +49,10 @@ export function qualiteSite(t = {}, rang = 0) { let q = 2; const notes = []; if 
   return { note: Math.max(0, Math.min(4, Math.round(q))), dit: ['Mauvais endroit', 'Endroit médiocre', 'Endroit correct', 'Bon endroit', 'Excellent endroit'][Math.max(0, Math.min(4, Math.round(q)))], notes }; }
 
 // Les cartes que la compagnie peut tirer ce soir : celles qu'elle possède, celles de son rang, celles de ses compagnons
-export function deckDe(B, compagnie = []) { const r = rangDe(B.xp), cls = new Set(compagnie.filter((c) => c && !c.mort).map((c) => c.cls)); return Object.keys(CARTES).filter((k) => { const c = CARTES[k]; return c.source === 'base' ? true : c.source === 'rang' ? r >= c.rang : c.source === 'classe' ? cls.has(c.classe) : B.cartes.includes(k); }); }
+// possede(objet) : la compagnie a-t-elle cet objet (cartes d'équipement)
+export function deckDe(B, compagnie = [], possede = null) { const r = rangDe(B.xp), cls = new Set(compagnie.filter((c) => c && !c.mort).map((c) => c.cls)); return Object.keys(CARTES).filter((k) => { const c = CARTES[k]; return c.source === 'base' ? true : c.source === 'rang' ? r >= c.rang : c.source === 'classe' ? cls.has(c.classe) : c.source === 'objet' ? !!possede?.(c.objet) : B.cartes.includes(k); }); }
 // La main du soir : tirée au sort dans le deck (trois cartes, quatre à partir du rang 3), plus la carte mise de côté
-export function tirer(B, compagnie, graine) { const deck = deckDe(B, compagnie), n = Math.min(deck.length, rangDe(B.xp) >= 2 ? 4 : 3), ordre = deck.map((k) => [hsh(String(graine) + k, 7), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), main = ordre.slice(0, n); if (B.gardee && deck.includes(B.gardee) && !main.includes(B.gardee)) main.push(B.gardee); return main; }
+export function tirer(B, compagnie, graine, possede = null) { const deck = deckDe(B, compagnie, possede), n = Math.min(deck.length, rangDe(B.xp) >= 2 ? 4 : 3), ordre = deck.map((k) => [hsh(String(graine) + k, 7), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), main = ordre.slice(0, n); if (B.gardee && deck.includes(B.gardee) && !main.includes(B.gardee)) main.push(B.gardee); return main; }
 export function jouable(k, ressources = {}) { const c = CARTES[k]?.cout || {}; return (ressources.rations ?? 0) >= 1 + (c.ration || 0) ? null : (c.ration ? 'il faut des rations en plus' : null); }
 
 // La nuit. B : le bivouac de la compagnie ; carte : celle qu'on garde (ou null) ; ctx : { compagnie, terrain, menace (0 à 1,
@@ -53,10 +65,12 @@ export function nuit(B, carte, ctx = {}) { const R = REGLES_BIVOUAC, C = CARTES[
   const mauvaise = !nourri || site.note <= 1 || surpris || (co.sommeil && site.note <= 2); B.fatigue = e.repos ? 0 : mauvaise ? Math.min(R.fatigueMax, B.fatigue + 1) : Math.max(0, B.fatigue - 1);
   const xp = ctx.terrain?.habite ? 0 : R.xpNuit + (site.note <= 1 || ctx.terrain?.hostile || ctx.terrain?.pluie ? R.xpDure : 0) + (attaque ? R.xpAttaque : 0) + (e.xp || 0); B.xp += xp; B.nuits++; const r1 = rangDe(B.xp);
   const ration = (n('fourrage') && hsh(String(ctx.graine) + 'fourrage', 4) < 0.35 + (ctx.terrain?.bois ? 0.2 : 0) ? 1 : 0) + (e.ration && hsh(String(ctx.graine) + 'collets', 5) < e.ration ? 1 : 0);
-  B.jour = { carte: carte || null, toucher: (e.toucher || 0) + (B.fatigue >= 2 ? R.malusFatigue : 0), degats: (e.degats || 0) + (n('entretien') ? 1 : 0), premierCoup: {}, fin: ctx.maintenant != null ? ctx.maintenant + heures * 60 + 16 * 60 : null }; if (B.gardee === carte) B.gardee = null; /* le bonus vaut pour la journée qui suit */
-  return { site, taches, carte: carte || null, rationsMangees: rations, rationsTrouvees: ration, soin: Math.max(0, soin), panser: !!e.panser || n('soins') > 0, magie: !!e.magie, etude: (e.etude || 0) + n('etude') * 2, etudiants: cie.filter((c, i) => taches[i] === 'etude').map((c) => c.name), piste: !!e.piste, heures, risque: +risque.toFixed(2), attaque, surpris, xp, rang: r1, monte: r1 > r0, fatigue: B.fatigue, bonus: B.jour }; }
+  B.jour = { voyage: e.voyage || null, carte: carte || null, toucher: (e.toucher || 0) + (B.fatigue >= 2 ? R.malusFatigue : 0), degats: (e.degats || 0) + (n('entretien') ? 1 : 0), premierCoup: {}, fin: ctx.maintenant != null ? ctx.maintenant + heures * 60 + 16 * 60 : null }; if (B.gardee === carte) B.gardee = null; /* le bonus vaut pour la journée qui suit */
+  return { site, taches, carte: carte || null, rationsMangees: rations, rationsTrouvees: ration, soin: Math.max(0, soin), panser: !!e.panser || n('soins') > 0, magie: !!e.magie, etude: (e.etude || 0) + n('etude') * 2, etudiants: cie.filter((c, i) => taches[i] === 'etude').map((c) => c.name), piste: !!e.piste, heures, risque: +risque.toFixed(2), attaque, surpris, xp, rang: r1, monte: r1 > r0, fatigue: B.fatigue, recuperation: e.recuperation || 0, bonus: B.jour }; }
 // Bonus du jour au combat : pour toucher (toute la journée) et aux dégâts (premier coup de chacun)
 const actif = (J, t) => !!J && (J.fin == null || t == null || t <= J.fin);
+// Le bonus de voyage du jour (une carte au plus) : { vitesse, endurance, terrains, charge } ou null
+export const bonusVoyage = (B, t) => (actif(B?.jour, t) ? B.jour.voyage || null : null);
 export const bonusToucher = (B, t) => (actif(B?.jour, t) ? B.jour.toucher || 0 : 0);
 export function bonusDegats(B, nom, t) { const J = B?.jour; if (!actif(J, t) || !J.degats || J.premierCoup[nom]) return 0; J.premierCoup[nom] = true; return J.degats; }
 // Une carte apprise en chemin (d'un routier, d'un livre…) entre dans le deck pour de bon

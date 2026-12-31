@@ -44,6 +44,7 @@ export const ITEMS = {
 
   potion_soin: { name: 'Potion de soin', type: 'potion', heal: 4, price: 18 },
   pansement: { name: 'Pansements et charpie', type: 'soin', price: 3 },
+  sangles: { name: 'Sangles et bâts de portage', type: 'outil', price: 18 }, /* donne au bivouac la carte « Bâts et courroies » */
   potion_magie: { name: 'Élixir des Vents', type: 'potion', mana: 22, price: 24 },
 
   relique: { name: 'Marteau de saint Ottokar', type: 'quest', price: 0 },
@@ -163,7 +164,7 @@ export const HEROES = [
   { name: 'Aldric', cls: 'sorcier', race: 'Humain', stats: { CC: 25, CT: 30, F: 25, E: 25, Ag: 35, Int: 45, FM: 40 }, equip: { weapon: 'baton', ranged: null, armor: 'robe', trinket: null }, face: { skin: '#e4b898', hair: '#d04010', beard: '#d04010', hat: 'hood', hatColor: '#b83010', body: '#b83010' } },
 ];
 
-export const SHOP_STOCK = ['pansement', 'grimoire_arc_mineure_2','grimoire_arc_bataille_1','grimoire_arc_flamme_1','grimoire_arc_foi_1','grimoire_arc_guerison_1','potion_soin', 'potion_magie', 'dague', 'arc', 'arbalete', 'pistolet', 'hallebarde', 'epee_reik', 'hache_runique', 'marteau_beni', 'mailles', 'plaques', 'anneau', 'amulette', 'grimoire_marteau_sigmar', 'grimoire_boule', 'grimoire_benediction'];
+export const SHOP_STOCK = ['pansement', 'sangles', 'grimoire_arc_mineure_2','grimoire_arc_bataille_1','grimoire_arc_flamme_1','grimoire_arc_foi_1','grimoire_arc_guerison_1','potion_soin', 'potion_magie', 'dague', 'arc', 'arbalete', 'pistolet', 'hallebarde', 'epee_reik', 'hache_runique', 'marteau_beni', 'mailles', 'plaques', 'anneau', 'amulette', 'grimoire_marteau_sigmar', 'grimoire_boule', 'grimoire_benediction'];
 
 export const LOOT_TABLE = ['potion_soin', 'potion_soin', 'potion_magie', 'dague', 'arc', 'anneau', 'potion_soin', 'potion_magie', 'grimoire_marteau_sigmar', 'grimoire_trait']; // un grimoire du premier cercle de loin en loin
 

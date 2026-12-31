@@ -398,9 +398,22 @@ routier en combat ; cinq allures. `fatigue.js` : deux réserves par personnage (
 repos (halte, bivouac selon le site, grange, auberge, diligence, bateau). Le malus de fatigue du bivouac
 (`malusFatigue`) est remis à zéro : une seule source, l'état de chacun. Le groupe marche au Mouvement
 moyen de ses membres valides et au malus moyen de leur fatigue. Touche V : allure ; Maj : sprint.
-**Non fait** : âge et morphologie, encombrement des sacs, montures, pause repas comme action,
-chambre confortable comme service, fatigue des hordes et des armées (après équilibrage),
-fatigue des héros en vue tactique.
+**Voyage et logistique V2 — lots 1 à 3, faits.**
+- *Haltes et pauses repas* (`fatigue.js` : `peutManger`, `noterRepas`, `REPOS.halte`, `REPOS.repas`) : la halte rend le
+  souffle ; la pause repas rend 8 points d'endurance, deux fois par jour au plus, à trois heures d'écart, jamais au-delà
+  de « en forme ». Elles ne remplacent pas le sommeil.
+- *Charge* (`charge.js`) : armes, armure, barda, sacs communs (objets, vivres, or) répartis vers ceux qui ont de la
+  marge. Portage = 16 + 0,45 × Force (nain +5, halfelin −3). Au-delà de 70 % du portage la route coûte plus
+  (+0,5 par unité de dépassement) ; au-delà de 100 % la marche ralentit (×0,85). Le terme d'armure du facteur de
+  fatigue est supprimé : l'armure pèse désormais son poids, une seule fois.
+- *Qui force son allure* : un personnage plus lent que la moyenne du groupe paie +0,5 par part de Mouvement manquante
+  (un nain parmi des humains : environ +12 %).
+- *Cartes de voyage* (`bivouac.js`) : dix cartes (métier, rang, base, rencontre, équipement). Une carte par nuit, donc un
+  seul bonus par jour ; plafonds : vitesse +10 %, terrain +30 %, endurance −25 %, portage +25 %, nuit +15 points ;
+  vitesse générale et bonus de terrain ne s'additionnent pas (le plus fort des deux). Les cartes « de rencontre »
+  s'apprennent auprès des vieux routiers des auberges (mécanisme existant, `routierDe`). Objet nouveau : sangles et bâts.
+**Reste (lots 4 à 7)** : montures et animaux de transport, écuries et déplacement monté, fatigue en combat tactique,
+extension aux patrouilles, hordes, armées, caravanes. **Non fait** : âge et morphologie, chambre confortable comme service.
 
 ## 11. Bestiaire
 

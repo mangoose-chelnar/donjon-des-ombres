@@ -588,3 +588,13 @@ Aucun impact dialogue : correction de placement (granges et entrepôts chevaucha
 - Aucun impact dialogue pour les habitants et les voyageurs dans cette V1 : leur savoir sur l'état des routes (boue,
   voies abandonnées) existe déjà et n'est pas modifié. Les commentaires de voyageurs sur la fatigue viendront avec
   l'extension aux groupes.
+
+## Voyage et logistique V2, lots 1 à 3 : haltes, charge, cartes de voyage
+
+- Les vieux routiers des auberges enseignent désormais aussi trois cartes de voyage (« Passes du marais », « Trace dans
+  la neige », « Onguent des marcheurs ») : c'est le mécanisme existant (`routierDe`, sujet « services de la maison »),
+  dont le tirage porte sur toutes les cartes de rencontre. Ce savoir est celui d'un voyageur, pas un fait de la
+  simulation ; aucun secret. Contrôle : `test-deplacement.mjs` D12 (les cartes de rencontre sont dans ce tirage),
+  `test-bivouac.mjs` B11.
+- Aucun impact dialogue pour les haltes, les pauses repas et la charge : ce sont des gestes de la compagnie.
+- Quêtes : rien d'ajouté dans ce lot.

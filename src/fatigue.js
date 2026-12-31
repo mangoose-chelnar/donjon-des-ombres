@@ -14,10 +14,12 @@ export const creerFatigue = () => ({ s: 100, e: 100 });
 export const fatigueDe = (c) => { if (!c.fat || !Number.isFinite(c.fat.s) || !Number.isFinite(c.fat.e)) c.fat = creerFatigue(); return c.fat; }; /* une partie d'avant la fatigue : chacun repart frais */
 // parKm : points d'endurance par kilomètre en plaine, à la marche normale, pour un personnage ordinaire (30 km font une
 // journée qui laisse « fatigué ») ; parHeure : ce que coûte une heure de veille, même sans marcher.
-export const REGLES_FATIGUE = { parKm: 1.2, parHeure: 1, souffle: { repos: 6, marche: 2.2, prudente: 3.5, combat: 2.5 }, facteur: { min: 0.6, max: 2, parEndurance: 0.1, armure: { leger: 0.05, moyen: 0.15, lourd: 0.3 }, blessures: 0.35, intemperie: 0.12, froid: 0.15, faim: 0.25, nain: -0.1, voyage: -0.1 } };
-// Ce qui rend la route plus ou moins dure à quelqu'un. c : { E (0 à 100), race, armure ('leger', 'moyen', 'lourd'),
-// blessures (part de Blessures perdues, 0 à 1), voyage (sait voyager : éclaireur, forestier) } ; ctx : { pluie, froid, faim }
-export function facteurPersonnel(c = {}, ctx = {}) { const F = REGLES_FATIGUE.facteur; let f = 1 + (3 - (c.E ?? 30) / 10) * F.parEndurance + (F.armure[c.armure] || 0) + (c.blessures || 0) * F.blessures + (ctx.pluie ? F.intemperie : 0) + (ctx.froid ? F.froid : 0) + (ctx.faim ? F.faim : 0); if (String(c.race || '').toLowerCase().startsWith('nain')) f += F.nain; if (c.voyage) f += F.voyage; return Math.max(F.min, Math.min(F.max, +f.toFixed(3))); }
+export const REGLES_FATIGUE = { parKm: 1.2, parHeure: 1, souffle: { repos: 6, marche: 2.2, prudente: 3.5, combat: 2.5 }, repas: { parJour: 2, ecart: 180 /* minutes entre deux pauses repas */ }, halte: { minutes: 10 }, forcer: 0.5 /* ce que coûte de suivre un groupe plus rapide que soi, par part de Mouvement manquante */, facteur: { min: 0.6, max: 2, parEndurance: 0.1, blessures: 0.35, intemperie: 0.12, froid: 0.15, faim: 0.25, nain: -0.1, voyage: -0.1 } };
+// Ce qui rend la route plus ou moins dure à quelqu'un. c : { E (0 à 100), race, charge (ce que son fardeau ajoute : voir
+// charge.js — l'armure y pèse son poids), blessures (part de Blessures perdues, 0 à 1), voyage (sait voyager), M et
+// Mgroupe (qui marche plus vite que son Mouvement naturel se fatigue davantage) } ; ctx : { pluie, froid, faim,
+// voyage : le bonus de la carte de bivouac du jour, { endurance: part en moins } }
+export function facteurPersonnel(c = {}, ctx = {}) { const F = REGLES_FATIGUE.facteur; let f = 1 + (3 - (c.E ?? 30) / 10) * F.parEndurance + (c.charge || 0) + (c.M && c.Mgroupe > c.M ? (c.Mgroupe - c.M) / c.M * REGLES_FATIGUE.forcer : 0) + (c.blessures || 0) * F.blessures + (ctx.pluie ? F.intemperie : 0) + (ctx.froid ? F.froid : 0) + (ctx.faim ? F.faim : 0); if (String(c.race || '').toLowerCase().startsWith('nain')) f += F.nain; if (c.voyage) f += F.voyage; if (ctx.voyage?.endurance) f *= 1 - Math.min(0.25, ctx.voyage.endurance); return Math.max(F.min, Math.min(F.max, +f.toFixed(3))); }
 // Marcher : metres parcourus, terrain et allure (deplacement.js), secondes écoulées
 export function marcher(fat, { metres = 0, secondes = 0, terrain = { fatigue: 1 }, allure = { fatigue: 1, souffle: 0 }, facteur = 1 }) { const R = REGLES_FATIGUE;
   fat.e = Math.max(0, fat.e - metres / 1000 * R.parKm * terrain.fatigue * allure.fatigue * facteur);
@@ -44,7 +46,10 @@ export const REPOS = {
   bateau: { nom: 'bateau', endurance: 6, plafond: 80, souffle: 100, parHeure: true },
 };
 // o : { heures (pour diligence et bateau), nourri, mauvaise (nuit troublée : attaque, pluie sans abri) }
-export function reposer(fat, type, o = {}) { const P = REPOS[type] || REPOS.halte; let gain = P.parHeure ? P.endurance * (o.heures ?? 1) : P.endurance; if (o.nourri === false) gain *= 0.6; if (o.mauvaise) gain *= 0.6; if (fat.e < P.plafond) fat.e = Math.min(P.plafond, fat.e + gain); fat.s = Math.max(fat.s, P.souffle); return fat; }
+export function reposer(fat, type, o = {}) { const P = REPOS[type] || REPOS.halte; let gain = (P.parHeure ? P.endurance * (o.heures ?? 1) : P.endurance) + (P.parHeure || !P.endurance ? 0 : Math.min(15, o.plus || 0)); /* plus : ce qu'une carte de bivouac ajoute à la nuit */ if (o.nourri === false) gain *= 0.6; if (o.mauvaise) gain *= 0.6; if (fat.e < P.plafond) fat.e = Math.min(P.plafond, fat.e + gain); fat.s = Math.max(fat.s, P.souffle); return fat; }
+// Une pause repas ne se répète pas à l'infini : deux par jour au plus, espacées. J : { jour, n, dernier } (tenu par l'appelant)
+export function peutManger(J, maintenant) { const R = REGLES_FATIGUE.repas, jour = Math.floor(maintenant / 1440); if (!J || J.jour !== jour) return { ok: true }; if (J.n >= R.parJour) return { ok: false, dit: 'On a déjà fait ses pauses repas aujourd’hui : il faut dormir pour aller plus loin.' }; if (maintenant - J.dernier < R.ecart) return { ok: false, dit: 'On sort à peine de table.' }; return { ok: true }; }
+export function noterRepas(J, maintenant) { const jour = Math.floor(maintenant / 1440); return !J || J.jour !== jour ? { jour, n: 1, dernier: maintenant } : { jour, n: J.n + 1, dernier: maintenant }; }
 // Le bivouac dit comment on a dormi : la note du site (0 à 4) et ce qui s'est passé
 export const reposDeBivouac = (note, abri) => (abri ? 'grange' : note >= 3 ? 'campement' : note >= 2 ? 'bivouac' : 'bivouac_sommaire');
 // Ce que la fatigue du groupe retire à sa marche : la moyenne de ses membres valides
