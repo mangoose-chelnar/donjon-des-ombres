@@ -29,7 +29,7 @@ const solUV=stream.chunkAt(0,0).objs[0].geometry.attributes.uv.array;
 assert.ok(solUV.length>0&&solUV.every(u=>Number.isFinite(u)&&Math.abs(u)<40));
 console.log('UV du terrain réel bornées, max',Math.max(...solUV));
 const couverture=stream.detail().couverture;
-assert.ok(couverture.total>0&&couverture.total<2048&&couverture.lots<=8);
+assert.ok(couverture.total>0&&couverture.total<8192&&couverture.lots<=20);
 for(const x of [-10,0,10])assert.equal(stream.chunkAt(x,0).couvertureAt({gx:s.gx+x,gz:s.gz,u:0,v:.9,patch:.5}),null,'route sans végétation décorative');
 console.log('Couverture forestière avec route',couverture);
 
@@ -50,7 +50,7 @@ for(let i=0;i<12;i++){
  const x=i*16;stream.update(x,0,false);
  assert.ok(stream.chunkAt(x,0),'parcelle sous le joueur');
  const d=stream.detail();assert.ok(d.parcelles<=81);
- assert.ok(d.streaming.chargees<=4);assert.ok(d.couverture.total<2048);
+ assert.ok(d.streaming.chargees<=4);assert.ok(d.couverture.total<8192);
  const far=stream.fogLimit(x,0,view,275,.05);assert.ok(far>.2&&far<=275);
 }
 check();console.log('Diagnostic streaming',stream.detail().streaming);console.log('Lots de végétation fixes',stream.detail().vegetation);

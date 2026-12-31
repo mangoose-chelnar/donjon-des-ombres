@@ -637,3 +637,25 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   2 palais, 9 manoirs, 3 748 habitations pauvres recensés. Contrôles de dialogue
   et cartographie réussis. L'audit complet des portes et l'essai de sauvegarde
   ancienne ne sont pas exécutés pour ce lot.
+
+### Agriculture et paysages ruraux V1
+- Le terroir de `farmland.js` conserve sa géographie, ses cultures et ses
+  couleurs saisonnières. La couverture du sol instancie maintenant les cultures
+  originales de `rendu-cultures.js` dans les rangs absolus des parcelles.
+  Les plantes respectent les emprises, routes, eau, limites du champ et hauteur
+  du triangle visible. Céréales, légumineuses, textiles, légumes et vignes ;
+  les vergers conservent leurs arbres et leur herbe ; fauches et jachères
+  reçoivent aussi une couverture basse. Aucun rendement ni état par plant.
+- Les rectangles de champs de `cfg.fields` ne sont plus dessinés dans la
+  province continue ; ils restent compatibles avec les zones autonomes. La
+  génération historique est conservée pour ne pas déplacer la suite du tirage
+  aléatoire des PNJ. Les paysans rejoignent des postes tirés du terroir continu,
+  plutôt que les rectangles masqués. Les faux arbustes de vigne sont retirés.
+- Fini le shader qui réduisait herbes et petites plantes en approchant :
+  dimensions fixes, rayon 36–72 m (56 m normal), marge 8 m, mise à jour par
+  déplacement de 7 m, 192 candidats par mise à jour. Pas de fondu tramé.
+  Les changements de saison restent possibles, sans aucune simulation de plant.
+- Tests : `test-rendu-sol.mjs`, `test-rendu-stream.mjs`,
+  `test-cultures-province.mjs`. La limite d'affichage reste perceptible au loin ;
+  la cadence GPU, l'aspect visuel, les dégâts de guerre dans les champs et la
+  couverture de tous les nouveaux sites ruraux restent à vérifier.

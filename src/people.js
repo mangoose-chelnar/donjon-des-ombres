@@ -293,7 +293,7 @@ export function updatePeople(z, ctx) {
   if (!z.people) { // préparation du lieu
     const cfg = z.cfg, B = cfg.buildings || [];
     z.people = { graph: graphOf(cfg), cursor: 0, last: ctx.time, taverns: B.filter((b) => b.use === 'tavern'), stables: B.filter((b) => b.use === 'stable' && !b.dep), temples: B.filter((b) => b.kind === 'temple'), well: B.find((b) => b.kind === 'well') || null,
-      fields: [...(cfg.yards || []).filter((y) => ['potager', 'enclos', 'verger'].includes(y.kind)), ...(cfg.fields || []).map((f) => ({ x: f.x, z: f.z, hw: f.w / 2, hd: f.d / 2 }))],
+      fields: [...(cfg.yards || []).filter((y) => ['potager', 'enclos', 'verger'].includes(y.kind)), ...(z.stream?.champsTravail ? z.stream.champsTravail() : (cfg.fields || []).map((f) => ({ x: f.x, z: f.z, hw: f.w / 2, hd: f.d / 2 })))],
       list: z.npcs.filter((n) => n.home && n.role === 'villager') };
     for (const n of z.people.list) n.fresh = true;
   }

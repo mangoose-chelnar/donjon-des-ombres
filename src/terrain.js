@@ -1,5 +1,6 @@
 import {creerRenduArchitecture} from './rendu-architecture.js';
 import {creerCouverture,typeSol} from './rendu-sol.js';
+import {pointsCulture} from './rendu-cultures.js';
 import {hauteurTriangleSol} from './rendu-lumiere.js';
 import {creerVegetation} from './rendu-vegetation.js';
 import {cleParcelle,planParcelles,empreinteVue,profondeurDisponible,adoucirBrume,phaseTexture} from './rendu-parcelles.js';
@@ -396,7 +397,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         if (['cereale', 'legumineuse', 'textile', 'legume', 'potager'].includes(l.kind)) { const y = H(x, z) + 0.07, ux = Math.cos(l.th + Math.PI / 2), uz = Math.sin(l.th + Math.PI / 2); // sillons, dans le sens de la lanière
           for (const s of [-0.75, 0.75]) { const ox = x + uz * s, oz = z - ux * s; fur.push(ox - ux * 1.7, H(ox - ux * 1.7, oz - uz * 1.7) + 0.07, oz - uz * 1.7, ox + ux * 1.7, H(ox + ux * 1.7, oz + uz * 1.7) + 0.07, oz + uz * 1.7); } }
         if (l.kind === 'verger' && gi % 3 === 0 && gj % 3 === 0) c.trees.push({ x, z, y: H(x, z), s: 1.1 + r * 0.5, k: hash(gi + 9, gj), sp: l.crop });
-        else if (l.kind === 'vigne' && gj % 2 === 0) c.trees.push({ x, z, y: H(x, z) - 0.5, s: 1, k: r, sp: 'prunellier', soft: true }); }
+         }
       // Murs de soutènement des terrasses : un mur continu le long de chaque gradin. La ligne du mur est la courbe de
       // niveau du milieu du ressaut, suivie de case en case (3 m) : les tronçons se raccordent bout à bout.
       if (terr && tcell.some((v) => v)) { const hv = new Float32Array(33 * 33); for (let j = 0; j <= 32; j++) for (let i = 0; i <= 32; i++) hv[j * 33 + i] = H0(lx0 + i * 3, lz0 + j * 3) / TB - 0.9;
@@ -501,13 +502,28 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         }
       }
     }
+    c.cultureAt=(p,l)=>{
+      const x=p.gx-ax,z=p.gz-az;
+      if(!offRoad(x,z,2)||!clear(x,z,1.6)||!dry(x,z,2))return null;
+      if(c.blocks.some(q=>(x-q.x)**2+(z-q.z)**2<(q.r+.6)**2))return null;
+      const ld=landOf(x,z);
+      if(!ld||ld.id!==l.id||ld.crop!==l.crop||ld.d<3.5)return null;
+      const y=solVisuel(x,z);
+      return Number.isFinite(y)?{...p,y}:null;
+    };
     c.couvertureAt=p=>{
       const x=p.gx-ax,z=p.gz-az;
+      const b=biomeAt(p.gx,p.gz),ld=landOf(x,z,b);
+      const points=pointsCulture(p,ld);
+      if(points.length){
+        const result=[];
+        for(const pt of points){const dest=chunkAt(pt.gx-ax,pt.gz-az);if(!dest)return undefined;const plant=dest.cultureAt(pt,ld);if(plant)result.push(plant);}
+        return result;
+      }
       if(p.u>.88)return null;
       if(!offRoad(x,z,1.3)||!clear(x,z,1.1)||!dry(x,z,1))return null;
       if(c.blocks.some(q=>(x-q.x)**2+(z-q.z)**2<(q.r+.35)**2))return null;
       const y=solVisuel(x,z);if(!Number.isFinite(y))return null;
-      const b=biomeAt(p.gx,p.gz),ld=landOf(x,z,b);
       const a=c.objs[0].geometry.attributes.position.array,U=(x-lx0)*RES/CHUNK,V=(z-lz0)*RES/CHUNK;
       const local=(u,v)=>hauteurTriangleSol(a,RES+1,u,v);
       const dx=(local(U+.25,V)-local(U-.25,V))/(.5*CHUNK/RES),dz=(local(U,V+.25)-local(U,V-.25))/(.5*CHUNK/RES);
@@ -546,6 +562,19 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
 
   return {
     chunkAt,
+    // Postes de travail proches, lus dans les mêmes terroirs que le décor.
+    champsTravail(){
+      const result=[],vus=new Set(),base=flatOf(anchor),cr=crownOf(anchor);
+      if(!cr)return result;
+      for(let d=base+24;d<=base+cr*1.1&&result.length<16;d+=Math.max(28,cr/12))
+        for(let i=0;i<16&&result.length<16;i++){
+          const a=i*Math.PI/8+d*.003,x=d*Math.cos(a),z=d*Math.sin(a),l=landUse(ax+x,az+z);
+          if(!l||l.place?.id!==anchor.id||!l.id||l.d<7||['friche','jachere'].includes(l.kind)||vus.has(l.id))continue;
+          if(roads.some(r=>segDist(x,z,r)<r.w/2+6))continue;
+          vus.add(l.id);result.push({x,z,hw:3,hd:3});
+        }
+      return result;
+    },
     revisionOmbres:()=>revisionOmbres,
     arbresOmbres(x,z,rayon){
       const items=[];

@@ -515,7 +515,7 @@ function buildOutdoor(id, cfg, flags) {
   // Champs : parcelles cultivées, closes de haies, de murets, ou ouvertes
   const CROPS = { ble: 0xc9b458, vert: 0x6f9a3c, jachere: 0x7a6248, choux: 0x4f7f4a }, cropMat = {};
   const Mhedge = new THREE.MeshLambertMaterial({ color: 0x2f5a28 });
-  for (const f of cfg.fields || []) {
+  for (const f of stream ? [] : (cfg.fields || [])) {
     if (roadsOut.some((r) => distSeg(f.x, f.z, [0, 0], [r.fx, r.fz]) < 20) || (cfg.streets || []).some((s) => s.main && distSeg(f.x, f.z, s.a, s.b) < 18)) continue; // la route ou la grande rue passe
     const m = (cropMat[f.crop] = cropMat[f.crop] || new THREE.MeshLambertMaterial({ color: CROPS[f.crop] || 0x6f9a3c, map: tex('path', 5), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     // la parcelle épouse le terrain : un quadrillage de 4 m posé sur le sol

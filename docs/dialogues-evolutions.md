@@ -571,3 +571,8 @@ Aucun impact dialogue : les sites ruraux gardent leurs identifiants, leurs porte
 Aucun impact dialogue : les services, titulaires, métiers et sujets existants
 sont conservés ; seules la taille des locaux et la répartition des pièces et
 du mobilier changent.
+
+## Agriculture et paysages ruraux V1
+Aucun impact dialogue : les cultures et la saison sont déjà décrites par le
+terroir existant. Ce lot change le rendu et le point de travail des paysans, sans modifier production, lieux,
+connaissances, événements ni sauvegardes.
