@@ -64,7 +64,9 @@ function normalizeFact(raw,p,ctx){
  if(!Number.isInteger(day)||day>ctx.day||!finite01(quality)||!Number.isFinite(ttl)||ttl<=0||ttl>365||!Number.isInteger(hops)||hops<0||hops>10)fail('date ou fiabilité invalide');
  if(raw.secret!==undefined&&!finite01(raw.secret)||raw.urgency!==undefined&&!finite01(raw.urgency))fail('secret ou urgence invalide');
  const hint=raw.mapHint, mapHint=hint&&typeof hint.id==='string'&&hint.id.length<=120&&Number.isInteger(hint.level)&&hint.level>=1&&hint.level<=3&&Number.isFinite(hint.radius)&&hint.radius>=0&&hint.radius<=12000?{id:hint.id,level:hint.level,radius:hint.radius}:undefined;
- return {mapHint,id:p.pack+':'+p.id+':'+ctx.placeId+':'+raw.key.slice(0,120),topic:raw.topic,day,quality,ttl,hops,source:String(raw.source||'connaissance locale').slice(0,100),news:!!raw.news,secret:raw.secret??.1,urgency:raw.urgency??.3,detail:raw.detail.slice(0,500),short:raw.short.slice(0,300),distorted:typeof raw.distorted==='string'?raw.distorted.slice(0,500):undefined};
+ return {mapHint,id:p.pack+':'+p.id+':'+ctx.placeId+':'+raw.key.slice(0,120),topic:raw.topic,day,quality,ttl,hops,source:String(raw.source||'connaissance locale').slice(0,100),news:!!raw.news,secret:raw.secret??.1,urgency:raw.urgency??.3,detail:raw.detail.slice(0,500),short:raw.short.slice(0,300),distorted:typeof raw.distorted==='string'?raw.distorted.slice(0,500):undefined,
+  // Contrat de faits : où cela se passe, et si la source l'a vu elle-même (sinon, ouï-dire)
+  lieu:typeof raw.lieu==='string'&&raw.lieu.trim()?raw.lieu.trim().slice(0,80):undefined,temoin:raw.temoin===true||undefined};
 }
 export function collectDialogueFacts(ctx,requested){
  const facts=new Map();

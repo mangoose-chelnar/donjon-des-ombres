@@ -1,11 +1,12 @@
 import {carteRurale,siteRural,TYPES_RURAUX} from './sites-ruraux.js';
 // Interface : HUD, panneaux (fiche, sac, sorts, dialogue, boutique, journal, carte, menu), écran titre.
 import { DB } from './registry.js';
-import { topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, taskAction, tasks as dialogueTasks } from './dialogues.js';
+import { topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, relance as dialogueRelance, taskAction, tasks as dialogueTasks } from './dialogues.js';
+import { contactsOf } from './dialogue-social.js';
 import { makeDialogueContext } from './dialogue-province.js';
 import { TOPICS } from './dialogue-registre.js';
 import { chargerIA, chargerComprehension, sujetDeQuestion, iaDisponible, parler } from './dialogue-ia.js';
-import { choixDialogue, pageDialogue, MAX_CHOIX } from './dialogue-choix.js';
+import { choixDialogue, pageDialogue, relancesProposees, MAX_CHOIX } from './dialogue-choix.js';
 import { RACES } from './carrieres/jeu.js';
 import { VOCATIONS, BRANCHES, CARRIERES } from './carrieres/catalogue.js';
 import { carrierePanel, action as carriereAction, ACTIONS as CAR_ACTIONS } from './carrieres/interface.js';
@@ -66,6 +67,7 @@ const ACTIONS = {
   magicstudy: (v) => { if(Game.chooseMagicStudy(tab,v))render(); },
   castnow: (v) => { Game.cast(tab, v); render(); },
   dialogueTopic: (v) => askDialogue(v),
+  dialogueRelance: (v) => askRelance(v),
   dialogueMenu: (v) => {if(!dlg||panel!=='dialogue')return;dlg.menu=v;dlg.page=0;render();if(v==='keyword')$('dialogue-mot')?.focus();else $('dialogue-choix')?.querySelector('button')?.focus();},
   dialoguePage: (v) => {if(!dlg||panel!=='dialogue')return;dlg.page=Math.max(0,Number(v)||0);render();$('dialogue-choix')?.querySelector('button')?.focus();},
   mapMode: (v) => { mapMode = v; render(); },
@@ -300,6 +302,15 @@ async function direLibrement(question) {
   d.attente=null;if(texte)d.response={...res,text:texte};
   if(dlg===d&&panel==='dialogue'){render();$('dialogue-mot')?.focus({preventScroll:true});}
 }
+// Relance sur le fait dont on vient de parler : mêmes règles que les sujets (mémoire, confiance, secrets)
+function askRelance(kind) {
+  if(!dlg||panel!=='dialogue')return;
+  interrompre();
+  dlg.response=dialogueRelance(dialogueState(G.flags),dlg.npc,dlg.context,kind,contactsOf(dlg.npc,dlg.context.roster||[]));
+  const noted=noterIndication(G.flags,dlg.response.mapHint,dlg.npc.name,Math.floor(G.time/1440));
+  if(noted)log(dlg.npc.name+' vous indique '+noted.name+' — noté sur la carte.','good');
+  dlg.menu='main';dlg.page=0;render();$('dialogue-reponse')?.focus({preventScroll:true});
+}
 function askDialogue(topic,libre=false) {
   if(!dlg||panel!=='dialogue')return;
   interrompre();
@@ -323,7 +334,8 @@ function dialoguePanel() {
   const back=res&&actions.length?'<button data-a="dialogueReturn">Relire</button>':'';
   const options=actions.map((o,i)=>`<button data-a="opt" data-v="${i}">${esc(o.label)}</button>`).join('');
   const button=t=>`<button data-a="dialogueTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`;
-  const totalActions=actions.length+(task?1:0);
+  const suites=res&&!dlg.attente?relancesProposees(dlg.memory,dlg.context.day??0,Math.min(2,MAX_CHOIX-actions.length-(task?1:0))):[];
+  const totalActions=actions.length+(task?1:0)+suites.length;
   const model=choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:Math.max(0,MAX_CHOIX-totalActions),lastTopic:dlg.lastTopic,lastAction:res?.action,exclude:task?['aide']:[]});
   const group=model.groups.find(g=>mode==='g:'+g.id);
   const motCle=iaDisponible()?'Parler librement…':'Mot-clé…';
@@ -340,7 +352,7 @@ function dialoguePanel() {
     footer='<button data-a="dialogueMenu" data-v="categories">Autres sujets</button><button data-a="dialogueMenu" data-v="main">Retour</button>';
   }else{
     // Les options écrites à la main et les services restent prioritaires.
-    choices=(options||task?'<div class="dialogue-actions opts">'+options+task+'</div>':'')+(model.suggested.length?'<div class="dialogue-grid">'+model.suggested.map(button).join('')+'</div>':'');
+    choices=(options||task?'<div class="dialogue-actions opts">'+options+task+'</div>':'')+(suites.length?'<div class="dialogue-grid dialogue-suites">'+suites.map(t=>`<button data-a="dialogueRelance" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('')+'</div>':'')+(model.suggested.length?'<div class="dialogue-grid">'+model.suggested.map(button).join('')+'</div>':'');
     footer=(model.groups.length?'<button data-a="dialogueMenu" data-v="categories">Autres sujets…</button>':'')+`<button data-a="dialogueMenu" data-v="keyword">${motCle}</button>`+back;
   }
   return `<header><h2>${esc(dlg.npc.name)}</h2><button data-a="close" aria-label="Terminer la conversation">Au revoir</button></header>

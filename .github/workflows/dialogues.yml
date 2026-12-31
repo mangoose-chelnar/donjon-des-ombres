@@ -25,4 +25,5 @@ jobs:
       - run: npm run test:dialogues-province
       - run: npm run test:parole
       - run: npm run test:comprendre
+      - run: npm run test:dialogues-relances
       - run: npm run verifier:dialogues -- --base "${{ github.event.pull_request.base.sha }}"

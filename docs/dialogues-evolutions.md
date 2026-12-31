@@ -599,3 +599,17 @@ Les trois modes (choix, mots-clés, question libre) passent par le même `answer
 (services, rations, quêtes) restent accessibles par les choix, sans clavier. Sauvegardes inchangées.
 Test : `tools/test-dialogues-choix.mjs`.
 
+
+## Contrat de faits et relances d'enquête
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Contrat de faits | Deux champs optionnels : `lieu` et `temoin` ; la certitude (observé, rapporté, rumeur, périmé, erroné) est déduite de `hops`, `quality`, `ttl`, `temoin` et du ton de la réponse | Aucun registre nouveau : `normalizeFact` borne les champs, les fournisseurs existants restent valides tels quels |
+| « Qui vous l'a dit ? » | Le PNJ cite la source du fait (ou dit l'avoir vu), avec la date relative, et précise « ça a pu changer » pour une rumeur ou un fait périmé | Refus si le fait est confidentiel et la confiance basse, ou si le PNJ est peu honnête ; une version déformée reste vague (« tout le monde le dit ») |
+| « Pouvez-vous préciser ? » | Seulement après une réponse prudente, rumeur ou déformée : donne le détail du fait (ou sa version déformée) | Rien au-delà du `detail` du fait ; refusé pour un secret |
+| « Où exactement ? » | Indication de carte approximative (niveau ≤ 2) ou texte `lieu` | Jamais après une version déformée |
+| « Qui d'autre pourrait savoir ? » | Oriente vers un proche du PNJ (`contactsOf`) plus compétent sur le sujet, sinon vers un métier | Jamais vers soi-même ; aussi après « je ne sais pas » |
+
+Les relances ne portent que sur la dernière réponse du jour, ne se répètent pas, et occupent au plus 2 des
+3 à 5 choix. Le modèle de parole ne fait que reformuler leur texte. Mémoire du PNJ : `dernier` et `relances`
+(optionnels, les anciennes sauvegardes se relisent). Test : `npm run test:dialogues-relances`.

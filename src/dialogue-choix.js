@@ -1,6 +1,6 @@
 // Présentation seulement : ni lecture de fournisseurs, ni apprentissage, ni mutation.
 import { METIERS } from './metiers.js';
-import { topicsFor, profession, skillFor } from './dialogues.js';
+import { topicsFor, profession, skillFor, relancesPossibles, RELANCES_FAIT } from './dialogues.js';
 
 export const MAX_CHOIX = 4;
 export const TAILLE_PAGE = 6;
@@ -133,3 +133,11 @@ export function pageDialogue(group,page=0) {
   const index=Math.max(0,Math.min(pages-1,Math.floor(Number(page)||0)));
   return {topics:topics.slice(index*TAILLE_PAGE,(index+1)*TAILLE_PAGE),page:index,pages};
 }
+// Relances sur le fait dont on vient de parler (au plus deux, en tête des choix) : après une rumeur, on demande
+// d'abord une précision et la source ; après un fait franc, le lieu et la source ; après une ignorance, à qui s'adresser.
+const ORDRE_RELANCES={franc:['lieu','source','enqueter'],prudent:['preciser','source','lieu','enqueter'],rumeur:['preciser','source','lieu','enqueter'],deforme:['source','preciser','enqueter'],ignorance:['enqueter']};
+export function relancesProposees(m,day,max=2){
+ const ok=relancesPossibles(m,day),ordre=ORDRE_RELANCES[m?.dernier?.action]||[];
+ return ordre.filter(k=>ok.includes(k)).slice(0,max).map(id=>({id,label:RELANCES_FAIT[id]}));
+}
+

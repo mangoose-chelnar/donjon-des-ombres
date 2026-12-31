@@ -1410,6 +1410,10 @@ et de profils doivent être uniques. Un fournisseur reçoit le contexte
 de lecture (`day`, `hour`, `here`, `market`, `economy`, `sector`, `sim`,
 `sites`, `npc`). Il renvoie au plus 16 faits utiles ; `day`, `quality`,
 `ttl`, `hops`, `secret`, `urgency`, `news`, `distorted` sont optionnels.
+`lieu` (texte court, 80 caractères au plus) dit où le fait se situe, et `temoin: true` qu'il vient d'une
+observation directe (avec `hops: 0`). Le degré de certitude n'est pas fourni : le moteur le déduit (`certitude` :
+observé, rapporté, rumeur, périmé, erroné). Ces champs nourrissent les relances « Qui vous l'a dit ? » et
+« Où exactement ? » sans exposer davantage : un fait secret reste refusé par la relance comme par la réponse.
 Déclarer `news: true` sur le fournisseur pour qu'il soit interrogé sur les
 rumeurs, et sur les faits réellement nouveaux pour qu'ils soient proposés.
 Les faits d'un pack sont identifiés et datés pour la mémoire du personnage.
