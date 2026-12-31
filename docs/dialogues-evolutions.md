@@ -612,3 +612,8 @@ Aucun impact dialogue : aspect et comportement des brigands dans leurs camps. Ce
   secret. Contrôle de contenu et d'accès : `test-montures.mjs` M10 (écuries chez le maître de relais, ferrage chez le
   forgeron, rien chez l'aubergiste) et M08.
 - Quêtes : rien d'ajouté dans ce lot (escortes, convois et livraisons viendront avec les véhicules et les caravanes).
+
+## Pack Montures et Transport V1 : modèles et bêtes visibles
+
+Aucun impact dialogue : modèles, animations et affichage des bêtes de la compagnie. Les services d'écurie et de ferrage
+ont été inscrits au lot 4.

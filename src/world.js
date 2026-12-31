@@ -4,6 +4,8 @@ import { MODULES, STATIONS, MOBILIER } from './atelier-metiers-recettes.js';
 import { modeleAtelier } from './atelier-metiers-modeles.js';
 import { materiauCalcine } from './construction.js';
 import { MODELES_BRIGANDS } from './camp-brigands.js';
+import { MODELES_MONTURES } from './montures-rendu.js';
+import { ANIMAUX } from './montures.js';
 import { METIERS } from './metiers.js';
 import {RURAL_RECIPES} from './sites-ruraux-interieurs.js';
 // Monde : registre des zones (extensible) et construction 3D des zones extérieures et des donjons.
@@ -874,6 +876,7 @@ export function zoneModels() {
   const out = [...ROCK_MODELS, ...HYDRO_MODELS, ...SOLDAT_MODELS, ...PNJ_MODELS, ...FLORA_ALL.flatMap((sp) => ['printemps', 'ete', 'automne', 'hiver'].flatMap((s) => [`v_${sp}_${s}`, `vh_${sp}_${s}`])), 'chest', 'chest_gold', 't_crate_stack', 't_barrel', 't_sack_pile', 't_rope_coil', 'q_stall_cart_empty', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   out.push(...Object.values(RURAL_RECIPES).flat(),'rubble_half','rubble_large','t_table_medium_broken');
   out.push(...MODELES_BRIGANDS); /* rôles et décor des campements de brigands */
+  out.push(...MODELES_MONTURES(Object.keys(ANIMAUX))); /* bêtes, harnachements et véhicules du pack Montures */
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {

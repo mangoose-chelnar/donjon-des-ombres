@@ -64,6 +64,7 @@ import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxCon
 import { mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
 import { riverNear } from './rivers.js';
 import { ANIMAUX, HARNACHEMENTS, REGLES_MONTURES, creerEcurie, acquerir, ceder, prixRevente, harnacher, organiser, mouvementCompagnie, profilBete, rationsBetes, laisser, reprendre, coutPension, offreEcurie, prixAnimal, famillesDe } from './montures.js';
+import { creerSuite } from './montures-rendu.js';
 import { artDeRole, decisionCamp, entendAlerte, REGLES_CAMP, ROLES_BRIGANDS } from './camp-brigands.js';
 import { terrainSous, ALLURES, ORDRE_ALLURES, vitesseGroupe, mouvementDe, avecCarte } from './deplacement.js';
 import { fatigueDe, etatDe as etatFatigue, facteurPersonnel, marcher, veiller, effort as effortFatigue, peutForcer, reposer, reposDeBivouac, malusGroupe, remarque, peutManger, noterRepas, REGLES_FATIGUE } from './fatigue.js';
@@ -433,6 +434,7 @@ export const api = {
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
   flou: (v) => { if (v != null) FLOU.voulu = !!v; return { voulu: FLOU.voulu, actif: FLOU.actif, disponible: FLOU.passe ? FLOU.passe.disponible : null, reglages: FLOU.reglages||reglagesFlou(FLUIDE.q,0) }; },
   detail: (q) => { const s = G.zone?.stream; if (!s?.setDetail) return null; if (q != null) s.setDetail(reglerRendu(FLUIDE,q)); return { ...s.detail(), ombres:G.zone.ombres?.stats(), horizon:G.zone.horizon?.stats(), automatique: FLUIDE.auto, ips: Math.round(1000 / FLUIDE.ms), rendu: renderer ? { appels:renderer.info.render.calls, triangles:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures } : null }; }, // nombre = qualité fixe ; 'auto' = adaptation conservatrice
+  suiteMontures: () => suiteMontures ? { nombre: suiteMontures.nombre(), places: suiteMontures.places() } : { nombre: 0, places: [] },
   marche: () => etatMarche(), allure: (k) => changerAllure(k), halte: () => halte(), pauseRepas: () => pauseRepas(),
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
@@ -1405,9 +1407,12 @@ function direEtat(c, avant, fat) { const e = etatFatigue(fat.e); if (e !== avant
 // Le temps qui passe sans dormir pèse aussi ; les sauts d'horloge (nuit, trajet) sont comptés par le repos lui-même
 function veilleFatigue() { const t = G.time; if (MARCHE.temps != null) { const d = t - MARCHE.temps; if (d > 0 && d <= 30) { const ctx = contexteFatigue(); for (const c of G.party) { if (!alive(c)) continue; const fat = fatigueDe(c), avant = etatFatigue(fat.e); veiller(fat, d / 60, facteurPersonnel(profilFatigue(c), ctx)); direEtat(c, avant, fat); } } } MARCHE.temps = t; }
 function reposFatigue(type, o) { for (const c of G.party) if (!c.mort) reposer(fatigueDe(c), type, o); for (const b of betesLa()) { const fb = { s: 100, e: b.e }; reposer(fb, type === 'auberge' ? 'grange' : type, { ...o, nourri: o?.betesNourries ?? o?.nourri }); b.e = fb.e; } /* les bêtes se reposent avec la compagnie */ MARCHE.temps = G.time; G.ui.party?.(); }
+let suiteMontures = null, dehorsIci = null, capMarche = 0; /* les bêtes visibles ; la dernière place de la compagnie dehors */
+function montrerMontures(dt, light) { const E = G.flags.ecurie; if (!E?.betes.length && !suiteMontures) return; suiteMontures ??= creerSuite(scene); if (!G.zone.indoor) { if (dehorsIci && dehorsIci.zone === G.zone.id) { const dx = G.pos.x - dehorsIci.x, dz = G.pos.z - dehorsIci.z; if (Math.hypot(dx, dz) > 0.03) capMarche = Math.atan2(-dx, -dz); } else capMarche = G.yaw; dehorsIci = { zone: G.zone.id, x: G.pos.x, z: G.pos.z }; } /* les bêtes suivent le sens de la marche, pas celui du regard : on peut se retourner pour les voir */
+  const plan = planMontures(); suiteMontures.update(dt, { betes: (E?.betes || []).map((b) => ({ ...b, montee: !!plan.parBete.find((q) => q.id === b.id)?.montee })), pos: G.pos, yaw: capMarche, heightAt: (x, z) => G.zone.heightAt(x, z), indoor: !!G.zone.indoor, zone: G.zone.id, light, vitesse: MARCHE.vitesse, repos: false }); }
 // Les bêtes n'entrent ni dans les maisons ni sous terre : elles attendent dehors, et on les retrouve en ressortant
 function attenteMontures(avant, z) { const E = G.flags.ecurie; if (!E?.betes.length) return; const jour = Math.floor(G.time / 1440); CHARGE.t = -1;
-  if (z.indoor && avant && !avant.indoor) { const n = laisser(E, { zone: avant.id, lieu: 'attente' }, jour); if (n) log(n > 1 ? `Les ${n} bêtes attendent dehors, entravées.` : 'La bête attend dehors, entravée.', 'dim'); }
+  if (z.indoor && avant && !avant.indoor) { const ou = dehorsIci && dehorsIci.zone === avant.id ? dehorsIci : { x: null, z: null }, n = laisser(E, { zone: avant.id, lieu: 'attente', x: ou.x != null ? +(ou.x + 2.5).toFixed(1) : null, z: ou.z != null ? +(ou.z + 1.5).toFixed(1) : null }, jour); /* elles restent là où l'on est entré */ if (n) log(n > 1 ? `Les ${n} bêtes attendent dehors, entravées.` : 'La bête attend dehors, entravée.', 'dim'); }
   else if (!z.indoor) { const r = reprendre(E, (g) => !g.pension); if (r.n) log(r.n > 1 ? 'On retrouve les bêtes où on les avait laissées.' : 'On retrouve la bête où on l’avait laissée.', 'dim'); } }
 // Halte et pause repas : on souffle, on mange ; l'endurance revient un peu, jamais comme après une nuit
 function haltePossible() { if (G.monsters.some((m) => !m.dying && !m.def.prey && (m.state === 'chase' || distTo(m) < 24))) { log('Impossible de faire halte : des ennemis rôdent.', 'bad'); return false; } return true; }
@@ -1600,6 +1605,7 @@ export function frame(now) {
     if (G.zone.festGroup) for (const o of G.zone.festGroup.children) if (o.userData.flame) { o.scale.y = 1 + Math.sin(t * 9 + o.userData.flame * 3) * 0.12; o.rotation.y = t * 2; } // les flammes dansent
     updateTravellers(G.zone, { time: G.time, weather: wn?.type, alert: alertAt(G.zone.place?.id), pos: G.pos, dt, light, produce: produceOf, simulatedTrade: !!economieState() });
     updateConvois(G.zone, { time: G.time, pos: G.pos, dt, light });
+    montrerMontures(dt, light);
     updatePeople(G.zone, { time: G.time, season: wn?.season, weather: wn?.type, alert: alertAt(G.zone.place?.id), fest: festNow(), pos: G.pos, yaw: G.yaw, all: tactical.active, dt, light }); // les habitants vaquent à leurs occupations
     for (const n of G.zone.npcs) {
       if (n.home) continue; // (géré ci-dessus)

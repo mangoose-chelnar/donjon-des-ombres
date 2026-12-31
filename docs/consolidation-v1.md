@@ -719,3 +719,34 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
 - Le repli reste celui du moral et du plan de combat existants (`combat-ia.js`) : pas de second contrôleur.
 - Non fait : rondes de l'éclaireuse sur le tracé du plan, plateforme de guet praticable, affectations conservées après
   la mort d'un défenseur (les rôles sont réattribués dans l'ordre à chaque chargement de la parcelle).
+
+
+## Contrôle du problème souterrain (guerre souterraine, rechargement, dix nuits)
+
+Constat : mon script de contrôle (tuer un défenseur dans une cité, recharger la page, dix nuits d'auberge) finissait par
+« page fermée » depuis le lot Architecture V3. Vérifié étape par étape : le rechargement sous terre, les dix nuits, la
+lecture du rapport et le retour du résultat passent tous ; la « fermeture » était ma propre limite de temps (500 s)
+qui arrêtait le script. Sans cette limite, le contrôle va au bout. Il est devenu plus lent parce que, sur un rendu
+logiciel, les détails des bâtiments sont désormais dessinés jusqu'à 170 m au lieu de 72 m (correction du fondu tramé).
+Mémoire inchangée (600 Mo avant, 622 Mo après dans la même ville). Aucun défaut du jeu trouvé. À surveiller sur une
+vraie carte graphique : la cadence en ville avec les détails affichés plus loin.
+
+## Pack Montures et Transport V1 (lot 5, première partie)
+
+- `tools/generer-montures.mjs` : générateur sans dépendance (GLB 2.0). Huit animaux en deux niveaux de détail, squelette
+  commun de 13 os (équidés et bovins), cinq animations, neuf points d'attache normalisés à l'échelle de l'espèce, sept
+  harnachements interchangeables, trois véhicules avec point d'attelage, poses de cavalier par peuple (données).
+- `assets/packs/Pack_Montures_Transport_V1.zip` : modèles, données (`catalogue.json`, `regles.json` tiré de
+  `montures.js`), générateur, notice, licence CC0, aperçus. `montures.html` : atelier d'aperçu.
+- `montures-rendu.js` : les bêtes de la compagnie sont visibles — elles suivent en file dans le sens de la marche avec
+  leur harnachement, broutent là où on les a laissées en entrant dans un bâtiment ou sous terre. La bête montée n'est
+  pas dessinée (vue du cavalier). `FORMATIONS` (cavalier isolé, compagnie montée, groupe mixte, caravane, colonne
+  militaire) : données pures dans `montures.js`.
+- **Non branché** : cavaliers visibles, attelages et véhicules en mouvement, niveau de détail 1 en jeu, bêtes au repos
+  autour du feu pendant le bivouac (la nuit n'est pas jouée en temps réel), formations de caravane et de colonne
+  (aucun groupe de la simulation ne les utilise encore).
+
+## En attente pour le chantier tactique (brigands)
+
+Rondes des guetteurs, relèves, défense organisée du camp, embuscades ; plateforme de guet praticable ; rôle conservé
+après la mort d'un défenseur.

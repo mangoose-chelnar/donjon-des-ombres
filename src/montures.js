@@ -70,3 +70,17 @@ export const coutPension = (ecurie, lieu, jour) => ecurie.betes.filter((b) => b.
 export function offreEcurie(lieu = {}) { const pop = lieu.pop || 0, relais = !!lieu.relais, u = (k) => (hsh(String(lieu.id) + k) % 100) / 100, L = []; if (pop >= 60 || relais) L.push('ane', 'mule'); if (pop >= 150 || relais) L.push('poney', 'cheval_voyage', 'cheval_trait'); if (pop >= 400 || relais) L.push('cheval_selle', 'boeuf'); if (pop >= 2500 && u('destrier') < 0.6) L.push('destrier'); return L; }
 // Le prix demandé : le prix de base, un peu plus cher loin des villes (peu de bêtes à vendre), un peu moins sur un relais
 export const prixAnimal = (type, lieu = {}) => Math.round(ANIMAUX[type].prix * ((lieu.pop || 0) < 200 ? 1.15 : (lieu.pop || 0) >= 2500 ? 0.95 : 1) * (lieu.relais ? 0.97 : 1));
+
+// Formations de marche : la place de chacun derrière celui qui mène, en mètres (x : écart latéral, z : distance en arrière).
+// n : nombre de places ; e : échelle des intervalles. Sert aux bêtes de la compagnie aujourd'hui ; aux caravanes, aux
+// patrouilles montées et aux colonnes demain.
+export const FORMATIONS = {
+  cavalier_isole: { nom: 'cavalier isolé', dit: 'Une bête de main suit à la longe.', place: (i) => ({ x: 1.4, z: 2.6 + i * 2.8 }) },
+  compagnie_montee: { nom: 'compagnie montée', dit: 'Deux de front ; les bêtes de bât ferment la marche.', place: (i) => ({ x: i % 2 ? 1.3 : -1.3, z: 3.2 + Math.floor(i / 2) * 3 }) },
+  groupe_mixte: { nom: 'groupe mixte', dit: 'Les marcheurs devant, les bêtes en file derrière eux.', place: (i) => ({ x: i % 2 ? 0.7 : -0.7, z: 3 + i * 2.6 }) },
+  caravane: { nom: 'caravane', dit: 'En file sur la route, un garde tous les quatre.', place: (i) => ((i + 1) % 5 === 0 ? { x: 2.4, z: 4 + (i - 1) * 3.6, garde: true } : { x: 0, z: 4 + i * 3.6 }) },
+  colonne_militaire: { nom: 'colonne militaire', dit: 'Par quatre, rangs serrés.', place: (i) => ({ x: (i % 4 - 1.5) * 1.5, z: 3 + Math.floor(i / 4) * 2.8 }) },
+};
+export function formation(type, n, e = 1) { const F = FORMATIONS[type] || FORMATIONS.groupe_mixte; return Array.from({ length: Math.max(0, n) }, (_, i) => { const p = F.place(i); return { ...p, x: p.x * e, z: p.z * e }; }); }
+// La formation d'une troupe d'après ce qu'elle est (pour les groupes de la simulation, plus tard)
+export const formationDe = ({ montes = 0, pietons = 0, betes = 0, militaire = false, convoi = false } = {}) => (convoi ? 'caravane' : militaire ? 'colonne_militaire' : montes && !pietons ? (montes === 1 ? 'cavalier_isole' : 'compagnie_montee') : 'groupe_mixte');
