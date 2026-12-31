@@ -1421,7 +1421,7 @@ function updateFestival() {
 export const alertAt = (placeId) => {if(!placeId)return false;const p=settlement(placeId);return (G.flags.alerts?.[placeId]||0)>G.time||!!p&&defenseLocale(populationsState(),placeId,sectorAt(p.gx,p.gz)).alerte;};
 export const gatesClosed = () => { const h = hourOf(), f = festNow(); return (f?.kind === 'crainte' ? h >= 17 || h < 7 : f?.kind === 'joie' ? h >= 23.5 || h < 6 : h >= 21 || h < 6) || alertAt(G.zone?.place?.id); }; // jour de crainte : on ferme tôt ; jour de fête : tard
 // Politique stable : pas de remontée automatique des distances en pleine session.
-const FLUIDE = creerReglageRendu(), FLOU = { voulu: true, actif: false, passe: null, densite:creerDensiteFlou(),zone:null,reglages:null }; /* flou des lointains : réglable par api.flou(false) */
+const FLUIDE = creerReglageRendu(), FLOU = { voulu: false, actif: false, passe: null, densite:creerDensiteFlou(),zone:null,reglages:null }; /* flou des lointains : coupé par défaut (retour du joueur : il masquait le lointain) ; api.flou(true) le rétablit */
 function updateDetail(dtReel) {
   const z = G.zone;
   if (!z?.stream?.setDetail || tactical.active) return;

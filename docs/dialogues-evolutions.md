@@ -548,3 +548,7 @@ sans effet sur la simulation, les accès ou la découverte.
 
 ## Rendu V7.2
 Aucun impact dialogue : géométrie végétale fixe, élimination des lots hors champ et flou adaptatif, sans effet sur la simulation.
+
+## Flou des lointains coupé par défaut
+
+Aucun impact dialogue : réglage de rendu (le flou masquait le lointain ; il reste disponible par `api.flou(true)`).
