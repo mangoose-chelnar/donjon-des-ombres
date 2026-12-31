@@ -3,7 +3,7 @@ import {carteRurale,siteRural,TYPES_RURAUX} from './sites-ruraux.js';
 import { DB } from './registry.js';
 import { topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, taskAction, tasks as dialogueTasks } from './dialogues.js';
 import { makeDialogueContext } from './dialogue-province.js';
-import { chargerIA, iaDisponible, parler } from './dialogue-ia.js';
+import { chargerIA, chargerComprehension, sujetDeQuestion, iaDisponible, parler } from './dialogue-ia.js';
 import { choixDialogue, pageDialogue, MAX_CHOIX } from './dialogue-choix.js';
 import { RACES } from './carrieres/jeu.js';
 import { VOCATIONS, BRANCHES, CARRIERES } from './carrieres/catalogue.js';
@@ -35,6 +35,7 @@ export function initUI() {
   $('party').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) { const i = +c.dataset.i; if (Game.alive(G.party[i])) G.sel = i; } });
   const tactique=document.createElement('button');tactique.dataset.a='tactical';tactique.textContent='Tactique (T)';$('buttons').append(tactique);
   const mini=$('minimap');mini.addEventListener('wheel',e=>{e.preventDefault();miniZoom=Math.max(.6,Math.min(3,miniZoom*(e.deltaY<0?1.25:.8)));minimap();},{passive:false});
+  chargerComprehension(); // le réseau de compréhension (4 Mo) ; sans lui, la recherche par mots-clés
   chargerIA().then(()=>{if(panel==='dialogue')render();}); // le modèle de parole se charge en arrière-plan ; sans lui, les mots-clés
   showTitle();
 }
@@ -301,8 +302,9 @@ async function direLibrement(question) {
 function askDialogue(topic,libre=false) {
   if(!dlg||panel!=='dialogue')return;
   interrompre();
-  dlg.response=dialogueAnswer(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,topicOf(topic)||'quotidien'),topic);
-  const ici=Game.currentSettlement(),topicId=topicOf(topic);
+  const cible=libre?(sujetDeQuestion(topic)??topic):topic; // une question tapée : le sujet compris par le réseau, sinon les mots-clés
+  dlg.response=dialogueAnswer(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,topicOf(cible)||'quotidien'),cible);
+  const ici=Game.currentSettlement(),topicId=topicOf(cible);
   dlg.lastTopic=topicId;dlg.menu='main';dlg.page=0;
   const noted=noterIndication(G.flags,dlg.response.mapHint,dlg.npc.name,Math.floor(G.time/1440));
   if(noted)log(dlg.npc.name+' vous indique '+noted.name+' — noté sur la carte.','good');

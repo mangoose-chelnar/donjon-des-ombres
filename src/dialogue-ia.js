@@ -2,7 +2,9 @@
 // réponse que le moteur de dialogue a déjà décidée. Il ne reçoit que cette réponse et le profil visible du personnage,
 // jamais l'état du simulateur ni un fait refusé, et ne modifie rien dans la partie. Sans modèle (fichier absent, jeu en
 // fichier unique, navigateur sans worker), ou si la réplique est refusée par le contrôle, la réponse du moteur reste.
-import { profession } from './dialogues.js';
+import { profession, topicOf } from './dialogues.js';
+import { TOPICS } from './dialogue-registre.js';
+import { lireComprehension, completerSujets, sujetCompris } from './comprendre.js';
 
 const DELAI = 9000;
 let worker = null, charge = null, disponible = false, suivant = 1;
@@ -25,6 +27,23 @@ export function chargerIA(url) {
   });
   return charge;
 }
+
+// Compréhension : un petit réseau (comprendre.js) reconnaît le sujet d'une question tapée, même sans les mots-clés
+// du jeu. Un sujet ajouté par un pack après l'entraînement reçoit un prototype tiré de son intitulé et de ses alias.
+let comprehension = null, chargeComp = null;
+export function chargerComprehension(url) {
+  if (chargeComp) return chargeComp;
+  chargeComp = (async () => {
+    try {
+      url ??= new URL('../assets/ia/comprendre.bin', import.meta.url).href;
+      const r = await fetch(url); if (!r.ok) return false;
+      comprehension = completerSujets(lireComprehension(await r.arrayBuffer()), TOPICS); return true;
+    } catch (e) { return false; }
+  })();
+  return chargeComp;
+}
+// Sujet du moteur de dialogue que vise la question, ou null (la recherche par mots-clés reste alors la règle)
+export const sujetDeQuestion = (question) => (comprehension ? sujetCompris(comprehension, question, new Set(Object.keys(TOPICS)), topicOf(question)) : null);
 
 // Rend la réplique reformulée, ou null (pas de modèle, délai dépassé, réplique refusée, conversation interrompue)
 export function parler({ npc, memoire, ctx = {}, question, reponse }, { signal } = {}) {

@@ -575,3 +575,15 @@ Le sujet, le ton (franc, prudent, rumeur, refus…) et la mémoire restent ceux 
 reconnue par `topicOf`, comme avant. Poids figés, calcul dans un worker, aucun appel réseau autre que le fichier des
 poids. Sauvegardes inchangées. Exemples d'entraînement tirés des vraies réponses du moteur dans la province
 (`tools/parole/`), reformulés hors jeu par Gemma 4 E2B (Apache 2.0). Tests : `npm run test:parole`.
+
+## Compréhension des questions tapées
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Question tapée | Un réseau de 2,1 millions de paramètres (`comprendre.js`, poids `assets/ia/comprendre.bin`) choisit le sujet du moteur, même sans ses mots-clés : 72 % de questions reformulées reconnues contre 36 % | S'il hésite, `topicOf` décide, comme avant ; le sujet reste traité par le moteur, avec ses connaissances, ses refus et sa mémoire |
+| Intentions | Mission (vers le sujet `aide`), salutation (vers `quotidien`) ; négociation, adieu, remerciement, menace et hors sujet reconnus mais encore sans réponse propre | Les actes de négociation viendront avec le générateur de quêtes |
+| Packs ajoutés | Prototype tiré de l'intitulé, des alias et des mots ; ne l'emporte jamais sur les mots-clés | Une dizaine de questions d'exemple et 30 s d'entraînement le mettent au niveau des autres sujets |
+
+Aucun fait nouveau n'est exposé : le réseau ne fait qu'orienter vers un sujet existant. Poids figés, sauvegardes
+inchangées. Tests : `npm run test:comprendre`, mesures : `node tools/parole/audit/comprendre.mjs --modele assets/ia/comprendre.bin`.
+

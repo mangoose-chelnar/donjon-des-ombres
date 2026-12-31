@@ -3,7 +3,7 @@
 Mesures de référence de la V1, à rejouer pour chaque modèle candidat.
 
 ```sh
-node tools/parole/audit/comprendre.mjs                    # sujets reconnus sur des questions reformulées (V1 : 8/45)
+node tools/parole/audit/comprendre.mjs [--modele assets/ia/comprendre.bin] [--detail]   # questions reformulées : mots-clés 51/142, avec le réseau 102/142
 node tools/parole/entrees.mjs 60 /tmp/val.json 101        # situations nouvelles (graine jamais utilisée à l'entraînement)
 node tools/parole/audit/evaluer.mjs assets/ia/parole.bin /tmp/val.json 150 /tmp/eval.json
 ```

@@ -401,6 +401,8 @@ redouble `dialogue-nouvelles.js`), offres des soigneurs (`soinsDe`).
 Fait : la parole libre (`dialogue-ia.js`, `parole-modele.js`) reformule les réponses de ce moteur, sans seconde source
 de faits.
 
+Fait : compréhension des questions tapées par un réseau figé (`comprendre.js`), devant `topicOf` qui reste le repli ; il oriente vers les sujets existants, sans source de faits propre.
+
 **Cible.** Une source de connaissances alimentée par les autres systèmes ; les services
 restent des actions, mais ce qu'ils disent vient de la même source.
 

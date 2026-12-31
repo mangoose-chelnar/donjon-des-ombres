@@ -10,6 +10,7 @@
     "test:magie": "node tools/test-magie.mjs",
     "test:dialogues": "node tools/test-dialogues.mjs",
     "test:parole": "node tools/test-parole.mjs",
+    "test:comprendre": "node tools/test-comprendre.mjs",
     "test:dialogues-province": "node tools/test-dialogues-province.mjs",
     "test:dialogues-extensibles": "node tools/test-dialogues-extensibles.mjs",
     "verifier:dialogues": "node tools/verifier-dialogues.mjs",
