@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import { HEROES, ITEMS } from '../src/data.js';
 import { solliciter, acteMission, mondeMissions, acteDeTiers, choixTiers } from '../src/dialogue-missions.js';
 import { etatMissions, avancer } from '../src/missions.js';
-import { enjeux, choixSociaux, jouer, suites } from '../src/dialogue-influence.js';
-import { chance, orateurs, choixCompte, issue, etatSocial, rangDe } from '../src/social.js';
+import { enjeux, choixSociaux, jouer, suites, detailMods, REPRISE } from '../src/dialogue-influence.js';
+import { chance, orateurs, choixCompte, issue, etatSocial, rangDe, noterPromesse, estimation } from '../src/social.js';
+import { progressionDe } from '../src/carrieres/jeu.js';
+import { acheterStat, recompenser, valeur } from '../src/carrieres/moteur.js';
 import { initiativeDe } from '../src/pnj-initiative.js';
 import { getMemory, stateOf, begin, profession, skillFor } from '../src/dialogues.js';
 import { etatPolitique } from '../src/politique.js';
@@ -42,7 +44,9 @@ assert.deepEqual(['nette', 'reussite', 'partielle', 'echec'].map((_, i) => issue
 // 2. Une offre réelle : marchander le prix, puis donner sa parole (3 à 5 choix, jamais plus de quatre actes)
 neuf(); parle(brandt); const sb = solliciter(flags, brandt, ctx(), M(), { jeu }); const o = etatMissions(flags).offres[sb.mission];
 let ch = choixSociaux(flags, brandt, ctx(), M(), P, { mission: o.id, equipement });
-assert.ok(ch.length >= 2 && ch.length <= 4); assert.ok(ch.every((c) => / — .+ \(\d+ %\)$/.test(c.label)), 'chaque acte montre son orateur et sa chance');
+assert.ok(ch.length >= 2 && ch.length <= 4); assert.ok(ch.every((c) => / — .+ \((très difficile|difficile|possible|favorable|très favorable)\)$/.test(c.label)), 'par défaut : orateur et estimation qualitative');
+assert.ok(choixSociaux(flags, brandt, ctx(), M(), P, { mission: o.id, detail: true }).every((c) => / \(\d+ %\)$/.test(c.label) && c.mods.length >= 2), 'mode détaillé : pourcentage et modificateurs');
+assert.match(detailMods(ch[0].mods), /[+−]\d/);
 const prix0 = o.prix; const r1 = jouer(flags, brandt, ctx(), M(), ch.find((c) => c.acte === 'marchander'), { party: P, d100: 3, jeu, equipement });
 assert.equal(r1.issue, 'nette'); assert.ok(o.prix > prix0 && o.prix <= o.moyens, 'le prix monte sans dépasser ses moyens'); assert.match(r1.text, new RegExp(String(o.prix)));
 ch = choixSociaux(flags, brandt, ctx(), M(), P, { mission: o.id, equipement });
@@ -69,13 +73,18 @@ assert.ok(suites(flags, M(11), ctx(11), brandt, jeu).some((e) => e.type === 'rep
 neuf(); parle(greta); const sg = solliciter(flags, greta, ctx(), M(), { jeu }); const og = etatMissions(flags).offres[sg.mission];
 const ri = joue(greta, choixSociaux(flags, greta, ctx(), M(), P, { mission: og.id }).find((c) => c.acte === 'intimider'), 99);
 assert.equal(ri.issue, 'echec'); assert.equal(og.statut, 'refusee'); assert.ok(etatPolitique(flags).actes.some((a) => a.delta < 0 && /menacé/.test(a.raison)));
-assert.equal(mem(greta).social.intimide, 10, 'la mémoire du PNJ garde la menace');
+assert.equal(etatSocial(flags).menaces[greta.id], 10, 'la menace est retenue');
 
 // 5. Un fait refusé : on l'obtient en rassurant, ou on se fait éconduire en tentant d'acheter un garde honnête
 neuf(); parle(otto); const mo = mem(otto); mo.knowledge.push({ ...pillage, learned: 10, detail: 'Les pillards sont repartis vers le bois de Reiksweg, avec deux charrettes.' }); mo.dernier = { topic: 'securite', fact: pillage.id, action: 'refus', day: 10 };
 ch = choixSociaux(flags, otto, ctx(), M(), P); assert.ok(ch.length <= 4 && ch.some((c) => c.acte === 'rassurer'));
 const rr = joue(otto, ch.find((c) => c.acte === 'rassurer'), 8); assert.match(rr.text, /Reiksweg/, 'le fait est bien celui qu’il connaît');
 assert.equal(choixSociaux(flags, otto, ctx(), M(), P).filter((c) => c.cible === 'fait').length, 0, 'une fois obtenu, on n’insiste plus');
+assert.ok(rr.fact?.source === pillage.source && ['franc', 'rumeur'].includes(rr.action), 'le fait obtenu passe par le contrat : provenance et certitude');
+{ const mo2 = mem(brandt); mo2.knowledge.push({ ...pillage, id: 'secret:repaire', secret: .9, news: true, learned: 10, short: 'Ils ont un repaire dans le bois.', detail: 'Leur repaire est la vieille scierie du bois de Reiksweg.' }); mo2.dernier = { topic: 'securite', fact: 'secret:repaire', action: 'refus', day: 10 };
+  const rs = joue(brandt, choixSociaux(flags, brandt, ctx(), M(), P).find((c) => c.acte === 'rassurer'), Math.max(1, choixSociaux(flags, brandt, ctx(), M(), P).find((c) => c.acte === 'rassurer').chance - 5));
+  assert.equal(rs.issue, 'reussite'); assert.doesNotMatch(rs.text, /scierie/, 'un secret ne sort en entier que sur une réussite nette'); assert.match(rs.text, /repaire dans le bois/);
+  assert.ok(flags.dialogues.heard.some((h) => h.id === 'secret:repaire' && h.from === brandt.name && h.action === 'prudent'), 'la nouvelle entre au journal avec sa certitude'); }
 parle(brandt); const mb = mem(brandt); mb.knowledge.push({ ...pillage, learned: 10 }); mb.dernier = { topic: 'securite', fact: pillage.id, action: 'prudent', day: 10 };
 const pot = choixSociaux(flags, brandt, ctx(), M(), P).find((c) => c.acte === 'corrompre'); const rc = joue(brandt, pot, 99);
 assert.match(rc.text, /Gardez votre argent/); assert.equal(or, 0, 'pot refusé : rien n’est payé');
@@ -123,6 +132,36 @@ joue(brandt, choixSociaux(flags, brandt, ctx(), M(), P, { mission: etatMissions(
 for (let k = 11; k < 40; k++) suites(flags, M(k), ctx(k), brandt, jeu);
 assert.ok(!etatSocial(flags).mensonges[0].decouvert, 'rien ne dément ce qui est devenu vrai');
 
+// 10. Caractéristiques acquises seulement ; savoir-faire de toutes les carrières suivies
+{ neuf(); parle(greta); const a = structuredClone(HEROES[0]), b = structuredClone(HEROES[0]); const pa = progressionDe(a), pb = progressionDe(b);
+  const avant = chance(a, 'persuader', C(greta)); assert.equal(avant, chance(b, 'persuader', C(greta)));
+  pb.knowHowIds.push('NEGOCIATION_BASE'); assert.equal(chance(b, 'marchander', C(greta)), chance(a, 'marchander', C(greta)) + 10, 'savoir-faire d’une carrière passée');
+  const e = structuredClone(HEROES[2]); const pe = progressionDe(e); assert.ok(pe.currentCareerId === 'L-NOV' && (pe.advancementByStat.SOC || 0) === 0);
+  assert.equal(chance(e, 'persuader', C(greta)), chance(a, 'persuader', C(greta)), 'le plan de la novice (SOC +10) ne compte pas tant qu’il n’est pas acheté');
+  recompenser(pe, null, 2000, 0); assert.ok(acheterStat(pe, 'SOC', 't1').ok); assert.ok(valeur(pe, 'SOC') > 30 && chance(e, 'persuader', C(greta)) > chance(a, 'persuader', C(greta)), 'acheté, il compte'); }
+
+// 11. Pas de répétition abusive : une tentative par enjeu, ni le changement d'orateur ni le lendemain ne la renouvellent
+{ neuf(); parle(brandt); const s11 = solliciter(flags, brandt, ctx(), M(), { jeu }); const o11 = etatMissions(flags).offres[s11.mission];
+  const per = choixSociaux(flags, brandt, ctx(), M(), P, { mission: o11.id }).find((c) => c.acte === 'persuader'); joue(brandt, per, 99);
+  assert.ok(!choixSociaux(flags, brandt, ctx(11), M(11), P, { mission: o11.id, orateur: 3 }).some((c) => ['persuader', 'marchander', 'intimider'].includes(c.acte)), 'le prix ne se retente pas');
+  assert.equal(joue(brandt, { ...per, orateur: 3 }, 1, 11).bloque, true, 'même en forçant un autre orateur');
+  parle(otto); const mo = mem(otto); mo.knowledge.push({ ...pillage, learned: 10 }); mo.dernier = { topic: 'securite', fact: pillage.id, action: 'refus', day: 10 };
+  const ras = choixSociaux(flags, otto, ctx(), M(), P).find((c) => c.acte === 'rassurer'); joue(otto, ras, 99);
+  assert.ok(!choixSociaux(flags, otto, ctx(), M(), P).some((c) => c.cible === 'fait' && c.acte !== 'mentir'), 'un échec sur ce fait ferme les autres pressions');
+  const j2 = 10 + REPRISE; mem(otto, j2).dernier = { topic: 'securite', fact: pillage.id, action: 'refus', day: j2 }; mem(otto, j2).knowledge.find((k) => k.id === pillage.id) || mem(otto, j2).knowledge.push({ ...pillage, learned: j2, day: j2 });
+  const again = choixSociaux(flags, otto, ctx(j2, [{ ...pillage, day: j2 }]), M(j2), P, { detail: true }).find((c) => c.acte === 'rassurer');
+  assert.ok(again && again.mods.some((x) => x.lib === 'déjà tenté'), 'retentable après ' + REPRISE + ' jours, plus difficilement'); }
+
+// 12. Les affaires non réglées survivent aux bornes : promesses en cours, dettes, même si la mémoire du PNJ est effacée
+{ neuf(); const S = etatSocial(flags); noterPromesse(S, { id: 'p:vieille', npc: brandt.id, nom: 'Konrad', lieu: 'leicheberg', mission: 'x', echeance: 99, jour: 1 });
+  for (let k = 0; k < 60; k++) { noterPromesse(S, { id: 'p:' + k, npc: otto.id, nom: 'Otto', lieu: 'leicheberg', mission: 'y', echeance: 2, jour: 1 }); S.promesses.at(-1).etat = 'tenue'; }
+  noterPromesse(S, { id: 'p:fin', npc: otto.id, nom: 'Otto', lieu: 'leicheberg', mission: 'y', echeance: 2, jour: 1 });
+  assert.ok(S.promesses.some((p) => p.id === 'p:vieille'), 'la promesse en cours la plus ancienne reste'); assert.ok(S.promesses.filter((p) => p.etat !== 'en_cours').length <= 40);
+  S.dettes[brandt.id] = 25; delete flags.dialogues.npcs[brandt.id]; parle(brandt); or = 0;
+  const rb = choixSociaux(flags, brandt, ctx(), M(), P).find((c) => c.acte === 'rembourser'); assert.ok(rb, 'la dette survit à l’oubli du PNJ');
+  joue(brandt, rb, 50, 10); assert.equal(or, -25); assert.equal(S.dettes[brandt.id], 0); assert.ok(!choixSociaux(flags, brandt, ctx(), M(), P).some((c) => c.acte === 'rembourser')); }
+assert.deepEqual(['très difficile', 'difficile', 'possible', 'favorable', 'très favorable'], [10, 30, 50, 70, 90].map(estimation));
+
 // 9. Sauvegarde : tout l'état social tient en JSON
 assert.deepEqual(JSON.parse(JSON.stringify(flags.social)), flags.social);
-console.log('Social : orateurs, marchandage, parole tenue et trahie, intimidation, fait obtenu, pot refusé, patrouille demandée, accusation, compromis, mensonge démenti OK.');
+console.log('Social : orateurs, acquis seul et savoir-faire passés, estimation et détail, marchandage, parole tenue et trahie, intimidation, fait obtenu par le contrat (secret, certitude), une tentative par enjeu, pot refusé, patrouille demandée, accusation, compromis, mensonge démenti, dettes et promesses conservées OK.');

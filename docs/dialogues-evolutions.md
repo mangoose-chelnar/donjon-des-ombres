@@ -704,6 +704,17 @@ Interface : les choix de mission ou de tiers remplacent les relances, le total r
 | Suites durables | Un mensonge est démenti par le monde (bande toujours vivante, mission non tenue, faux mandat) ; une parole est tenue ou trahie à l'échéance ; une menace laisse une rancune. Affinité, réputation du village (et de la faction des brigands si on les dénonce), dette du payé indu ; le PNJ trompé vient menacer la compagnie | `bilanSocial` à chaque conversation ; effets idempotents par identifiant ; la réputation passe par le journal des actes et donc par le réseau des nouvelles |
 | Résolutions sans combat | La patrouille demandée est une vraie patrouille de la simulation (`demanderPatrouille` : signalement et escarmouche) ; si la bande tombe, la traque compte, payée à moitié (30 % en demi-succès) ; la preuve fait saisir le butin, ce qui clôt l'étape de rachat | La simulation décide des pertes ; aucune issue n'est écrite par le dialogue |
 
+Corrections après relecture : la chance lit la valeur acquise (profil de départ et gains achetés), jamais le plan
+d'avancement ; les savoir-faire permanents de toutes les carrières suivies comptent (`knowHowIds`, barème
+`SAVOIRS_SOCIAUX`) ; un fait obtenu par pression repasse par le contrat de faits (`revelerFait` : même phrase, même
+journal, même provenance et même certitude qu'une réponse ; un secret ne sort en entier que sur une réussite nette, une
+menace peut faire déformer) ; une tentative par enjeu et par PNJ (`tentes`), retentable après 7 jours avec une pénalité,
+sans contournement par l'orateur ou le lendemain ; les affaires non réglées (promesses en cours, mensonges ni démentis
+ni couverts, dettes, menaces) restent dans `flags.social`, hors de la mémoire bornée des PNJ, et une dette se rembourse ;
+l'estimation est qualitative par défaut (très difficile à très favorable), le pourcentage et les principaux modificateurs
+s'affichent en mode détaillé (bouton « Détail des chances », préférence locale). La matrice des compétences et de leurs
+usages est produite depuis le code : `docs/matrice-competences.md`.
+
 Interface : bouton « Convaincre… » dans la conversation, quand un enjeu existe ; au plus quatre actes, l'orateur et Retour.
 Sauvegardes : `flags.social` (mensonges, promesses, parjures, dettes) et `memoire.social` (menaces, faits obtenus), tous
 optionnels ; les anciennes parties se relisent sans migration. Corpus : `tools/parole/entrees-actes.mjs` y ajoute les actes

@@ -11,7 +11,7 @@ import { solliciter, choixMission, acteMission, mondeMissions, offreOuverteDe, e
 import { choisirInitiative, effetsInitiative } from './pnj-initiative.js';
 import { getMemory as memoireDe, profession as professionDe, skillFor as competence } from './dialogues.js';
 import { populationsState, demanderPatrouille } from './populations.js';
-import { choixSociaux, jouer as jouerSocial, suites as suitesSociales } from './dialogue-influence.js';
+import { choixSociaux, jouer as jouerSocial, suites as suitesSociales, detailMods } from './dialogue-influence.js';
 import { economieState } from './economie-province.js';
 import { RACES } from './carrieres/jeu.js';
 import { VOCATIONS, BRANCHES, CARRIERES } from './carrieres/catalogue.js';
@@ -78,6 +78,7 @@ const ACTIONS = {
   dialogueMission: (v) => askMission(v),
   dialogueTiers: (v) => askTiers(v),
   dialogueSocial: (v) => askSocial(v),
+  dialogueDetail: () => { try{localStorage.setItem('ddo-social-detail',detailSocial()?'0':'1');}catch(e){} render(); },
   dialogueOrateur: () => { const L=socialIci();const n=G.party.length;dlg.orateur=((dlg.orateur??L[0]?.orateur??0)+1)%n;render(); },
   dialogueMenu: (v) => {if(!dlg||panel!=='dialogue')return;dlg.menu=v;dlg.page=0;render();if(v==='keyword')$('dialogue-mot')?.focus();else $('dialogue-choix')?.querySelector('button')?.focus();},
   dialoguePage: (v) => {if(!dlg||panel!=='dialogue')return;dlg.page=Math.max(0,Number(v)||0);render();$('dialogue-choix')?.querySelector('button')?.focus();},
@@ -365,12 +366,13 @@ function askTiers(cle){
 }
 // Lot 4 : convaincre, marchander, intimider… L'acte est choisi par le joueur, l'orateur aussi quand cela change quelque chose.
 const equipSocial={arme:ch=>DB.items[ch.equip?.weapon]||null,armure:ch=>DB.items[ch.equip?.armor]||null};
-function socialIci(){return dlg&&!dlg.attente?choixSociaux(G.flags,dlg.npc,dlg.context,mondeIci(),G.party,{mission:dlg.mission,orateur:dlg.orateur,equipement:equipSocial}):[];}
+const detailSocial=()=>{try{return localStorage.getItem('ddo-social-detail')==='1';}catch(e){return false;}}; // préférence d'affichage, hors sauvegarde
+function socialIci(){return dlg&&!dlg.attente?choixSociaux(G.flags,dlg.npc,dlg.context,mondeIci(),G.party,{mission:dlg.mission,orateur:dlg.orateur,equipement:equipSocial,detail:detailSocial()}):[];}
 function askSocial(id){
   const e=socialIci().find(c=>c.id===id);if(!e){dlg.menu='main';render();return;}
   const r=jouerSocial(G.flags,dlg.npc,dlg.context,mondeIci(),e,{party:G.party,jeu:jeuMissions(),bourse:G.gold,equipement:equipSocial});
-  dlg.response={topic:'social',action:r.issue==='echec'?'refus':'franc',text:r.text};
-  log(r.orateur+' : '+({nette:'franc succès',reussite:'réussite',partielle:'demi-succès',echec:'échec'})[r.issue]+' ('+r.chance+' %).',r.issue==='echec'?'bad':'info');
+  dlg.response={topic:'social',action:r.action||(r.issue==='echec'?'refus':'franc'),text:r.text,fact:r.fact||null,mapHint:r.mapHint||null}; // un fait obtenu garde sa provenance
+  if(!r.bloque&&r.chance<100)log(r.orateur+' : '+({nette:'franc succès',reussite:'réussite',partielle:'demi-succès',echec:'échec'})[r.issue]+(detailSocial()?' ('+r.chance+' %)':'')+'.',r.issue==='echec'?'bad':'info');
   dlg.menu='main';dlg.orateur=null;render();
 }
 function askMission(acte){
@@ -424,8 +426,8 @@ function dialoguePanel() {
   const soc=mode==='social'||mode==='main'?socialIci():[];
   if(mode==='social'){
     const choisi=soc.find(c=>c.choix);const nom=G.party[dlg.orateur??soc[0]?.orateur??0]?.name;
-    choices='<h3>Convaincre</h3><div class="dialogue-actions opts">'+soc.map(c=>`<button data-a="dialogueSocial" data-v="${esc(c.id)}">${esc(c.label)}</button>`).join('')+'</div>';
-    footer=(choisi&&G.party.length>1?`<button data-a="dialogueOrateur">Orateur : ${esc(nom||'')}</button>`:'')+'<button data-a="dialogueMenu" data-v="main">Retour</button>';
+    const det=detailSocial();choices='<h3>Convaincre</h3><div class="dialogue-actions opts">'+soc.map(c=>`<button data-a="dialogueSocial" data-v="${esc(c.id)}">${esc(c.label)}${det&&c.mods?.length?'<br><small>'+esc(detailMods(c.mods))+'</small>':''}</button>`).join('')+'</div>';
+    footer=(choisi&&G.party.length>1?`<button data-a="dialogueOrateur">Orateur : ${esc(nom||'')}</button>`:'')+`<button data-a="dialogueDetail" aria-pressed="${det}">${det?'Estimation simple':'Détail des chances'}</button>`+'<button data-a="dialogueMenu" data-v="main">Retour</button>';
   }else if(mode==='nego'){
     choices='<h3>Négocier</h3><div class="dialogue-actions opts">'+misB+'</div>';
     footer='<button data-a="dialogueMenu" data-v="main">Retour</button>';
