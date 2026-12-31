@@ -421,3 +421,13 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   mise à jour, distance de brume. Tests d'ordre, couverture, déplacement et 300
   sommets de raccord sur trois milieux ; GPU, fluidité et aspect à vérifier en jeu.
   Pas de découpage interne d'une construction coûteuse ni de modification du relief.
+- Rendu lumière V4 : constat — aucune carte d'ombre GPU n'était activée.
+  Soleil orienté d'est en ouest selon l'heure, teinte du crépuscule, lumière
+  diffuse nocturne légèrement relevée et émission du feuillage modulée.
+  Deux lots de décalcomanies de contact extérieures : canopée (160 maximum,
+  rayon 52 m) et personnages visibles (48 maximum, rayon 30 m), plafonds
+  abaissés en qualité faible. Interpolation du maillage du sol, exclusion de
+  l'eau et des pentes/hauteurs incompatibles ; indépendantes des LOD.
+  Pas d'ombres portées physiques, ni d'ombres des bâtiments, ni de changement
+  sous terre. Atelier heure/ombres, statistiques via `api.detail()`.
+  Tests CPU et intégration du terrain, rendu WebGL et coût GPU à vérifier.

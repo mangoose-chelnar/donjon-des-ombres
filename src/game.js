@@ -1,3 +1,4 @@
+import {cycleSoleil,profilLumiere,creerOmbres} from './rendu-lumiere.js';
 import {creerReglageRendu,reglerRendu,observerRendu} from './rendu-vegetation.js';
 import {assurerGuerre,creerGuerreSouterraine,decorerGuerre,tuerSousSol,seuilCondamne,rapportGuerre} from './guerre-souterraine.js';
 import {defenseLocale} from './defense-localites.js';
@@ -409,7 +410,7 @@ export const api = {
   festival: () => festNow(), nextFestival: () => { const z = G.zone, base = z && DB.zones[z.id.split('~')[0]]; return nextFestival(G.time, z?.place ? { id: z.place.id, name: z.place.name } : null, base?.role); }, day: () => G.time / 1440,
   alert: (placeId, minutes = 240) => { (G.flags.alerts = G.flags.alerts || {})[placeId] = minutes ? G.time + minutes : 0; },
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
-  detail: (q) => { const s = G.zone?.stream; if (!s?.setDetail) return null; if (q != null) s.setDetail(reglerRendu(FLUIDE,q)); return { ...s.detail(), automatique: FLUIDE.auto, ips: Math.round(1000 / FLUIDE.ms), rendu: renderer ? { appels:renderer.info.render.calls, triangles:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures } : null }; }, // nombre = qualité fixe ; 'auto' = adaptation conservatrice
+  detail: (q) => { const s = G.zone?.stream; if (!s?.setDetail) return null; if (q != null) s.setDetail(reglerRendu(FLUIDE,q)); return { ...s.detail(), ombres:G.zone.ombres?.stats(), automatique: FLUIDE.auto, ips: Math.round(1000 / FLUIDE.ms), rendu: renderer ? { appels:renderer.info.render.calls, triangles:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures } : null }; }, // nombre = qualité fixe ; 'auto' = adaptation conservatrice
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
@@ -747,7 +748,7 @@ export function enterZone(id, at, quiet) {
   if (!resolveZone(id)) return log("Cette route n'est pas encore ouverte.", 'bad');
   G.casting=[];
   if(tactical.active){heroesStop();tactical.close()}
-  if (G.zone) { retirerConvois(G.zone); G.zone.stream?.dispose?.(); scene.remove(G.zone.group); }
+  if (G.zone) { retirerConvois(G.zone); G.zone.ombres?.dispose(); G.zone.stream?.dispose?.(); scene.remove(G.zone.group); }
   for (const m of G.monsters) scene.remove(m.sprite);
   for (const p of G.projectiles) scene.remove(p.sprite);
   for (const f of G.fx) scene.remove(f.sprite);
@@ -767,7 +768,7 @@ export function enterZone(id, at, quiet) {
     hemi.intensity = 0.3 + z.ambient * 1.6; sun.intensity = 0; torch.intensity = 20;
   } else {
     torch.intensity = 0; scene.fog.near = z.cfg.biome === 'marsh' ? 12 : 45; scene.fog.far = z.cfg.biome === 'marsh' ? 130 : 210; scene.background = new THREE.Color();
-    if (z.stream) { z.stream.setDetail(FLUIDE.q); FLUIDE.pause=12; FLUIDE.lent=0; z.stream.update(G.pos.x, G.pos.z, true); } // même qualité dès la première parcelle
+    if (z.stream) { z.ombres=creerOmbres(z.group,{hauteur:z.stream.solOmbre,arbres:z.stream.arbresOmbres,revision:z.stream.revisionOmbres}); z.stream.setDetail(FLUIDE.q); FLUIDE.pause=12; FLUIDE.lent=0; z.stream.update(G.pos.x, G.pos.z, true); } // même qualité dès la première parcelle
     if(at?.reseauSurface){
       const x0=G.pos.x,z0=G.pos.z;let ok=false;
       for(let r=3.5;r<=40&&!ok;r+=3.5)for(let k=0;k<16&&!ok;k++){
@@ -1478,9 +1479,7 @@ function updateSkyline(c) {
   if (SKY.mesh) { SKY.mesh.visible = !!SKY.has; SKY.mesh.position.copy(camera.position); SKY.mesh.material.color.copy(c); }
 }
 function updateSky(dt = 0.016) {
-  const h = hourOf(), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const f = ss(5, 8, h) * (1 - ss(18.5, 21.5, h));
-  const dusk = Math.max(0, 1 - Math.abs(f - 0.5) * 2) * 0.6;
+  const cycle=cycleSoleil(hourOf()), f=cycle.jour,dusk=cycle.crepuscule;
   // La nuit, la clarté vient des deux lunes : Mannslieb selon sa phase, Morrslieb selon son caprice (et elle verdit le pays)
   const mo = moons(G.time, fearMoons()), night = 1 - f, ml = mo.light * night, nightSky = new THREE.Color(0x05070f).lerp(new THREE.Color(0x1b2740), Math.min(1, mo.light * 1.5)).lerp(new THREE.Color(0x12301c), mo.green * 0.5);
   const c = weather.tint(nightSky.lerp(new THREE.Color(0xa4bccc), f).lerp(new THREE.Color(0xd88a50), dusk * 0.5));
@@ -1490,11 +1489,15 @@ function updateSky(dt = 0.016) {
   scene.fog.far = (marsh ? 130 : 275) * weather.cur.fog; /* par temps clair, on voit le relief jusqu'au bord du terrain bâti */ scene.fog.near = Math.min(marsh ? 12 : 45, scene.fog.far * 0.2);
   updateSkyline(c);
   updatePopulations(dt); updateGroups(dt, 0.35 + 0.65 * f);
-  const cloud = 1 - 0.55 * weather.cur.grey * night; // les nuages voilent les lunes
-  hemi.intensity = (0.1 + 1.18 * f + 1.5 * ml * cloud) * Math.min(1.6, wl); sun.intensity = 1.7 * f * Math.min(1, wl) * (1 - 0.6 * weather.cur.grey);
+  const profil=profilLumiere(cycle,mo,weather.cur.grey,wl);
+  G.zone.profilLumiere=profil;
+  hemi.intensity=profil.diffuse;sun.intensity=profil.soleil;
+  sun.position.set(...cycle.direction).multiplyScalar(100);
+  sun.color.set(0xfff0d0).lerp(new THREE.Color(0xffb875),dusk);
+  G.zone.stream?.setLight(profil.feuillage);
   hemi.color.set(0xdfe8ff).lerp(new THREE.Color(0xcfd6e6), night * 0.6).lerp(new THREE.Color(0x9fe08a), night * mo.green * 0.6);
   sky.update(G.time, camera, Math.max(0, night * 1.4 - 0.4), weather.cur.grey, false, fearMoons());
-  return 0.22 + 0.78 * f + 0.5 * ml * cloud;
+  return profil.acteurs;
 }
 
 // --------------------------------------------------------------------------- Boucle
@@ -1541,6 +1544,14 @@ export function frame(now) {
     updateProjectiles(dt);
     G.zone.stream?.setView({yaw:G.yaw,pitch:G.pitch,fov:camera.fov,aspect:camera.aspect,far:scene.fog.far});
     G.zone.update(dt, t, G.pos);
+    if(G.zone.ombres&&G.zone.profilLumiere){
+      const acteurs=[];
+      const ajoute=(o,r)=>{if(o?.visible&&o.parent)acteurs.push({x:o.position.x,y:o.position.y,z:o.position.z,r});};
+      for(const n of G.zone.npcs)ajoute(n.actor?.obj,.60);
+      for(const m of G.monsters)if(!m.gone&&!m.dying)ajoute(m.sprite,Math.max(.45,Math.min(1.3,(m.def.h||1.7)*.4)));
+      for(const a of G.zone.conseqActors||[])ajoute(a.obj,.6);
+      G.zone.ombres.update(G.pos.x,G.pos.z,acteurs,G.zone.profilLumiere,FLUIDE.q);
+    }
     if (G.zone.stream) roam(dt);
     if (G.zone.indoor) torch.intensity = (G.zone.ambient > 0.5 ? 6 : 20) + Math.sin(t * 9) * 1.5 + Math.sin(t * 23) * 0.8;
     G.prompt = nearestInteractable();

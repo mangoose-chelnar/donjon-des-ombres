@@ -209,6 +209,10 @@ export function creerVegetation(group, mats, veg = null) {
   return {
     setDetail(q) { qualite=qualiteVegetation(q); uniformes.bandes.value.set(...bandesVegetation(qualite)); return qualite; },
     position,
+    setLight(f){
+      if(mats.veg&&'emissiveIntensity' in mats.veg)mats.veg.emissiveIntensity=f;
+      for(const [key,b] of lots)if(/^fondu:[01]:/.test(key)&&'emissiveIntensity' in b.mesh.material)b.mesh.material.emissiveIntensity=f;
+    },
     setSeason(s) {
       if (s===season) return false; season=s;
       for (const [key,b] of lots) if (/^(?:fondu:)?[012]:/.test(key)) retirer(key,b);

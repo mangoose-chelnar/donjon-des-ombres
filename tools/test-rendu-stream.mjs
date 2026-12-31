@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.min.js';
+import {creerOmbres,cycleSoleil,profilLumiere} from '../src/rendu-lumiere.js';
 import {createStreamer,biomeAt} from '../src/terrain.js';
 import {LIEUX} from '../src/lieux-remarquables.js';
 import {initRivers} from '../src/rivers.js';
@@ -21,8 +22,15 @@ function check(){
 }
 for(let i=0;i<5;i++)stream.update(0,0,false);
 const before=check(), h=stream.heightAt(0,0), solid=stream.solidAt(0,0);
+const ombres=creerOmbres(group,{hauteur:stream.solOmbre,arbres:stream.arbresOmbres,revision:stream.revisionOmbres});
+const soleil=profilLumiere(cycleSoleil(12),{light:.3},0,1);
+ombres.update(0,0,[],soleil,1,0);const nbOmbres=ombres.stats().arbres;
+assert.ok(nbOmbres>0&&nbOmbres<=160,'ombres des vrais arbres');
+stream.setLight(.35);
+
 stream.setDetail(.5);assert.equal(check(),before);
 stream.setDetail(3);assert.equal(check(),before);
+ombres.update(0,0,[],soleil,1,40);assert.equal(ombres.stats().arbres,nbOmbres);
 stream.setSeason('hiver');assert.equal(check(),before);
 assert.equal(stream.heightAt(0,0),h);assert.equal(stream.solidAt(0,0),solid);
 const view={yaw:-Math.PI/2,pitch:0,fov:68,aspect:1.77,far:275};
@@ -35,7 +43,7 @@ for(let i=0;i<12;i++){
  const far=stream.fogLimit(x,0,view,275,.05);assert.ok(far>.2&&far<=275);
 }
 check();console.log('Diagnostic streaming',stream.detail().streaming);
-stream.dispose();
+ombres.dispose();stream.dispose();
 assert.equal(group.children.length,0);
 assert.equal(disposes,0);
-console.log('Stream du terrain forestier : qualité, saison, déplacement et libération OK',s.id,before);
+console.log('Stream du terrain forestier : qualité, saison, déplacement et libération OK',s.id,before,'ombres',nbOmbres);

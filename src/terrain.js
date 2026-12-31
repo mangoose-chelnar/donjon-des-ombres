@@ -1,3 +1,4 @@
+import {hauteurTriangleSol} from './rendu-lumiere.js';
 import {creerVegetation} from './rendu-vegetation.js';
 import {cleParcelle,planParcelles,empreinteVue,profondeurDisponible,adoucirBrume} from './rendu-parcelles.js';
 import {architectureNaine} from './architecture-naine-recettes.js';
@@ -145,6 +146,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   roads = [...roads, ...cheminsRuraux(anchor)];
   const ax = anchor.gx, az = anchor.gz, chunks = new Map(), fresh = [], freshSites = [];
   const vegetation = creerVegetation(group, mats, veg);
+  let revisionOmbres=0;
   const key = cleParcelle, charge=(cx,cz)=>chunks.has(key(cx,cz));
   // Chemins creux : certaines voies (s.sunk, en mètres) sont encaissées entre deux talus ; le sol est abaissé le long
   // de la voie, sauf aux abords d'une rivière où la chaussée monte au pont. Les tronçons sont rangés par cases de
@@ -283,7 +285,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
           const y = H(x, z) + 0.4, cur = [[x - dz * hw, y, z + dx * hw], [x + dz * hw, y, z - dx * hw]]; if (prev) { put3(prev[0], cur[0], prev[1]); put3(prev[1], cur[0], cur[1]); } prev = cur; } }
       for (const l of tlakes) { const y = l.lv, N = 24, R = l.r + 2; for (let k = 0; k < N; k++) { const a0 = k / N * 6.2832, a1 = (k + 1) / N * 6.2832; put3([l.x, y, l.z], [l.x + Math.cos(a1) * R, y, l.z + Math.sin(a1) * R], [l.x + Math.cos(a0) * R, y, l.z + Math.sin(a0) * R]); } }
       if (tv.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tv, 3)); g.computeVertexNormals(); c.objs.push(new THREE.Mesh(g, mats.torrent || mats.river)); } }
-    const dry = (x, z, m) => { const r = riverNear(x + ax, z + az); return (!r || r.d > r.w + m) && !(wet && tcut(x, z) > 0.15) && !tlakes.some((l) => Math.hypot(x - l.x, z - l.z) < l.r + 3); };
+    const dry = c.dry = (x, z, m) => { const r = riverNear(x + ax, z + az); return (!r || r.d > r.w + m) && !(wet && tcut(x, z) > 0.15) && !tlakes.some((l) => Math.hypot(x - l.x, z - l.z) < l.r + 3); };
     const offRoad = (x, z, m) => !near.some((s) => segDist(x, z, s) < s.w / 2 + m);
     const csites = ecology.sites ? ecology.sites(gx0, gz0).map((s) => ({ ...s, x: s.gx - ax, z: s.gz - az })) : [];
     const remarquables=lieuxParcelle(gx0,gz0), ruraux=rurauxParcelle(gx0,gz0); /* les lieux dont cette parcelle porte le modèle */
@@ -312,11 +314,11 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       c.trees.push({ x, z, y: H(x, z), s: 1 + hash(gi, gj + 5.5) * 1.2, k: hash(gi + 9, gj), sp, soft: u < 0.3 });
     }
     // mares des marais
-    const pools = [];
+    const pools = [];c.poolsOmbres=[];
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
       const gi = cx * 4 + i, gj = cz * 4 + j, x = lx0 + (i + 0.5) * 24 + (hash(gi, gj + 2) - 0.5) * 12, z = lz0 + (j + 0.5) * 24 + (hash(gi + 4, gj) - 0.5) * 12;
       if (hash(gi * 1.9, gj * 0.9 + 1) > biomeAt(x + ax, z + az).marsh * 0.5 || !offRoad(x, z, 9) || !clear(x, z, 10) || !dry(x, z, 30)) continue;
-      const g = new THREE.CircleGeometry(4 + hash(gi, gj) * 6, 12); g.rotateX(-Math.PI / 2); g.translate(x, H(x, z) + 0.1, z); pools.push(g);
+      const r=4 + hash(gi, gj) * 6;c.poolsOmbres.push({x,z,r});const g = new THREE.CircleGeometry(r, 12); g.rotateX(-Math.PI / 2); g.translate(x, H(x, z) + 0.1, z); pools.push(g);
     }
     if (pools.length) c.objs.push(new THREE.Mesh(mergeGeometries(pools), mats.water));
     // Roches (Pack Montagne) : parois et strates sur les pentes raides, éboulis et pierriers à leur pied, blocs,
@@ -498,6 +500,26 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
 
   return {
     chunkAt,
+    revisionOmbres:()=>revisionOmbres,
+    arbresOmbres(x,z,rayon){
+      const items=[];
+      for(const c of chunks.values()){
+        if(Math.max(Math.abs((c.cx+.5)*CHUNK-ax-x),Math.abs((c.cz+.5)*CHUNK-az-z))>rayon+CHUNK/2)continue;
+        for(const t of c.trees)if(!t.soft&&!t.dead&&t.sp&&!/^(r_|rn_|h_)/.test(t.sp)&&Math.hypot(t.x-x,t.z-z)<rayon)
+          items.push({x:t.x,z:t.z,y:t.y,r:2.2*(.8+(t.s||1)*.25)});
+      }
+      return items;
+    },
+    solOmbre(x,z){
+      const c=chunkAt(x,z);if(!c||!c.dry?.(x,z,0))return NaN;
+      const u=x+ax-c.cx*CHUNK,v=z+az-c.cz*CHUNK;
+      const dx=u<10?-1:u>CHUNK-10?1:0,dz=v<10?-1:v>CHUNK-10?1:0;
+      for(const i of dx?[0,dx]:[0])for(const j of dz?[0,dz]:[0])
+        if(chunks.get(key(c.cx+i,c.cz+j))?.poolsOmbres?.some(p=>(x-p.x)**2+(z-p.z)**2<p.r*p.r))return NaN;
+      const a=c.objs[0]?.geometry?.attributes?.position?.array;if(!a)return NaN;
+      return hauteurTriangleSol(a,RES+1,(x+ax-c.cx*CHUNK)*RES/CHUNK,(z+az-c.cz*CHUNK)*RES/CHUNK);
+    },
+    setLight(f){vegetation.setLight(f);},
     // Changement de saison : chaque espèce prend le feuillage du moment (les positions ne bougent pas)
     setDetail(q) {
       const old = vegetation.detail().qualite, nouveau = vegetation.setDetail(q);
@@ -565,6 +587,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         retirerParcelle(c);
         chunks.delete(k); changed = true;
       }
+      if(changed)revisionOmbres++;
       if (changed || !plantAt || (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 49) { plantAt = [px, pz]; plant(); } // mise à jour des niveaux de détail tous les 7 m ou lors d'un changement de parcelle
       mesuresParcelles.ms=Math.round((performance.now()-debut)*10)/10;
     },

@@ -504,3 +504,8 @@ positions, rencontres, collisions et informations de la province inchangées.
 
 Aucun impact dialogue : seul l'ordre de chargement des parcelles et la limite
 visuelle temporaire changent. Les lieux, populations et connaissances restent identiques.
+
+## Rendu lumière V4
+
+Aucun impact dialogue : éclairage et ombres de contact extérieures uniquement,
+sans changement de collision, visibilité tactique, météo réelle ou connaissance.
