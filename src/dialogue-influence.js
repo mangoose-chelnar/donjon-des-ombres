@@ -7,6 +7,9 @@ import { etatMissions, missionsActives, franchirEtape, etapeFaite, OUVERTES } fr
 import { appliquer, mondeMissions } from './dialogue-missions.js';
 import { getMemory, profession, skillFor, revelerFait } from './dialogues.js';
 import { etatPolitique, inscrire, entite } from './politique.js';
+import { decouvertes, signaler } from './decouvertes.js';
+import { progressionDe, effet } from './carrieres/jeu.js';
+import { valeur } from './carrieres/moteur.js';
 
 const q = (s) => '« ' + s + ' »';
 const AUTORITES = ['garde', 'notable'];
@@ -24,6 +27,10 @@ function noterTentative(S, npc, e, jour, I) { const k = cleEnjeu(npc, e), t = (S
 // Les enjeux présents, du plus pressant au moins pressant
 export function enjeux(flags, npc, ctx, monde, { mission = null } = {}) {
   const c = contexte(flags, npc, ctx, monde), O = offres(flags), out = [], d = c.m.dernier, S = etatSocial(flags);
+  // Signaler ce que la compagnie a repéré (un camp d'abord) : pas de test, l'habitant l'apprend ; la garde surtout
+  const pres = (d) => !Number.isFinite(monde?.x) || !Number.isFinite(d.gx) || Math.hypot(d.gx / 1000 - monde.x, d.gz / 1000 - monde.z) < 15;
+  const sig = decouvertes(flags).filter((d) => ['camp', 'souterrain', 'faune'].includes(d.type) && !d.signale?.[ctx.placeId] && pres(d)).sort((a, b) => (b.type === 'camp') - (a.type === 'camp'))[0];
+  if (sig && (sig.type !== 'camp' || AUTORITES.includes(c.role) || c.role === 'aubergiste')) out.push({ acte: 'signaler', cible: 'decouverte', cle: sig.cle, sur: true, court: sig.court });
   if (S.dettes[npc.id] > 0) out.push({ acte: 'rembourser', cible: 'dette', montant: S.dettes[npc.id], sur: true }); // payer ce qu'on doit : pas de test
   const o = mission && O[mission];
   if (o?.statut === 'proposee' && o.commanditaire.id === npc.id) {
@@ -50,8 +57,8 @@ export function choixSociaux(flags, npc, ctx, monde, party, { mission = null, or
   const c = contexte(flags, npc, ctx, monde), S = etatSocial(flags);
   return enjeux(flags, npc, ctx, monde, { mission }).map((e) => {
     const base = { ...e, id: e.acte + ':' + (e.mission || e.fait || '') };
-    if (e.sur) return { ...base, label: 'Rembourser ' + e.montant + ' couronnes', orateur: 0, chance: 100, choix: false, mods: [] };
-    const L = orateurs(party, e.acte, c, { ...equipement, preuve: e.preuve, somme: e.acte === 'corrompre' ? 15 : 0, repris: tente(S, npc, e, ctx.day).repris }), o = (orateur != null && L.find((x) => x.i === orateur)) || L[0];
+    if (e.sur) return { ...base, id: e.acte + ':' + (e.cle || ''), label: e.acte === 'signaler' ? 'Signaler ' + e.court : 'Rembourser ' + e.montant + ' couronnes', orateur: 0, chance: 100, choix: false, mods: [] };
+    const L = orateurs(party, e.acte, c, { ...equipement, repaire: !!(e.mission && offres(flags)[e.mission]?.repaire), preuve: e.preuve, somme: e.acte === 'corrompre' ? 15 : 0, repris: tente(S, npc, e, ctx.day).repris }), o = (orateur != null && L.find((x) => x.i === orateur)) || L[0];
     const lib = LIBELLES_RUSE[e.cible] && e.acte === 'mentir' ? LIBELLES_RUSE[e.cible] : LIBELLES_SOCIAUX[e.acte];
     return { ...base, label: lib + (o ? ' — ' + o.nom + ' (' + (detail ? o.chance + ' %' : estimation(o.chance)) + ')' : ''), orateur: o?.i ?? 0, chance: o?.chance ?? 5, estimation: estimation(o?.chance ?? 5), choix: choixCompte(L),
       mods: (o?.mods || []).filter((x) => x.v).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)) };
@@ -63,11 +70,15 @@ export const detailMods = (mods, n = 4) => mods.slice(0, n).map((x) => x.lib + '
 // Jouer un acte. Rend { text, issue } ; les effets sont appliqués (une fois chacun) par les gestionnaires concernés.
 export function jouer(flags, npc, ctx, monde, e, { party = [], d100 = Math.floor(Math.random() * 100) + 1, jeu = {}, bourse = 0, equipement = {} } = {}) {
   const c = contexte(flags, npc, ctx, monde), ch = party[e.orateur] || party[0], S = etatSocial(flags), j = ctx.day, nom = npc.name;
+  if (e.acte === 'signaler') { const d = decouvertes(flags).find((x) => x.cle === e.cle); if (!d || !signaler(flags, e.cle, ctx.placeId, j)) return { text: q('Vous me l’avez déjà dit.'), issue: 'echec', chance: 100, orateur: ch?.name || 'vous', bloque: true };
+    const tr = missionsActives(etatMissions(flags)).find((o) => o.modele === 'traque_bande' && d.ref?.spot && o.objectif.spot === d.ref.spot); if (tr && d.exact) tr.repaire = j; // le repaire localisé : la garde saura où frapper
+    appliquer(flags, [{ type: 'affinite', npc: npc.id, delta: AUTORITES.includes(c.role) ? .08 : .03, id: 'soc:' + npc.id + ':signale:' + e.cle }], jeu, ctx, npc);
+    return { text: q(d.type === 'camp' ? (tr ? 'Vous savez où ils se terrent ? Voilà qui change tout.' : 'Merci. Je ferai passer le mot, on se tiendra sur nos gardes.') : d.type === 'souterrain' ? 'Sous ' + (d.lieuNom || 'ce lieu') + ' ? On s’en doutait un peu. Je n’irais pas y fourrer mon nez.' : 'Bon à savoir. Les chasseurs seront contents.'), issue: 'reussite', chance: 100, orateur: ch?.name || 'vous' }; }
   if (e.sur) { if (bourse < e.montant) return { text: q('Revenez quand vous aurez de quoi.'), issue: 'echec', chance: 100, orateur: ch?.name || 'vous' };
     S.dettes[npc.id] = 0; appliquer(flags, [{ type: 'or', montant: -e.montant, id: 'soc:' + npc.id + ':rembourse:' + j }, { type: 'affinite', npc: npc.id, delta: .2, id: 'soc:' + npc.id + ':rembourse:' + j + ':a' }], jeu, ctx, npc);
     return { text: q('Bon. Le compte est soldé. Je ne l’oublierai pas, mais le compte est soldé.'), issue: 'reussite', chance: 100, orateur: ch?.name || 'vous' }; }
   const T = tente(S, npc, e, j); if (T.bloque) return { text: q('Nous en avons déjà parlé.'), issue: 'echec', chance: 0, orateur: ch?.name || 'vous', bloque: true };
-  const ch0 = detailChance(ch, e.acte, c, { ...equipement, arme: equipement.arme?.(ch), armure: equipement.armure?.(ch), preuve: e.preuve, somme: e.acte === 'corrompre' ? 15 : 0, repris: T.repris }).chance, I = issue(ch0, d100), ok = reussi(I);
+  const ch0 = detailChance(ch, e.acte, c, { ...equipement, repaire: !!(e.mission && offres(flags)[e.mission]?.repaire), arme: equipement.arme?.(ch), armure: equipement.armure?.(ch), preuve: e.preuve, somme: e.acte === 'corrompre' ? 15 : 0, repris: T.repris }).chance, I = issue(ch0, d100), ok = reussi(I);
   noterTentative(S, npc, e, j, I); let fait = null;
   const eff = [], aff = (d, k) => eff.push({ type: 'affinite', npc: npc.id, delta: d, id: 'soc:' + npc.id + ':' + k + ':' + j }), rep = (d, raison, k, niveau = 'village', ref = ctx.placeId) => eff.push({ type: 'reputation', niveau, ref, delta: d, raison, id: 'soc-rep:' + npc.id + ':' + k + ':' + j });
   let text = '';
@@ -111,7 +122,7 @@ export function jouer(flags, npc, ctx, monde, e, { party = [], d100 = Math.floor
   }
   // C. Recours à l'autorité : la garde envoie une patrouille (simulation) ; la mission compte si la bande tombe
   else if (e.cible === 'patrouille' && o?.statut === 'acceptee') { o.autoriteTentee = I;
-    if (I !== 'echec') { eff.push({ type: 'securite', action: 'patrouille', spot: o.objectif.spot, secteur: o.objectif.secteur, faction: o.objectif.faction, force: I === 'partielle' ? 12 : 30, id: o.id + ':patrouille' }); o.voie = 'autorite'; o.partAutorite = I === 'partielle' ? .3 : .5; }
+    if (I !== 'echec') { eff.push({ type: 'securite', action: 'patrouille', spot: o.objectif.spot, secteur: o.objectif.secteur, faction: o.objectif.faction, force: (I === 'partielle' ? 12 : 30) + (o.repaire ? 15 : 0), id: o.id + ':patrouille' }); o.voie = 'autorite'; o.partAutorite = I === 'partielle' ? .3 : .5; }
     text = I === 'echec' ? 'Nous n’avons pas d’hommes à perdre pour vos affaires.' : I === 'partielle' ? 'Je peux détacher quelques hommes, pas plus. Ne comptez pas sur eux pour tout faire.' : 'Vous avez raison. J’envoie une patrouille ; s’ils tombent, vous en aurez votre part.';
   }
   // D. Accusation étayée : la garde saisit le butin chez le receleur ; les brigands le sauront
@@ -142,4 +153,14 @@ export function suites(flags, monde, ctx, npc, jeu = {}) {
   const O = offres(flags), m2 = { ...monde, offre: (id) => O[id] };
   const eff = bilanSocial(flags, m2, ctx.day); appliquer(flags, eff, jeu, ctx, npc);
   return eff;
+}
+// Confidence possible ou ignorance réelle : un compagnon attentif (Initiative acquise, Observation) sent la différence
+// entre un PNJ qui retient ce qu'il sait (on peut le convaincre) et un PNJ qui n'y a pas accès (inutile d'insister).
+export function retenue(flags, npc, ctx, party) {
+  const { m } = getMemory(flags.dialogues, npc, ctx), d = m.dernier; if (!d || d.day !== ctx.day) return null;
+  const sait = d.fact && m.knowledge.some((k) => k.id === d.fact), retient = ['refus', 'prudent'].includes(d.action) && sait, ignore = d.action === 'ignorance';
+  if (!retient && !ignore) return null;
+  const b = (party || []).filter((ch) => ch && !ch.mort).map((ch) => ({ ch, v: valeur(progressionDe(ch), 'I') / 2 + effet(ch, 'perception') + effet(ch, 'recherche') / 2 })).sort((a, b) => b.v - a.v)[0];
+  if (!b || b.v < 20) return null; // il faut un œil exercé (Observation, Recherche) ou une vive Initiative
+  return { retient, qui: b.ch.name, texte: retient ? b.ch.name + ' le sent : il en sait plus qu’il ne le dit.' : b.ch.name + ' le croit : il n’en sait vraiment rien.' };
 }

@@ -22,15 +22,16 @@ registerMissionModel({
   id: 'traque_bande', nom: 'Traquer une bande', approches: ['combat', 'enquete', 'infiltration', 'negociation'],
   commanditaires: ['garde', 'notable', 'marchand', 'paysan', 'artisan', 'aubergiste'],
   depuis(c) {
-    const f = faitsSurs(c, (f) => (f.ref.type === 'defense' && f.ref.etat === 'pillee' || f.ref.type === 'evenement' && f.ref.evt === 'raid_reussi') && f.ref.spot && HOSTILES[f.ref.faction])[0];
+    // Un camp que la compagnie a repéré et signalé (decouvertes.js) suffit à la garde ou à un notable pour proposer la traque
+    const f = faitsSurs(c, (f) => (f.ref.type === 'defense' && f.ref.etat === 'pillee' || f.ref.type === 'evenement' && f.ref.evt === 'raid_reussi' || f.ref.type === 'bande' && ['garde', 'notable'].includes(c.role)) && f.ref.spot && HOSTILES[f.ref.faction])[0];
     if (!f) return null;
     const b = c.monde.bande?.(f.ref.spot); if (!b || b.fini) return null; // la bande n'existe plus : rien à proposer
-    const local = f.ref.type === 'defense', qui = HOSTILES[f.ref.faction], victime = ['paysan', 'artisan'].includes(c.role);
+    const local = f.ref.type === 'defense', signale = f.ref.type === 'bande', qui = HOSTILES[f.ref.faction], victime = ['paysan', 'artisan'].includes(c.role);
     if (victime && !local) return null; // un paysan ou un artisan ne paie que pour ce qui l'a frappé lui
     return {
-      cle: f.ref.spot, connaissance: f.id, urgence: local ? .9 : .7, base: local ? 120 : 90, jours: local ? 6 : 8,
-      raison: local ? 'Le bourg vient d’être pillé par ' + qui + '.' : 'On rapporte un raid de ' + qui + ' dans le canton.',
-      texte: (local ? 'Ils nous ont pillés, et ils reviendront. ' : 'Un raid a frappé près d’ici. ') + 'Débarrassez-nous de cette bande de ' + qui.replace(/^les /, '') + '. Par les armes, ou en trouvant d’abord leur repaire ; certains disent même qu’on peut racheter ce qu’ils ont pris.',
+      cle: f.ref.spot, connaissance: f.id, urgence: local ? .9 : signale ? .6 : .7, base: local ? 120 : signale ? 80 : 90, jours: local ? 6 : 8,
+      raison: local ? 'Le bourg vient d’être pillé par ' + qui + '.' : signale ? 'Vous avez repéré un camp de ' + qui.replace(/^les /, '') + ' près d’ici.' : 'On rapporte un raid de ' + qui + ' dans le canton.',
+      texte: (local ? 'Ils nous ont pillés, et ils reviendront. ' : signale ? 'Un camp de ' + qui.replace(/^les /, '') + ', si près ? Il ne faut pas les laisser s’installer. ' : 'Un raid a frappé près d’ici. ') + 'Débarrassez-nous de cette bande de ' + qui.replace(/^les /, '') + '. Par les armes, ou en trouvant d’abord leur repaire ; certains disent même qu’on peut racheter ce qu’ils ont pris.',
       objectif: { type: 'bande', spot: f.ref.spot, faction: f.ref.faction, secteur: f.ref.secteur ?? null },
       objet: 'bande:' + f.ref.spot, // une autre mission sur la même bande est rivale (intérêts contraires possibles)
       conditions: [{ id: 'prisonniers', dit: 'Ramener le chef vivant, si possible', negociable: true }],

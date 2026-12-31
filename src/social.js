@@ -70,6 +70,7 @@ export function detailChance(ch, acte, c, opts = {}) {
     compromis: () => { add('confiance', conf * 20); add('réputation', rep * 20); },
   })[acte]?.();
   if (ch.race && c.npc.race && !new RegExp(c.npc.race, 'i').test(ch.race) && c.npc.race !== 'humain') add('méfiance entre peuples', -5);
+  if (opts.repaire && acte === 'autorite') add('repaire localisé', 20); // la compagnie sait où la bande se terre
   if (opts.repris) add('déjà tenté', -10 * opts.repris);
   return { chance: Math.round(clamp(L.reduce((s, x) => s + x.v, 0), 5, 95)), mods: L };
 }

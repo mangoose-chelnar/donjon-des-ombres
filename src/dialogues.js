@@ -252,7 +252,7 @@ export function relancesPossibles(m,day){
  out.push('enqueter');
  return out.filter(k=>(m.relances||{})[cleRelance(d)+':'+k]==null);
 }
-export function relance(state,npc,ctx,kind,contacts=[]){
+export function relance(state,npc,ctx,kind,contacts=[],{enqueteur=null}={}){
  const {m}=getMemory(state,npc,ctx),d=m.dernier;
  if(!d||d.day!==ctx.day||!relancesPossibles(m,ctx.day).includes(kind))return {action:'inconnu',text:quote('De quoi parlions-nous, déjà ?')};
  const f=d.fact?m.knowledge.find(k=>k.id===d.fact):null,trust=confiance(m),age=f?Math.max(0,ctx.day-f.day):0;
@@ -277,8 +277,8 @@ export function relance(state,npc,ctx,kind,contacts=[]){
  }
  // Enquête : quelqu'un du voisinage réel qui en sait plus long sur ce sujet ; à défaut, le métier qui le saurait.
  const fiche=c=>(ctx.roster||[]).find(r=>r.id===c.id)||{role:npc.role,...c}; // le contact tel que la population le décrit
- const best=contacts.filter(c=>c.id!==npc.id&&c.name).map(c=>({c,k:skillFor(fiche(c),d.topic),s:skillFor(fiche(c),d.topic)+(c.strength||0)*.3})).filter(x=>x.k>skillFor(npc,d.topic)+.15).sort((a,b)=>b.s-a.s)[0];
- if(best)return {topic:d.topic,action:'franc',text:quote('Allez voir '+best.c.name+(best.c.title?', '+best.c.title.toLowerCase():'')+'. '+(best.c.kind==='famille'?'C’est de la famille : dites que vous venez de ma part.':'On en sait plus long que moi là-bas.')),contact:best.c.id};
+ const best=contacts.filter(c=>c.id!==npc.id&&c.name).map(c=>({c,k:skillFor(fiche(c),d.topic),s:skillFor(fiche(c),d.topic)+(c.strength||0)*.3})).filter(x=>x.k>skillFor(npc,d.topic)+(enqueteur?.05:.15)).sort((a,b)=>b.s-a.s)[0]; // un enquêteur de la compagnie sait tirer un nom de moins
+ if(best)return {topic:d.topic,action:'franc',text:quote('Allez voir '+best.c.name+(best.c.title?', '+best.c.title.toLowerCase():'')+'. '+(best.c.kind==='famille'?'C’est de la famille : dites que vous venez de ma part.':'On en sait plus long que moi là-bas.')),contact:best.c.id,enqueteur:enqueteur&&best.k<=skillFor(npc,d.topic)+.15?enqueteur:null};
  const metier={securite:'à la garde',garnison:'à la garde',tactiques:'aux gens d’armes',commerce:'aux marchands',convois:'aux marchands',rumeurs:'à l’aubergiste',routes:'aux voyageurs, à l’auberge',magie:'à un érudit ou à un prêtre',religion:'au prêtre',souterrains:'aux mineurs, s’il en reste',navigation:'aux bateliers'}[d.topic];
  return {topic:d.topic,action:'ignorance',text:quote(metier?'Demandez plutôt '+metier+'.':'Je ne vois personne ici qui en sache plus.')};
 }

@@ -11,6 +11,7 @@ import { advanceNews, localNews } from './dialogue-nouvelles.js';
 import { socialFacts, seedLocalConversations } from './dialogue-social.js';
 import { mentalMap, orientationFacts, horizon } from './dialogue-horizon.js';
 import { contextePolitique } from './politique-sources.js';
+import './decouvertes.js'; // pack « découvertes » : ce que la compagnie a repéré et raconté
 import { nouvelleDActe } from './politique.js';
 import { boatLines } from './province.js';
 import { stateOf as dialogueState, skillFor, profession } from './dialogues.js';
@@ -133,7 +134,7 @@ export function makeDialogueContext(G,api,npc,requested=null){
   const factionsProches=proches?[...new Set(sim.spots.filter(p=>p.kind!=='faune'&&p.pop>0&&proches.has(p.sector)).map(p=>p.faction))]:[];
   politique=contextePolitique(G.flags,{econ:economy,x:market?market.x/1000:null,z:market?market.z/1000:null,factionsProches,nouvelles:sim?.dialogueNews??null},npc,{role,jour:day,horizonKm:horizon(npc,role).km,ou:{id:here?.id}});
  }
- const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,war:sim?.guerreSouterraine||G.flags?.guerreCache,sites,npc,social,orientation,threat,politique},requested);
+ const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,war:sim?.guerreSouterraine||G.flags?.guerreCache,sites,npc,social,orientation,threat,politique,decouvertes:G.flags?.decouvertes},requested); // decouvertes : ce que la compagnie a raconté ici (lecture seule)
  // Les nouvelles de voisinage conservent leur identifiant original et leur date.
  facts.push(...social.filter(f=>f.news));
  // Les anciennes sources restent compatibles. Les packs nouveaux ne lisent

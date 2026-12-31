@@ -16,6 +16,7 @@
     "test:initiative": "node tools/test-initiative.mjs",
     "test:social": "node tools/test-social.mjs",
     "matrice:competences": "node tools/matrice-competences.mjs",
+    "test:aventure": "node tools/test-competences-aventure.mjs",
     "test:dialogues-province": "node tools/test-dialogues-province.mjs",
     "test:dialogues-extensibles": "node tools/test-dialogues-extensibles.mjs",
     "verifier:dialogues": "node tools/verifier-dialogues.mjs",

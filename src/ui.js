@@ -11,7 +11,9 @@ import { solliciter, choixMission, acteMission, mondeMissions, offreOuverteDe, e
 import { choisirInitiative, effetsInitiative } from './pnj-initiative.js';
 import { getMemory as memoireDe, profession as professionDe, skillFor as competence } from './dialogues.js';
 import { populationsState, demanderPatrouille } from './populations.js';
-import { choixSociaux, jouer as jouerSocial, suites as suitesSociales, detailMods } from './dialogue-influence.js';
+import { choixSociaux, jouer as jouerSocial, suites as suitesSociales, detailMods, retenue } from './dialogue-influence.js';
+import { enqueteur } from './competences-terrain.js';
+import { decouvertes, reperesCarte } from './decouvertes.js';
 import { economieState } from './economie-province.js';
 import { RACES } from './carrieres/jeu.js';
 import { VOCATIONS, BRANCHES, CARRIERES } from './carrieres/catalogue.js';
@@ -218,7 +220,7 @@ function render() {
   const R = { carriere: () => carrierePanel(G, tab, esc, head), char: charPanel, journal: journalPanel, map: mapPanel, menu: menuPanel, bivouac: bivouacPanel, dialogue: dialoguePanel, shop: shopPanel, death: deathPanel }[panel];
   if (!R) return;
   $('panel').innerHTML = `<div class="sheet ${panel}">${R()}</div>`;
-  if (panel === 'map') { if (mapMode === 'pays') drawMap($('worldmap')); else { const cv = $('worldmap'); dessinerAlentours(cv, G, mapZoom, { lieux: [...lieuxConnus(G.flags),...carteRurale(G.flags)] }); cv.onclick = null; cv.onwheel = (e) => { e.preventDefault(); mapZoom = Math.max(0, Math.min(ECHELLES.length - 1, mapZoom + (e.deltaY > 0 ? 1 : -1))); render(); }; } }
+  if (panel === 'map') { if (mapMode === 'pays') drawMap($('worldmap')); else { const cv = $('worldmap'); dessinerAlentours(cv, G, mapZoom, { lieux: [...lieuxConnus(G.flags),...carteRurale(G.flags)], reperes: reperesCarte(G.flags) }); cv.onclick = null; cv.onwheel = (e) => { e.preventDefault(); mapZoom = Math.max(0, Math.min(ECHELLES.length - 1, mapZoom + (e.deltaY > 0 ? 1 : -1))); render(); }; } }
   if (panel === 'char') $('bigface').appendChild(portrait({ ...G.party[tab].face, cls: G.party[tab].cls }));
   if (panel === 'dialogue' && (dlg.npc.face || dlg.npc.art)) $('npcface').appendChild(portrait(dlg.npc.face || dlg.npc.art));
 }
@@ -263,7 +265,8 @@ function journalPanel() {
   const qs = Object.keys(G.quests).filter((id) => DB.quests[id]).map((id) => { const q = G.quests[id], d = DB.quests[id]; return `<li class="${q.s === 'done' ? 'done' : ''}"><b>${esc(d.name)}</b>${q.s === 'done' ? ' <small>terminée</small>' : ''}<p>${esc(d.text(q, api))}</p></li>`; }).join('');
   const e = api.economie?.(), t = e?.local, labels = {grain:'Céréales',farine:'Farine',pain:'Pain',viande:'Viande',bois:'Bois',minerai:'Minerai',outils:'Outils'};
   const marche = t ? `<section><h3>Marché de ${esc(t.nom)}</h3><p>${Math.round(t.couverture * 100)} % des besoins alimentaires couverts · ${e.convois} convois en province · ${Math.round(t.degats*100)} % dégâts économiques</p><dl class="keys">${Object.entries(t.prix).map(([k,v]) => `<dt>${esc(labels[k] || k)}</dt><dd>${v.toFixed(1)} co/lot · ${Math.floor(t.stocks[k])} lots</dd>`).join('')}</dl></section>` : '';
-  return `${head('Journal de quêtes')}<ul class="quests">${qs || '<li><em>Aucune quête pour le moment. Parlez aux habitants de Leicheberg.</em></li>'}</ul>${marche}${missionsPanel()}${personalTasksPanel()}${rumoursPanel()}`;
+  const dec=decouvertes(G.flags).slice(-12).reverse(),decs=dec.length?`<section><h3>Découvertes de la compagnie</h3><ul class="quests">${dec.map(d=>`<li><b>${esc(d.court.charAt(0).toUpperCase()+d.court.slice(1))}</b> <small>${d.certitude==='sûr'?'vu':'incertain'} · ${esc(d.par||'')}${d.corrige!=null?' · corrigé':''}${Object.keys(d.signale||{}).length?' · signalé':''}</small><p>${esc(d.texte.charAt(0).toUpperCase()+d.texte.slice(1))}</p></li>`).join('')}</ul></section>`:'';
+  return `${head('Journal de quêtes')}<ul class="quests">${qs || '<li><em>Aucune quête pour le moment. Parlez aux habitants de Leicheberg.</em></li>'}</ul>${marche}${missionsPanel()}${decs}${personalTasksPanel()}${rumoursPanel()}`;
 }
 function mapPanel() {
   const here = Game.currentSettlement(), sel = Prov.settlement(mapSel);
@@ -337,7 +340,8 @@ async function direLibrement(question) {
 function askRelance(kind) {
   if(!dlg||panel!=='dialogue')return;
   interrompre();
-  dlg.response=dialogueRelance(dialogueState(G.flags),dlg.npc,dlg.context,kind,contactsOf(dlg.npc,dlg.context.roster||[]));
+  dlg.response=dialogueRelance(dialogueState(G.flags),dlg.npc,dlg.context,kind,contactsOf(dlg.npc,dlg.context.roster||[]),{enqueteur:enqueteur(G.party)});
+  if(dlg.response.enqueteur)log(dlg.response.enqueteur+' insiste avec métier : un nom de plus.','info'); // savoir-faire d'enquête
   const noted=noterIndication(G.flags,dlg.response.mapHint,dlg.npc.name,Math.floor(G.time/1440));
   if(noted)log(dlg.npc.name+' vous indique '+noted.name+' — noté sur la carte.','good');
   dlg.menu='main';dlg.page=0;render();$('dialogue-reponse')?.focus({preventScroll:true});
@@ -447,7 +451,7 @@ function dialoguePanel() {
     footer=(soc.length?'<button data-a="dialogueMenu" data-v="social">Convaincre…</button>':'')+(model.groups.length?'<button data-a="dialogueMenu" data-v="categories">Autres sujets…</button>':'')+`<button data-a="dialogueMenu" data-v="keyword">${motCle}</button>`+back;
   }
   return `<header><h2>${esc(dlg.npc.name)}</h2><button data-a="close" aria-label="Terminer la conversation">Au revoir</button></header>
-    <div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title||'')}${dlg.npc.doing?' · '+esc(dlg.npc.doing):''}</em><p id="dialogue-reponse" tabindex="-1" class="say"${dlg.attente?' aria-busy="true"':''}>${dlg.attente?'<em>'+esc(dlg.npc.name)+' réfléchit…</em>':esc(res?.text||n.text)}</p>${res?.fact&&!dlg.attente?'<p class="hint">'+esc(provenance(res.fact,res.action,res.fact.day))+'</p>':''}</div></div>
+    <div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title||'')}${dlg.npc.doing?' · '+esc(dlg.npc.doing):''}</em><p id="dialogue-reponse" tabindex="-1" class="say"${dlg.attente?' aria-busy="true"':''}>${dlg.attente?'<em>'+esc(dlg.npc.name)+' réfléchit…</em>':esc(res?.text||n.text)}</p>${res?.fact&&!dlg.attente?'<p class="hint">'+esc(provenance(res.fact,res.action,res.fact.day))+'</p>':''}${(()=>{const r=res&&!dlg.attente&&['refus','prudent','ignorance'].includes(res.action)?retenue(G.flags,dlg.npc,dlg.context,G.party):null;return r?'<p class="hint">'+esc(r.texte)+'</p>':'';})()}</div></div>
     <section id="dialogue-choix" aria-label="Choix de conversation">${choices}</section>
     <div class="dialogue-footer">${footer}</div>`;
 }

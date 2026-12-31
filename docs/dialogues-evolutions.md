@@ -720,6 +720,24 @@ Sauvegardes : `flags.social` (mensonges, promesses, parjures, dettes) et `memoir
 optionnels ; les anciennes parties se relisent sans migration. Corpus : `tools/parole/entrees-actes.mjs` y ajoute les actes
 sociaux joués par la compagnie du jeu (`corpus-v2/`), sans réentraîner. Test : `npm run test:social`.
 
+## Compétences et aventure V1
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Lieux remarquables | Sept lectures selon la compagnie : âge (érudition), facture naine, ce qui dort dessous (observation), qui le hante (érudition ou formation religieuse ou arcanique), second accès (infiltration ou escalade), ce qu'on voit d'une tour ou d'un refuge, traces alentour (pistage) | Patine du lieu, souterrain du lieu et ses monstres, groupes réels de la simulation ; demi-succès incomplet ou faux (noté incertain), échec retentable le lendemain ou par un autre compagnon |
+| Carnet des découvertes | Journal (« Découvertes de la compagnie »), repères sur la carte (pointillés si incertain), correction d'une lecture fausse par une meilleure | `flags.decouvertes`, optionnel ; l'exactitude n'est jamais montrée |
+| Contrat de faits | Une découverte signalée à un habitant devient un fait de ce lieu (ouï-dire de la compagnie, nouvelle si c'est un camp), dans son sujet et dans le sujet « Ce que des voyageurs ont signalé » | Pack `decouvertes` (`src/decouvertes.js`) ; rien n'est connu avant d'être dit ; une lecture fausse se répète, mais ne porte aucune référence et ne fait lever aucune mission |
+| Quêtes | Un camp signalé à la garde ou à un notable fait proposer une traque ; signaler le repaire d'une traque acceptée rend l'appel à l'autorité plus sûr (+20) et la patrouille plus forte | Modèle `traque_bande` existant ; la bande doit exister dans la simulation |
+| Confidence ou ignorance | Un compagnon attentif sent si le PNJ retient ce qu'il sait (on peut le convaincre) ou n'y a pas accès | Mémoire réelle du PNJ ; aucun indice sans œil exercé |
+| Enquête | Un enquêteur de la compagnie (enquête, commérage, contacts) obtient un nom de plus à « Qui d'autre pourrait savoir ? » | Contacts réels du voisinage |
+
+Effets continus sans test pendant la marche : fatigue (Marche, Infatigable, Résistance climatique), discrétion face aux
+monstres (Pas silencieux, Ombre, Marche silencieuse ; la compagnie se repère à son membre le plus bruyant), portée de
+découverte (Vue perçante), repérage à distance d'un lieu (une fois par lieu et par jour), pièges sentis sous terre (Sens du
+danger). Bivouac : un savoir-faire acquis ouvre une carte de classe (pistage, pièges, formations) ; cueillette au
+fourrage, sens du danger au guet, abri amélioré, camp bien monté. Test : `node tools/test-competences-aventure.mjs`.
+Matrice : `docs/matrice-competences.md`, avec la nature de chaque usage (registre `src/competences-usages.js`, vérifié).
+
 ## Pack Montures et Transport V1 : modèles et bêtes visibles
 
 Aucun impact dialogue : modèles, animations et affichage des bêtes de la compagnie. Les services d'écurie et de ferrage

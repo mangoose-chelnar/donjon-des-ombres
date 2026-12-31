@@ -59,7 +59,11 @@ import { VueTactique } from './vue-tactique.js';
 import { etatLocalite, constat } from './consequences.js';
 import { applyRaid } from './economie.js';
 import { reseau, zoneDuReseau, raccorderDonjon, entrerReseau, quitterReseau } from './reseaux-souterrains.js';
-import { descriptionSouterrain, traiterDanger, zonesDuDonjon, idDonjon, petitInterieur, graine } from './donjons.js';
+import { descriptionSouterrain, traiterDanger, zonesDuDonjon, idDonjon, petitInterieur, graine, DONJONS } from './donjons.js';
+import { rayonDecouverte, reperer, lectureLieu, allegementMarche, facteurDetection, profilBivouac, lectureTraces } from './competences-terrain.js';
+import { noterDecouverte } from './decouvertes.js';
+import { profilPatine } from './lieux-remarquables-vieillissement.js';
+import { architectureNaine } from './architecture-naine-recettes.js';
 import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
 import { mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
 import { riverNear } from './rivers.js';
@@ -498,8 +502,9 @@ function roam(dt) {
   const vus=new Set();
   for(const a of actifs){const s=lieuRemarquable(a.id);if(!s)continue;
     const d=Math.hypot(s.gx-z.place.gx-G.pos.x,s.gz-z.place.gz-G.pos.z);
-    const known=d<45&&decouvrirLieu(G.flags,s.id,Math.floor(G.time/1440));
-    if(known){log('Lieu découvert : '+s.name,'good');}
+    const jourD=Math.floor(G.time/1440),vu=!G.flags.lieuxRemarquables?.[s.id]&&(d<rayonDecouverte(G.party)?{}:reperer(G.party,s,d,jourD)); // un bon œil voit plus loin (talents de pistage)
+    const known=!!vu&&decouvrirLieu(G.flags,s.id,jourD);
+    if(known){log(vu.qui?vu.qui+' repère au loin : '+s.name+'.':'Lieu découvert : '+s.name,'good');}
     z.interactables.push({kind:'remarquable',id:s.id,x:a.x,z:a.z,r:4.2,label:G.flags.lieuxRemarquables?.[s.id]?.etudie?'Relire la borne':'Examiner '+infoLieu(s).nom});
     const dj=descriptionSouterrain(s,G.flags.donjons?.[s.id]);if(dj){const [ex,ez]=a.entree?[a.entree.x,a.entree.z]:descente(z,s.id,a.x,a.z);if(!a.entree)vus.add(s.id);z.interactables.push({kind:'descente',id:s.id,x:ex,z:ez,r:3,label:(a.entree?'Franchir le portail : ':'Descendre : ')+dj.nom})} // une entrée s'ouvre sous certains lieux
   }
@@ -1111,7 +1116,7 @@ function updateMonsters(dt, t, light) {
       if (m.wt <= 0) { const r = camp ? (m.role === 'chef' || m.role === 'guetteur' ? 1.2 : m.role === 'eclaireuse' ? 14 : 4) : 8; m.wt = 2 + Math.random() * 4; m.wx = m.hx + (Math.random() - 0.5) * r; m.wz = m.hz + (Math.random() - 0.5) * r; }
       const wd = Math.hypot(m.wx - m.x, m.wz - m.z);
       if (wd > 0.5) { const pas = m.alerteCamp ? 0.8 : 0.3; move(m, (m.wx - m.x) / wd * m.def.speed * pas * dt, (m.wz - m.z) / wd * m.def.speed * pas * dt); moving = true; }
-      if (d < m.def.aggro * (m.alerteCamp ? REGLES_CAMP.vigilance : 1) && (m.mission!=='defendre'||Math.hypot(tp.x-m.hx,tp.z-m.hz)<38) && los(m.x, m.z, tp.x, tp.z)) {
+      if (d < m.def.aggro * (m.alerteCamp ? REGLES_CAMP.vigilance : 1) * discretionCie() && (m.mission!=='defendre'||Math.hypot(tp.x-m.hx,tp.z-m.hz)<38) && los(m.x, m.z, tp.x, tp.z)) {
         m.state = 'chase';
         for (const o of G.monsters) if (o.state === 'idle' && !o.def.prey && allies(m,o) && Math.hypot(o.x - m.x, o.z - m.z) < 12) o.state = 'chase';
         if (m.role) { let n = 0; for (const o of G.monsters) if (o.state === 'idle' && !o.dying && entendAlerte(m, o)) { o.alerteCamp = 40; n++; } if (n && !m.aCrie) { m.aCrie = true; log(`Un ${ROLES_BRIGANDS[m.role].nom} donne l'alerte : le camp s'agite.`, 'bad'); } } /* celui qui a vu appelle ; ceux qui entendent se regroupent, sans savoir où vous êtes */
@@ -1165,7 +1170,8 @@ export function interact() {
   switch (it.kind) {
     case 'descente': { const s = lieuRemarquable(it.id), ancien=G.flags.donjons?.[it.id], d = s && descriptionSouterrain(s,ancien); if (!d) break; // l'entrée d'un donjon généré : on en ressortira ici même
       (G.flags.donjons = G.flags.donjons || {})[s.id] = { ...ancien, ...(d.version===3?{version:3,description:d}:{}), exitTo: z.id, exitPos: { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI } }; ouvrirDonjon(s.id);
-      log(`Vous descendez : ${d.nom}.`, 'info'); enterZone(idDonjon(s.id, 1)); save(true); break; }
+      const derobe = !!G.flags.donjons[s.id].passage; G.flags.donjons[s.id].parDerobee = derobe; // le second accès repéré : on entre sans se faire voir (premier niveau)
+      log(derobe ? `Vous descendez par le second accès : ${d.nom}. Personne ne vous attend de ce côté.` : `Vous descendez : ${d.nom}.`, 'info'); enterZone(idDonjon(s.id, 1)); save(true); break; }
     case 'danger-souterrain': {
       if(traiterDanger(G.flags,it.key,'desarme')){it.mesh.visible=false;rm();log('Vous neutralisez la dalle instable.','good');save(true,true);}break;
     }
@@ -1177,7 +1183,11 @@ export function interact() {
       log(st.texte, st.ouvert && st.garni ? 'info' : 'bad'); if (st.ouvert && st.vivres) { const o = offreRation(sid, 4); if (o?.good) log(`Encore une fois pour acheter une ration (${o.price} co).`, 'info'); G.etalVu = it.etal; G.etalQuand = G.time; } break; }
     case 'abri': { const id = `abri:${it.type}:${z.id}:${it.key}`; // grange, abri à bêtes ou maison incendiée : un petit intérieur tiré de la graine du lieu
       (G.flags.abris = G.flags.abris || {})[id] = { type: it.type, w: it.w, d: it.d, exitTo: z.id, exitPos: { x: G.pos.x, z: G.pos.z, yaw: G.yaw + Math.PI } }; ouvrirAbri(id); enterZone(id); break; }
-    case 'remarquable': {const s=lieuRemarquable(it.id);if(!s)break;const def=infoLieu(s),first=examinerLieu(G.flags,s.id,Math.floor(G.time/1440));log(s.name+' : '+def.texte,'info');if(first){giveXp(def.cat==='étrange'?35:15);log('Lieu étudié et inscrit sur la carte.','good');save(true)}it.label='Relire la borne';break;}
+    case 'remarquable': {const s=lieuRemarquable(it.id);if(!s)break;const def=infoLieu(s),jourE=Math.floor(G.time/1440),first=examinerLieu(G.flags,s.id,jourE);log(s.name+' : '+def.texte,'info');if(first){giveXp(def.cat==='étrange'?35:15);log('Lieu étudié et inscrit sur la carte.','good');}
+      // Ce que la compagnie en lit : chaque lecture a sa compétence et son lecteur ; un échec se retente le lendemain
+      const e=G.flags.lieuxRemarquables[s.id],lu=lireLieu(s,def,jourE);for(const r of lu){if(r.texte)log(r.texte,r.issue==='partielle'?'dim':'info');else log(r.par+' n’en tire rien sur '+r.nom+'.','dim');}
+      if(!lu.length)for(const r of Object.values(e.lectures||{}))if(r.texte)log(r.texte,'dim'); // relire ce qu'on en sait
+      save(true);it.label='Relire la borne';break;}
     case 'epave': log(it.etat === 'boueuse' ? 'Un chariot enlisé jusqu’au moyeu. On a dételé les bêtes et emporté la charge ; il attend des jours plus secs.' : 'Un chariot versé, l’essieu rompu, les planches déjà grises. Personne n’entretient plus ce chemin : un véhicule n’y passe plus.', 'dim'); break;
     case 'convoi': { const q = convoiVisible(z, it.convoi); if (q) log(`Le marchand transporte ${Math.round(q.qty)} lots de ${GOODS[q.good].nom.toLowerCase()} de ${q.origine} à ${q.destination}. ${q.escort ? q.escort + ' garde(s) de caravane.' : 'Sans escorte.'}${q.blocked ? ' La route est fermée.' : q.arrived ? ' Le convoi est arrivé, en attente de déchargement.' : q.moving ? ' Le convoi est en route.' : ' Le convoi se repose.'}`, 'info'); break; }
     case 'rural-enter': {const site=siteRural(it.id);if(!site)break;const base=ruralInteriorBase(site.id,it.door);(G.flags.ruralInteriors??={})[base]={site:site.id,door:it.door,snapshot:ruralRecord(populationsState(),site.id)?{...ruralRecord(populationsState(),site.id)}:null,exitTo:z.id,exitPos:{x:G.pos.x,z:G.pos.z,yaw:G.yaw+Math.PI}};decouvrirRural(G.flags,site.id,Math.floor(G.time/1440));enterZone(ruralInteriorId(base));save(true);break;}
@@ -1240,7 +1250,7 @@ export function rest() {
 // Le bivouac est un savoir-faire de la compagnie : expérience, rang et cartes sont gardés avec la partie (G.flags.bivouac).
 const bivouacDe = () => (G.flags.bivouac ??= creerBivouac());
 const metierBivouac = (c) => (['pretresse', 'sorcier', 'brisefer'].includes(c.cls) ? c.cls : { F: 'forestier', R: 'filou', L: 'lettre' }[vocationDe(c)] || 'soldat');
-const compagnieBivouac = () => G.party.map((c) => ({ name: c.name, cls: metierBivouac(c), mort: !!c.mort }));
+const compagnieBivouac = () => G.party.map((c) => ({ name: c.name, cls: metierBivouac(c), mort: !!c.mort, ...profilBivouac(c) })); // les savoir-faire acquis ouvrent aussi des cartes
 // Le terrain et ce qui rôde : lus dans le monde tel qu'il est (météo, saison, lieu, ennemis vivants de la zone)
 function terrainBivouac() { const z = G.zone, w = weatherNow(), sousTerre = !!z.indoor, habite = !sousTerre && !!z.place?.pop && Math.hypot(G.pos.x - (z.cfg.plaza?.x ?? 0), G.pos.z - (z.cfg.plaza?.z ?? 0)) < 160, vivants = G.monsters.filter((m) => !m.dying && !m.def.prey && (sousTerre || distTo(m) < 120)).length; /* ce qui rôde vraiment : sous terre tout le niveau, dehors les environs du camp ; le bétail paisible n'est pas une menace */
   return { terrain: { souterrain: sousTerre, habite, abri: !sousTerre && (z.cfg.biome === 'forest' || habite), bois: !sousTerre && z.cfg.biome !== 'marsh' && z.cfg.biome !== 'plain', eau: z.cfg.biome === 'marsh', pluie: w?.type === 'pluie' || w?.type === 'orage', froid: w?.type === 'neige' || w?.season === 'hiver', hostile: vivants > 0 }, menace: vivants ? Math.min(1, 0.3 + vivants / 8) : 0 }; }
@@ -1261,6 +1271,7 @@ export function bivouacNuit(k) {
   reposFatigue(reposDeBivouac(R.site.note, !G.zone.indoor ? false : /abri|grange/.test(G.zone.id || '')), { nourri, betesNourries, mauvaise: R.attaque || R.fatigue >= 2, plus: R.recuperation }); /* la nuit rend l'endurance selon le campement ; une mauvaise nuit en rend moins */
   if (R.rationsTrouvees) log(`On rapporte de quoi manger : ${R.rationsTrouvees} ration${R.rationsTrouvees > 1 ? 's' : ''}.`, 'good');
   for (const c of G.party) { if (c.mort) continue; const n = (R.etudiants.includes(c.name) ? 2 : 0) + (k && CARTES[k].effet.etude && c.cls === 'sorcier' ? CARTES[k].effet.etude : 0); if (n) { gagner(c, n); log(`${c.name} a étudié : +${n} d'expérience.`, 'info'); } }
+  if (R.piste && G.zone.place && !G.zone.indoor && populationsState()) { const wx = G.zone.place.gx + G.pos.x, wz = G.zone.place.gz + G.pos.z; for (const r of lectureTraces(G.party, { id: B.nuits, gx: wx, gz: wz }, groupsNear(wx, wz, 1500, G.time).filter((g) => g.kind !== 'patrouille'), jour)) { if (r.texte) log(r.texte, r.issue === 'partielle' ? 'dim' : 'good'); if (r.decouverte) noterDecouverte(G.flags, { ...r.decouverte, texte: r.decouverte.texte.replace(/ de votre camp/, ' du bivouac'), jour, par: r.par }); } } // qui sait lire les traces en dit plus
   if (R.piste) { const z = G.zone, wx = (z.place?.gx ?? 0) + G.pos.x, wz = (z.place?.gz ?? 0) + G.pos.z, pres = z.place ? LIEUX.filter((s) => !G.flags.lieuxRemarquables?.[s.id]).map((s) => [Math.hypot(s.gx - wx, s.gz - wz), s]).filter((x) => x[0] < 9000).sort((a, b) => a[0] - b[0])[0] : null; if (pres && decouvrirLieu(G.flags, pres[1].id, jour)) log(`Pistes relevées : ${pres[1].name}, à ${(pres[0] / 1000).toFixed(1)} km. Le lieu est porté sur la carte.`, 'good'); else log('Les pistes alentour ne mènent nulle part de remarquable.', 'dim'); }
   if (R.xp) log(`Expérience de bivouac : +${R.xp} (${B.xp}).`, 'info'); if (R.monte) { log(`La compagnie a du métier : la voilà « ${RANGS[R.rang].nom} ». ${RANGS[R.rang].dit}`, 'good'); sfx('level'); }
   const J = R.bonus, dits = [J.toucher ? `${J.toucher > 0 ? '+' : ''}${J.toucher} pour toucher` : '', J.degats ? `+${J.degats} aux dégâts du premier coup de chacun` : ''].filter(Boolean); if (dits.length) log(`Pour la journée : ${dits.join(', ')}.`, J.toucher < 0 ? 'bad' : 'info'); if (R.fatigue >= 2) log('La compagnie est fatiguée : il lui faut une bonne nuit.', 'bad');
@@ -1389,6 +1400,21 @@ function chargeCompagnie() { const t = performance.now(); if (t - CHARGE.t < 100
   const E = ecurieDe(), plan = organiser(E, membresMarche()), dehors = G.zone?.indoor ? E.betes.filter((b) => b.garde && !b.garde.pension).reduce((s, b) => s + organiser({ betes: [{ ...b, garde: null }] }, []).bat, 0) : 0; CHARGE.plan = plan;
   CHARGE.liste = repartir(vivants.map((c) => ({ nom: c.name, portage: portage({ F: stat(c, 'F'), race: c.race }), porte: poidsPorte(c.equip, item) })), Math.max(0, poidsSacs({ objets: G.bag, rations: G.food, pieces: G.gold }, item) - plan.bat * (1 + Math.min(0.25, V?.charge || 0)) - dehors), V?.charge || 0); CHARGE.parNom = new Map(CHARGE.liste.map((q) => [q.nom, q])); CHARGE.t = t; return CHARGE; }
 const profilFatigue = (c) => { const vivants = G.party.filter(alive), Mg = vivants.length ? vivants.reduce((a, q) => a + mouvementDe(q), 0) / vivants.length : mouvementDe(c); const enSelle = !G.zone?.indoor && !!planMontures().cavaliers[c.name]; return { enSelle, E: stat(c, 'E'), race: c.race, charge: enSelle ? 0 : fatigueDeCharge(chargeCompagnie().parNom.get(c.name)?.ratio || 0), M: mouvementDe(c), Mgroupe: enSelle ? 0 : Mg, blessures: 1 - c.hp / Math.max(1, maxHp(c)), voyage: ['forestier', 'eclaireur'].includes(c.cls) }; };
+// La compagnie se repère à son membre le plus bruyant (talents de furtivité)
+let discretionT = -1, discretionV = 1; const discretionCie = () => { const t = Math.floor(G.time); if (t !== discretionT) { discretionT = t; discretionV = facteurDetection(G.party, { naturel: !G.zone.indoor && !currentSettlement() }) * (/^donjon:.+:1$/.test(G.zone.id || '') && G.flags.donjons?.[G.zone.id.slice(7, -2)]?.parDerobee ? 0.6 : 1); } return discretionV; }; // une fois par minute de jeu
+// Lire un lieu remarquable avec la compagnie telle qu'elle est (competences-terrain.js) : lectures notées sur le lieu,
+// découvertes portées au carnet (journal, carte, faits) ; XP pour une lecture réussie
+function lireLieu(s, def, jour) {
+  const e = G.flags.lieuxRemarquables[s.id], dj = descriptionSouterrain(s, G.flags.donjons?.[s.id]), D = dj && DONJONS[dj.type];
+  const habitants = D ? [...new Set(D.monstres.map((m) => DB.monsters[m[0]]?.name).filter(Boolean))].map((n) => n.toLowerCase() + 's') : [];
+  const groupes = populationsState() ? groupsNear(s.gx, s.gz, 3000, G.time).filter((g) => g.kind !== 'patrouille').map((g) => ({ ...g, d: Math.hypot(g.gx - s.gx, g.gz - s.gz) })) : [];
+  const L = lectureLieu(G.party, { site: s, info: def, patine: profilPatine(s), souterrain: dj, nain: architectureNaine(s), habitants, groupes, jour }, e.lectures || {});
+  for (const r of L) { (e.lectures ??= {})[r.id] = { issue: r.issue, jour, par: r.par, texte: r.texte || null };
+    if (r.decouverte) noterDecouverte(G.flags, { ...r.decouverte, jour, par: r.par, lieuNom: s.name.split(' · ')[0] });
+    if (r.passage) (G.flags.donjons ??= {})[s.id] = { ...G.flags.donjons?.[s.id], passage: true };
+    if (r.texte && r.issue !== 'partielle') giveXp(5); }
+  return L;
+}
 const contexteFatigue = () => { const w = weatherNow(), dehors = !G.zone.indoor; return { voyage: bonusVoyage(G.flags.bivouac, G.time), pluie: dehors && (w?.type === 'pluie' || w?.type === 'orage'), froid: dehors && (w?.type === 'neige' || w?.season === 'hiver'), faim: G.food <= 0 }; };
 // Le terrain sous les pieds du groupe (relu cinq fois par seconde : la voie la plus proche, le milieu, la culture, la pente)
 function terrainIci(f = 0, s = 0) { const z = G.zone; if (z.indoor) return terrainSous({ interieur: true }); const x = G.pos.x, zz = G.pos.z, combat = G.monsters.some((m) => !m.dying && !m.gone && m.state === 'chase');
@@ -1403,7 +1429,7 @@ function deplacementIci(dt, f, s) { const vivants = G.party.filter(alive), fats 
   if (ALLURES[allure].souffle > 0 && !fats.every(peutForcer)) { if (allure !== 'sprint' && G.flags.allure === allure) { G.flags.allure = 'rapide'; log('À bout de souffle : la compagnie reprend le pas.', 'dim'); } allure = fats.every((q) => etatFatigue(q.e).effort) ? 'rapide' : 'normale'; } /* le groupe court au souffle du plus court */
   const E = ecurieDe(), plan = G.zone.indoor ? null : planMontures(), mc = mouvementCompagnie(E, membresMarche(), plan, MARCHE.terrain.id), betes = mc.monte ? Object.values(plan.cavaliers).map((id) => E.betes.find((b) => b.id === id)) : [];
   MARCHE.monte = mc.monte; MARCHE.allure = allure; MARCHE.vitesse = Math.min(REGLES_MONTURES.vitesseMax, vitesseGroupe([mc.M], MARCHE.terrain, allure, (mc.monte ? malusGroupe(betes.map((b) => ({ e: b.e }))) : malusGroupe(fats)) * (mc.monte ? 1 : vitesseDeCharge(chargeCompagnie().liste.map((q) => q.ratio))))); return MARCHE; } /* montée, la compagnie va au pas de ses bêtes et à leur fatigue ; à pied ou mixte, à celui des marcheurs */
-function fatiguerMarche(metres, dt, D) { const ctx = contexteFatigue(), jour = Math.floor(G.time / 1440); for (const c of G.party) { if (!alive(c)) continue; const fat = fatigueDe(c), avant = etatFatigue(fat.e), P = profilFatigue(c); marcher(fat, { metres, secondes: dt, terrain: D.terrain, allure: P.enSelle ? { ...ALLURES[D.allure], souffle: 0 } : ALLURES[D.allure], facteur: facteurPersonnel(P, ctx) * (P.enSelle ? REGLES_MONTURES.cavalier.fatigue : 1) }); direEtat(c, avant, fat); }
+function fatiguerMarche(metres, dt, D) { const ctx = contexteFatigue(), jour = Math.floor(G.time / 1440); for (const c of G.party) { if (!alive(c)) continue; const fat = fatigueDe(c), avant = etatFatigue(fat.e), P = profilFatigue(c); marcher(fat, { metres, secondes: dt, terrain: D.terrain, allure: P.enSelle ? { ...ALLURES[D.allure], souffle: 0 } : ALLURES[D.allure], facteur: facteurPersonnel(P, ctx) * (P.enSelle ? REGLES_MONTURES.cavalier.fatigue : 1) * (1 - allegementMarche(c, ctx)) }); direEtat(c, avant, fat); }
   /* les bêtes présentes marchent aussi : la même règle, avec leur Endurance et ce qu'elles portent */
   if (!G.zone.indoor && metres > 0) { const plan = planMontures(); for (const q of plan.parBete) { const b = ecurieDe().betes.find((x) => x.id === q.id); if (!b) continue; const pb = profilBete(b, { montee: q.montee, porte: q.montee ? 0 : Math.min(q.porte, poidsSacs({ objets: G.bag, rations: G.food, pieces: G.gold }, item)), jour }), fb = { s: 100, e: b.e }, av = etatFatigue(b.e); marcher(fb, { metres, secondes: dt, terrain: D.terrain, allure: { ...ALLURES[D.allure], souffle: 0 }, facteur: facteurPersonnel({ E: pb.E, charge: pb.charge }, { pluie: ctx.pluie && !pb.couverture, froid: ctx.froid && !pb.couverture }) }); b.e = fb.e; const ap = etatFatigue(b.e); if (ap.seuil < av.seuil && ap.id !== 'en_forme') log(`${b.nom} (${ANIMAUX[b.type].nom}) ${ap.id === 'fatigue' ? 'fatigue' : ap.id === 'tres_fatigue' ? 'peine à suivre' : 'n’en peut plus'}.`, ap.id === 'fatigue' ? 'dim' : 'bad'); } } }
 function direEtat(c, avant, fat) { const e = etatFatigue(fat.e); if (e !== avant) { if (e.seuil < avant.seuil) { const r = remarque(c.name, e.id, G.time); if (r) log(r, e.id === 'fatigue' ? 'dim' : 'bad'); } G.ui.party?.(); } }
@@ -1593,6 +1619,8 @@ export function frame(now) {
     if(G.zone.dangers?.length)for(const d of G.zone.dangers){
       if(G.flags.dangersSouterrains?.[d.key])continue;
       const units=tactical.active&&TH?TH.units:[{x:G.pos.x,z:G.pos.z,i:G.sel}];
+      if(!d.flair&&units.some(q=>Math.hypot(q.x-d.x,q.z-d.z)<3)){const sent=G.party.find(c=>alive(c)&&effet(c,'danger')>0);if(sent){d.flair=true;log(sent.name+' sent le danger : une dalle instable, juste devant. On la contourne.','info');}} // Sens du danger (effet passif)
+      if(d.flair)continue;
       const u=units.find(q=>Math.hypot(q.x-d.x,q.z-d.z)<.65&&G.party[q.i]&&alive(G.party[q.i]));
       if(u&&traiterDanger(G.flags,d.key,'declenche',G.party[u.i],Math.max(1,Math.round(d.degats/3)))/* à l'échelle des Blessures (un personnage en a six à neuf) : 4 à 8 points de l'ancienne échelle font 1 à 3 */){
         d.mesh.visible=false;const i=G.zone.interactables.indexOf(d);if(i>=0)G.zone.interactables.splice(i,1);
