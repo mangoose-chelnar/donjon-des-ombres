@@ -1,5 +1,9 @@
 // Ordonnancement graphique : coordonnées absolues, aucun changement de génération.
 export const cleParcelle=(x,z)=>x+','+z;
+// Partie fractionnaire de la tuile répétée : calcul en double précision,
+// avant stockage des sommets en Float32. Empêche les UV gigantesques.
+export function phaseTexture(coord,periode){const u=coord/periode;return u-Math.floor(u);}
+
 export function distanceParcelle(x,z,cx,cz,taille){
   const dx=Math.max(cx*taille-x,0,x-(cx+1)*taille),dz=Math.max(cz*taille-z,0,z-(cz+1)*taille);
   return Math.hypot(dx,dz);

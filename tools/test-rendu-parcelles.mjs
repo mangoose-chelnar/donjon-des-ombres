@@ -43,3 +43,14 @@ test('une parcelle manquante devant impose une distance plus courte ; récupéra
  assert.equal(adoucirBrume(b,a,.1),b+4.5);assert.equal(adoucirBrume(null,a,.1),a);
 });
 console.log(tests.length,'tests réussis');
+
+const {phaseTexture}=await import('../src/rendu-parcelles.js');
+for(const k of [3.4,3.2,2.4,1.6])for(const x of [198912,-3381024,3276000,-4000000]){
+  const a=phaseTexture(x,k),b=phaseTexture(x+96,k),fin=Math.fround(a+96/k);
+  // Même phase sur le bord partagé, même si les coordonnées UV sont locales.
+  const diff=fin-Math.fround(b);
+  assert.ok(Math.abs(diff-Math.round(diff))<1e-5);
+  assert.ok(Math.abs(a)<1&&a>=0);
+  assert.ok(Math.fround(a+1/k)!==Math.fround(a+1.01/k),'un cm reste représentable');
+}
+console.log('OK UV locales, sans saut de phase ni perte centimétrique aux coordonnées provinciales');

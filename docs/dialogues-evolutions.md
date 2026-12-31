@@ -541,3 +541,7 @@ Aucun impact dialogue : passe de rendu (flou progressif au loin) et correction d
 ## Végétation : seuil propre à chaque arbre, hystérésis, fondu étroit, modèles accordés
 
 Aucun impact dialogue : transitions de niveau de détail des arbres (rendu seulement).
+
+## Correctif graphique V7.1
+Aucun impact dialogue : raccord atmosphérique et précision des UV répétées,
+sans effet sur la simulation, les accès ou la découverte.

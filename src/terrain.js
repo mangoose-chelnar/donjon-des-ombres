@@ -2,7 +2,7 @@ import {creerRenduArchitecture} from './rendu-architecture.js';
 import {creerCouverture,typeSol} from './rendu-sol.js';
 import {hauteurTriangleSol} from './rendu-lumiere.js';
 import {creerVegetation} from './rendu-vegetation.js';
-import {cleParcelle,planParcelles,empreinteVue,profondeurDisponible,adoucirBrume} from './rendu-parcelles.js';
+import {cleParcelle,planParcelles,empreinteVue,profondeurDisponible,adoucirBrume,phaseTexture} from './rendu-parcelles.js';
 import {architectureNaine} from './architecture-naine-recettes.js';
 import {planNaine,reliefNain,empriseNaine} from './architecture-naine.js';
 import {modeleNaine} from './architecture-naine-modeles.js';
@@ -200,11 +200,12 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     const c = { cx, cz, places, trees: [], objs: [], H, blocks: [] };
     // sol
     let rocky = false;
+    const solU=phaseTexture(lx0+ax,3.4),solV=phaseTexture(lz0+az,3.4);
     const n = RES + 1, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const lx = lx0 + i * CHUNK / RES, lz = lz0 + j * CHUNK / RES, gx = lx + ax, gz = lz + az, k = j * n + i, b = biomeAt(gx, gz);
       pos[k * 3] = lx; pos[k * 3 + 1] = H(lx, lz); pos[k * 3 + 2] = lz;
-      uv[k * 2] = gx / 3.4; uv[k * 2 + 1] = gz / 3.4;
+      uv[k * 2] = solU+(lx-lx0)/3.4; uv[k * 2 + 1] = solV+(lz-lz0)/3.4;
       const v = 0.72 + 0.4 * noise2(gx * 0.06 + 40, gz * 0.06 + 17);
       col[k * 3] = v * lerp(lerp(0.98, 1.1, b.hills), 0.72, b.marsh) * (1 - 0.2 * b.forest);
       col[k * 3 + 1] = v * lerp(1, 0.78, b.marsh) * (1 - 0.12 * b.forest);
@@ -248,11 +249,12 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     // La texture est plaquée selon la position dans le monde : elle se poursuit sans couture d'un tronçon à l'autre.
     const SURF = { terre: { v: [], uv: [], c: [], k: 3.2 }, pave: { v: [], uv: [], c: [], k: 2.4 }, pilotis: { v: [], uv: [], c: [], k: 1.6 } }, parapets = [], posts = [];
     // l'état de la voie se voit : boue sombre et ornières, ou herbe qui regagne un sentier abandonné
+    for(const S of Object.values(SURF)){S.u0=phaseTexture(lx0+ax,S.k);S.v0=phaseTexture(lz0+az,S.k);}
     const cols = (s) => (s.state === 'abandonnée' ? [0.5, 0.66, 0.74, 0.66, 0.5] : s.state === 'boueuse' && s.surf === 'terre' ? [0.62, 0.46, 0.7, 0.46, 0.62] : s.surf === 'pilotis' ? [0.86, 1, 0.94, 1, 0.86] : s.surf === 'pave' ? [0.84, 1, 1, 1, 0.84] : s.w < 2 ? [0.7, 0.86, 0.92, 0.86, 0.7] : s.ruts ? [0.8, 0.6, 1, 0.6, 0.8] : [0.8, 1, 1, 1, 0.8]);
     const T = [-1, -0.45, 0, 0.45, 1];
     for (const s of near) {
       const len = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1, dx = (s.bx - s.ax) / len, dz = (s.bz - s.az) / len, hw = s.w / 2 * (s.state === 'abandonnée' ? 0.65 : 1), S = SURF[s.surf] || SURF.terre, C = cols(s), up = 0.14 + (s.rank || 0) * 0.012, lift = s.surf === 'pilotis' ? PILOTIS : 0;
-      const yAt = (x, z) => Math.max(H(x, z) + up, deckAt(x + ax, z + az)) + lift, put = (x, y, z, c) => { S.v.push(x, y, z); S.uv.push((x + ax) / S.k, (z + az) / S.k); S.c.push(c, c, c); };
+      const yAt = (x, z) => Math.max(H(x, z) + up, deckAt(x + ax, z + az)) + lift, put = (x, y, z, c) => { S.v.push(x, y, z); S.uv.push(S.u0+(x-lx0)/S.k,S.v0+(z-lz0)/S.k); S.c.push(c, c, c); };
       if (!lift) for (const [ex, ez] of [[s.ax, s.az], [s.bx, s.bz]]) { // bouts arrondis : les angles se comblent dans les virages et aux raccords
         if (!(ex > lx0 - 3 && ex < lx0 + CHUNK + 3 && ez > lz0 - 3 && ez < lz0 + CHUNK + 3)) continue;
         const cy = yAt(ex, ez) - 0.01, N = 12, r = hw * 1.1;
