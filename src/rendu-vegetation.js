@@ -41,9 +41,10 @@ export function materialTransition(base,n,uniformes) {
   material.onBeforeCompile=shader=>{
     shader.uniforms.lodPosition=uniformes.position;
     shader.uniforms.lodBandes=uniformes.bandes;
-    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vLodCentre;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLodCentre=instanceMatrix[3].xz;');
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vLodCentre;\nflat varying float vLodH;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLodCentre=instanceMatrix[3].xz;\nvLodH=fract(sin(dot(floor(instanceMatrix[3].xz*4.0),vec2(12.9898,78.233)))*43758.5453);'); /* le tirage de l'arbre est fait une fois, au sommet, et transmis sans interpolation : calculé au pixel, il variait d'un pixel à l'autre et mouchetait l'arbre */
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
 varying vec2 vLodCentre;
+flat varying float vLodH;
 uniform vec2 lodPosition;
 uniform vec4 lodBandes;
 #define LOD_DEMI_A ${FENETRE_FONDU[0].toFixed(2)}
@@ -54,7 +55,7 @@ float lodBayer4(vec2 p) { p=mod(floor(p),4.0);return (4.0*lodBayer2(mod(p,2.0))+
 float lodD=distance(lodPosition,vLodCentre);
 // Chaque arbre a son propre seuil dans la bande, et ne se tramé que sur une fenêtre étroite autour de ce seuil :
 // le fondu ne dure que le temps de la franchir. Un arbre immobile dans la bande n'est plus tramé en permanence.
-float lodH=fract(sin(dot(vLodCentre,vec2(12.9898,78.233)))*43758.5453);
+float lodH=vLodH;
 float lodSA=mix(lodBandes.x+LOD_DEMI_A,lodBandes.y-LOD_DEMI_A,lodH),lodSB=mix(lodBandes.z+LOD_DEMI_B,lodBandes.w-LOD_DEMI_B,lodH);
 float lodA=1.0-smoothstep(lodSA-LOD_DEMI_A,lodSA+LOD_DEMI_A,lodD);
 float lodB=1.0-smoothstep(lodSB-LOD_DEMI_B,lodSB+LOD_DEMI_B,lodD);
@@ -62,7 +63,7 @@ float lodR=lodBayer4(gl_FragCoord.xy);
 ${['if(lodR>=lodA) discard;','if(lodR<lodA || lodR>=lodB) discard;','if(lodR<lodB) discard;'][n]}
 `);
   };
-  material.customProgramCacheKey=()=> 'vegetation-fondu-v4-'+n;
+  material.customProgramCacheKey=()=> 'vegetation-fondu-v5-'+n;
   return material;
 }
 

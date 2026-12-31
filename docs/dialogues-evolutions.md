@@ -533,3 +533,7 @@ Aucun impact dialogue : décision de conception notée dans `docs/consolidation-
 ## Végétation : plus de trame de points
 
 Aucun impact dialogue : chaque arbre change de représentation d'un coup, à son propre seuil, au lieu d'un fondu tramé visible à l'arrêt.
+
+## Flou des lointains ; mouchetis des arbres corrigé
+
+Aucun impact dialogue : passe de rendu (flou progressif au loin) et correction d'un tirage calculé au pixel dans le nuanceur de la végétation.
