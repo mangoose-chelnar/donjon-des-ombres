@@ -38,6 +38,14 @@ Pour obtenir malgré tout le jeu en un seul fichier (à envoyer à quelqu'un, pa
 
 Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, appui bref pour frapper.
 
+## Parler librement aux habitants
+
+Face à un habitant, « Parler librement… » permet de taper sa question en phrases. L'habitant répond avec ses mots,
+grâce à un petit modèle de langue fait pour ce jeu (19 Mo, dans `assets/ia/`), qui tourne dans le navigateur : rien à
+installer, rien ne part sur Internet. Ce que l'habitant sait et accepte de dire reste décidé par le moteur de
+dialogue ; le modèle ne fait que le formuler. Quand il hésite, c'est la réponse habituelle du jeu qui s'affiche. Le jeu en un seul fichier (`jouer.html`) garde les mots-clés.
+Voir `tools/parole/README.md`.
+
 ## Contenu actuel
 
 - **Leicheberg** et les Collines Hantées : village, habitants, boutique, taverne, chapelle, deux quêtes.

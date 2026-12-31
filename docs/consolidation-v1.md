@@ -379,6 +379,9 @@ Hors moteur : 23 dialogues scénarisés à services (`content/base.js`), textes 
 (`marches.js`), nouvelles de la tournée d'auberge (`rumeurAuberge` dans `game.js`, qui
 redouble `dialogue-nouvelles.js`), offres des soigneurs (`soinsDe`).
 
+Fait : la parole libre (`dialogue-ia.js`, `parole-modele.js`) reformule les réponses de ce moteur, sans seconde source
+de faits.
+
 **Cible.** Une source de connaissances alimentée par les autres systèmes ; les services
 restent des actions, mais ce qu'ils disent vient de la même source.
 

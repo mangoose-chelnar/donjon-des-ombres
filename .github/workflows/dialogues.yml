@@ -23,4 +23,5 @@ jobs:
       - run: npm run test:batailles
       - run: npm run test:magie
       - run: npm run test:dialogues-province
+      - run: npm run test:parole
       - run: npm run verifier:dialogues -- --base "${{ github.event.pull_request.base.sha }}"

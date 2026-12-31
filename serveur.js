@@ -21,7 +21,7 @@ const port = Number(args.find((a) => /^\d+$/.test(a))) || 8000;
 // Dépôt et branche suivis. Réglables dans package.json (« donjon »), avec ces valeurs par défaut.
 const conf = { depot: 'mangoose-chelnar/donjon-des-ombres', branche: 'main' };
 try { Object.assign(conf, JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).donjon); } catch (e) { /* pas de package.json : valeurs par défaut */ }
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.glb': 'model/gltf-binary' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream' };
 
 // --------------------------------------------------------------------------- Mise à jour
 const run = (cmd, a) => new Promise((res) => execFile(cmd, a, { cwd: root }, (err, out) => res(err ? null : String(out).trim())));

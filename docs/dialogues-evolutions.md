@@ -552,3 +552,16 @@ Aucun impact dialogue : géométrie végétale fixe, élimination des lots hors 
 ## Flou des lointains coupé par défaut
 
 Aucun impact dialogue : réglage de rendu (le flou masquait le lointain ; il reste disponible par `api.flou(true)`).
+
+## Parole libre : modèle de parole du jeu
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Question tapée au clavier | Un transformeur de 9,5 millions de paramètres, entraîné pour le jeu (`parole-modele.js`, poids `assets/ia/parole.bin`), redit avec la voix du personnage la réponse choisie par le moteur | Il ne reçoit que cette réponse, le profil visible (métier, peuple, âge, lien, titre) et la question ; jamais l'état du simulateur ni un fait refusé |
+| Noms et nombres | Masqués avant le modèle, remis après ; une fente absente ne peut pas être produite | Le modèle ne peut ni inventer ni écorcher un nom ou un chiffre |
+| Contrôle | Confiance du modèle (log-probabilité moyenne, seuil `SEUIL`), information perdue, mot inconnu du vocabulaire, métier, nombre ou créature que le moteur n'a pas dits, répétition, sortie du rôle : jusqu'à trois tirages, puis la réponse du moteur | Contrôle lexical et de confiance : une tournure maladroite peut passer ; hors sujet, c'est le plus souvent la réponse du moteur qui s'affiche |
+
+Le sujet, le ton (franc, prudent, rumeur, refus…) et la mémoire restent ceux du moteur : la question tapée est d'abord
+reconnue par `topicOf`, comme avant. Poids figés, calcul dans un worker, aucun appel réseau autre que le fichier des
+poids. Sauvegardes inchangées. Exemples d'entraînement tirés des vraies réponses du moteur dans la province
+(`tools/parole/`), reformulés hors jeu par Gemma 4 E2B (Apache 2.0). Tests : `npm run test:parole`.

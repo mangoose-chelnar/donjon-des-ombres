@@ -3,6 +3,7 @@ import {carteRurale,siteRural,TYPES_RURAUX} from './sites-ruraux.js';
 import { DB } from './registry.js';
 import { topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, taskAction, tasks as dialogueTasks } from './dialogues.js';
 import { makeDialogueContext } from './dialogue-province.js';
+import { chargerIA, iaDisponible, parler } from './dialogue-ia.js';
 import { choixDialogue, pageDialogue, MAX_CHOIX } from './dialogue-choix.js';
 import { RACES } from './carrieres/jeu.js';
 import { VOCATIONS, BRANCHES, CARRIERES } from './carrieres/catalogue.js';
@@ -27,13 +28,14 @@ let carTx = 0, mapMode = 'alentours', mapZoom = 1, mapSel = null, tab = 0, dlg =
 export function initUI() {
   Object.assign(G.ui, { title: () => { buildParty(); showTitle(); }, party: buildParty, log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close(), bivouac: () => open('bivouac') });
   $('panel').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
-  $('panel').addEventListener('submit',e=>{if(e.target.id!=='dialogue-keyword')return;e.preventDefault();const input=e.target.elements.mot; if(input?.value.trim())askDialogue(input.value.slice(0,120));});
+  $('panel').addEventListener('submit',e=>{if(e.target.id!=='dialogue-keyword')return;e.preventDefault();const input=e.target.elements.mot; if(input?.value.trim())askDialogue(input.value.slice(0,120),true);});
   $('panel').addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.id==='dialogue-mot'){e.preventDefault();e.stopPropagation();act('dialogueMenu','main');}});
   $('buttons').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('title').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('party').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) { const i = +c.dataset.i; if (Game.alive(G.party[i])) G.sel = i; } });
   const tactique=document.createElement('button');tactique.dataset.a='tactical';tactique.textContent='Tactique (T)';$('buttons').append(tactique);
   const mini=$('minimap');mini.addEventListener('wheel',e=>{e.preventDefault();miniZoom=Math.max(.6,Math.min(3,miniZoom*(e.deltaY<0?1.25:.8)));minimap();},{passive:false});
+  chargerIA().then(()=>{if(panel==='dialogue')render();}); // le modèle de parole se charge en arrière-plan ; sans lui, les mots-clés
   showTitle();
 }
 initUI.title = () => showTitle();
@@ -69,13 +71,14 @@ const ACTIONS = {
   provinceReset: () => { provinceView={zoom:1,dx:0,dz:0};render(); },
   mapLayer: (v) => {if(Object.hasOwn(mapLayers,v)){mapLayers[v]=!mapLayers[v];render();}},
   mapZoom: (v) => { mapZoom = Math.max(0, Math.min(ECHELLES.length - 1, mapZoom + +v)); render(); },
-  dialogueReturn: () => { if(!dlg||panel!=='dialogue')return;dlg.response=null;dlg.menu='main';dlg.page=0;render();$('dialogue-choix')?.querySelector('button')?.focus(); },
-  dialogueTask: (v) => {if(!dlg||panel!=='dialogue')return;dlg.response=taskAction(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,'aide'),v,G);dlg.menu='main';dlg.lastTopic='aide';dlg.page=0;if(dlg.response.done)log('Service rendu à '+dlg.npc.name+'.','good');render();},
+  dialogueReturn: () => { if(!dlg||panel!=='dialogue')return;interrompre();dlg.response=null;dlg.menu='main';dlg.page=0;render();$('dialogue-choix')?.querySelector('button')?.focus(); },
+  dialogueTask: (v) => {if(!dlg||panel!=='dialogue')return;interrompre();dlg.response=taskAction(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,'aide'),v,G);dlg.menu='main';dlg.lastTopic='aide';dlg.page=0;if(dlg.response.done)log('Service rendu à '+dlg.npc.name+'.','good');render();},
   opt: (v) => {
     const o = dlg?.node?.options?.[+v]; if(!o)return; const r = o.go ? o.go() : null;
     if (r === 'keep') return;
     if (r === 'close' || !panel) return close();
     if(panel!=='dialogue'||!dlg)return;
+    interrompre();
     dlg.node = r && typeof r === 'object' ? r : talkNode(dlg.npc); dlg.response=null;dlg.menu='main';dlg.page=0;render();
   },
   buy: (v) => { const it = DB.items[v]; if (api.pay(api.prixAchat(it.price))) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
@@ -284,10 +287,20 @@ function dialogue(npc) {
   // Les dialogues scénarisés et leurs services restent intacts.
   const soins=npc.role==='villager'&&!DB.npcs[npc.id]?api.soinsDe?.(npc):null; /* celui qui soigne propose ses services, en plus de la conversation */
   const node=npc.role==='villager'&&!DB.npcs[npc.id]?{text:session.text,options:soins?.options.length?[{label:'Demander des soins…',go:()=>api.soinsDe(npc)}]:[]}:original;
-  dlg={npc,node,response:null,memory:session.m,context:ctx,menu:'main',page:0,lastTopic:null};panel=null;open('dialogue');
+  dlg={npc,node,response:null,memory:session.m,context:ctx,menu:'main',page:0,lastTopic:null,attente:null};panel=null;open('dialogue');
 }
-function askDialogue(topic) {
+const interrompre=()=>{dlg?.attente?.abort();if(dlg)dlg.attente=null;}; // une action du joueur l'emporte sur une réponse en cours
+// Question tapée au clavier : le moteur décide de la réponse, puis le modèle de parole du jeu la met en mots.
+async function direLibrement(question) {
+  const d=dlg,res=d.response,arret=new AbortController();d.attente=arret;render();
+  const texte=await parler({npc:d.npc,memoire:d.memory,ctx:d.context,question,reponse:res},{signal:arret.signal});
+  if(d.attente!==arret)return; // une autre question a été posée entre-temps
+  d.attente=null;if(texte)d.response={...res,text:texte};
+  if(dlg===d&&panel==='dialogue'){render();$('dialogue-mot')?.focus({preventScroll:true});}
+}
+function askDialogue(topic,libre=false) {
   if(!dlg||panel!=='dialogue')return;
+  interrompre();
   dlg.response=dialogueAnswer(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,topicOf(topic)||'quotidien'),topic);
   const ici=Game.currentSettlement(),topicId=topicOf(topic);
   dlg.lastTopic=topicId;dlg.menu='main';dlg.page=0;
@@ -295,6 +308,7 @@ function askDialogue(topic) {
   if(noted)log(dlg.npc.name+' vous indique '+noted.name+' — noté sur la carte.','good');
   const ind=ici&&topicId==='commerce'&&['franc','prudent'].includes(dlg.response.action)&&['marchand','aubergiste','artisan','habitant'].includes(dlg.memory.role)?indications(G.flags,ici,'commerce'):null;
   if(ind)log(dlg.npc.name+' vous indique : '+ind.noms.join(', ')+' — noté sur la carte.','good');
+  if(libre&&iaDisponible()){dlg.menu='keyword';direLibrement(topic);return;} // le champ reste ouvert : on converse
   render();$('dialogue-reponse')?.focus({preventScroll:true});
 }
 function dialoguePanel() {
@@ -307,12 +321,13 @@ function dialoguePanel() {
   const totalActions=actions.length+(task?1:0);
   const model=choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:Math.max(0,MAX_CHOIX-totalActions),lastTopic:dlg.lastTopic,exclude:task?['aide']:[]});
   const group=model.groups.find(g=>mode==='g:'+g.id);
+  const motCle=iaDisponible()?'Parler librement…':'Mot-clé…';
   let choices='',footer='';
   if(mode==='categories'){
     choices='<h3>Autres sujets</h3><div class="dialogue-grid">'+model.groups.map(g=>`<button data-a="dialogueMenu" data-v="g:${esc(g.id)}">${esc(g.label)}</button>`).join('')+'</div>';
-    footer='<button data-a="dialogueMenu" data-v="main">Retour</button><button data-a="dialogueMenu" data-v="keyword">Mot-clé…</button>';
+    footer=`<button data-a="dialogueMenu" data-v="main">Retour</button><button data-a="dialogueMenu" data-v="keyword">${motCle}</button>`;
   }else if(mode==='keyword'){
-    choices='<form id="dialogue-keyword" class="dialogue-search"><label for="dialogue-mot">Votre question ou mot-clé</label><div><input id="dialogue-mot" name="mot" type="text" maxlength="120" placeholder="pain, route, forêt…" autocomplete="off"><button type="submit">Demander</button></div></form>';
+    choices=(task&&!dlg.attente?'<div class="dialogue-actions opts">'+task+'</div>':'')+'<form id="dialogue-keyword" class="dialogue-search"><label for="dialogue-mot">Votre question ou mot-clé</label><div><input id="dialogue-mot" name="mot" type="text" maxlength="120" placeholder="'+(iaDisponible()?'Posez votre question…':'pain, route, forêt…')+'" autocomplete="off"><button type="submit">Demander</button></div></form>';
     footer='<button data-a="dialogueMenu" data-v="main">Retour</button>';
   }else if(group){
     const p=pageDialogue(group,dlg.page);
@@ -321,10 +336,10 @@ function dialoguePanel() {
   }else{
     // Les options écrites à la main et les services restent prioritaires.
     choices=(options||task?'<div class="dialogue-actions opts">'+options+task+'</div>':'')+(model.suggested.length?'<div class="dialogue-grid">'+model.suggested.map(button).join('')+'</div>':'');
-    footer=(model.groups.length?'<button data-a="dialogueMenu" data-v="categories">Autres sujets…</button>':'')+'<button data-a="dialogueMenu" data-v="keyword">Mot-clé…</button>'+back;
+    footer=(model.groups.length?'<button data-a="dialogueMenu" data-v="categories">Autres sujets…</button>':'')+`<button data-a="dialogueMenu" data-v="keyword">${motCle}</button>`+back;
   }
   return `<header><h2>${esc(dlg.npc.name)}</h2><button data-a="close" aria-label="Terminer la conversation">Au revoir</button></header>
-    <div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title||'')}${dlg.npc.doing?' · '+esc(dlg.npc.doing):''}</em><p id="dialogue-reponse" tabindex="-1" class="say">${esc(res?.text||n.text)}</p>${res?.fact?'<p class="hint">'+esc(provenance(res.fact,res.action,res.fact.day))+'</p>':''}</div></div>
+    <div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title||'')}${dlg.npc.doing?' · '+esc(dlg.npc.doing):''}</em><p id="dialogue-reponse" tabindex="-1" class="say"${dlg.attente?' aria-busy="true"':''}>${dlg.attente?'<em>'+esc(dlg.npc.name)+' réfléchit…</em>':esc(res?.text||n.text)}</p>${res?.fact&&!dlg.attente?'<p class="hint">'+esc(provenance(res.fact,res.action,res.fact.day))+'</p>':''}</div></div>
     <section id="dialogue-choix" aria-label="Choix de conversation">${choices}</section>
     <div class="dialogue-footer">${footer}</div>`;
 }
