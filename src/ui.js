@@ -3,6 +3,7 @@ import {carteRurale,siteRural,TYPES_RURAUX} from './sites-ruraux.js';
 import { DB } from './registry.js';
 import { topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, taskAction, tasks as dialogueTasks } from './dialogues.js';
 import { makeDialogueContext } from './dialogue-province.js';
+import { TOPICS } from './dialogue-registre.js';
 import { chargerIA, chargerComprehension, sujetDeQuestion, iaDisponible, parler } from './dialogue-ia.js';
 import { choixDialogue, pageDialogue, MAX_CHOIX } from './dialogue-choix.js';
 import { RACES } from './carrieres/jeu.js';
@@ -311,6 +312,8 @@ function askDialogue(topic,libre=false) {
   const ind=ici&&topicId==='commerce'&&['franc','prudent'].includes(dlg.response.action)&&['marchand','aubergiste','artisan','habitant'].includes(dlg.memory.role)?indications(G.flags,ici,'commerce'):null;
   if(ind)log(dlg.npc.name+' vous indique : '+ind.noms.join(', ')+' — noté sur la carte.','good');
   if(libre&&iaDisponible()){dlg.menu='keyword';direLibrement(topic);return;} // le champ reste ouvert : on converse
+  // Question type déjà posée : le modèle de parole varie la formulation de la même réponse du moteur
+  if(!libre&&iaDisponible()&&(dlg.memory?.asked?.[topicId]||0)>1){direLibrement(TOPICS[topicId]?.label||topic);return;}
   render();$('dialogue-reponse')?.focus({preventScroll:true});
 }
 function dialoguePanel() {
@@ -321,7 +324,7 @@ function dialoguePanel() {
   const options=actions.map((o,i)=>`<button data-a="opt" data-v="${i}">${esc(o.label)}</button>`).join('');
   const button=t=>`<button data-a="dialogueTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`;
   const totalActions=actions.length+(task?1:0);
-  const model=choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:Math.max(0,MAX_CHOIX-totalActions),lastTopic:dlg.lastTopic,exclude:task?['aide']:[]});
+  const model=choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:Math.max(0,MAX_CHOIX-totalActions),lastTopic:dlg.lastTopic,lastAction:res?.action,exclude:task?['aide']:[]});
   const group=model.groups.find(g=>mode==='g:'+g.id);
   const motCle=iaDisponible()?'Parler librement…':'Mot-clé…';
   let choices='',footer='';

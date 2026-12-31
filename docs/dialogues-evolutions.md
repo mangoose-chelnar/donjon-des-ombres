@@ -587,3 +587,15 @@ poids. Sauvegardes inchangées. Exemples d'entraînement tirés des vraies répo
 Aucun fait nouveau n'est exposé : le réseau ne fait qu'orienter vers un sujet existant. Poids figés, sauvegardes
 inchangées. Tests : `npm run test:comprendre`, mesures : `node tools/parole/audit/comprendre.mjs --modele assets/ia/comprendre.bin`.
 
+## Dialogue à choix d'abord : relances et réponses variées
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Choix proposés | Restent le mode par défaut : 3 à 5 questions selon le métier, l'horizon, la mémoire, la confiance et les événements (`choixDialogue`), sans passer par le réseau de compréhension | Inchangé |
+| Relances | Après une réponse franche, prudente, rumeur ou déformée, les sujets qui la prolongent passent en tête avec une question de suite (« C'est de quel côté ? », « Faut-il s'en inquiéter ? ») ; rien après un refus ou une ignorance, ni pour un sujet déjà abordé | Ce sont des sujets existants : mêmes connaissances, mêmes refus ; les relances d'enquête, de quête et de négociation viendront avec le contrat de faits |
+| Réponse à une question déjà posée | Le modèle de parole varie la formulation de la réponse du moteur, avec le même contrôle et le même repli | Seulement à partir de la 2e fois : la 1re réponse reste immédiate |
+
+Les trois modes (choix, mots-clés, question libre) passent par le même `answer` du moteur. Toutes les actions
+(services, rations, quêtes) restent accessibles par les choix, sans clavier. Sauvegardes inchangées.
+Test : `tools/test-dialogues-choix.mjs`.
+

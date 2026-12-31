@@ -49,6 +49,24 @@ const CATEGORIES=[
   {id:'croyances',label:'Croyances et mystères',ids:['religion','magie','traditions','souterrains']},
   {id:'autres',label:'Autres connaissances',ids:[]}
 ];
+// Relances : après une réponse qui apprend quelque chose, les sujets qui la prolongent passent en tête, avec une
+// question de suite. Ils restent des sujets du moteur : mêmes connaissances, mêmes refus, aucun fait de plus.
+const RELANCES={
+  rumeurs:[['orientation','C’est de quel côté ?'],['lieux','Cet endroit, vous le connaissez ?'],['securite','Faut-il s’en inquiéter ?']],
+  commerce:[['convois','Quand arrivent les marchandises ?'],['production','D’où vient ce qu’on vend ici ?']],
+  securite:[['garnison','Et la garde, elle tiendrait ?'],['tactiques','Comment se battent-ils ?'],['refugies','Il y a des blessés ?']],
+  routes:[['orientation','Et pour s’orienter ?'],['diligence','Une diligence passe par là ?'],['navigation','Et par la rivière ?']],
+  metier:[['artisanat','Avec quels outils, quelles matières ?'],['production','Et ce que vous produisez ?']],
+  nature:[['sites_ruraux','Les fermes autour s’en sortent ?'],['relief','Et le terrain, plus loin ?']],
+  localite:[['relations_locales','Qui faut-il connaître ici ?'],['reputation_locale','Et que dit-on de nous ?']],
+  refugies:[['reconstruction','Et les réparations ?'],['securite','Que s’est-il passé ?']],
+  magie:[['traditions','Qui étudie ces choses ?'],['souterrains','Des légendes sous terre ?']],
+  lieux:[['orientation','Comment y aller ?'],['souterrains','Et dessous ?']],
+  souterrains:[['lieux','Et en surface ?'],['securite','C’est dangereux ?']],
+  garnison:[['tactiques','Contre qui se préparent-ils ?']],
+  convois:[['routes','Par quelle route viennent-ils ?']]
+};
+const APPRIS=new Set(['franc','prudent','rumeur','deforme']);
 function taskAvailable(npc,m,ctx) {
   const t=m?.task, day=ctx.day??0;
   if(npc.age==='enfant'||npc.role==='traveller')return false;
@@ -72,6 +90,7 @@ export function choixDialogue(npc,m={},ctx={},options={}) {
   const limit=Math.max(0,Math.min(MAX_CHOIX,options.limit??MAX_CHOIX));
   const service=taskAvailable(npc,m,ctx);
   const known=(m.knowledge||[]).filter(f=>validFact(f,day));
+  const relances=APPRIS.has(options.lastAction)?(RELANCES[options.lastTopic]||[]):[];
   // Les signalements observables et non secrets ne changent que l'ordre des questions,
   // jamais les réponses. Les autres rumeurs ne sont pas révélées par le menu.
   const alert=ctx.facts?.some(f=>f.topic==='securite'&&f.news&&f.source==='signalements locaux'&&validFact(f,day));
@@ -99,7 +118,9 @@ export function choixDialogue(npc,m={},ctx={},options={}) {
     // accessible tant qu'elle est active, même si on en a déjà parlé.
     if(id!=='aide')score-=Math.min(3,m.asked?.[id]||0)*4;
     if(id===options.lastTopic&&id!=='aide')score-=8;
-    return {...t,score,index};
+    const r=relances.findIndex(([x])=>x===id),suite=r>=0&&npc.age!=='enfant'&&!(m.asked?.[id]);
+    if(suite)score+=16-r*2;
+    return {...t,label:suite?relances[r][1]:t.label,score,index};
   }).sort((a,b)=>b.score-a.score||a.index-b.index);
   const suggested=ranked.slice(0,limit).map(({score,index,...t})=>t);
   // Les groupes contiennent aussi les suggestions : un choix écarté ou déjà
