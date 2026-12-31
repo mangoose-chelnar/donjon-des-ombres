@@ -39,9 +39,10 @@ registerMissionModel({
     };
   },
   // Accomplie : la bande n'existe plus et la compagnie y a pris part (ses coups sont comptés par le jeu)
-  resolu: (o, monde) => { const b = monde.bande?.(o.objectif.spot); return !!b?.fini && b.coups > 0; },
+  resolu: (o, monde) => { const b = monde.bande?.(o.objectif.spot); return !!b?.fini && (b.coups > 0 || o.voie === 'autorite'); }, // ou la patrouille qu'elle a fait venir
+  part: (o, monde) => (monde.bande?.(o.objectif.spot)?.coups > 0 ? 1 : o.partAutorite ?? 1),
   // Réglée par d'autres : la bande a disparu sans que la compagnie s'en mêle (patrouille, autre groupe, migration)
-  obsolete: (o, monde) => { const b = monde.bande?.(o.objectif.spot); return !!b?.fini && !(b.coups > 0); },
+  obsolete: (o, monde) => { const b = monde.bande?.(o.objectif.spot); return !!b?.fini && !(b.coups > 0) && o.voie !== 'autorite'; },
 });
 
 // 2. Les vivres manquent ici, un voisin en a : aller négocier une livraison. Besoin réel lu dans l'économie.

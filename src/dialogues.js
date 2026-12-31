@@ -181,6 +181,11 @@ export function answer(state,npc,ctx,input){
  let action=decide(x,quality<.55?['rumeur','refus','deforme']:['franc','prudent','rumeur','refus','deforme']);
  // Les secrets et les témoignages de seconde main ne deviennent jamais certains.
  if((fact.secret||0)>.7&&trust<.5)action='refus';
+ return dire(state,npc,ctx,m,fact,topic,action,quality);
+}
+// Dire un fait selon l'action choisie : la même phrase, le même journal (heard), la même provenance, que la réponse
+// vienne d'une question ou d'une pression sociale (social.js). Les règles de certitude s'appliquent ici.
+function dire(state,npc,ctx,m,fact,topic,action,quality){
  if(action==='franc'&&((fact.hops||0)>0||quality<.72))action='rumeur';
  if(action==='franc'&&npc.age==='adolescent'&&topic!=='orientation')action='rumeur'; // un apprenti répète ce qu'il a entendu
  const lower=fact.short.charAt(0).toLowerCase()+fact.short.slice(1),relay=/^[aeiouéèêh]/i.test(lower)?'On m’a dit qu’':'On m’a dit que ';
@@ -193,6 +198,16 @@ export function answer(state,npc,ctx,input){
  m.dernier={topic,fact:fact.id,action,day:ctx.day}; // ce dont on vient de parler, pour les relances
  const hint=fact.mapHint;const mapHint=hint&&['franc','prudent','rumeur'].includes(action)?{...hint,level:action==='franc'?hint.level:Math.min(2,hint.level),radius:action==='franc'?hint.radius:Math.max(1500,hint.radius)}:null;
  return {topic,action,mapHint,text:quote(phrase),fact:action==='refus'?null:{id:fact.id,source:fact.source,day:fact.day,hops:fact.hops||0,quality}};
+}
+// Un fait obtenu en insistant (persuader, rassurer, corrompre, intimider, mentir) : seul un fait que le PNJ sait encore,
+// dit au plus franchement selon l'issue ; un secret (secret > .7) ne sort en entier que sur une réussite nette, et ce qu'on
+// arrache par la menace peut être déformé. Rend la même forme qu'une réponse, ou null si le PNJ ne le sait pas.
+export function revelerFait(state,npc,ctx,factId,issue,acte){
+ const {m}=getMemory(state,npc,ctx),fact=m.knowledge.find(k=>k.id===factId);if(!fact)return null;
+ const quality=clamp(fact.quality-Math.max(0,ctx.day-fact.day)*.018),secret=(fact.secret||0)>.7;
+ let action=issue==='nette'?'franc':issue==='reussite'?(secret?'prudent':'franc'):issue==='partielle'?(acte==='intimider'?'deforme':secret?'refus':'prudent'):'refus';
+ if(action==='refus'){m.dernier={topic:fact.topic,fact:fact.id,action:'refus',day:ctx.day};return {topic:fact.topic,action:'refus',text:quote('Je préfère ne pas en parler.'),fact:null};}
+ return dire(state,npc,ctx,m,fact,fact.topic,action,quality);
 }
 function help(m,npc,ctx){
  if(npc.role==='traveller')return {topic:'aide',text:quote('Rien pour l’instant, je poursuis ma route.')};

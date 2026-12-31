@@ -132,7 +132,8 @@ export function rendreCompte(state, id, monde) {
   const M = MODELES.get(o.modele); if (!M?.resolu?.(o, monde)) return { ok: false, effets: [], encore: true };
   o.statut = 'accomplie'; o.fin = monde.jour;
   const effets = [];
-  if (!state.payees[o.id]) { state.payees[o.id] = monde.jour; if (o.prix - o.avance > 0) effets.push({ type: 'or', montant: o.prix - o.avance, id: o.id + ':solde' }); if (o.nature) effets.push({ type: 'objet', objet: o.nature, id: o.id + ':nature' }); }
+  const part = M.part?.(o, monde) ?? 1, du = Math.max(0, Math.round(o.prix * part) - o.avance); o.paye = du; // part : travail partagé (une patrouille appelée…)
+  if (!state.payees[o.id]) { state.payees[o.id] = monde.jour; if (du > 0) effets.push({ type: 'or', montant: du, id: o.id + ':solde' }); if (o.nature) effets.push({ type: 'objet', objet: o.nature, id: o.id + ':nature' }); }
   effets.push(...consequences(o, 'succes'), { type: 'affinite', npc: o.commanditaire.id, delta: .3, id: o.id + ':merci' });
   return { ok: true, offre: o, effets };
 }
@@ -145,7 +146,7 @@ export function appliquerEffets(state, effets, appliquer) {
   state.appliques ??= {}; let n = 0;
   for (const e of effets || []) {
     if (!e?.id || state.appliques[e.id]) continue;
-    const f = { or: () => appliquer.or?.(e.montant), objet: () => appliquer.objet?.(e.objet), affinite: () => appliquer.affinite?.(e.npc, e.delta), reputation: () => appliquer.reputation?.(e), economie: () => appliquer.economie?.(e), securite: () => appliquer.securite?.(e) }[e.type];
+    const f = { or: () => appliquer.or?.(e.montant), objet: () => appliquer.objet?.(e.objet), affinite: () => appliquer.affinite?.(e.npc, e.delta), reputation: () => appliquer.reputation?.(e), economie: () => appliquer.economie?.(e), securite: () => appliquer.securite?.(e), dette: () => appliquer.dette?.(e) }[e.type];
     if (!f) continue; f(); state.appliques[e.id] = 1; n++;
   }
   const cles = Object.keys(state.appliques); if (cles.length > 600) for (const k of cles.slice(0, cles.length - 600)) delete state.appliques[k];

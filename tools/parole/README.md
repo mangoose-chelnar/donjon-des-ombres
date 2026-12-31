@@ -47,6 +47,6 @@ redire fidèlement ; les exemples « libre », issus du professeur, à reformule
 ## Corpus V2 (actes de dialogue)
 
 `node tools/parole/entrees-actes.mjs <lieux> <sortie.json> <graine>` produit de vraies réponses du moteur pour les
-actes ajoutés en V2 : relances, offres et négociations de missions, initiative des PNJ, sujet « politique ».
+actes ajoutés en V2 : relances, offres et négociations de missions, initiative des PNJ, sujet « politique », et (lot 4) actes sociaux joués par la compagnie du jeu (persuader, marchander, intimider, mentir, corrompre, rassurer, s’engager), avec leurs réussites, demi-succès et refus.
 Les fichiers sont gardés dans `corpus-v2/` et s'ajoutent au corpus à la prochaine version du modèle, sans changer
 sa taille. Le modèle livré n'est pas réentraîné à chaque lot.
