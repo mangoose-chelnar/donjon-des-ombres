@@ -70,7 +70,8 @@
     "test:rendu-vegetation": "node tools/test-rendu-vegetation.mjs",
     "test:rendu-flou": "node tools/test-rendu-flou.mjs",
     "test:construction": "node tools/test-construction.mjs",
-    "test:habitat-fonctionnel": "node tools/test-habitat-fonctionnel.mjs"
+    "test:habitat-fonctionnel": "node tools/test-habitat-fonctionnel.mjs",
+    "test:emprises-batiments": "node tools/test-emprises-batiments.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

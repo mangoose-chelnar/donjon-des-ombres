@@ -576,3 +576,7 @@ du mobilier changent.
 Aucun impact dialogue : les cultures et la saison sont déjà décrites par le
 terroir existant. Ce lot change le rendu et le point de travail des paysans, sans modifier production, lieux,
 connaissances, événements ni sauvegardes.
+
+## Emprises : les dépendances ne se posent plus sur une auberge agrandie
+
+Aucun impact dialogue : correction de placement (granges et entrepôts chevauchaient 287 auberges agrandies) ; aucune maison de service ni aucun habitant n'est déplacé.
