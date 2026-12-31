@@ -56,7 +56,7 @@ export const RECIPES = {
     cellar: { plan: 'cloison', rooms: [{ name: 'Cave', w: 1, each: 9, max: 3, hub: true, wall: ['t_barrel_stack', 't_keg', 't_crate_stack', 't_sack', 't_crate_large'] }] },
   },
   tavern: {
-    ground: { plan: 'cloison', rooms: [
+    ground: { plan: 'cloison', frontRequired: 0.60, rooms: [
       { hearth: true, name: 'Salle commune', w: 7, depth: 0, min: 6, prio: 0, entry: true, hub: true, wall: ['t_keg', 't_bench_long', 't_stool_bar', 't_barrel', 't_bench_back', 't_coat_rack'], center: ['t_table_long', 't_table_round', 't_table_round'], top: ['t_tankard', 't_plate_meal', 't_bowl_stew', 't_tray_drinks', 't_mug_clay', 't_cards', 't_dice', 't_bottle_wine', 't_candle_dish', 't_bottle_square', 't_coin_stack', 't_goblet'], counter: 't_counter', density: 0.45 },
       { name: 'Cuisine', w: 3, depth: 1, min: 2, prio: 1, wall: ['t_shelf', 't_cauldron', 't_crate_produce', 't_sack_open', 't_barrel_tub', 't_cauldron'], center: ['t_table_long'], top: ['t_cutting_board', 't_food_ham', 't_food_bread', 't_food_cheese_whole', 't_food_carrots', 't_food_fish', 't_pitcher', 't_food_sausages', 't_food_rolls', 't_jar', 't_bottle_jug'] },
       { name: 'Réserve', w: 1.5, depth: 1, min: 1, prio: 3, door: true, wall: ['t_keg', 't_crate_stack', 't_barrel_stack', 't_sack'], density: 0.8 },
@@ -170,6 +170,22 @@ export const RECIPES = {
   },
 };
 
+// Le rang du logis choisit un programme, pas seulement la couleur du meuble.
+RECIPES.poorhouse = {
+  ground: { plan:'cloison', rooms:[{ name:'Pièce unique', entry:true, hub:true, hearth:true, w:1, min:1,
+    wall:['t_bed','t_stool_three','t_sack','t_crate_open','t_woodpile'], center:['t_table_small'], density:.38 }] },
+  upper: { plan:'cloison', rooms:[{ name:'Galetas', hub:true, w:1, min:1, wall:['t_bed','t_crate_large','t_sack'], density:.30 }] },
+  cellar: { plan:'cloison', rooms:[{name:'Cave de terre',hub:true,w:1,min:1,wall:['t_sack','t_crate_large'],density:.25}] }
+};
+RECIPES.richhouse = {
+  ...RECIPES.house,
+  ground:{plan:'cloison',rooms:[
+    {...RECIPES.house.ground.rooms[0],name:'Salon',rug:['t_rug'],wall:['q_cabinet','q_bookcase_2','t_cupboard','t_chair_spindle','q_vase_2','q_candlestick_stand'],center:['q_table_large','t_table_long']},
+    ...RECIPES.house.ground.rooms.slice(1),
+    {name:'Cabinet',w:2,min:2,prio:4,door:true,wall:['q_bookcase_2','q_bookstand','q_cabinet'],center:['t_table_small'],rug:['t_rug']}
+  ]},
+  upper: {plan:'cloison',rooms:RECIPES.house.upper.rooms.map(r=>r.name==='Chambre'?{...r,wall:['q_bed_twin1','q_nightstand_shelf','q_chest_wood','t_cupboard','t_chair_spindle'],rug:['t_rug']}:r)}
+};
 const SIDES = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] };
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const rng = (seed) => { let a = (seed * 2654435761) >>> 0; return () => (a = (a * 1664525 + 1013904223) >>> 0) / 4294967296; };
@@ -289,7 +305,16 @@ function planLevel(spec, W, D, o, R) {
     if (!best) { parts.push({ cells, spec: [...rooms].sort((a, b) => (b.entry ? 1 : 0) - (a.entry ? 1 : 0) || a.prio - b.prio)[0] }); return; }
     bsp(best.ca, best.A); bsp(best.cb, best.B);
   };
-  bsp(all, prog);
+  if (spec.frontRequired && prog[0]?.entry) {
+    const hall=prog[0], cut=Math.max(1,Math.min(D-2,Math.floor(D*(1-spec.frontRequired))));
+    const front=all.filter(([,r])=>r>cut), back=all.filter(([,r])=>r<=cut);
+    if(front.length>=hall.min && back.length>=2 && prog.length>1 && connected(front) && connected(back)) {
+      parts.push({cells:front,spec:hall});
+      const rest=prog.slice(1);
+      while(rest.length>1 && rest.reduce((n,r)=>n+r.min,0)>back.length) rest.pop();
+      bsp(back,rest);
+    } else parts.push({cells:all,spec:hall});
+  } else bsp(all, prog);
   const id = new Map(); parts.forEach((p, i) => p.cells.forEach(([c, r]) => id.set(K(c, r), i)));
   const at = (c, r) => id.get(K(c, r));
   // 3. Pièce d'entrée : celle où s'ouvre la porte de la rue ; aux autres niveaux, la pièce de passage
@@ -338,6 +363,27 @@ function planLevel(spec, W, D, o, R) {
     const list = p.spec.wall || []; let wi = Math.floor(R() * (list.length || 1));
     // les cases du milieu d'abord, pour que les tables se groupent au centre de la pièce
     const mc = p.cells.reduce((t, x) => t + x[0], 0) / p.cells.length, mr = p.cells.reduce((t, x) => t + x[1], 0) / p.cells.length, tables = [], maxT = Math.max(1, Math.round(p.cells.length / 10));
+    // Dans une petite auberge, les escaliers et le comptoir réservent
+    // de nombreuses cases voisines. Un petit meuble reste possible si sa
+    // case est libre physiquement et si elle ne coupe aucun passage.
+    if (spec.frontRequired && p.spec.entry) {
+      const wallSet=new Set(walls.map(w=>w.join(',')));
+      const pass=(c,r,nc,nr)=>{
+        if(nc!==c)return !wallSet.has([Math.max(c,nc),r,Math.max(c,nc),r+1].join(','));
+        return !wallSet.has([c,Math.max(r,nr),c+1,Math.max(r,nr)].join(','));
+      };
+      const entry=all.find(([c,r])=>g[r][c]==='<')||all[0];
+      const safe=([xc,zr])=>{
+        const seen=new Set([K(...entry)]),queue=[entry];
+        while(queue.length){const [c,r]=queue.pop();for(const [dx,dz] of N4){const nc=c+dx,nr=r+dz,key=K(nc,nr);
+          if(!inside(nc,nr)||(nc===xc&&nr===zr)||seen.has(key)||!pass(c,r,nc,nr))continue;seen.add(key);queue.push([nc,nr]);}}
+        return seen.size===all.length-1;
+      };
+      const candidates=p.cells.filter(([c,r])=>g[r][c]==='.'&&!doorCells.has(K(c,r))&&!furn.some(f=>Math.floor(f.x)===c&&Math.floor(f.z)===r)&&!npcs.some(n=>Math.floor(n.x)===c&&Math.floor(n.z)===r))
+        .sort((a,b)=>Number(free(...b))-Number(free(...a))||Math.hypot(a[0]-mc,a[1]-mr)-Math.hypot(b[0]-mc,b[1]-mr));
+      const spot=candidates.find(safe);
+      if(spot){const [c,r]=spot,model=free(c,r)?'t_table_round':'t_table_small';furn.push({model,x:c+.5,z:r+.5,ry:0,solid:.22,s:layOf(model).s});block(c,r);tables.push(spot);}
+    }
     for (const [c, r] of [...p.cells].sort((a, b) => Math.hypot(a[0] - mc, a[1] - mr) - Math.hypot(b[0] - mc, b[1] - mr))) {
       if (!free(c, r)) continue;
       const n = N4.find(([a, b]) => at(c + a, r + b) !== i);
@@ -455,14 +501,15 @@ export function generateInteriors(only) {
       const free = b.rot != null, fx = free ? Math.sin(b.rot) : 0, fz = free ? Math.cos(b.rot) : 0;
       const side = free ? (Math.abs(fx) > Math.abs(fz) ? (fx > 0 ? 'e' : 'w') : fz > 0 ? 's' : 'n') : b.door || 's', [sx, sz] = SIDES[side], along = side === 's' || side === 'n';
       const W = Math.max(3, Math.round((free || along ? b.w : b.d) * INSIDE / CELL)), D = Math.max(3, Math.round((free || along ? b.d : b.w) * INSIDE / CELL));
-      const recipe = (b.row && (b.use || 'house') === 'house' && DB.interiors.townhouse) || DB.interiors[b.use] || DB.interiors[b.kind === 'temple' ? 'temple' : 'house'];
+      const residence=b.kind==='house' && (b.use || 'house')==='house';
+      const recipe = (residence && b.wealth==='poor' && DB.interiors.poorhouse) || (residence && b.wealth==='rich' && DB.interiors.richhouse) || (b.row && residence && DB.interiors.townhouse) || DB.interiors[b.use] || DB.interiors[b.kind === 'temple' ? 'temple' : 'house'];
       const floors = recipe.upper ? (b.floors ?? (b.kind === 'house' ? 1 : 0)) : 0, upperOf = (f) => (Array.isArray(recipe.upper) ? recipe.upper[Math.min(f, recipe.upper.length) - 1] : recipe.upper);
       const cellar = b.cellar && recipe.cellar ? (b.cellar === true ? {} : b.cellar) : null;
       const name = b.sign || (b.kind === 'temple' ? 'Chapelle de Sigmar' : b.kind === 'palace' ? 'Palais' : b.kind === 'keep' ? 'Donjon' : 'Maison'), lid = (n) => `${zid}~${b.id || 'b' + i}~${n}`; // `id` sur le bâtiment : identifiant stable
       const R = rng(i * 97 + zid.length * 13 + 7);
       // Plan en L pour les grandes maisons (auberges, manoirs, une maison sur trois) : un angle du fond est retranché
       let mask = null;
-      if ((b.kind === 'house' || b.use === 'manor') && W >= 5 && D >= 5 && (b.shape === 'l' || b.use === 'tavern' || b.use === 'manor' || R() < 0.35)) { const cw = Math.round(W * 0.4), cd = Math.round(D * 0.45), left = R() < 0.5; mask = (c, r) => r <= cd && (left ? c <= cw : c > W - cw); }
+      if ((b.kind === 'house' || b.use === 'manor') && W >= 5 && D >= 5 && b.shape !== 'simple' && b.use !== 'tavern' && !(residence && b.wealth==='poor') && (b.shape === 'l' || b.use === 'manor' || R() < 0.35)) { const cw = Math.round(W * 0.4), cd = Math.round(D * 0.45), left = R() < 0.5; mask = (c, r) => r <= cd && (left ? c <= cw : c > W - cw); }
       const common = { kind: 'dungeon', generated: true, place: z.place, cell: CELL, wallH: 3, sub: z.name };
       let keeper = null; // l'occupant quitte la rue pour son comptoir
       if (b.keeper) { const k = (z.npcs || []).findIndex((n) => n.id === b.keeper); if (k >= 0) keeper = z.npcs.splice(k, 1)[0]; }

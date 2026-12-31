@@ -556,3 +556,9 @@ Aucun impact dialogue : réglage de rendu (le flou masquait le lointain ; il res
 ## Construction commune (lot 4A) : une palette, une fabrique de pièces, les maisons des sites isolés par le moteur des villes
 
 Aucun impact dialogue : les sites ruraux gardent leurs identifiants, leurs portes, leurs intérieurs et leurs habitants ; seul l'aspect extérieur de leurs maisons change (celui du pays).
+
+## Habitat fonctionnel V1
+
+Aucun impact dialogue : les services, titulaires, métiers et sujets existants
+sont conservés ; seules la taille des locaux et la répartition des pièces et
+du mobilier changent.
