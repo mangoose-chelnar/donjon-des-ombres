@@ -557,6 +557,15 @@ Aucun impact dialogue : réglage de rendu (le flou masquait le lointain ; il res
 
 Aucun impact dialogue : les sites ruraux gardent leurs identifiants, leurs portes, leurs intérieurs et leurs habitants ; seul l'aspect extérieur de leurs maisons change (celui du pays).
 
+## Architecture V3 : peuples des sites ruraux, états délabré et abandonné, raccords
+
+- Sites ruraux tenus par des halfelins (95) ou des nains (44) : leur habitant porte ce peuple (`pnjRural().race`), tiré
+  de l'implantation. Les conversations existantes par peuple s'appliquent (accueil halfelin de `dialogues.js`) ; aucun
+  fait nouveau n'est ajouté aux sujets, aucun secret. Contrôle : `test-construction.mjs` C08 (le peuple de l'habitant est
+  celui du site), `test-pnj.mjs` (nom inchangé).
+- Aucun impact dialogue pour le reste : aspect des bâtiments (fonction, aisance, délabré, abandonné), niveau de détail,
+  raccords au sol. Les états viennent des dégâts et de la pénurie que les habitants commentent déjà.
+
 ## Habitat fonctionnel V1
 
 Aucun impact dialogue : les services, titulaires, métiers et sujets existants
@@ -613,3 +622,44 @@ Test : `tools/test-dialogues-choix.mjs`.
 Les relances ne portent que sur la dernière réponse du jour, ne se répètent pas, et occupent au plus 2 des
 3 à 5 choix. Le modèle de parole ne fait que reformuler leur texte. Mémoire du PNJ : `dernier` et `relances`
 (optionnels, les anciennes sauvegardes se relisent). Test : `npm run test:dialogues-relances`.
+
+## Agriculture et paysages ruraux V1
+Aucun impact dialogue : les cultures et la saison sont déjà décrites par le
+terroir existant. Ce lot change le rendu et le point de travail des paysans, sans modifier production, lieux,
+connaissances, événements ni sauvegardes.
+
+## Emprises : les dépendances ne se posent plus sur une auberge agrandie
+
+Aucun impact dialogue : correction de placement (granges et entrepôts chevauchaient 287 auberges agrandies) ; aucune maison de service ni aucun habitant n'est déplacé.
+
+## Déplacements et fatigue V1
+
+- Les compagnons disent leur fatigue au journal quand leur état se dégrade (`remarque` de `fatigue.js`) : ce sont leurs
+  propres sensations, pas un savoir sur le monde. Contrôle : `test-deplacement.mjs` D09.
+- Aucun impact dialogue pour les habitants et les voyageurs dans cette V1 : leur savoir sur l'état des routes (boue,
+  voies abandonnées) existe déjà et n'est pas modifié. Les commentaires de voyageurs sur la fatigue viendront avec
+  l'extension aux groupes.
+
+## Voyage et logistique V2, lots 1 à 3 : haltes, charge, cartes de voyage
+
+- Les vieux routiers des auberges enseignent désormais aussi trois cartes de voyage (« Passes du marais », « Trace dans
+  la neige », « Onguent des marcheurs ») : c'est le mécanisme existant (`routierDe`, sujet « services de la maison »),
+  dont le tirage porte sur toutes les cartes de rencontre. Ce savoir est celui d'un voyageur, pas un fait de la
+  simulation ; aucun secret. Contrôle : `test-deplacement.mjs` D12 (les cartes de rencontre sont dans ce tirage),
+  `test-bivouac.mjs` B11.
+- Aucun impact dialogue pour les haltes, les pauses repas et la charge : ce sont des gestes de la compagnie.
+- Quêtes : rien d'ajouté dans ce lot.
+
+## Pack Brigands et Campements V1
+
+Aucun impact dialogue : aspect et comportement des brigands dans leurs camps. Ce que les habitants savent des camps
+(rumeurs, constats de patrouille) vient toujours des effectifs et des événements de la simulation, inchangés.
+
+## Voyage et logistique V2, lot 4 : montures et animaux de transport
+
+- Le maître de relais (`groom`, `content/base.js`) propose « Les écuries : bêtes, harnais, pension… » ; le forgeron
+  (`smith`) propose de ferrer. Chacun parle de ce qu'il vend : l'offre vient de la taille du lieu (`offreEcurie`), les
+  prix de `prixAnimal`, la pension due de `coutPension` — des données réelles du module, aucun événement inventé, aucun
+  secret. Contrôle de contenu et d'accès : `test-montures.mjs` M10 (écuries chez le maître de relais, ferrage chez le
+  forgeron, rien chez l'aubergiste) et M08.
+- Quêtes : rien d'ajouté dans ce lot (escortes, convois et livraisons viendront avec les véhicules et les caravanes).

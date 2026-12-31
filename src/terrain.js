@@ -1,5 +1,6 @@
 import {creerRenduArchitecture} from './rendu-architecture.js';
 import {creerCouverture,typeSol} from './rendu-sol.js';
+import {pointsCulture} from './rendu-cultures.js';
 import {hauteurTriangleSol} from './rendu-lumiere.js';
 import {creerVegetation} from './rendu-vegetation.js';
 import {cleParcelle,planParcelles,empreinteVue,profondeurDisponible,adoucirBrume,phaseTexture} from './rendu-parcelles.js';
@@ -10,6 +11,8 @@ import {rurauxParcelle,cheminsRuraux} from './sites-ruraux.js';
 import {empriseAutour} from './territoire.js';
 import {modeleRural} from './sites-ruraux-modeles.js';
 import {milieuDe} from './habitat-rural.js';
+import {maisonFusionnee} from './construction-maisons.js';
+import {planCampBrigands} from './camp-brigands.js';
 // Terrain continu de la province. Le relief, les milieux (plaine, forêt, collines, marais), les
 // arbres, les mares et les routes dépendent de la position absolue sur la carte : on retrouve donc
 // exactement le même paysage d'où qu'on vienne. Le terrain est construit par carrés (« parcelles »
@@ -378,10 +381,11 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
                 const t = (s + 0.5) * segLen - 3.7 / 2, sx = px + t * mcs, sz = pz + t * msn;
                 const so = hash(Math.round(sx * 1.7) + 11, Math.round(sz * 2.3) + 7);
                 const h1 = 0.4 + so * 0.2;
-                piece(walls, segLen + 0.05, h1, 0.55, sx, y + h1 / 2, sz, l.ea + (so - 0.5) * 0.08);
+                const ys = H(sx, sz), ancre = Math.max(0.25, ys - Math.min(H(sx - mcs * segLen / 2, sz - msn * segLen / 2), H(sx + mcs * segLen / 2, sz + msn * segLen / 2)) + 0.2); /* chaque tronçon suit le sol à sa place, et son pied s'y enfonce */
+                piece(walls, segLen + 0.05, h1 + ancre, 0.55, sx, ys + (h1 - ancre) / 2, sz, l.ea + (so - 0.5) * 0.08);
                 if (so > 0.2) { // assise supérieure, parfois manquante (pierre descellée)
                   const h2 = 0.3 + so * 0.25;
-                  piece(walls, segLen * 0.7, h2, 0.45, sx + (so - 0.5) * 0.3, y + h1 + h2 / 2, sz + (so - 0.5) * 0.2, l.ea + (so - 0.5) * 0.12);
+                  piece(walls, segLen * 0.7, h2, 0.45, sx + (so - 0.5) * 0.3, ys + h1 + h2 / 2, sz + (so - 0.5) * 0.2, l.ea + (so - 0.5) * 0.12);
                 }
               }
               if (o > 0.75) piece(walls, 0.6, 1.0 + o * 0.25, 0.6, px, y + 0.5, pz, l.ea); // pierre de chant
@@ -394,13 +398,13 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         if (['cereale', 'legumineuse', 'textile', 'legume', 'potager'].includes(l.kind)) { const y = H(x, z) + 0.07, ux = Math.cos(l.th + Math.PI / 2), uz = Math.sin(l.th + Math.PI / 2); // sillons, dans le sens de la lanière
           for (const s of [-0.75, 0.75]) { const ox = x + uz * s, oz = z - ux * s; fur.push(ox - ux * 1.7, H(ox - ux * 1.7, oz - uz * 1.7) + 0.07, oz - uz * 1.7, ox + ux * 1.7, H(ox + ux * 1.7, oz + uz * 1.7) + 0.07, oz + uz * 1.7); } }
         if (l.kind === 'verger' && gi % 3 === 0 && gj % 3 === 0) c.trees.push({ x, z, y: H(x, z), s: 1.1 + r * 0.5, k: hash(gi + 9, gj), sp: l.crop });
-        else if (l.kind === 'vigne' && gj % 2 === 0) c.trees.push({ x, z, y: H(x, z) - 0.5, s: 1, k: r, sp: 'prunellier', soft: true }); }
+         }
       // Murs de soutènement des terrasses : un mur continu le long de chaque gradin. La ligne du mur est la courbe de
       // niveau du milieu du ressaut, suivie de case en case (3 m) : les tronçons se raccordent bout à bout.
       if (terr && tcell.some((v) => v)) { const hv = new Float32Array(33 * 33); for (let j = 0; j <= 32; j++) for (let i = 0; i <= 32; i++) hv[j * 33 + i] = H0(lx0 + i * 3, lz0 + j * 3) / TB - 0.9;
         for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { if (!tcell[j * 32 + i]) continue; const q = [hv[j * 33 + i], hv[j * 33 + i + 1], hv[(j + 1) * 33 + i + 1], hv[(j + 1) * 33 + i]], P = [[0, 0], [1, 0], [1, 1], [0, 1]];
           for (let k = Math.ceil(Math.min(...q)); k < Math.max(...q); k++) { const pts = []; for (let e = 0; e < 4; e++) { const a = q[e] - k, b = q[(e + 1) % 4] - k; if ((a < 0) !== (b < 0)) { const s = a / (a - b); pts.push([lx0 + (i + P[e][0] + (P[(e + 1) % 4][0] - P[e][0]) * s) * 3, lz0 + (j + P[e][1] + (P[(e + 1) % 4][1] - P[e][1]) * s) * 3]); } }
-            for (let e = 0; e + 1 < pts.length; e += 2) { const [a, b] = [pts[e], pts[e + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.05) continue; piece(walls, len + 0.35, TB * 0.92, 0.7, (a[0] + b[0]) / 2, (k + 0.56) * TB, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0])); } } } }
+            for (let e = 0; e + 1 < pts.length; e += 2) { const [a, b] = [pts[e], pts[e + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.05) continue; { const haut = (k + 1.02) * TB, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, pied = Math.min(haut - TB * 0.92, H(a[0], a[1]), H(b[0], b[1]), H(mx, mz)) - 0.4; piece(walls, len + 0.35, haut - pied, 0.7, mx, (haut + pied) / 2, mz, Math.atan2(b[1] - a[1], b[0] - a[0])); } /* même sommet qu'avant ; le pied descend sous le sol le plus bas du tronçon, pour qu'aucun mur ne flotte */ } } } }
       for (const l of parcels.values()) { const x = l.cx - ax, z = l.cz - az; if (x < lx0 || x >= lx0 + CHUNK || z < lz0 || z >= lz0 + CHUNK || !clear(x,z,13) || !offRoad(x, z, 4) || !dry(x, z, 8) || !landOf(x, z)) continue; const y = H(x, z), at = (g, dx, dy, dz) => { g.translate(x + dx, y + dy, z + dz); return g; };
         // meules : une rangée dans le sens de la lanière, sur un sol à peu près plat, le pied enfoncé dans le chaume
         if ((l.kind === 'cereale' || l.kind === 'fauche') && l.h2 > 0.35) { const ux = Math.cos(l.th + Math.PI / 2), uz = Math.sin(l.th + Math.PI / 2), nb = 2 + Math.floor(l.h * 3);
@@ -408,9 +412,10 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
             const base = new THREE.CylinderGeometry(0.95, 1.15, 1.3, 9), top = new THREE.ConeGeometry(1.05, 0.9, 9); base.translate(hx, hy + 0.3, hz); top.translate(hx, hy + 1.4, hz); hay.push(base, top); } }
         if ((l.kind === 'cereale' || l.kind === 'potager' || l.kind === 'legume') && l.h < 0.3) { props.push(at(new THREE.BoxGeometry(0.1, 2.1, 0.1), 7, 1.05, 9), at(new THREE.BoxGeometry(1.5, 0.1, 0.1), 7, 1.6, 9), at(new THREE.BoxGeometry(0.34, 0.34, 0.34), 7, 2.2, 9)); } // épouvantail
         if (l.f > 0.25 && l.h2 > 0.9 && ['cereale', 'fauche', 'pature'].includes(l.kind)) { const bx = x + Math.cos(l.th) * 6, bz = z + Math.sin(l.th) * 6, by = H(bx, bz), open = l.kind === 'pature'; // grange des champs, ou abri à bêtes
-          if (offRoad(bx, bz, 6) && Math.abs(H(bx + 3, bz) - by) + Math.abs(H(bx, bz + 3) - by) < 1.6) { piece(barns, open ? 6 : 7.5, open ? 2.2 : 3.2, open ? 4 : 5.5, bx, by + (open ? 1.1 : 1.6) - 0.3, bz, l.th);
-            const rg = new THREE.ConeGeometry(open ? 4.4 : 5.6, open ? 1.6 : 2.6, 4); rg.rotateY(Math.PI / 4); rg.scale(1.15, 1, 0.85); rg.rotateY(-l.th); rg.translate(bx, by + (open ? 2.7 : 4.2), bz); roofs.push(rg); c.blocks.push({ x: bx, z: bz, r: open ? 2.6 : 3.4 });
-            const dz = (open ? 4 : 5.5) / 2, ex = bx - Math.sin(l.th) * dz, ez = bz + Math.cos(l.th) * dz; piece(bdoors, 1.5, 2.1, 0.14, ex - Math.sin(l.th) * 0.04, by + 0.75, ez + Math.cos(l.th) * 0.04, l.th); // sa porte, sur le long côté
+          if (offRoad(bx, bz, 6) && Math.abs(H(bx + 3, bz) - by) + Math.abs(H(bx, bz + 3) - by) < 1.6) { c.blocks.push({ x: bx, z: bz, r: open ? 2.6 : 3.4 });
+            const dz = (open ? 4 : 5.5) / 2, ex = bx - Math.sin(l.th) * dz, ez = bz + Math.cos(l.th) * dz;
+            if (open) { piece(barns, 6, 2.2, 4, bx, by + 0.8, bz, l.th); const rg = new THREE.ConeGeometry(4.4, 1.6, 4); rg.rotateY(Math.PI / 4); rg.scale(1.15, 1, 0.85); rg.rotateY(-l.th); rg.translate(bx, by + 2.7, bz); roofs.push(rg); piece(bdoors, 1.5, 2.1, 0.14, ex - Math.sin(l.th) * 0.04, by + 0.75, ez + Math.cos(l.th) * 0.04, l.th); } // abri à bêtes : un toit sur quatre murs bas
+            else { const gx = Math.round(bx + ax), gz = Math.round(bz + az), { objets, soubassement } = maisonFusionnee({ id: 'grange', graine: 'grange:' + gx + ':' + gz, kind: 'house', use: 'stable', dep: true, shape: 'simple', w: 7.5, d: 5.5, x: bx, z: bz, rot: -l.th }, { tex: veg?.tex, arch: archOf({ gx, gz }), sol: H }); c.objs.push(...objets); if (soubassement) walls.push(soubassement); } // grange des champs : la grange du moteur commun, à la mode du pays ; sa porte reste sur le long côté
             (c.granges = c.granges || []).push({ x: ex - Math.sin(l.th) * 1.3, z: ez + Math.cos(l.th) * 1.3, gx: Math.round(bx + ax), gz: Math.round(bz + az), open, yaw: Math.atan2(Math.sin(l.th), -Math.cos(l.th)) }); } }
         if (l.kind === 'pature' && l.h < 0.35) props.push(at(new THREE.BoxGeometry(2.2, 0.5, 0.7), 0, 0.25, 0)); // abreuvoir
         if (l.kind === 'verger' && l.h < 0.5) for (let q = 0; q < 3; q++) props.push(at(new THREE.BoxGeometry(0.5, 0.6, 0.5), q * 0.9 - 0.9, 0.5, -4)); } // ruches
@@ -443,19 +448,23 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     //   hommes-bêtes : pierre dressée et cercle de pierres ; morts-vivants : tombes et tertre ; Empire : tentes claires et
     //   bannière. Un campement détruit ne laisse que des pieux calcinés. Les défenseurs sortent de l'effectif du groupe.
     for (const s of csites) { const wood = [], hide = [], stone = [], dark = [], pale = [], R = 12, y0 = H(s.x, s.z), put = (list, g, x, y, z, ry = 0) => { if (ry) g.rotateY(ry); g.translate(x, y, z); list.push(g); }, hs = (k) => hash(s.gx * 0.013 + k * 1.7, s.gz * 0.017 + k);
-      const ruin = s.status === 'detruit' || (s.kind === 'camp' && s.pop <= 0), camp = s.kind === 'camp', f = s.faction;
+      const ruin = s.status === 'detruit' || (s.kind === 'camp' && s.pop <= 0), camp = s.kind === 'camp', f = s.faction; let planBrigands = null;
       put(dark, new THREE.CylinderGeometry(1.1, 1.3, 0.1, 8), s.x, y0 + 0.06, s.z); // le foyer
       if (ruin) { for (let k = 0; k < 9; k++) { const a = k * 0.7, x = s.x + Math.cos(a) * R * (0.5 + hs(k) * 0.5), z = s.z + Math.sin(a) * R * (0.5 + hs(k + 3) * 0.5); put(dark, new THREE.BoxGeometry(0.25, 0.5 + hs(k) * 1.2, 0.25), x, H(x, z) + 0.3, z); } }
       else {
         if (f === 'orques' || f === 'gobelins') { const n = camp ? 34 : 0; for (let k = 0; k < n; k++) { if (k % 17 < 2) continue; const a = k / n * 6.2832, x = s.x + Math.cos(a) * R, z = s.z + Math.sin(a) * R; put(wood, new THREE.BoxGeometry(0.3, f === 'orques' ? 2.9 : 2.1, 0.3), x, H(x, z) + (f === 'orques' ? 1.3 : 0.95), z, a); }
           const tents = camp ? (f === 'orques' ? 5 : 7) : 3; for (let k = 0; k < tents; k++) { const a = k / tents * 6.2832 + 0.4, d = R * (camp ? 0.55 : 0.5), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, r = f === 'orques' ? 2.5 : 1.7; put(hide, new THREE.ConeGeometry(r, r * 1.2, 7), x, H(x, z) + r * 0.6, z, hs(k) * 3); }
           if (camp) { put(wood, new THREE.BoxGeometry(0.4, 4.2, 0.4), s.x + 2.5, y0 + 2.1, s.z + 1.5); put(pale, new THREE.BoxGeometry(0.7, 0.6, 0.6), s.x + 2.5, y0 + 4.3, s.z + 1.5); } } // totem au crâne
+        else if (f === 'brigands' && veg?.prop?.('camp_foyer')) { /* campement du pack Brigands : décor modulaire et postes, sur le plan commun (camp-brigands.js) */
+          planBrigands = planCampBrigands({ id: s.id, ids: Array.from({ length: 12 }, (_, k) => 'd' + k), pop: 12, angle: hs(3) * 6.28, petit: !camp });
+          for (const q of planBrigands.assets) { const x = s.x + q.x, z = s.z + q.z; if (!dry(x, z, 1)) continue; const o = veg.prop(q.model); if (!o) continue; o.position.set(x, H(x, z), z); o.rotation.y = q.yaw; (c.campProps ||= []).push(o); group.add(o); if (/tente|abri|guet|chariot|table/.test(q.model)) c.blocks.push({ x, z, r: /chariot|tente/.test(q.model) ? 1.6 : 1.1 }); } }
         else if (f === 'brigands') { for (let k = 0; k < (camp ? 5 : 2); k++) { const a = k * 1.3 + 0.5, x = s.x + Math.cos(a) * 7, z = s.z + Math.sin(a) * 7, g = new THREE.BoxGeometry(3.4, 0.14, 2.6); g.rotateX(0.75); put(wood, g, x, H(x, z) + 0.85, z, a + 1.57); put(wood, new THREE.BoxGeometry(0.9, 0.7, 0.9), x + 1.8, H(x + 1.8, z) + 0.35, z + 1); } }
         else if (f === 'hommes_betes') { put(stone, new THREE.BoxGeometry(1.5, 5.2, 1.2), s.x + 3, y0 + 2.5, s.z, 0.3); for (let k = 0; k < 9; k++) { const a = k / 9 * 6.2832, x = s.x + 3 + Math.cos(a) * 6, z = s.z + Math.sin(a) * 6; put(stone, new THREE.BoxGeometry(0.8, 1.3 + hs(k), 0.6), x, H(x, z) + 0.6, z, a); } }
         else if (f === 'morts_vivants') { for (let k = 0; k < 16; k++) { const x = s.x - 8 + (k % 4) * 3.4 + hs(k), z = s.z + 3 + Math.floor(k / 4) * 2.8; put(stone, new THREE.BoxGeometry(0.7, 1.1, 0.22), x, H(x, z) + 0.5, z, (hs(k + 5) - 0.5) * 0.5); } put(stone, new THREE.ConeGeometry(3.2, 2.2, 8), s.x - 3, y0 + 1.0, s.z - 5); put(dark, new THREE.BoxGeometry(1.1, 1.3, 0.5), s.x - 3, y0 + 0.6, s.z - 1.9); } // tombes et tertre ouvert
         else { for (let k = 0; k < 5; k++) { const x = s.x - 8 + k * 4, z = s.z + 5; put(pale, new THREE.ConeGeometry(1.8, 2.3, 4), x, H(x, z) + 1.15, z, 0.785); } put(wood, new THREE.BoxGeometry(0.16, 5.5, 0.16), s.x, y0 + 2.75, s.z - 3); put(pale, new THREE.BoxGeometry(1.6, 1.0, 0.06), s.x + 0.9, y0 + 4.9, s.z - 3); } // camp impérial : tentes et bannière
         if (f !== 'empire' && BANDS[f]) { const list = BANDS[f], ep = ecology.epoch ? Math.floor(ecology.epoch() / 10) : 0, n = Math.max(2, Math.min(camp ? 9 : 12, Math.round(s.pop / (camp ? 8 : 3)))); // les défenseurs présents : une part de l'effectif
-          for (let k = 0; k < Math.min(n, s.pop); k++) { const a = hs(k + 20) * 6.28, d = 2 + hs(k + 40) * (R - 4); fresh.push({ id: `c${s.id}_${k}_${ep}`, type: list[k % list.length], x: s.x + Math.cos(a) * d, z: s.z + Math.sin(a) * d, wild: true, spot: s.id, mission: 'defendre' }); } } }
+          for (let k = 0; k < Math.min(n, s.pop); k++) { const a = hs(k + 20) * 6.28, d = 2 + hs(k + 40) * (R - 4), r = planBrigands?.defenseurs[k]; /* au camp de brigands : chacun son rôle, son modèle et son poste ; l'effectif reste celui du site */
+            fresh.push(r ? { id: `c${s.id}_${k}_${ep}`, type: r.type, role: r.role, x: s.x + r.poste.x, z: s.z + r.poste.z, wild: true, spot: s.id, mission: 'defendre' } : { id: `c${s.id}_${k}_${ep}`, type: list[k % list.length], x: s.x + Math.cos(a) * d, z: s.z + Math.sin(a) * d, wild: true, spot: s.id, mission: 'defendre' }); } } }
       if (wood.length) c.objs.push(new THREE.Mesh(mergeGeometries(wood), BARN)); if (hide.length) c.objs.push(new THREE.Mesh(mergeGeometries(hide), HIDE)); if (stone.length) c.objs.push(new THREE.Mesh(mergeGeometries(stone), mats.stone));
       if (dark.length) c.objs.push(new THREE.Mesh(mergeGeometries(dark), DITCH)); if (pale.length) c.objs.push(new THREE.Mesh(mergeGeometries(pale), CANVAS));
       freshSites.push({ ...s, ruin }); }
@@ -478,7 +487,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     c.remarquables=[];
     for(const s of remarquables){const p=nains.find(p=>p.id===s.id),model=p?modeleNaine(p,ax,az,H):modeleDuLieu(s,s.gx-ax,s.gz-az,H,biomeAt(s.gx,s.gz));c.objs.push(...model.objects);if(p)c.nainBlocks=(c.nainBlocks||[]).concat(model.blocks);else c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point,entree:model.entree,architecture:model.architecture});}
     c.ruraux=[];
-    for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H,milieuDe(biomeAt(s.gx,s.gz)),{tex:veg?.tex,arch:archOf(s)}); /* les maisons d'un site isolé sont celles du pays, comme au village */c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor,doors:model.doors,applyDamage:model.applyDamage});group.add(model.actor.obj)}
+    for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H,milieuDe(biomeAt(s.gx,s.gz)),{tex:veg?.tex,arch:archOf(s),...(veg?.etatSite?.(s)||{})}); /* les maisons d'un site isolé sont celles du pays, comme au village */c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor,doors:model.doors,applyDamage:model.applyDamage});group.add(model.actor.obj)}
     // Animaux domestiques : le bétail des sites d'élevage. Seuls les sites actifs ont leurs bêtes ;
     // un site sinistré perd son troupeau. Le taureau est le seul agressif.
     // Au printemps, les jeunes (agneaux, porcelets, veaux) accompagnent les adultes.
@@ -498,13 +507,28 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         }
       }
     }
+    c.cultureAt=(p,l)=>{
+      const x=p.gx-ax,z=p.gz-az;
+      if(!offRoad(x,z,2)||!clear(x,z,1.6)||!dry(x,z,2))return null;
+      if(c.blocks.some(q=>(x-q.x)**2+(z-q.z)**2<(q.r+.6)**2))return null;
+      const ld=landOf(x,z);
+      if(!ld||ld.id!==l.id||ld.crop!==l.crop||ld.d<3.5)return null;
+      const y=solVisuel(x,z);
+      return Number.isFinite(y)?{...p,y}:null;
+    };
     c.couvertureAt=p=>{
       const x=p.gx-ax,z=p.gz-az;
+      const b=biomeAt(p.gx,p.gz),ld=landOf(x,z,b);
+      const points=pointsCulture(p,ld);
+      if(points.length){
+        const result=[];
+        for(const pt of points){const dest=chunkAt(pt.gx-ax,pt.gz-az);if(!dest)return undefined;const plant=dest.cultureAt(pt,ld);if(plant)result.push(plant);}
+        return result;
+      }
       if(p.u>.88)return null;
       if(!offRoad(x,z,1.3)||!clear(x,z,1.1)||!dry(x,z,1))return null;
       if(c.blocks.some(q=>(x-q.x)**2+(z-q.z)**2<(q.r+.35)**2))return null;
       const y=solVisuel(x,z);if(!Number.isFinite(y))return null;
-      const b=biomeAt(p.gx,p.gz),ld=landOf(x,z,b);
       const a=c.objs[0].geometry.attributes.position.array,U=(x-lx0)*RES/CHUNK,V=(z-lz0)*RES/CHUNK;
       const local=(u,v)=>hauteurTriangleSol(a,RES+1,u,v);
       const dx=(local(U+.25,V)-local(U-.25,V))/(.5*CHUNK/RES),dz=(local(U,V+.25)-local(U,V-.25))/(.5*CHUNK/RES);
@@ -529,6 +553,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   function retirerParcelle(c) {
     for (const o of c.objs) { architectureLOD.retirer(o); group.remove(o); o.geometry.dispose(); }
     for (const s of c.ruraux || []) group.remove(s.actor.obj);
+    for (const o of c.campProps || []) group.remove(o); /* décor de camp : modèles partagés, rien à libérer */
   }
 
   function solVisuel(x,z){
@@ -543,6 +568,19 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
 
   return {
     chunkAt,
+    // Postes de travail proches, lus dans les mêmes terroirs que le décor.
+    champsTravail(){
+      const result=[],vus=new Set(),base=flatOf(anchor),cr=crownOf(anchor);
+      if(!cr)return result;
+      for(let d=base+24;d<=base+cr*1.1&&result.length<16;d+=Math.max(28,cr/12))
+        for(let i=0;i<16&&result.length<16;i++){
+          const a=i*Math.PI/8+d*.003,x=d*Math.cos(a),z=d*Math.sin(a),l=landUse(ax+x,az+z);
+          if(!l||l.place?.id!==anchor.id||!l.id||l.d<7||['friche','jachere'].includes(l.kind)||vus.has(l.id))continue;
+          if(roads.some(r=>segDist(x,z,r)<r.w/2+6))continue;
+          vus.add(l.id);result.push({x,z,hw:3,hd:3});
+        }
+      return result;
+    },
     revisionOmbres:()=>revisionOmbres,
     arbresOmbres(x,z,rayon){
       const items=[];

@@ -3,6 +3,7 @@ import { modeleSouterrain } from './souterrains-modeles.js';
 import { MODULES, STATIONS, MOBILIER } from './atelier-metiers-recettes.js';
 import { modeleAtelier } from './atelier-metiers-modeles.js';
 import { materiauCalcine } from './construction.js';
+import { MODELES_BRIGANDS } from './camp-brigands.js';
 import { METIERS } from './metiers.js';
 import {RURAL_RECIPES} from './sites-ruraux-interieurs.js';
 // Monde : registre des zones (extensible) et construction 3D des zones extérieures et des donjons.
@@ -26,7 +27,7 @@ const figurant = (cle, fonction, acteur, plus = {}) => normaliser({ id: cle, nam
 import { ROLES, settlement, localRoads, roadExits, roadKm, crossroadsNear } from './province.js';
 import { createStreamer, FLORA_ALL, ROCK_MODELS, HYDRO_MODELS } from './terrain.js';
 import { buildBuilding } from './buildings.js';
-import { etatLocalite, sortDuBatiment, tirage } from './consequences.js';
+import { etatLocalite, sortDuBatiment, tirage, etatSiteRural } from './consequences.js';
 import { soldat } from './soldats.js';
 
 // ---------------------------------------------------------------------------
@@ -148,7 +149,7 @@ function buildOutdoor(id, cfg, flags) {
     river: new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.86 }), stone: new THREE.MeshLambertMaterial({ map: tex('stone', 1) }),
     water: new THREE.MeshLambertMaterial({ color: 0x26342c, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   }, [...localRoads(place), ...streetSegs(cfg)], (h, x, z) => (hill ? lerp(h, hill.h, Math.exp(-((x - hill.x) ** 2 + (z - hill.z) ** 2) / hill.s)) : h),
-    { season: flags?.vegSeason || 'ete', disposeMaterials: true, architectureLOD, tex, geo: (sp, s) => { accorderModeles(`v_${sp}_${s}`, `vh_${sp}_${s}`); return smoothed(`v_${sp}_${s}`); }, geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), rock: (sp) => modelGeometry(sp) }) : null; // routes de la province + rues du lieu
+    { season: flags?.vegSeason || 'ete', disposeMaterials: true, architectureLOD, tex, prop, etatSite: etatSiteRural, geo: (sp, s) => { accorderModeles(`v_${sp}_${s}`, `vh_${sp}_${s}`); return smoothed(`v_${sp}_${s}`); }, geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), rock: (sp) => modelGeometry(sp) }) : null; // routes de la province + rues du lieu
   const heightAt = stream ? (x, z) => stream.heightAt(x, z) : (x, z) => {
     const k = sstep(flat, flat + 46, Math.hypot(x, z));
     let h = (noise2(x * 0.028 + 5, z * 0.028 + 9) * 10 + noise2(x * 0.09, z * 0.09) * 2.2 - 3.5) * k * (0.6 + 0.4 * sstep(-40, 60, x));
@@ -259,7 +260,8 @@ function buildOutdoor(id, cfg, flags) {
       aabbs.push({ x0: b.x - b.w / 2 - 0.2, x1: b.x + b.w / 2 + 0.2, z0: b.z - b.d / 2 - 0.2, z1: b.z + b.d / 2 + 0.2 });
     } else if (['house', 'temple', 'palace', 'keep'].includes(b.kind)) {
       const n0 = group.children.length, sort = sortDuBatiment(etat, b);
-      const built = buildBuilding({ group, tex, y: y0, arch: cfg.arch }, b); // forme, murs, toit, fenêtres, enseigne : voir buildings.js
+      const built = buildBuilding({ group, tex, y: y0, arch: cfg.arch }, sort === 'delabre' || sort === 'abandonne' ? { ...b, etat: sort } : b);
+      for (const q of built.boxes) { const c = Math.cos(q.rot), s = Math.sin(q.rot), bas = Math.min(...[[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => heightAt(q.x + c * u * q.hw + s * v * q.hd, q.z - s * u * q.hw + c * v * q.hd))); if (y0 - bas > 0.05) { const m = box(M.stone, q.hw * 2 - 0.2, y0 - bas + 0.5, q.hd * 2 - 0.2, q.x, (y0 + bas - 0.5) / 2 - 0.02, q.z); m.rotation.y = q.rot; } } /* soubassement de pierre : le bâtiment ne flotte pas quand le terrain baisse sous lui */ // forme, murs, toit, fenêtres, enseigne : voir buildings.js ; une maison délabrée ou abandonnée garde sa forme, sa porte et son intérieur
       if (sort === 'brule') { // incendiée lors d'un raid : la carcasse noircie, le toit effondré, des poutres en travers ; on n'y entre plus
         for (const o of group.children.slice(n0)) { o.traverse((q) => { if (q.isMesh) q.material = Mchar; }); o.scale.y = 0.62; o.position.y = y0 + (o.position.y - y0) * 0.62; }
         for (let k = 0; k < 4; k++) { const u = tirage(etat.id, `p${k}:${Math.round(b.x)},${Math.round(b.z)}`), m = box(Mchar, 0.22, 0.22, Math.max(b.w, b.d) * (0.5 + u * 0.4), b.x + (u - 0.5) * b.w * 0.6, y0 + 1.2 + k * 0.5, b.z + (k % 2 - 0.5) * b.d * 0.4); m.rotation.set(0.5 - u, u * 3, 0.3); }
@@ -514,7 +516,7 @@ function buildOutdoor(id, cfg, flags) {
   // Champs : parcelles cultivées, closes de haies, de murets, ou ouvertes
   const CROPS = { ble: 0xc9b458, vert: 0x6f9a3c, jachere: 0x7a6248, choux: 0x4f7f4a }, cropMat = {};
   const Mhedge = new THREE.MeshLambertMaterial({ color: 0x2f5a28 });
-  for (const f of cfg.fields || []) {
+  for (const f of stream ? [] : (cfg.fields || [])) {
     if (roadsOut.some((r) => distSeg(f.x, f.z, [0, 0], [r.fx, r.fz]) < 20) || (cfg.streets || []).some((s) => s.main && distSeg(f.x, f.z, s.a, s.b) < 18)) continue; // la route ou la grande rue passe
     const m = (cropMat[f.crop] = cropMat[f.crop] || new THREE.MeshLambertMaterial({ color: CROPS[f.crop] || 0x6f9a3c, map: tex('path', 5), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     // la parcelle épouse le terrain : un quadrillage de 4 m posé sur le sol
@@ -871,6 +873,7 @@ function buildDungeon(id, cfg, flags) {
 export function zoneModels() {
   const out = [...ROCK_MODELS, ...HYDRO_MODELS, ...SOLDAT_MODELS, ...PNJ_MODELS, ...FLORA_ALL.flatMap((sp) => ['printemps', 'ete', 'automne', 'hiver'].flatMap((s) => [`v_${sp}_${s}`, `vh_${sp}_${s}`])), 'chest', 'chest_gold', 't_crate_stack', 't_barrel', 't_sack_pile', 't_rope_coil', 'q_stall_cart_empty', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   out.push(...Object.values(RURAL_RECIPES).flat(),'rubble_half','rubble_large','t_table_medium_broken');
+  out.push(...MODELES_BRIGANDS); /* rôles et décor des campements de brigands */
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {

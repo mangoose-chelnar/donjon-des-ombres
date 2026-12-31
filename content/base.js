@@ -228,12 +228,13 @@ const roles = {
   merchant: { talk: (api, npc) => { const c = api.commerce?.(npc.trade); // boutique selon le métier : ce qu'elle vend et ce qu'on y dit
     if (!c) return { text: '« Tout ce qu\'il faut pour la route, et le reste se commande à Wurtbad. »', options: [{ label: 'Voir les marchandises', go: () => api.shop('general', npc.name) }] };
     return { text: c.dit, options: [...(c.stock ? [{ label: 'Voir les marchandises', go: () => api.shop(c.stock, npc.name) }] : []), ...(c.vivres ? [{ label: api.foodOffer?.(c.vivres) ?? `Acheter une ration (${c.vivres} co)`, go: () => api.buyFood(c.vivres) }] : [])] }; } },
-  smith: { talk: (api, npc) => ({ text: '« Lames, fers et clous. Si c\'est en métal, je le fais ou je le répare. »', options: [{ label: 'Voir les armes et armures', go: () => api.shop('forge', npc.name) }] }) },
+  smith: { talk: (api, npc) => ({ text: '« Lames, fers et clous. Si c\'est en métal, je le fais ou je le répare. »', options: [{ label: 'Voir les armes et armures', go: () => api.shop('forge', npc.name) }, ...(api.ferrer ? [{ label: 'Faire ferrer les bêtes (6 co par bête)', go: () => api.ferrer() }] : [])] }) },
   groom: { talk: (api) => {
     const lines = api.coach.lines();
     const fmt = (m) => (m < 600 ? `${Math.round(m / 60)} h` : `${Math.ceil(m / 1440)} jour${m >= 2880 ? 's' : ''}`);
     return { text: lines.length ? '« La diligence part quand elle est pleine. Grande route, relais et couvert compris. »' : '« Pas de diligence ici : elle ne s\'arrête que dans les villes. J\'ai de quoi garnir vos besaces pour la route. »', options: [
       ...lines.map((l) => ({ label: `Diligence pour ${l.to.name} : ${Math.round(l.km)} km, ${fmt(l.minutes)} (${l.price} co) — ${l.departs.length ? 'passages à ' + l.departs.map((h) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`).join(', ') : 'plus de voiture aujourd\'hui'}${l.relays ? ', ' + l.relays + ' relais' : ''}`, go: () => api.coach.take(l.to.id) })),
+      ...(api.ecurie ? [{ label: 'Les écuries : bêtes, harnais, pension…', go: () => api.ecurie() }] : []),
       { label: api.foodOffer?.(4) ?? 'Acheter une ration (4 co)', go: () => api.buyFood(4) },
     ] };
   } },

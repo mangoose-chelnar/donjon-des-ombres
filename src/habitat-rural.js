@@ -27,6 +27,10 @@ export const PREFERENCES_RURALES = {
 export const ACTIVITES_A_VENIR = { nain: ['forge'], elfe: ['rucher', 'herboristerie'], halfelin: ['potager', 'fournil'] }; /* types de sites que ces peuples appelleront, quand ils existeront */
 // Le peuple qui tient le plus volontiers un site de ce type, parmi ceux présents (parts : { peuple: part de la population })
 export function peuplePourSite(type, cle, parts = { humain: 1 }) { const L = Object.entries(parts).filter(([p, v]) => v > 0 && PREFERENCES_RURALES[p]).map(([p, v]) => [p, v * (PREFERENCES_RURALES[p][type] ?? 1)]), tot = L.reduce((a, x) => a + x[1], 0); if (!tot) return 'humain'; let u = hsh(String(cle), 23) * tot; for (const [p, v] of L) { if ((u -= v) < 0) return p; } return L[L.length - 1][0]; }
+// Part de chaque peuple parmi ceux qui tiennent un site isolé, selon l'implantation. Base : la part des maisons de campagne
+// (dynasties.js) ; les nains tiennent surtout la montagne, les halfelins les plaines — davantage vers le Moot, au sud.
+export const IMPLANTATION_PEUPLES = { nain: { montagne: 6, foret: 0.6, plaine: 0.5, marais: 0.2 }, halfelin: { plaine: 1, foret: 0.5, montagne: 0.15, marais: 0.3, sud: 3 } };
+export function partsPeuples(milieu, pays, base = { nain: 0.01, halfelin: 0.07 }) { const I = IMPLANTATION_PEUPLES, nain = base.nain * (I.nain[milieu] ?? 1), halfelin = base.halfelin * (I.halfelin[milieu] ?? 1) * (pays === 'sud' ? I.halfelin.sud : 1); return { humain: Math.max(0, 1 - nain - halfelin), nain, halfelin }; }
 // Aménagements propres à chaque milieu : ce qui fait qu'un hameau forestier ne ressemble pas à un hameau de plaine
 export const AMENAGEMENTS = { plaine: ['meule', 'champ', 'puits', 'cloture', 'meule', 'charrette'], foret: ['tas_de_bois', 'billes', 'sechoir', 'tas_de_bois', 'cloture', 'souche'], montagne: ['muret', 'enclos', 'abreuvoir', 'pierres', 'muret', 'tas_de_bois'], marais: ['sechoir', 'tourbe', 'barque', 'tourbe', 'cloture', 'tas_de_bois'] };
 // Plans de base. « lieu-dit » : repère de la zone (x vers l'est, z vers le sud, portes nommées) ; « dependance » : repère du

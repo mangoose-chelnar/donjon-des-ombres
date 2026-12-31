@@ -44,6 +44,7 @@ export const ITEMS = {
 
   potion_soin: { name: 'Potion de soin', type: 'potion', heal: 4, price: 18 },
   pansement: { name: 'Pansements et charpie', type: 'soin', price: 3 },
+  sangles: { name: 'Sangles et bâts de portage', type: 'outil', price: 18 }, /* donne au bivouac la carte « Bâts et courroies » */
   potion_magie: { name: 'Élixir des Vents', type: 'potion', mana: 22, price: 24 },
 
   relique: { name: 'Marteau de saint Ottokar', type: 'quest', price: 0 },
@@ -89,9 +90,9 @@ export const MONSTERS = {
   squelette_garde: { name: 'Garde des tertres', hp: 28, dmg: [3, 8], acc: 68, def: 8, armor: 2, speed: 3.4, xp: 30, gold: [2, 10], h: 1.9, aggro: 22, undead: true, art: { kind: 'model', model: 'skeleton_warrior', attach: { handslotr: 'skeleton_blade', handslotl: 'skeleton_shield_large_a' } } },
   squelette_archer: { name: 'Arbalétrier squelette', hp: 14, dmg: [3, 7], acc: 60, def: 8, armor: 0, speed: 3.6, xp: 24, gold: [1, 8], h: 1.8, aggro: 30, ranged: 16, undead: true, art: { kind: 'model', model: 'skeleton_rogue', attach: { handslotr: 'skeleton_crossbow' }, clips: { attack: '2H_Ranged_Shoot' } } },
   squelette_mage: { name: 'Acolyte décharné', hp: 18, dmg: [4, 9], acc: 70, def: 8, armor: 0, speed: 3.4, xp: 36, gold: [4, 14], h: 1.85, aggro: 30, ranged: 18, undead: true, art: { kind: 'model', model: 'skeleton_mage', attach: { handslotr: 'skeleton_staff' }, clips: { attack: 'Spellcast_Shoot' }, glow: '#402060' } },
-  brigand: { name: 'Brigand', hp: 16, dmg: [2, 6], acc: 66, def: 14, armor: 0, speed: 4.6, xp: 14, gold: [3, 10], h: 1.8, aggro: 24, art: { kind: 'model', model: 'rogue_hooded', hold: ['Knife'], tint: '#b0a090' } },
-  brigand_tireur: { name: 'Brigand arbalétrier', hp: 12, dmg: [2, 7], acc: 60, def: 12, armor: 0, speed: 4.2, xp: 16, gold: [3, 10], h: 1.8, aggro: 30, ranged: 16, art: { kind: 'model', model: 'rogue_hooded', hold: ['2H_Crossbow'], tint: '#8a9a80', clips: { attack: '2H_Ranged_Shoot' } } },
-  pillard: { name: 'Pillard', hp: 30, dmg: [4, 10], acc: 70, def: 8, armor: 1, speed: 4.4, xp: 32, gold: [5, 16], h: 2.0, aggro: 24, art: { kind: 'model', model: 'barbarian', hold: ['1H_Axe', 'Barbarian_Round_Shield'], tint: '#b09080' } },
+  brigand: { name: 'Brigand', hp: 16, dmg: [2, 6], acc: 66, def: 14, armor: 0, speed: 4.6, xp: 14, gold: [3, 10], h: 1.8, aggro: 24, art: { kind: 'model', model: 'brigand_routier', clips: { idle: 'idle', walk: 'walk', run: 'run', attack: 'attack', hit: 'hit' } } }, /* modèles du pack Brigands V1 : les armes font partie du modèle */
+  brigand_tireur: { name: 'Brigand arbalétrier', hp: 12, dmg: [2, 7], acc: 60, def: 12, armor: 0, speed: 4.2, xp: 16, gold: [3, 10], h: 1.8, aggro: 30, ranged: 16, art: { kind: 'model', model: 'brigand_arbaletrier', clips: { idle: 'idle', walk: 'walk', run: 'run', attack: 'attack', hit: 'hit' } } },
+  pillard: { name: 'Pillard', hp: 30, dmg: [4, 10], acc: 70, def: 8, armor: 1, speed: 4.4, xp: 32, gold: [5, 16], h: 2.0, aggro: 24, art: { kind: 'model', model: 'brigand_pillard', clips: { idle: 'idle', walk: 'walk', run: 'run', attack: 'attack', hit: 'hit' } } },
   roi_revenant: { name: 'Seigneur des tertres', hp: 170, B: 24, E: 5, dmg: [8, 17], acc: 76, def: 5, armor: 3, speed: 3.8, xp: 320, gold: [80, 140], h: 3.1, aggro: 30, boss: true, undead: true, loot: 'hache_runique', art: { kind: 'model', model: 'skeleton_warrior', attach: { handslotr: 'skeleton_axe', handslotl: 'skeleton_shield_large_a' }, tint: '#7a9a8a', glow: '#103a20', clips: { attack: '2H_Melee_Attack_Chop' } } },
   // --- Créatures en sprites dessinés (disponibles pour les extensions) ---
   // Faune sauvage (24 mammifères, CC0). prey : l'animal fuit au lieu d'attaquer ; meat : rations de gibier ; group : taille de la harde
@@ -163,7 +164,7 @@ export const HEROES = [
   { name: 'Aldric', cls: 'sorcier', race: 'Humain', stats: { CC: 25, CT: 30, F: 25, E: 25, Ag: 35, Int: 45, FM: 40 }, equip: { weapon: 'baton', ranged: null, armor: 'robe', trinket: null }, face: { skin: '#e4b898', hair: '#d04010', beard: '#d04010', hat: 'hood', hatColor: '#b83010', body: '#b83010' } },
 ];
 
-export const SHOP_STOCK = ['pansement', 'grimoire_arc_mineure_2','grimoire_arc_bataille_1','grimoire_arc_flamme_1','grimoire_arc_foi_1','grimoire_arc_guerison_1','potion_soin', 'potion_magie', 'dague', 'arc', 'arbalete', 'pistolet', 'hallebarde', 'epee_reik', 'hache_runique', 'marteau_beni', 'mailles', 'plaques', 'anneau', 'amulette', 'grimoire_marteau_sigmar', 'grimoire_boule', 'grimoire_benediction'];
+export const SHOP_STOCK = ['pansement', 'sangles', 'grimoire_arc_mineure_2','grimoire_arc_bataille_1','grimoire_arc_flamme_1','grimoire_arc_foi_1','grimoire_arc_guerison_1','potion_soin', 'potion_magie', 'dague', 'arc', 'arbalete', 'pistolet', 'hallebarde', 'epee_reik', 'hache_runique', 'marteau_beni', 'mailles', 'plaques', 'anneau', 'amulette', 'grimoire_marteau_sigmar', 'grimoire_boule', 'grimoire_benediction'];
 
 export const LOOT_TABLE = ['potion_soin', 'potion_soin', 'potion_magie', 'dague', 'arc', 'anneau', 'potion_soin', 'potion_magie', 'grimoire_marteau_sigmar', 'grimoire_trait']; // un grimoire du premier cercle de loin en loin
 

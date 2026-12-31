@@ -321,11 +321,32 @@ pièces sont posées à leur angle (les murets d'enclos étaient tous parallèle
 incendiée des bourgs prend le même matériau. « Délabré » et « abandonné » existent dans le
 vocabulaire mais aucune donnée de simulation ne les produit encore.
 
-**Reste (lot 4B).** Lieux remarquables (`lieux-remarquables-kit.js`, couleurs par sommets) et
-objets construits à la main dans `world.js` et `terrain.js` : à ramener sur la fabrique commune ;
-fermes et granges des lieux-dits (`terrain.js`, BARN/THATCH) ; variations par peuple (aucune ferme
-naine ou halfeline n'existe) ; niveau de détail commun aux sites isolés ; incendie des bourgs à
-faire passer entièrement par `aspectEtat`.
+**Architecture V3 — dernier lot, fait.**
+- *Rendu unifié* : granges des champs construites par le moteur commun (`construction-maisons.js`,
+  `maisonFusionnee`), à la mode du pays ; lieux remarquables sur la palette commune ; un lot par
+  matériau pour tout un site. Restent hors du moteur, comme ouvrages : abris à bêtes ouverts,
+  tours de moulin, kit des lieux remarquables (pierres biseautées, couleurs par sommets).
+- *Peuples* : `sites-ruraux-peuples.js` tire le peuple de chaque site de son type et de son
+  implantation (`partsPeuples`, base `PART_PEUPLES.campagne`) : 95 sites halfelins (plaine, plus
+  vers le Moot), 44 nains (montagne : mines, carrières, bergeries), 1 532 humains. Maison halfeline
+  basse, longue, sous le chaume, porte ronde peinte ; maison naine trapue, pierre et ardoise,
+  encadrement massif. L'habitant du site est du même peuple. Mêmes places, mêmes portes.
+- *Fonction, aisance* : étable, grange, auberge de relais, atelier ; une localité prospère tire les
+  sites modestes vers le haut.
+- *États* : `etatDepuisDonnees` (dégâts du site, dégâts et jours de pénurie de la localité) donne
+  délabré et abandonné aux sites ruraux ; `sortDuBatiment` les répartit sur les maisons d'un bourg
+  (`partsDeclin`), hors maisons de service. Aucun entretien simulé, aucune donnée nouvelle
+  enregistrée. L'aspect d'un lieu est fixé quand sa parcelle se charge.
+- *Silhouettes* : les détails ne s'estompent plus en trame entre 42 et 72 m ; ils restent affichés
+  jusqu'à 170 m puis disparaissent d'un coup, lot par lot, avec zone morte (`rendu-architecture.js`).
+- *Raccords* : sous-face de toit, seuils et soubassements descendus jusqu'au sol (bourgs, sites,
+  granges), murs de soutènement et murets ancrés dans la pente.
+- *Architecture naine* : inchangée (catalogue propre, terrasses et rampes de `architecture-naine.js`),
+  sur la fabrique et la palette communes.
+- *Retiré* : recette de maison rurale, grange en boîte, matériau de fondu des détails.
+
+**Non fait.** Objets construits à la main dans `world.js` (étals, puits, portes de ville) ; incendie
+des bourgs toujours appliqué par `world.js` (matériau commun, logique propre).
 
 ## 10. Routes et chemins
 
@@ -366,6 +387,52 @@ la route prolongée), gué (ralentissement temporaire), rue urbaine × 1,00.
 Les coefficients ne se cumulent pas : une route en forêt prend le coefficient de la route.
 En combat, pas de bonus routier : l'équilibre tactique reste fondé sur le Mouvement.
 Valable pour le joueur comme pour les caravanes et les armées. Non réalisé à ce jour.
+
+
+**Déplacements et fatigue V1 — fait.** `deplacement.js` (règles pures) : la plaine est la référence
+(Mouvement × 1 m/s), les routes donnent des bonus (chaussée ×1,75 … sentier ×1,15), seuls les terrains
+difficiles ralentissent ; pas de cumul (une route en forêt vaut son coefficient de route) ; voie boueuse
+ou abandonnée (états déjà portés par le réseau), montée, descente douce, gué, rue ×1, pas de bonus
+routier en combat ; cinq allures. `fatigue.js` : deux réserves par personnage (souffle, endurance), cinq
+états, facteur personnel (Endurance, peuple, armure, blessures, intempéries, faim, métier de voyage),
+repos (halte, bivouac selon le site, grange, auberge, diligence, bateau). Le malus de fatigue du bivouac
+(`malusFatigue`) est remis à zéro : une seule source, l'état de chacun. Le groupe marche au Mouvement
+moyen de ses membres valides et au malus moyen de leur fatigue. Touche V : allure ; Maj : sprint.
+**Voyage et logistique V2 — lots 1 à 3, faits.**
+- *Haltes et pauses repas* (`fatigue.js` : `peutManger`, `noterRepas`, `REPOS.halte`, `REPOS.repas`) : la halte rend le
+  souffle ; la pause repas rend 8 points d'endurance, deux fois par jour au plus, à trois heures d'écart, jamais au-delà
+  de « en forme ». Elles ne remplacent pas le sommeil.
+- *Charge* (`charge.js`) : armes, armure, barda, sacs communs (objets, vivres, or) répartis vers ceux qui ont de la
+  marge. Portage = 16 + 0,45 × Force (nain +5, halfelin −3). Au-delà de 70 % du portage la route coûte plus
+  (+0,5 par unité de dépassement) ; au-delà de 100 % la marche ralentit (×0,85). Le terme d'armure du facteur de
+  fatigue est supprimé : l'armure pèse désormais son poids, une seule fois.
+- *Qui force son allure* : un personnage plus lent que la moyenne du groupe paie +0,5 par part de Mouvement manquante
+  (un nain parmi des humains : environ +12 %).
+- *Cartes de voyage* (`bivouac.js`) : dix cartes (métier, rang, base, rencontre, équipement). Une carte par nuit, donc un
+  seul bonus par jour ; plafonds : vitesse +10 %, terrain +30 %, endurance −25 %, portage +25 %, nuit +15 points ;
+  vitesse générale et bonus de terrain ne s'additionnent pas (le plus fort des deux). Les cartes « de rencontre »
+  s'apprennent auprès des vieux routiers des auberges (mécanisme existant, `routierDe`). Objet nouveau : sangles et bâts.
+**Lot 4 — montures et animaux de transport, règles et intégration : fait.** `montures.js` (pur) : huit animaux (cheval de
+selle, de voyage, destrier, de trait, poney, mule, âne, bœuf) avec Mouvement, Endurance, santé, charge de bât, traction,
+adaptation aux terrains, prix ; quatre familles (monture individuelle, bât, traction, militaire) ; sept harnachements ;
+trois véhicules préparés (données seules). Une seule liste de bêtes (`G.flags.ecurie`).
+- *Sans mécanisme parallèle* : la vitesse passe par `vitesseGroupe` (le Mouvement de la compagnie devient celui de ses
+  bêtes quand chacun a la sienne), la fatigue des bêtes par `marcher` et `facteurPersonnel`, les sacs par `repartir`
+  (les bêtes prennent d'abord leur charge), le repos par `reposer`, les cartes par `bonusVoyage` (deux cartes
+  d'équipement : « Bêtes bouchonnées », « Bâts équilibrés »).
+- *Choix d'équilibrage* : qui monte quoi est automatique ; une bête bâtée porte et ne se monte pas ; on ne monte que si
+  chacun a sa bête, sinon la compagnie va au pas des marcheurs et les bêtes portent ; montée, elle va au pas de la bête
+  la plus lente sur ce terrain, jamais plus lentement qu'à pied, plafonnée à 15 m/s ; en selle la route coûte 35 % au
+  cavalier ; une bête mange une demi-ration par nuit hors pâture ; pension 2 co par bête et par jour ; ferrage 6 co,
+  un mois, −12 % de coût de route ; revente à 60 %.
+- *Garde* : les bêtes attendent dehors quand on entre dans une maison ou sous terre (leurs sacs y restent), et se
+  retrouvent en ressortant ; pension à l'écurie.
+- *Services* : le maître de relais vend, harnache et prend en pension ; le forgeron ferre. L'offre suit la taille du lieu.
+**Non fait dans ce lot** : pack 3D (animaux, harnais, cavaliers, véhicules) et bêtes visibles en jeu ; attelages et
+véhicules en jeu ; prix reliés aux marchés de l'économie (prix de base selon la taille du lieu) ; blessures des bêtes en
+combat ; marchands de chevaux distincts des relais.
+**Reste (lots 5 à 7)** : assets et déplacement monté visible, fatigue en combat tactique, extension aux patrouilles,
+hordes, armées, caravanes. **Non fait** : âge et morphologie, chambre confortable comme service.
 
 ## 11. Bestiaire
 
@@ -622,3 +689,39 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   2 palais, 9 manoirs, 3 748 habitations pauvres recensés. Contrôles de dialogue
   et cartographie réussis. L'audit complet des portes et l'essai de sauvegarde
   ancienne ne sont pas exécutés pour ce lot.
+
+### Agriculture et paysages ruraux V1
+- Le terroir de `farmland.js` conserve sa géographie, ses cultures et ses
+  couleurs saisonnières. La couverture du sol instancie maintenant les cultures
+  originales de `rendu-cultures.js` dans les rangs absolus des parcelles.
+  Les plantes respectent les emprises, routes, eau, limites du champ et hauteur
+  du triangle visible. Céréales, légumineuses, textiles, légumes et vignes ;
+  les vergers conservent leurs arbres et leur herbe ; fauches et jachères
+  reçoivent aussi une couverture basse. Aucun rendement ni état par plant.
+- Les rectangles de champs de `cfg.fields` ne sont plus dessinés dans la
+  province continue ; ils restent compatibles avec les zones autonomes. La
+  génération historique est conservée pour ne pas déplacer la suite du tirage
+  aléatoire des PNJ. Les paysans rejoignent des postes tirés du terroir continu,
+  plutôt que les rectangles masqués. Les faux arbustes de vigne sont retirés.
+- Fini le shader qui réduisait herbes et petites plantes en approchant :
+  dimensions fixes, rayon 36–72 m (56 m normal), marge 8 m, mise à jour par
+  déplacement de 7 m, 192 candidats par mise à jour. Pas de fondu tramé.
+  Les changements de saison restent possibles, sans aucune simulation de plant.
+- Tests : `test-rendu-sol.mjs`, `test-rendu-stream.mjs`,
+  `test-cultures-province.mjs`. La limite d'affichage reste perceptible au loin ;
+  la cadence GPU, l'aspect visuel, les dégâts de guerre dans les champs et la
+  couverture de tous les nouveaux sites ruraux restent à vérifier.
+
+
+## Pack Brigands et Campements V1 — intégré
+
+- Les 18 modèles du pack (CC0) sont dans `assets/models/` ; les types `brigand`, `brigand_tireur` et `pillard` gardent
+  leurs identifiants, leurs statistiques et leur faction, et portent les nouveaux modèles (armes comprises).
+- `camp-brigands.js` (règles pures) : plan du camp, six rôles, décision de camp, alerte à portée de voix. Le plan répartit
+  les défenseurs que le site matérialise déjà sur ses effectifs ; il ne crée ni ne déplace personne.
+- `terrain.js` : le décor des campements de brigands vient du plan (l'ancien décor reste en secours si les modèles
+  manquent). `game.js` : chaque défenseur porte le modèle de son rôle et tient son poste ; celui qui voit le joueur
+  appelle ses compagnons de camp à moins de 30 m, qui se regroupent autour du chef sans savoir où est le joueur.
+- Le repli reste celui du moral et du plan de combat existants (`combat-ia.js`) : pas de second contrôleur.
+- Non fait : rondes de l'éclaireuse sur le tracé du plan, plateforme de guet praticable, affectations conservées après
+  la mort d'un défenseur (les rôles sont réattribués dans l'ordre à chaque chargement de la parcelle).

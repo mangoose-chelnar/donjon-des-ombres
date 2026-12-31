@@ -23,7 +23,7 @@ import { moulinEn } from './moulins.js';
 import { fichePNJ, defautsFiche, bilanPNJ } from './pnj.js';
 import { bilanTerritoire, lieu as lieuDuRegistre, etatLieu, lieuConnuDuJoueur, reliefDe, installations } from './territoire.js';
 import { REGLES_MEDECINE, etatDe, recuperation, premiersSoins as testSoins, operer, nuitBlessures, PRATICIENS, saitOperer, prixOperation, prieres, soigneurDe } from './medecine.js';
-import { creerBivouac, nuit as nuitBivouac, tirer, rangDe, RANGS, CARTES, tacheParDefaut, TACHES, qualiteSite, bonusToucher, bonusDegats, SERVICES, prixService, service as serviceAuberge, routierDe, nuitAuberge, jouable } from './bivouac.js';
+import { creerBivouac, nuit as nuitBivouac, tirer, rangDe, RANGS, CARTES, tacheParDefaut, TACHES, qualiteSite, bonusToucher, bonusDegats, SERVICES, prixService, service as serviceAuberge, routierDe, nuitAuberge, jouable, bonusVoyage } from './bivouac.js';
 import { fonctionsPubliques } from './metiers.js';
 import { appliquerDemographie } from './demographie-province.js';
 import { ecrirePartie, lirePartie, lireProvince, decouper } from './stockage.js';
@@ -62,6 +62,12 @@ import { reseau, zoneDuReseau, raccorderDonjon, entrerReseau, quitterReseau } fr
 import { descriptionSouterrain, traiterDanger, zonesDuDonjon, idDonjon, petitInterieur, graine } from './donjons.js';
 import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
 import { mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
+import { riverNear } from './rivers.js';
+import { ANIMAUX, HARNACHEMENTS, REGLES_MONTURES, creerEcurie, acquerir, ceder, prixRevente, harnacher, organiser, mouvementCompagnie, profilBete, rationsBetes, laisser, reprendre, coutPension, offreEcurie, prixAnimal, famillesDe } from './montures.js';
+import { artDeRole, decisionCamp, entendAlerte, REGLES_CAMP, ROLES_BRIGANDS } from './camp-brigands.js';
+import { terrainSous, ALLURES, ORDRE_ALLURES, vitesseGroupe, mouvementDe, avecCarte } from './deplacement.js';
+import { fatigueDe, etatDe as etatFatigue, facteurPersonnel, marcher, veiller, effort as effortFatigue, peutForcer, reposer, reposDeBivouac, malusGroupe, remarque, peutManger, noterRepas, REGLES_FATIGUE } from './fatigue.js';
+import { portage, poidsPorte, poidsSacs, repartir, fatigueDeCharge, vitesseDeCharge } from './charge.js';
 import { renfortsLocaux } from './combat-commandement.js';
 import { planCombat, allies, ligneLibre } from './combat-ia.js';
 
@@ -102,11 +108,11 @@ function hitMods(o, t, ranged) { const z = G.zone, dy = z.heightAt(o.x, o.z) - z
   if (ranged) { const d = Math.hypot(o.x - t.x, o.z - t.z) || 1, ux = (o.x - t.x) / d, uz = (o.z - t.z) / d; for (const s of [0.9, 1.5]) if (z.solidAt(t.x + ux * s - uz * 0.7, t.z + uz * s + ux * 0.7) || z.solidAt(t.x + ux * s + uz * 0.7, t.z + uz * s - ux * 0.7)) { b -= 20; break; } }
   return b; }
 function strikeMelee(ch, t, o) { const w = item(ch.equip.weapon) || { name: 'poings', dmg: [1, 3], speed: 1 }; sfx('swing');
-  const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def + hitMods(o, t, false) + effet(ch, 'toucherMelee') + bonusToucher(G.flags.bivouac, G.time), 15, 96);
+  const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def + hitMods(o, t, false) + effet(ch, 'toucherMelee') + bonusToucher(G.flags.bivouac, G.time) + etatFatigue(fatigueDe(ch).e).toucher, 15, 96); effortFatigue(fatigueDe(ch)); /* la fatigue ne touche que la précision, et chaque coup prend au souffle */
   if (rand(1, 100) <= chance) { let dmg = Math.round(degats(forceDe(ch), w.mod ?? -2, t.def.E, t.def.PA, deDegats()) * (1 + effet(ch, 'degatsMelee') / 100)); if (w.holy && t.def.undead) dmg *= 2; if (dmg > 0) dmg += bonusDegats(G.flags.bivouac, ch.name, G.time); /* armes affûtées au bivouac : le premier coup de la journée */ if (dmg > 0) hurtMonster(t, dmg, ch); else log(`Le coup de ${ch.name} n'entame pas ${t.def.name}.`, 'dim'); } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
   ch.rec = w.speed * (1.2 - stat(ch, 'Ag') / 200); }
 function strikeRanged(ch, t, o, from) { const rw = item(ch.equip.ranged), mod = hitMods(o, t, true); sfx('shot');
-  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod + effet(ch, 'toucherTir') + bonusToucher(G.flags.bivouac, G.time), 15, 96)) { let dg = degats(rw.fe ?? 3, 0, m.def.E, m.def.PA, deDegats()); if (dg > 0) dg += bonusDegats(G.flags.bivouac, ch.name, G.time); if (dg > 0) hurtMonster(m, dg, ch); else log(`Le trait de ${ch.name} ne perce pas ${m.def.name}.`, 'dim'); } else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
+  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod + etatFatigue(fatigueDe(ch).e).toucher + effet(ch, 'toucherTir') + bonusToucher(G.flags.bivouac, G.time), 15, 96)) { let dg = degats(rw.fe ?? 3, 0, m.def.E, m.def.PA, deDegats()); if (dg > 0) dg += bonusDegats(G.flags.bivouac, ch.name, G.time); if (dg > 0) hurtMonster(m, dg, ch); else log(`Le trait de ${ch.name} ne perce pas ${m.def.name}.`, 'dim'); } else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
   ch.rec = rw.speed * (1.2 - stat(ch, 'Ag') / 200); }
 // Le sort mineur qu'un lanceur sans arme de tir emploie de loin (magie mineure : un point de magie)
 const minorBolt = (ch) => spellsOf(ch).find((id) => DB.spells[id].kind === 'bolt' && DB.spells[id].cercle === 0 && ch.mp >= DB.spells[id].cost);
@@ -386,6 +392,18 @@ export const api = {
     const prix = offer?.price ?? cost; if (api.pay(prix)) { if (offer && !acheterRation(id, prix)) { G.gold += prix; log('Rations indisponibles.', 'bad'); return; } G.food++; log(`Ration achetée (${G.food} en réserve).`); } },
   shop: (id, title) => { G.ui.shop(id, title); return 'keep'; },
   /* Services payants de l'auberge : repas, bain, tournée, armes, et parfois un vieux routier qui enseigne un tour de bivouac */
+  /* --- Écuries : acheter, vendre, harnacher, mettre en pension. Le maréchal ferre. Une seule liste de bêtes (G.flags.ecurie). */
+  ecurie() { const E = ecurieDe(), lieu = currentSettlement(), L = { id: lieu?.id, pop: lieu?.pop || 0, relais: !!lieu?.relay }, jour = Math.floor(G.time / 1440), retour = () => api.ecurie(), dit = (t) => ({ text: t, options: retour().options }), ici = E.betes.filter((b) => b.garde?.pension && b.garde.lieu === L.id), la = betesLa(), du = coutPension(E, L.id, jour);
+    const besoins = (b) => { const A = ANIMAUX[b.type], veut = [...(A.cavalier ? ['selle', 'bride'] : []), ...(A.emplois.includes('bat') || !A.cavalier ? ['bat'] : []), 'sacoches', 'couverture', ...(A.emplois.includes('trait') ? ['harnais'] : []), ...(A.emplois.includes('guerre') ? ['barde'] : [])]; return veut.filter((k) => !b.equip.includes(k) && !(k === 'bat' && b.equip.includes('selle')) && !((k === 'selle' || k === 'bride') && b.equip.includes('bat'))); }; /* une bête est sellée ou bâtée, pas les deux */
+    return { text: la.length || ici.length ? `« ${la.length ? 'Belles bêtes. ' : ''}${ici.length ? `J'en garde ${ici.length} pour vous. ` : ''}Que vous faut-il ? »` : '« Des bêtes saines, du cuir solide, et une stalle pour celles qu’on me confie. »', options: [
+      ...offreEcurie(L).map((t) => ({ label: `Acheter : ${ANIMAUX[t].nom} — ${famillesDe(t).join(', ')} (${prixAnimal(t, L)} co)`, go: () => { if (E.betes.length >= REGLES_MONTURES.max) return dit('« Vous avez déjà plus de bêtes qu’une compagnie n’en mène. »'); if (!api.pay(prixAnimal(t, L))) return dit('« Revenez quand votre bourse sera plus lourde. »'); const b = acquerir(E, t, L.id + jour); CHARGE.t = -1; save(true); return dit(`« ${b.nom} est à vous. Sans ${ANIMAUX[t].cavalier ? 'selle ni bride' : 'harnais'}, vous n’en tirerez pas grand-chose. »`); } })),
+      ...la.flatMap((b) => besoins(b).slice(0, 3).map((k) => ({ label: `Harnacher ${b.nom} : ${HARNACHEMENTS[k].nom} (${HARNACHEMENTS[k].prix} co)`, go: () => { if (!api.pay(HARNACHEMENTS[k].prix)) return dit('« Le cuir se paie. »'); harnacher(b, k); CHARGE.t = -1; save(true); return dit(`« ${HARNACHEMENTS[k].dit} »`); } }))),
+      ...(la.length ? [{ label: `Laisser ${la.length > 1 ? 'les bêtes' : 'la bête'} en pension ici (${REGLES_MONTURES.pension} co par bête et par jour)`, go: () => { laisser(E, { zone: G.zone.id, lieu: L.id }, jour, true); CHARGE.t = -1; save(true); return dit('« Elles seront nourries et pansées. Vous réglerez en les reprenant. »'); } }] : []),
+      ...(ici.length ? [{ label: `Reprendre ${ici.length > 1 ? 'les bêtes' : 'la bête'} en pension (${du} co)`, go: () => { if (!api.pay(du)) return dit('« La pension se règle d’abord. »'); for (const b of ici) { b.garde = null; b.e = 100; } CHARGE.t = -1; save(true); return dit('« Reposées, étrillées. Bonne route. »'); } }] : []),
+      ...la.map((b) => ({ label: `Vendre ${b.nom}, ${ANIMAUX[b.type].nom} (${prixRevente(b)} co)`, go: () => { G.gold += prixRevente(b); ceder(E, b.id); CHARGE.t = -1; sfx('coin'); save(true); return dit('« Marché conclu. »'); } })),
+      { label: 'Rien d’autre.', go: () => ({ text: '« Bonne route. »' }) }] }; },
+  ferrer() { const la = betesLa().filter((b) => ANIMAUX[b.type].cavalier || ANIMAUX[b.type].emplois.includes('trait')), jour = Math.floor(G.time / 1440), aFaire = la.filter((b) => !(b.ferree >= jour + 5)), prix = aFaire.length * REGLES_MONTURES.ferrage.prix; if (!la.length) return { text: '« Je ne vois pas de bête à ferrer. »' }; if (!aFaire.length) return { text: '« Leurs fers sont bons. Revenez dans un mois. »' }; if (!api.pay(prix)) return { text: '« Le fer se paie. »' };
+    for (const b of aFaire) b.ferree = jour + REGLES_MONTURES.ferrage.jours; save(true); return { text: `« Voilà ${aFaire.length > 1 ? 'vos bêtes ferrées' : 'votre bête ferrée'} à neuf : la route leur pèsera moins pendant un mois. »` }; },
   services() { const B = bivouacDe(), n = G.party.filter((c) => !c.mort).length, sid = currentSettlement()?.id, tour = routierDe(sid), retour = () => api.services();
     const opt = (k, plus = '') => ({ label: `${SERVICES[k].nom} (${prixService(k, n)} co)${plus}`, go: () => { const r = api.service(k); return { text: r, options: retour().options }; } });
     return { text: '« Tout se paie, mais tout est honnête : la table, le baquet, et de quoi repartir d’un bon pied. »', options: [{ label: api.foodOffer(4), go: () => { api.buyFood(4); return retour(); } }, opt('repas'), opt('bain', B.fatigue ? '' : ' — vous n’êtes pas fatigués'), opt('tournee'), opt('armes'), ...(tour && !B.cartes.includes(tour) ? [opt('routier')] : []), { label: 'Rien d’autre.', go: () => null }] }; },
@@ -398,7 +416,7 @@ export const api = {
     return r.appris ? `Un vieux routier vide sa chope et vous montre son tour : la compagnie apprend « ${CARTES[routierDe(sid)].nom} ». ${CARTES[routierDe(sid)].texte}` : '« Vous en savez déjà autant que moi », dit le vieux routier.'; },
   inn(cost) {
     if (!api.pay(cost)) return;
-    for (const c of G.party) if (!c.mort) { c.mp = maxMp(c); c.soignePro = false; } nuitMedicale({ nourri: true, lit: true, veille: true }); nuitAuberge(bivouacDe()); /* un lit : on s'y remet mieux qu'au bivouac, mais pas en une nuit ; la fatigue s'efface */
+    for (const c of G.party) if (!c.mort) { c.mp = maxMp(c); c.soignePro = false; } nuitMedicale({ nourri: true, lit: true, veille: true }); nuitAuberge(bivouacDe()); reposFatigue('auberge', { nourri: true }); /* un lit : on s'y remet mieux qu'au bivouac, mais pas en une nuit ; la fatigue s'efface */
     G.time = (Math.floor(G.time / 1440) + 1) * 1440 + 8 * 60;
     for (const k in G.flags.dead) if (!k.startsWith('cite:') && !k.startsWith('reseau:') && !k.startsWith('donjon:') && !k.startsWith('rural-interior:') && (!DB.zones[k.split(':')[0]] || DB.zones[k.split(':')[0]].kind === 'outdoor')) delete G.flags.dead[k];
     enterZone(G.zone.id, { x: G.pos.x, z: G.pos.z, yaw: G.yaw }, true);
@@ -415,6 +433,7 @@ export const api = {
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
   flou: (v) => { if (v != null) FLOU.voulu = !!v; return { voulu: FLOU.voulu, actif: FLOU.actif, disponible: FLOU.passe ? FLOU.passe.disponible : null, reglages: FLOU.reglages||reglagesFlou(FLUIDE.q,0) }; },
   detail: (q) => { const s = G.zone?.stream; if (!s?.setDetail) return null; if (q != null) s.setDetail(reglerRendu(FLUIDE,q)); return { ...s.detail(), ombres:G.zone.ombres?.stats(), horizon:G.zone.horizon?.stats(), automatique: FLUIDE.auto, ips: Math.round(1000 / FLUIDE.ms), rendu: renderer ? { appels:renderer.info.render.calls, triangles:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures } : null }; }, // nombre = qualité fixe ; 'auto' = adaptation conservatrice
+  marche: () => etatMarche(), allure: (k) => changerAllure(k), halte: () => halte(), pauseRepas: () => pauseRepas(),
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
@@ -602,7 +621,7 @@ function updateRide(dt) {
   const veh = R.boat ? boatObj : coachObj; coachObj.visible = !R.boat; boatObj.visible = !!R.boat;
   if (R.pause > 0) { R.pause -= dt; if (R.pause <= 0) log('Les chevaux frais sont attelés : la diligence repart.', 'dim'); }
   else {
-    R.d = Math.min(R.len, R.d + (R.speed || COACH.speed) * dt); G.time += dt * R.rate;
+    R.d = Math.min(R.len, R.d + (R.speed || COACH.speed) * dt); G.time += dt * R.rate; for (const c of G.party) if (!c.mort) reposer(fatigueDe(c), R.boat ? 'bateau' : 'diligence', { heures: dt * R.rate / 60 }); MARCHE.temps = G.time; /* en voiture ou en bateau, on se repose à demi */
     const st = R.stops[0]; if (st && R.d >= st.d) { R.stops.shift(); R.pause = 6; R.at = st.place; log(`Relais de ${st.place.name} : on change les chevaux. Appuyez sur E pour descendre ici.`, 'good'); }
   }
   while (R.k < R.cum.length - 2 && R.cum[R.k + 1] < R.d) R.k++;
@@ -760,7 +779,7 @@ export function enterZone(id, at, quiet) {
   G.flags.vegSeason = vegSeason(G.time); // les arbres sont bâtis avec le feuillage du moment
   horloge.saison = seasonOf(G.time); horloge.an = anDe(G.time / 1440); // l'année en cours : les habitants ont l'âge du jour
   preparerFoyers(id.split('~')[0]); // leur situation du jour : épargne, dettes, patrimoine
-  const z = (G.zone = buildZone(id, G.flags));
+  const avantZone = G.zone, z = (G.zone = buildZone(id, G.flags)); attenteMontures(avantZone, z);
   scene.add(z.group);
   if(z.place&&!z.indoor&&z.stream)z.horizon=horizonDeProvince(z.group,z.place,z.cfg,z.roadSegs);
   camera.far=z.horizon?HORIZON_FAR:400;camera.updateProjectionMatrix();
@@ -796,10 +815,10 @@ export function enterZone(id, at, quiet) {
 function echelleMonstres() { for (const def of Object.values(DB.monsters)) { if (def._b) continue; const p = profilMonstre(def); def.hpAncien = def.hp; def.hp = p.B; def.F = p.F; def.E = p.E; def.PA = p.PA; def._b = true; } }
 function spawn(sp) {
   echelleMonstres(); const def = DB.monsters[sp.type];
-  const actor = createActor(def.art, def.h, sp.type);
+  const actor = createActor((sp.role && artDeRole(sp.role)) || def.art, def.h, sp.type + (sp.role ? ':' + sp.role : '')); /* un brigand de camp porte le modèle de son rôle ; ses statistiques restent celles de son type */
   scene.add(actor.obj);
   // `sprite` désigne l'objet 3D affiché, qu'il s'agisse d'un sprite ou d'un modèle animé.
-  G.monsters.push({ id: sp.id, type: sp.type, spot:sp.spot, mission:sp.mission, def, actor, sprite: actor.obj, x: sp.x, z: sp.z, hx: sp.x, hz: sp.z, hp: def.hp, state: 'idle', cd: 0.6 + Math.random(), hurt: 0, wt: Math.random() * 3, wx: sp.x, wz: sp.z, dying: 0, ph: Math.random() * 6, yaw: Math.random() * 6 });
+  G.monsters.push({ id: sp.id, type: sp.type, role: sp.role || null, spot:sp.spot, mission:sp.mission, def, actor, sprite: actor.obj, x: sp.x, z: sp.z, hx: sp.x, hz: sp.z, hp: def.hp, state: 'idle', cd: 0.6 + Math.random(), hurt: 0, wt: Math.random() * 3, wx: sp.x, wz: sp.z, dying: 0, ph: Math.random() * 6, yaw: Math.random() * 6 });
 }
 
 function blocked(x, z, r) {
@@ -1082,12 +1101,16 @@ function updateMonsters(dt, t, light) {
     if (m.state === 'idle') {
       m.fear=Math.max(0,(m.fear||0)-dt*.08);
       m.wt -= dt;
-      if (m.wt <= 0) { m.wt = 2 + Math.random() * 4; m.wx = m.hx + (Math.random() - 0.5) * 8; m.wz = m.hz + (Math.random() - 0.5) * 8; }
+      /* brigand de camp : au calme chacun tient son poste (le chef et le guetteur n'en bougent guère) ; alerté sans rien voir, il se regroupe autour du chef */
+      const camp = m.role ? decisionCamp({ role: m.role, alerteRecue: !!m.alerteCamp, sante: m.hp / m.def.hp, ennemiVisible: false }) : null;
+      if (camp && m.alerteCamp) { m.alerteCamp -= dt; const chef = G.monsters.find((o) => o.role === 'chef' && o.spot === m.spot && !o.dying); if (chef && chef !== m && camp.etat !== 'rassembler') { m.wx = chef.x + Math.cos(m.ph) * 2.2; m.wz = chef.z + Math.sin(m.ph) * 2.2; m.wt = 1; } else { m.wx = m.hx; m.wz = m.hz; m.wt = 1; } if (m.alerteCamp <= 0) m.alerteCamp = 0; }
+      if (m.wt <= 0) { const r = camp ? (m.role === 'chef' || m.role === 'guetteur' ? 1.2 : m.role === 'eclaireuse' ? 14 : 4) : 8; m.wt = 2 + Math.random() * 4; m.wx = m.hx + (Math.random() - 0.5) * r; m.wz = m.hz + (Math.random() - 0.5) * r; }
       const wd = Math.hypot(m.wx - m.x, m.wz - m.z);
-      if (wd > 0.5) { move(m, (m.wx - m.x) / wd * m.def.speed * 0.3 * dt, (m.wz - m.z) / wd * m.def.speed * 0.3 * dt); moving = true; }
-      if (d < m.def.aggro && (m.mission!=='defendre'||Math.hypot(tp.x-m.hx,tp.z-m.hz)<38) && los(m.x, m.z, tp.x, tp.z)) {
+      if (wd > 0.5) { const pas = m.alerteCamp ? 0.8 : 0.3; move(m, (m.wx - m.x) / wd * m.def.speed * pas * dt, (m.wz - m.z) / wd * m.def.speed * pas * dt); moving = true; }
+      if (d < m.def.aggro * (m.alerteCamp ? REGLES_CAMP.vigilance : 1) && (m.mission!=='defendre'||Math.hypot(tp.x-m.hx,tp.z-m.hz)<38) && los(m.x, m.z, tp.x, tp.z)) {
         m.state = 'chase';
         for (const o of G.monsters) if (o.state === 'idle' && !o.def.prey && allies(m,o) && Math.hypot(o.x - m.x, o.z - m.z) < 12) o.state = 'chase';
+        if (m.role) { let n = 0; for (const o of G.monsters) if (o.state === 'idle' && !o.dying && entendAlerte(m, o)) { o.alerteCamp = 40; n++; } if (n && !m.aCrie) { m.aCrie = true; log(`Un ${ROLES_BRIGANDS[m.role].nom} donne l'alerte : le camp s'agite.`, 'bad'); } } /* celui qui a vu appelle ; ceux qui entendent se regroupent, sans savoir où vous êtes */
         tacSlotTimer=0;
       }
     } else {
@@ -1216,12 +1239,12 @@ const compagnieBivouac = () => G.party.map((c) => ({ name: c.name, cls: metierBi
 // Le terrain et ce qui rôde : lus dans le monde tel qu'il est (météo, saison, lieu, ennemis vivants de la zone)
 function terrainBivouac() { const z = G.zone, w = weatherNow(), sousTerre = !!z.indoor, habite = !sousTerre && !!z.place?.pop && Math.hypot(G.pos.x - (z.cfg.plaza?.x ?? 0), G.pos.z - (z.cfg.plaza?.z ?? 0)) < 160, vivants = G.monsters.filter((m) => !m.dying && !m.def.prey && (sousTerre || distTo(m) < 120)).length; /* ce qui rôde vraiment : sous terre tout le niveau, dehors les environs du camp ; le bétail paisible n'est pas une menace */
   return { terrain: { souterrain: sousTerre, habite, abri: !sousTerre && (z.cfg.biome === 'forest' || habite), bois: !sousTerre && z.cfg.biome !== 'marsh' && z.cfg.biome !== 'plain', eau: z.cfg.biome === 'marsh', pluie: w?.type === 'pluie' || w?.type === 'orage', froid: w?.type === 'neige' || w?.season === 'hiver', hostile: vivants > 0 }, menace: vivants ? Math.min(1, 0.3 + vivants / 8) : 0 }; }
-export function bivouacEtat() { const B = bivouacDe(), cie = compagnieBivouac(), T = terrainBivouac(), r = rangDe(B.xp); return { B, rang: r, rangNom: RANGS[r].nom, suivant: RANGS[r + 1] || null, site: qualiteSite(T.terrain, r), main: tirer(B, cie, B.nuits + ':' + Math.floor(G.time / 1440)), taches: cie.map((c, i) => (c.mort ? null : B.taches[c.name] || tacheParDefaut(c, i))), cie, rations: G.food, menace: T.menace, peutGarder: r >= 4, refus: (k) => jouable(k, { rations: G.food }) }; }
+export function bivouacEtat() { const B = bivouacDe(), cie = compagnieBivouac(), T = terrainBivouac(), r = rangDe(B.xp); return { B, rang: r, rangNom: RANGS[r].nom, suivant: RANGS[r + 1] || null, site: qualiteSite(T.terrain, r), main: tirer(B, cie, B.nuits + ':' + Math.floor(G.time / 1440), possedeObjet), taches: cie.map((c, i) => (c.mort ? null : B.taches[c.name] || tacheParDefaut(c, i))), cie, rations: G.food, menace: T.menace, peutGarder: r >= 4, refus: (k) => jouable(k, { rations: G.food }) }; }
 export function bivouacTache(i) { const B = bivouacDe(), cie = compagnieBivouac(), c = cie[i]; if (!c || c.mort) return; const K = Object.keys(TACHES), t = B.taches[c.name] || tacheParDefaut(c, i); B.taches[c.name] = K[(K.indexOf(t) + 1) % K.length]; }
 export function bivouacGarder(k) { const B = bivouacDe(); if (rangDe(B.xp) >= 4) B.gardee = B.gardee === k ? null : k; }
 export function bivouacNuit(k) {
   if (G.monsters.some((m) => !m.dying && !m.def.prey && (m.state === 'chase' || distTo(m) < 24))) { log('Impossible de se reposer : des ennemis rôdent.', 'bad'); return false; }
-  const B = bivouacDe(), cie = compagnieBivouac(), T = terrainBivouac(), jour = Math.floor(G.time / 1440); if (k && (!tirer(B, cie, B.nuits + ':' + jour).includes(k) || jouable(k, { rations: G.food }))) k = null;
+  const B = bivouacDe(), cie = compagnieBivouac(), T = terrainBivouac(), jour = Math.floor(G.time / 1440); if (k && (!tirer(B, cie, B.nuits + ':' + jour, possedeObjet).includes(k) || jouable(k, { rations: G.food }))) k = null;
   B.lieu = { zone: G.zone.id, x: +G.pos.x.toFixed(1), z: +G.pos.z.toFixed(1), gx: G.zone.place ? Math.round(G.zone.place.gx + G.pos.x) : null, gz: G.zone.place ? Math.round(G.zone.place.gz + G.pos.z) : null, jour: Math.floor(G.time / 1440), sousTerre: !!G.zone.indoor }; /* où la compagnie a campé : son dernier bivouac a une place dans le monde */
   const R = nuitBivouac(B, k, { compagnie: cie, terrain: T.terrain, menace: T.menace, rations: G.food, graine: B.nuits + ':' + jour + ':' + G.zone.id, maintenant: G.time }), nourri = R.rationsMangees > 0;
   G.food += R.rationsTrouvees - R.rationsMangees; G.time += R.heures * 60;
@@ -1229,6 +1252,8 @@ export function bivouacNuit(k) {
   for (const c of G.party) { if (c.mort) continue; const mm = maxMp(c); c.mp = R.magie && c.cls === 'sorcier' ? mm : Math.max(c.mp, Math.ceil(mm * (nourri ? 0.6 : 0.3))); if (c.prog) reposLongCarriere(c.prog); /* un repos long permet de retenter une épreuve d'admission */ }
   log(`La compagnie bivouaque ${R.heures} heures (${R.site.dit.toLowerCase()}${nourri ? `, ${R.rationsMangees} ration${R.rationsMangees > 1 ? 's' : ''}` : ', sans vivres'}).`, nourri ? 'good' : 'bad'); if (k) log(`Carte jouée : ${CARTES[k].nom}.`, 'info');
   nuitMedicale({ nourri, veille: R.panser, plus: R.soin }); for (const c of G.party) c.soignePro = false;
+  const mangent = G.zone.indoor ? 0 : rationsBetes(ecurieDe(), ['plaine', 'prairie', 'champ'].includes(MARCHE.terrain?.id)), betesNourries = G.food >= mangent; if (mangent) { G.food = Math.max(0, G.food - mangent); log(betesNourries ? `Les bêtes mangent ${mangent} ration${mangent > 1 ? 's' : ''} : il n'y a pas de pâture ici.` : 'Plus assez de vivres pour les bêtes : elles se reposent mal.', betesNourries ? 'dim' : 'bad'); }
+  reposFatigue(reposDeBivouac(R.site.note, !G.zone.indoor ? false : /abri|grange/.test(G.zone.id || '')), { nourri, betesNourries, mauvaise: R.attaque || R.fatigue >= 2, plus: R.recuperation }); /* la nuit rend l'endurance selon le campement ; une mauvaise nuit en rend moins */
   if (R.rationsTrouvees) log(`On rapporte de quoi manger : ${R.rationsTrouvees} ration${R.rationsTrouvees > 1 ? 's' : ''}.`, 'good');
   for (const c of G.party) { if (c.mort) continue; const n = (R.etudiants.includes(c.name) ? 2 : 0) + (k && CARTES[k].effet.etude && c.cls === 'sorcier' ? CARTES[k].effet.etude : 0); if (n) { gagner(c, n); log(`${c.name} a étudié : +${n} d'expérience.`, 'info'); } }
   if (R.piste) { const z = G.zone, wx = (z.place?.gx ?? 0) + G.pos.x, wz = (z.place?.gz ?? 0) + G.pos.z, pres = z.place ? LIEUX.filter((s) => !G.flags.lieuxRemarquables?.[s.id]).map((s) => [Math.hypot(s.gx - wx, s.gz - wz), s]).filter((x) => x[0] < 9000).sort((a, b) => a[0] - b[0])[0] : null; if (pres && decouvrirLieu(G.flags, pres[1].id, jour)) log(`Pistes relevées : ${pres[1].name}, à ${(pres[0] / 1000).toFixed(1)} km. Le lieu est porté sur la carte.`, 'good'); else log('Les pistes alentour ne mènent nulle part de remarquable.', 'dim'); }
@@ -1268,6 +1293,7 @@ export function initInput(canvas) {
     else if (k === 'e') interact();
     else if (k === 'f') quickCast();
     else if (k === 'r') rest();
+    else if (k === 'v' && !e.repeat) changerAllure();
     else if (k >= '1' && k <= '4' && G.party[+k - 1] && alive(G.party[+k - 1])) G.sel = +k - 1;
     if (e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
   });
@@ -1343,6 +1369,53 @@ export function floorAt(x, z, y) {
   }
   return best;
 }
+// --- Déplacement et fatigue ---------------------------------------------------------------------------------------------
+const MARCHE = { terrain: null, age: 1, allure: 'normale', vitesse: 0, dernier: null, temps: null };
+const ecurieDe = () => (G.flags.ecurie ??= creerEcurie());
+const betesLa = () => ecurieDe().betes.filter((b) => !b.garde);
+const possedeObjet = (o) => (o === 'monture' ? betesLa().length > 0 : o === 'bete_de_bat' ? planMontures().parBete.some((q) => !q.montee && q.porte > 0) : G.bag.includes(o));
+// Qui monte quoi, relu avec la charge (une fois par seconde)
+const membresMarche = () => G.party.filter(alive).map((c) => ({ nom: c.name, race: c.race, M: mouvementDe(c) }));
+function planMontures() { return chargeCompagnie().plan; }
+// La charge de la compagnie : ce que chacun a sur lui, et les sacs communs répartis entre les valides (relue chaque seconde)
+const CHARGE = { t: -1, liste: [], parNom: new Map(), plan: { cavaliers: {}, monte: false, mixte: false, bat: 0, parBete: [] } };
+function chargeCompagnie() { const t = performance.now(); if (t - CHARGE.t < 1000 && CHARGE.liste.length) return CHARGE; const vivants = G.party.filter(alive), V = bonusVoyage(G.flags.bivouac, G.time);
+  /* les bêtes présentes prennent d'abord les sacs ; sous terre, ce que portent les bêtes qui attendent dehors y reste */
+  const E = ecurieDe(), plan = organiser(E, membresMarche()), dehors = G.zone?.indoor ? E.betes.filter((b) => b.garde && !b.garde.pension).reduce((s, b) => s + organiser({ betes: [{ ...b, garde: null }] }, []).bat, 0) : 0; CHARGE.plan = plan;
+  CHARGE.liste = repartir(vivants.map((c) => ({ nom: c.name, portage: portage({ F: stat(c, 'F'), race: c.race }), porte: poidsPorte(c.equip, item) })), Math.max(0, poidsSacs({ objets: G.bag, rations: G.food, pieces: G.gold }, item) - plan.bat * (1 + Math.min(0.25, V?.charge || 0)) - dehors), V?.charge || 0); CHARGE.parNom = new Map(CHARGE.liste.map((q) => [q.nom, q])); CHARGE.t = t; return CHARGE; }
+const profilFatigue = (c) => { const vivants = G.party.filter(alive), Mg = vivants.length ? vivants.reduce((a, q) => a + mouvementDe(q), 0) / vivants.length : mouvementDe(c); const enSelle = !G.zone?.indoor && !!planMontures().cavaliers[c.name]; return { enSelle, E: stat(c, 'E'), race: c.race, charge: enSelle ? 0 : fatigueDeCharge(chargeCompagnie().parNom.get(c.name)?.ratio || 0), M: mouvementDe(c), Mgroupe: enSelle ? 0 : Mg, blessures: 1 - c.hp / Math.max(1, maxHp(c)), voyage: ['forestier', 'eclaireur'].includes(c.cls) }; };
+const contexteFatigue = () => { const w = weatherNow(), dehors = !G.zone.indoor; return { voyage: bonusVoyage(G.flags.bivouac, G.time), pluie: dehors && (w?.type === 'pluie' || w?.type === 'orage'), froid: dehors && (w?.type === 'neige' || w?.season === 'hiver'), faim: G.food <= 0 }; };
+// Le terrain sous les pieds du groupe (relu cinq fois par seconde : la voie la plus proche, le milieu, la culture, la pente)
+function terrainIci(f = 0, s = 0) { const z = G.zone; if (z.indoor) return terrainSous({ interieur: true }); const x = G.pos.x, zz = G.pos.z, combat = G.monsters.some((m) => !m.dying && !m.gone && m.state === 'chase');
+  let voie = null; for (const r of z.roadSegs || []) { const vx = r.bx - r.ax, vz = r.bz - r.az, L = vx * vx + vz * vz || 1, t = clamp(((x - r.ax) * vx + (zz - r.az) * vz) / L, 0, 1); if (Math.hypot(x - r.ax - vx * t, zz - r.az - vz * t) < r.w / 2 + 0.6 && (!voie || r.w > voie.w)) voie = r; }
+  const bourg = z.place?.pop && (z.roadsOut?.length ? Math.hypot(x, zz) < Math.min(...z.roadsOut.map((r) => Math.hypot(r.x, r.z))) : Math.hypot(x, zz) < 60); /* dans le bourg : la rue, sans bonus */
+  const gx = (z.place?.gx ?? 0) + x, gz = (z.place?.gz ?? 0) + zz, h = (a, b) => z.heightAt(x + a, zz + b), sn = Math.sin(G.yaw), cs = Math.cos(G.yaw), l = Math.hypot(f, s) || 1, ux = (-sn * f + cs * s) / l, uz = (-cs * f - sn * s) / l;
+  const w = weatherNow(), neige = !bourg && !voie && w?.type === 'neige' && w?.season === 'hiver', pente = f || s ? (h(ux * 2, uz * 2) - h(-ux * 2, -uz * 2)) / 4 : 0, raideur = Math.hypot(h(3, 0) - h(-3, 0), h(0, 3) - h(0, -3)) / 6;
+  if (bourg) return terrainSous({ rue: true, pente, combat });
+  return terrainSous({ voie: voie ? { tier: voie.e?.tier || (voie.e?.cls === 'grande' ? 'grande' : voie.e?.cls === 'route' ? 'route' : 'chemin'), surf: voie.surf, state: voie.state } : null, biome: z.place ? biomeAt(gx, gz) : null, culture: z.place && !voie ? landUse(gx, gz)?.kind : null, pente, raideur, neige, gue: !voie && z.place ? (() => { const r = riverNear(gx, gz); return !!r && r.d < r.w; })() : false, combat }); } /* dans l'eau hors d'une voie : un gué */
+function deplacementIci(dt, f, s) { const vivants = G.party.filter(alive), fats = vivants.map(fatigueDe); MARCHE.age += dt; if (MARCHE.age > 0.2 || !MARCHE.terrain) { MARCHE.terrain = avecCarte(terrainIci(f, s), bonusVoyage(G.flags.bivouac, G.time)); MARCHE.age = 0; }
+  let allure = G.flags.allure && ALLURES[G.flags.allure] ? G.flags.allure : 'normale'; if (keys.has('ShiftLeft') || keys.has('ShiftRight')) allure = 'sprint';
+  if (ALLURES[allure].souffle > 0 && !fats.every(peutForcer)) { if (allure !== 'sprint' && G.flags.allure === allure) { G.flags.allure = 'rapide'; log('À bout de souffle : la compagnie reprend le pas.', 'dim'); } allure = fats.every((q) => etatFatigue(q.e).effort) ? 'rapide' : 'normale'; } /* le groupe court au souffle du plus court */
+  const E = ecurieDe(), plan = G.zone.indoor ? null : planMontures(), mc = mouvementCompagnie(E, membresMarche(), plan, MARCHE.terrain.id), betes = mc.monte ? Object.values(plan.cavaliers).map((id) => E.betes.find((b) => b.id === id)) : [];
+  MARCHE.monte = mc.monte; MARCHE.allure = allure; MARCHE.vitesse = Math.min(REGLES_MONTURES.vitesseMax, vitesseGroupe([mc.M], MARCHE.terrain, allure, (mc.monte ? malusGroupe(betes.map((b) => ({ e: b.e }))) : malusGroupe(fats)) * (mc.monte ? 1 : vitesseDeCharge(chargeCompagnie().liste.map((q) => q.ratio))))); return MARCHE; } /* montée, la compagnie va au pas de ses bêtes et à leur fatigue ; à pied ou mixte, à celui des marcheurs */
+function fatiguerMarche(metres, dt, D) { const ctx = contexteFatigue(), jour = Math.floor(G.time / 1440); for (const c of G.party) { if (!alive(c)) continue; const fat = fatigueDe(c), avant = etatFatigue(fat.e), P = profilFatigue(c); marcher(fat, { metres, secondes: dt, terrain: D.terrain, allure: P.enSelle ? { ...ALLURES[D.allure], souffle: 0 } : ALLURES[D.allure], facteur: facteurPersonnel(P, ctx) * (P.enSelle ? REGLES_MONTURES.cavalier.fatigue : 1) }); direEtat(c, avant, fat); }
+  /* les bêtes présentes marchent aussi : la même règle, avec leur Endurance et ce qu'elles portent */
+  if (!G.zone.indoor && metres > 0) { const plan = planMontures(); for (const q of plan.parBete) { const b = ecurieDe().betes.find((x) => x.id === q.id); if (!b) continue; const pb = profilBete(b, { montee: q.montee, porte: q.montee ? 0 : Math.min(q.porte, poidsSacs({ objets: G.bag, rations: G.food, pieces: G.gold }, item)), jour }), fb = { s: 100, e: b.e }, av = etatFatigue(b.e); marcher(fb, { metres, secondes: dt, terrain: D.terrain, allure: { ...ALLURES[D.allure], souffle: 0 }, facteur: facteurPersonnel({ E: pb.E, charge: pb.charge }, { pluie: ctx.pluie && !pb.couverture, froid: ctx.froid && !pb.couverture }) }); b.e = fb.e; const ap = etatFatigue(b.e); if (ap.seuil < av.seuil && ap.id !== 'en_forme') log(`${b.nom} (${ANIMAUX[b.type].nom}) ${ap.id === 'fatigue' ? 'fatigue' : ap.id === 'tres_fatigue' ? 'peine à suivre' : 'n’en peut plus'}.`, ap.id === 'fatigue' ? 'dim' : 'bad'); } } }
+function direEtat(c, avant, fat) { const e = etatFatigue(fat.e); if (e !== avant) { if (e.seuil < avant.seuil) { const r = remarque(c.name, e.id, G.time); if (r) log(r, e.id === 'fatigue' ? 'dim' : 'bad'); } G.ui.party?.(); } }
+// Le temps qui passe sans dormir pèse aussi ; les sauts d'horloge (nuit, trajet) sont comptés par le repos lui-même
+function veilleFatigue() { const t = G.time; if (MARCHE.temps != null) { const d = t - MARCHE.temps; if (d > 0 && d <= 30) { const ctx = contexteFatigue(); for (const c of G.party) { if (!alive(c)) continue; const fat = fatigueDe(c), avant = etatFatigue(fat.e); veiller(fat, d / 60, facteurPersonnel(profilFatigue(c), ctx)); direEtat(c, avant, fat); } } } MARCHE.temps = t; }
+function reposFatigue(type, o) { for (const c of G.party) if (!c.mort) reposer(fatigueDe(c), type, o); for (const b of betesLa()) { const fb = { s: 100, e: b.e }; reposer(fb, type === 'auberge' ? 'grange' : type, { ...o, nourri: o?.betesNourries ?? o?.nourri }); b.e = fb.e; } /* les bêtes se reposent avec la compagnie */ MARCHE.temps = G.time; G.ui.party?.(); }
+// Les bêtes n'entrent ni dans les maisons ni sous terre : elles attendent dehors, et on les retrouve en ressortant
+function attenteMontures(avant, z) { const E = G.flags.ecurie; if (!E?.betes.length) return; const jour = Math.floor(G.time / 1440); CHARGE.t = -1;
+  if (z.indoor && avant && !avant.indoor) { const n = laisser(E, { zone: avant.id, lieu: 'attente' }, jour); if (n) log(n > 1 ? `Les ${n} bêtes attendent dehors, entravées.` : 'La bête attend dehors, entravée.', 'dim'); }
+  else if (!z.indoor) { const r = reprendre(E, (g) => !g.pension); if (r.n) log(r.n > 1 ? 'On retrouve les bêtes où on les avait laissées.' : 'On retrouve la bête où on l’avait laissée.', 'dim'); } }
+// Halte et pause repas : on souffle, on mange ; l'endurance revient un peu, jamais comme après une nuit
+function haltePossible() { if (G.monsters.some((m) => !m.dying && !m.def.prey && (m.state === 'chase' || distTo(m) < 24))) { log('Impossible de faire halte : des ennemis rôdent.', 'bad'); return false; } return true; }
+export function halte() { if (!haltePossible()) return false; G.time += REGLES_FATIGUE.halte.minutes; reposFatigue('halte'); log(`Courte halte : ${REGLES_FATIGUE.halte.minutes} minutes pour reprendre son souffle.`, 'dim'); save(true); return true; }
+export function pauseRepas() { if (!haltePossible()) return false; const p = peutManger(G.flags.repas, G.time); if (!p.ok) { log(p.dit, 'dim'); return false; } if (G.food < 1) { log('Plus de vivres : la pause ne nourrit personne.', 'bad'); return false; }
+  G.food -= 1; G.time += 30; G.flags.repas = noterRepas(G.flags.repas, G.time); reposFatigue('repas'); log('Pause repas : une demi-heure, une ration. On repart un peu remis — il faudra tout de même dormir.', 'good'); save(true); return true; }
+export function changerAllure(k) { const i = ORDRE_ALLURES.indexOf(G.flags.allure || 'normale'); G.flags.allure = k && ALLURES[k] ? k : ORDRE_ALLURES[(i + 1) % ORDRE_ALLURES.length]; log(`Allure : ${ALLURES[G.flags.allure].nom}.`, 'dim'); return G.flags.allure; }
+export function etatMarche() { const vivants = G.party.filter(alive); return { allure: MARCHE.allure, allureNom: ALLURES[MARCHE.allure]?.nom, choisie: G.flags.allure || 'normale', terrain: MARCHE.terrain, vitesse: +MARCHE.vitesse.toFixed(2), monte: !!MARCHE.monte, montures: ecurieDe().betes.map((b) => ({ id: b.id, nom: b.nom, type: b.type, espece: ANIMAUX[b.type].nom, familles: famillesDe(b.type), equip: b.equip, etat: etatFatigue(b.e).nom, endurance: Math.round(b.e), garde: b.garde, montee: !!planMontures().parBete.find((q) => q.id === b.id)?.montee, porte: planMontures().parBete.find((q) => q.id === b.id)?.porte || 0 })), cavaliers: planMontures().cavaliers, charge: chargeCompagnie().liste, carte: bonusVoyage(G.flags.bivouac, G.time), groupe: G.party.map((c) => ({ nom: c.name, M: mouvementDe(c), charge: chargeCompagnie().parNom.get(c.name)?.etat || null, souffle: Math.round(fatigueDe(c).s), endurance: Math.round(fatigueDe(c).e), etat: etatFatigue(fatigueDe(c).e).nom, facteur: facteurPersonnel(profilFatigue(c), contexteFatigue()) })), pire: vivants.length ? etatFatigue(Math.min(...vivants.map((c) => fatigueDe(c).e))) : null }; }
 function updatePlayer(dt) {
   if(tactical.active&&TH){look.dx=look.dy=0;stick.x=stick.y=0;updateHeroes(dt,1);G.y=floorAt(G.pos.x,G.pos.z,G.y??G.zone.heightAt(G.pos.x,G.pos.z));camera.position.set(G.pos.x,G.y+EYE,G.pos.z);camera.rotation.set(0,G.yaw,0);torch.position.copy(camera.position);return}
   if(tactical.active){
@@ -1364,15 +1437,17 @@ function updatePlayer(dt) {
   const l = Math.hypot(f, s);
   if (l > 1) { f /= l; s /= l; }
   if (G.ride) { f = 0; s = 0; } // en diligence, on regarde le paysage
-  const sp = (G.zone.indoor ? 6.5 : 8) * dt, sn = Math.sin(G.yaw), cs = Math.cos(G.yaw);
+  /* vitesse : le Mouvement du groupe × le terrain sous ses pieds × l'allure × ce que la fatigue retire (deplacement.js) */
+  const D = deplacementIci(dt, f, s), sp = D.vitesse * dt, sn = Math.sin(G.yaw), cs = Math.cos(G.yaw), x0 = G.pos.x, z0 = G.pos.z;
   const dx = (-sn * f + cs * s) * sp, dz = (-cs * f - sn * s) * sp;
   if (!blocked(G.pos.x + dx, G.pos.z, 0.6)) G.pos.x += dx;
   if (!blocked(G.pos.x, G.pos.z + dz, 0.6)) G.pos.z += dz;
+  fatiguerMarche(Math.hypot(G.pos.x - x0, G.pos.z - z0), dt, D);
   if (l > 0.1) G.bob += dt * 9;
   if (G.ride) updateRide(dt);
   const fl = G.ride ? G.y : floorAt(G.pos.x, G.pos.z, G.y ?? 1e9 * 0 + G.zone.heightAt(G.pos.x, G.pos.z)); // on monte d'un pas, on redescend en tombant
   if (!G.ride) G.y = G.y == null || fl >= G.y ? (G.y == null ? fl : Math.min(fl, G.y + 9 * dt)) : Math.max(fl, G.y - 11 * dt);
-  camera.position.set(G.pos.x, G.y + EYE + (G.flags.lift || 0) + Math.sin(G.bob) * 0.05, G.pos.z);
+  camera.position.set(G.pos.x, G.y + EYE + (G.flags.lift || 0) + (MARCHE.monte && !G.zone.indoor ? 0.75 : 0) + Math.sin(G.bob) * (MARCHE.monte ? 0.09 : 0.05), G.pos.z); /* en selle, on voit de plus haut */
   camera.rotation.set(G.pitch, G.yaw, 0);
   torch.position.copy(camera.position);
   if (G.zone.indoor) { // cartographie automatique
@@ -1506,7 +1581,7 @@ export function frame(now) {
     updateCasting(dt);
     for (const b in G.buffs) G.buffs[b] = Math.max(0, G.buffs[b] - dt);
     if (!alive(G.party[G.sel]) || G.party[G.sel].rec > 0) advanceSel();
-    updatePlayer(dt);
+    updatePlayer(dt); veilleFatigue();
     if(G.zone.dangers?.length)for(const d of G.zone.dangers){
       if(G.flags.dangersSouterrains?.[d.key])continue;
       const units=tactical.active&&TH?TH.units:[{x:G.pos.x,z:G.pos.z,i:G.sel}];

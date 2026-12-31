@@ -58,6 +58,7 @@ const ACTIONS = {
   soigner: () => { Game.premiersSoins(tab); render(); },
   bivTache: (v) => { Game.bivouacTache(+v); render(); }, bivGarder: (v) => { Game.bivouacGarder(v); render(); },
   bivCarte: (v) => { close(); Game.bivouacNuit(v); }, bivDormir: () => { close(); Game.bivouacNuit(null); },
+  bivHalte: () => { close(); Game.halte(); }, bivRepas: () => { close(); Game.pauseRepas(); },
   tab: (v) => { tab = +v; render(); },
   open: (v) => open(v),
   ...Object.fromEntries(CAR_ACTIONS.map((a) => [a, (v) => { const m = carriereAction(G, tab, a, v, 'tx' + Date.now() + ':' + (carTx++), 1 + Math.floor(Math.random() * 100)); if (m) { log(m[0], m[1]); if (m[1] === 'good') { Game.sfx('level'); Game.save(true); } } const c = G.party[tab]; c.hp = Math.min(c.hp, Game.maxHp(c)); render(); }])),
@@ -134,11 +135,15 @@ function hurt(i) {
   const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
   const c = $('party').children[i]; if (c) { c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }
 }
+// L'état de fatigue se dit en un mot à côté du nom, seulement quand il compte (ni jauge ni chiffre)
+// L'allure et le terrain, quand ils changent quelque chose à la marche
+function allureDite() { const m = Game.etatMarche?.(); if (!m?.terrain || G.zone?.indoor) return ''; const t = m.terrain, dit = [m.monte ? 'en selle' : '', m.allure !== 'normale' ? m.allureNom : '', t.vitesse !== 1 ? t.nom : ''].filter(Boolean).join(', '); return dit ? ' · ' + dit : ''; }
+function fatigueDite(i) { const e = Game.etatMarche?.().groupe[i]; return e && !['Reposé', 'En forme'].includes(e.etat) && !G.party[i].mort ? ` <span style="font-size:.72em;opacity:.85;color:${e.etat === 'Fatigué' ? '#d8c48a' : '#e08a6a'}">· ${e.etat.toLowerCase()}</span>` : ''; }
 function buildParty() {
   const p = $('party'); p.innerHTML = '';
   G.party.forEach((ch, i) => {
     const d = document.createElement('div'); d.className = 'card'; d.dataset.i = i;
-    d.innerHTML = `<div class="face"></div><div class="info"><div class="nm">${i + 1}. ${esc(ch.name)}</div><div class="bar hp"><i></i></div><div class="bar mp"><i></i></div><div class="bar rec"><i></i></div></div>`;
+    d.innerHTML = `<div class="face"></div><div class="info"><div class="nm">${i + 1}. ${esc(ch.name)}${fatigueDite(i)}</div><div class="bar hp"><i></i></div><div class="bar mp"><i></i></div><div class="bar rec"><i></i></div></div>`;
     d.querySelector('.face').appendChild(portrait({ ...ch.face, cls: ch.cls }));
     p.appendChild(d);
   });
@@ -154,7 +159,7 @@ function refresh() {
     c.classList.toggle('sel', i === G.sel); c.classList.toggle('ko', ch.hp <= 0); c.classList.toggle('low', ch.hp > 0 && ch.hp < mh * 0.3);
     c.title = `${ch.name} : ${ch.hp}/${mh} PV${mm ? `, ${ch.mp}/${mm} PM` : ''}`;
   });
-  $('info').textContent = `${G.gold} co · ${G.food} rations · ${Game.clock()}${G.buffs.bless > 0 ? ' · Béni' : ''}${G.buffs.shield > 0 ? ' · Bouclier' : ''}${G.zone?.roomAt?.(G.pos.x, G.pos.z) ? ' · ' + G.zone.roomAt(G.pos.x, G.pos.z) : ''}`;
+  $('info').textContent = `${G.gold} co · ${G.food} rations · ${Game.clock()}${allureDite()}${G.buffs.bless > 0 ? ' · Béni' : ''}${G.buffs.shield > 0 ? ' · Bouclier' : ''}${G.zone?.roomAt?.(G.pos.x, G.pos.z) ? ' · ' + G.zone.roomAt(G.pos.x, G.pos.z) : ''}`;
   const pr = $('prompt'); pr.hidden = !G.prompt || G.paused; if (G.prompt) pr.textContent = `[E] ${G.prompt.label}`;
   const tg = $('target'), m = G.target; tg.hidden = !m;
   if (m) { tg.firstElementChild.textContent = m.def.name; tg.querySelector('i').style.width = Math.max(0, 100 * m.hp / m.def.hp) + '%'; }
@@ -275,7 +280,10 @@ function bivouacPanel() { const E = Game.bivouacEtat(), B = E.B, nx = E.suivant,
   <p><b>${esc(E.site.dit)}</b>${E.site.notes.length ? ' : ' + esc(E.site.notes.join(', ')) : ''}. ${E.menace > 0.6 ? 'Des ennemis rôdent tout près.' : E.menace > 0 ? 'Quelque chose rôde dans les parages.' : 'Rien ne rôde alentour.'} Rations : ${E.rations}.</p>
   <h3>Tâches du soir</h3><div class="biv-taches">${E.cie.map((c, i) => (c.mort ? '' : `<button data-a="bivTache" data-v="${i}" title="${esc(TACHES[E.taches[i]].dit)}">${esc(c.name)} : ${esc(TACHES[E.taches[i]].nom)}</button>`)).join('')}</div><p class="hint">Chacun garde sa tâche d’un soir à l’autre ; touchez un nom pour en changer.</p>
   <h3>Cartes du soir</h3><div class="biv-cartes">${E.main.map(carte).join('')}</div>
-  <div class="menu"><button data-a="bivDormir">Dormir sans jouer de carte</button></div>`; }
+  <div class="menu"><button data-a="bivDormir">Dormir sans jouer de carte</button></div>
+  <h3>Sans dormir</h3><p class="hint">${esc(chargeDite())}</p><div class="menu"><button data-a="bivHalte">Courte halte (10 minutes : on reprend son souffle)</button><button data-a="bivRepas">Pause repas (une demi-heure, une ration : un peu d’endurance)</button></div>`; }
+// La charge, dite en une phrase : qui porte trop
+function chargeDite() { const M = Game.etatMarche(), L = M.charge || [], lourds = L.filter((q) => q.etat !== 'leger'), betes = (M.montures || []).filter((b) => !b.garde), dit = betes.length ? ' Bêtes : ' + betes.map((b) => `${b.nom} (${b.espece}, ${b.montee ? 'montée' : b.porte ? 'porte les sacs' : 'suit'}${b.etat === 'Reposé' || b.etat === 'En forme' ? '' : ', ' + b.etat.toLowerCase()})`).join(', ') + '.' : ''; return ( lourds.length ? 'Charge : ' + lourds.map((q) => `${q.nom} est ${q.etat === 'surcharge' ? 'surchargé' : 'chargé'} (${Math.round(q.total)} sur ${Math.round(q.portage)})`).join(', ') + '.' : 'Personne ne porte trop.') + dit; }
 function menuPanel() {
   const ext = DB.extensions.map((e) => `${esc(e.name)} ${esc(e.version)}`).join(' · ');
   return `${head('Menu')}<div class="menu"><button data-a="close">Reprendre</button><button data-a="save">Sauvegarder</button><button data-a="exporter">Exporter la partie</button><button data-a="importer">Importer une partie</button>${confirmNew ? '<button data-a="restart" class="danger">Confirmer : tout recommencer</button>' : '<button data-a="asknew">Nouvelle partie</button>'}</div>
