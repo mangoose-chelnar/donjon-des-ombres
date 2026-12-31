@@ -388,6 +388,20 @@ Les coefficients ne se cumulent pas : une route en forêt prend le coefficient d
 En combat, pas de bonus routier : l'équilibre tactique reste fondé sur le Mouvement.
 Valable pour le joueur comme pour les caravanes et les armées. Non réalisé à ce jour.
 
+
+**Déplacements et fatigue V1 — fait.** `deplacement.js` (règles pures) : la plaine est la référence
+(Mouvement × 1 m/s), les routes donnent des bonus (chaussée ×1,75 … sentier ×1,15), seuls les terrains
+difficiles ralentissent ; pas de cumul (une route en forêt vaut son coefficient de route) ; voie boueuse
+ou abandonnée (états déjà portés par le réseau), montée, descente douce, gué, rue ×1, pas de bonus
+routier en combat ; cinq allures. `fatigue.js` : deux réserves par personnage (souffle, endurance), cinq
+états, facteur personnel (Endurance, peuple, armure, blessures, intempéries, faim, métier de voyage),
+repos (halte, bivouac selon le site, grange, auberge, diligence, bateau). Le malus de fatigue du bivouac
+(`malusFatigue`) est remis à zéro : une seule source, l'état de chacun. Le groupe marche au Mouvement
+moyen de ses membres valides et au malus moyen de leur fatigue. Touche V : allure ; Maj : sprint.
+**Non fait** : âge et morphologie, encombrement des sacs, montures, pause repas comme action,
+chambre confortable comme service, fatigue des hordes et des armées (après équilibrage),
+fatigue des héros en vue tactique.
+
 ## 11. Bestiaire
 
 **Constat.** Un catalogue : `MONSTERS` dans `data.js` (62 créatures : 54 modèles, 7 bêtes

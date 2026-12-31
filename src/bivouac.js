@@ -30,7 +30,7 @@ export const CARTES = {
   tisane: { nom: 'Tisane des bois', texte: 'Recette d’une herboriste. Une Blessure de plus pour chacun, et la fatigue s’efface.', effet: { soin: 1, repos: 1 }, source: 'decouverte' },
   chants: { nom: 'Vieux chants de marche', texte: 'Appris d’un routier. La compagnie repart d’un bon pas : deux heures gagnées, +3 pour toucher.', effet: { marche: 2, toucher: 3 }, source: 'decouverte' },
 };
-export const REGLES_BIVOUAC = { risqueBase: 0.12, risqueHostile: 0.3, feu: 0.08, guet: 0.5, discretRang: 0.7, xpNuit: 3, xpDure: 3, xpAttaque: 6, fatigueMax: 3, malusFatigue: -5, heures: 8 };
+export const REGLES_BIVOUAC = { risqueBase: 0.12, risqueHostile: 0.3, feu: 0.08, guet: 0.5, discretRang: 0.7, xpNuit: 3, xpDure: 3, xpAttaque: 6, fatigueMax: 3, malusFatigue: 0, /* le malus de fatigue vient désormais de l'état de chacun (fatigue.js) : une seule source */ heures: 8 };
 export const creerBivouac = () => ({ xp: 0, cartes: Object.keys(CARTES).filter((k) => CARTES[k].source === 'base'), taches: {}, fatigue: 0, jour: null, gardee: null, nuits: 0 });
 
 // La qualité du site, de 0 (mauvais) à 4 (excellent). t : { abri, eau, bois, hostile, pluie, froid, souterrain, route }

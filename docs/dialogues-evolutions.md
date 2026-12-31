@@ -580,3 +580,11 @@ connaissances, événements ni sauvegardes.
 ## Emprises : les dépendances ne se posent plus sur une auberge agrandie
 
 Aucun impact dialogue : correction de placement (granges et entrepôts chevauchaient 287 auberges agrandies) ; aucune maison de service ni aucun habitant n'est déplacé.
+
+## Déplacements et fatigue V1
+
+- Les compagnons disent leur fatigue au journal quand leur état se dégrade (`remarque` de `fatigue.js`) : ce sont leurs
+  propres sensations, pas un savoir sur le monde. Contrôle : `test-deplacement.mjs` D09.
+- Aucun impact dialogue pour les habitants et les voyageurs dans cette V1 : leur savoir sur l'état des routes (boue,
+  voies abandonnées) existe déjà et n'est pas modifié. Les commentaires de voyageurs sur la fatigue viendront avec
+  l'extension aux groupes.

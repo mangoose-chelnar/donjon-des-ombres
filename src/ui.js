@@ -127,11 +127,15 @@ function hurt(i) {
   const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
   const c = $('party').children[i]; if (c) { c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }
 }
+// L'état de fatigue se dit en un mot à côté du nom, seulement quand il compte (ni jauge ni chiffre)
+// L'allure et le terrain, quand ils changent quelque chose à la marche
+function allureDite() { const m = Game.etatMarche?.(); if (!m?.terrain || G.zone?.indoor) return ''; const t = m.terrain, dit = [m.allure !== 'normale' ? m.allureNom : '', t.vitesse !== 1 ? t.nom : ''].filter(Boolean).join(', '); return dit ? ' · ' + dit : ''; }
+function fatigueDite(i) { const e = Game.etatMarche?.().groupe[i]; return e && !['Reposé', 'En forme'].includes(e.etat) && !G.party[i].mort ? ` <span style="font-size:.72em;opacity:.85;color:${e.etat === 'Fatigué' ? '#d8c48a' : '#e08a6a'}">· ${e.etat.toLowerCase()}</span>` : ''; }
 function buildParty() {
   const p = $('party'); p.innerHTML = '';
   G.party.forEach((ch, i) => {
     const d = document.createElement('div'); d.className = 'card'; d.dataset.i = i;
-    d.innerHTML = `<div class="face"></div><div class="info"><div class="nm">${i + 1}. ${esc(ch.name)}</div><div class="bar hp"><i></i></div><div class="bar mp"><i></i></div><div class="bar rec"><i></i></div></div>`;
+    d.innerHTML = `<div class="face"></div><div class="info"><div class="nm">${i + 1}. ${esc(ch.name)}${fatigueDite(i)}</div><div class="bar hp"><i></i></div><div class="bar mp"><i></i></div><div class="bar rec"><i></i></div></div>`;
     d.querySelector('.face').appendChild(portrait({ ...ch.face, cls: ch.cls }));
     p.appendChild(d);
   });
@@ -147,7 +151,7 @@ function refresh() {
     c.classList.toggle('sel', i === G.sel); c.classList.toggle('ko', ch.hp <= 0); c.classList.toggle('low', ch.hp > 0 && ch.hp < mh * 0.3);
     c.title = `${ch.name} : ${ch.hp}/${mh} PV${mm ? `, ${ch.mp}/${mm} PM` : ''}`;
   });
-  $('info').textContent = `${G.gold} co · ${G.food} rations · ${Game.clock()}${G.buffs.bless > 0 ? ' · Béni' : ''}${G.buffs.shield > 0 ? ' · Bouclier' : ''}${G.zone?.roomAt?.(G.pos.x, G.pos.z) ? ' · ' + G.zone.roomAt(G.pos.x, G.pos.z) : ''}`;
+  $('info').textContent = `${G.gold} co · ${G.food} rations · ${Game.clock()}${allureDite()}${G.buffs.bless > 0 ? ' · Béni' : ''}${G.buffs.shield > 0 ? ' · Bouclier' : ''}${G.zone?.roomAt?.(G.pos.x, G.pos.z) ? ' · ' + G.zone.roomAt(G.pos.x, G.pos.z) : ''}`;
   const pr = $('prompt'); pr.hidden = !G.prompt || G.paused; if (G.prompt) pr.textContent = `[E] ${G.prompt.label}`;
   const tg = $('target'), m = G.target; tg.hidden = !m;
   if (m) { tg.firstElementChild.textContent = m.def.name; tg.querySelector('i').style.width = Math.max(0, 100 * m.hp / m.def.hp) + '%'; }

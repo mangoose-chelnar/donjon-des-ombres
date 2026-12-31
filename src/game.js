@@ -62,6 +62,9 @@ import { reseau, zoneDuReseau, raccorderDonjon, entrerReseau, quitterReseau } fr
 import { descriptionSouterrain, traiterDanger, zonesDuDonjon, idDonjon, petitInterieur, graine } from './donjons.js';
 import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
 import { mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
+import { riverNear } from './rivers.js';
+import { terrainSous, ALLURES, ORDRE_ALLURES, vitesseGroupe, mouvementDe } from './deplacement.js';
+import { fatigueDe, etatDe as etatFatigue, facteurPersonnel, marcher, veiller, effort as effortFatigue, peutForcer, reposer, reposDeBivouac, malusGroupe, remarque } from './fatigue.js';
 import { renfortsLocaux } from './combat-commandement.js';
 import { planCombat, allies, ligneLibre } from './combat-ia.js';
 
@@ -102,11 +105,11 @@ function hitMods(o, t, ranged) { const z = G.zone, dy = z.heightAt(o.x, o.z) - z
   if (ranged) { const d = Math.hypot(o.x - t.x, o.z - t.z) || 1, ux = (o.x - t.x) / d, uz = (o.z - t.z) / d; for (const s of [0.9, 1.5]) if (z.solidAt(t.x + ux * s - uz * 0.7, t.z + uz * s + ux * 0.7) || z.solidAt(t.x + ux * s + uz * 0.7, t.z + uz * s - ux * 0.7)) { b -= 20; break; } }
   return b; }
 function strikeMelee(ch, t, o) { const w = item(ch.equip.weapon) || { name: 'poings', dmg: [1, 3], speed: 1 }; sfx('swing');
-  const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def + hitMods(o, t, false) + effet(ch, 'toucherMelee') + bonusToucher(G.flags.bivouac, G.time), 15, 96);
+  const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def + hitMods(o, t, false) + effet(ch, 'toucherMelee') + bonusToucher(G.flags.bivouac, G.time) + etatFatigue(fatigueDe(ch).e).toucher, 15, 96); effortFatigue(fatigueDe(ch)); /* la fatigue ne touche que la précision, et chaque coup prend au souffle */
   if (rand(1, 100) <= chance) { let dmg = Math.round(degats(forceDe(ch), w.mod ?? -2, t.def.E, t.def.PA, deDegats()) * (1 + effet(ch, 'degatsMelee') / 100)); if (w.holy && t.def.undead) dmg *= 2; if (dmg > 0) dmg += bonusDegats(G.flags.bivouac, ch.name, G.time); /* armes affûtées au bivouac : le premier coup de la journée */ if (dmg > 0) hurtMonster(t, dmg, ch); else log(`Le coup de ${ch.name} n'entame pas ${t.def.name}.`, 'dim'); } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
   ch.rec = w.speed * (1.2 - stat(ch, 'Ag') / 200); }
 function strikeRanged(ch, t, o, from) { const rw = item(ch.equip.ranged), mod = hitMods(o, t, true); sfx('shot');
-  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod + effet(ch, 'toucherTir') + bonusToucher(G.flags.bivouac, G.time), 15, 96)) { let dg = degats(rw.fe ?? 3, 0, m.def.E, m.def.PA, deDegats()); if (dg > 0) dg += bonusDegats(G.flags.bivouac, ch.name, G.time); if (dg > 0) hurtMonster(m, dg, ch); else log(`Le trait de ${ch.name} ne perce pas ${m.def.name}.`, 'dim'); } else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
+  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod + etatFatigue(fatigueDe(ch).e).toucher + effet(ch, 'toucherTir') + bonusToucher(G.flags.bivouac, G.time), 15, 96)) { let dg = degats(rw.fe ?? 3, 0, m.def.E, m.def.PA, deDegats()); if (dg > 0) dg += bonusDegats(G.flags.bivouac, ch.name, G.time); if (dg > 0) hurtMonster(m, dg, ch); else log(`Le trait de ${ch.name} ne perce pas ${m.def.name}.`, 'dim'); } else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
   ch.rec = rw.speed * (1.2 - stat(ch, 'Ag') / 200); }
 // Le sort mineur qu'un lanceur sans arme de tir emploie de loin (magie mineure : un point de magie)
 const minorBolt = (ch) => spellsOf(ch).find((id) => DB.spells[id].kind === 'bolt' && DB.spells[id].cercle === 0 && ch.mp >= DB.spells[id].cost);
@@ -398,7 +401,7 @@ export const api = {
     return r.appris ? `Un vieux routier vide sa chope et vous montre son tour : la compagnie apprend « ${CARTES[routierDe(sid)].nom} ». ${CARTES[routierDe(sid)].texte}` : '« Vous en savez déjà autant que moi », dit le vieux routier.'; },
   inn(cost) {
     if (!api.pay(cost)) return;
-    for (const c of G.party) if (!c.mort) { c.mp = maxMp(c); c.soignePro = false; } nuitMedicale({ nourri: true, lit: true, veille: true }); nuitAuberge(bivouacDe()); /* un lit : on s'y remet mieux qu'au bivouac, mais pas en une nuit ; la fatigue s'efface */
+    for (const c of G.party) if (!c.mort) { c.mp = maxMp(c); c.soignePro = false; } nuitMedicale({ nourri: true, lit: true, veille: true }); nuitAuberge(bivouacDe()); reposFatigue('auberge', { nourri: true }); /* un lit : on s'y remet mieux qu'au bivouac, mais pas en une nuit ; la fatigue s'efface */
     G.time = (Math.floor(G.time / 1440) + 1) * 1440 + 8 * 60;
     for (const k in G.flags.dead) if (!k.startsWith('cite:') && !k.startsWith('reseau:') && !k.startsWith('donjon:') && !k.startsWith('rural-interior:') && (!DB.zones[k.split(':')[0]] || DB.zones[k.split(':')[0]].kind === 'outdoor')) delete G.flags.dead[k];
     enterZone(G.zone.id, { x: G.pos.x, z: G.pos.z, yaw: G.yaw }, true);
@@ -415,6 +418,7 @@ export const api = {
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
   flou: (v) => { if (v != null) FLOU.voulu = !!v; return { voulu: FLOU.voulu, actif: FLOU.actif, disponible: FLOU.passe ? FLOU.passe.disponible : null, reglages: FLOU.reglages||reglagesFlou(FLUIDE.q,0) }; },
   detail: (q) => { const s = G.zone?.stream; if (!s?.setDetail) return null; if (q != null) s.setDetail(reglerRendu(FLUIDE,q)); return { ...s.detail(), ombres:G.zone.ombres?.stats(), horizon:G.zone.horizon?.stats(), automatique: FLUIDE.auto, ips: Math.round(1000 / FLUIDE.ms), rendu: renderer ? { appels:renderer.info.render.calls, triangles:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures } : null }; }, // nombre = qualité fixe ; 'auto' = adaptation conservatrice
+  marche: () => etatMarche(), allure: (k) => changerAllure(k),
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
@@ -602,7 +606,7 @@ function updateRide(dt) {
   const veh = R.boat ? boatObj : coachObj; coachObj.visible = !R.boat; boatObj.visible = !!R.boat;
   if (R.pause > 0) { R.pause -= dt; if (R.pause <= 0) log('Les chevaux frais sont attelés : la diligence repart.', 'dim'); }
   else {
-    R.d = Math.min(R.len, R.d + (R.speed || COACH.speed) * dt); G.time += dt * R.rate;
+    R.d = Math.min(R.len, R.d + (R.speed || COACH.speed) * dt); G.time += dt * R.rate; for (const c of G.party) if (!c.mort) reposer(fatigueDe(c), R.boat ? 'bateau' : 'diligence', { heures: dt * R.rate / 60 }); MARCHE.temps = G.time; /* en voiture ou en bateau, on se repose à demi */
     const st = R.stops[0]; if (st && R.d >= st.d) { R.stops.shift(); R.pause = 6; R.at = st.place; log(`Relais de ${st.place.name} : on change les chevaux. Appuyez sur E pour descendre ici.`, 'good'); }
   }
   while (R.k < R.cum.length - 2 && R.cum[R.k + 1] < R.d) R.k++;
@@ -1229,6 +1233,7 @@ export function bivouacNuit(k) {
   for (const c of G.party) { if (c.mort) continue; const mm = maxMp(c); c.mp = R.magie && c.cls === 'sorcier' ? mm : Math.max(c.mp, Math.ceil(mm * (nourri ? 0.6 : 0.3))); if (c.prog) reposLongCarriere(c.prog); /* un repos long permet de retenter une épreuve d'admission */ }
   log(`La compagnie bivouaque ${R.heures} heures (${R.site.dit.toLowerCase()}${nourri ? `, ${R.rationsMangees} ration${R.rationsMangees > 1 ? 's' : ''}` : ', sans vivres'}).`, nourri ? 'good' : 'bad'); if (k) log(`Carte jouée : ${CARTES[k].nom}.`, 'info');
   nuitMedicale({ nourri, veille: R.panser, plus: R.soin }); for (const c of G.party) c.soignePro = false;
+  reposFatigue(reposDeBivouac(R.site.note, !G.zone.indoor ? false : /abri|grange/.test(G.zone.id || '')), { nourri, mauvaise: R.attaque || R.fatigue >= 2 }); /* la nuit rend l'endurance selon le campement ; une mauvaise nuit en rend moins */
   if (R.rationsTrouvees) log(`On rapporte de quoi manger : ${R.rationsTrouvees} ration${R.rationsTrouvees > 1 ? 's' : ''}.`, 'good');
   for (const c of G.party) { if (c.mort) continue; const n = (R.etudiants.includes(c.name) ? 2 : 0) + (k && CARTES[k].effet.etude && c.cls === 'sorcier' ? CARTES[k].effet.etude : 0); if (n) { gagner(c, n); log(`${c.name} a étudié : +${n} d'expérience.`, 'info'); } }
   if (R.piste) { const z = G.zone, wx = (z.place?.gx ?? 0) + G.pos.x, wz = (z.place?.gz ?? 0) + G.pos.z, pres = z.place ? LIEUX.filter((s) => !G.flags.lieuxRemarquables?.[s.id]).map((s) => [Math.hypot(s.gx - wx, s.gz - wz), s]).filter((x) => x[0] < 9000).sort((a, b) => a[0] - b[0])[0] : null; if (pres && decouvrirLieu(G.flags, pres[1].id, jour)) log(`Pistes relevées : ${pres[1].name}, à ${(pres[0] / 1000).toFixed(1)} km. Le lieu est porté sur la carte.`, 'good'); else log('Les pistes alentour ne mènent nulle part de remarquable.', 'dim'); }
@@ -1268,6 +1273,7 @@ export function initInput(canvas) {
     else if (k === 'e') interact();
     else if (k === 'f') quickCast();
     else if (k === 'r') rest();
+    else if (k === 'v' && !e.repeat) changerAllure();
     else if (k >= '1' && k <= '4' && G.party[+k - 1] && alive(G.party[+k - 1])) G.sel = +k - 1;
     if (e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
   });
@@ -1343,6 +1349,30 @@ export function floorAt(x, z, y) {
   }
   return best;
 }
+// --- Déplacement et fatigue ---------------------------------------------------------------------------------------------
+const MARCHE = { terrain: null, age: 1, allure: 'normale', vitesse: 0, dernier: null, temps: null };
+const armureDe = (c) => { const d = item(c.equip?.armor)?.def || 0; return d >= 3 ? 'lourd' : d >= 2 ? 'moyen' : d >= 1 ? 'leger' : null; };
+const profilFatigue = (c) => ({ E: stat(c, 'E'), race: c.race, armure: armureDe(c), blessures: 1 - c.hp / Math.max(1, maxHp(c)), voyage: ['forestier', 'eclaireur'].includes(c.cls) });
+const contexteFatigue = () => { const w = weatherNow(), dehors = !G.zone.indoor; return { pluie: dehors && (w?.type === 'pluie' || w?.type === 'orage'), froid: dehors && (w?.type === 'neige' || w?.season === 'hiver'), faim: G.food <= 0 }; };
+// Le terrain sous les pieds du groupe (relu cinq fois par seconde : la voie la plus proche, le milieu, la culture, la pente)
+function terrainIci(f = 0, s = 0) { const z = G.zone; if (z.indoor) return terrainSous({ interieur: true }); const x = G.pos.x, zz = G.pos.z, combat = G.monsters.some((m) => !m.dying && !m.gone && m.state === 'chase');
+  let voie = null; for (const r of z.roadSegs || []) { const vx = r.bx - r.ax, vz = r.bz - r.az, L = vx * vx + vz * vz || 1, t = clamp(((x - r.ax) * vx + (zz - r.az) * vz) / L, 0, 1); if (Math.hypot(x - r.ax - vx * t, zz - r.az - vz * t) < r.w / 2 + 0.6 && (!voie || r.w > voie.w)) voie = r; }
+  const bourg = z.place?.pop && (z.roadsOut?.length ? Math.hypot(x, zz) < Math.min(...z.roadsOut.map((r) => Math.hypot(r.x, r.z))) : Math.hypot(x, zz) < 60); /* dans le bourg : la rue, sans bonus */
+  const gx = (z.place?.gx ?? 0) + x, gz = (z.place?.gz ?? 0) + zz, h = (a, b) => z.heightAt(x + a, zz + b), sn = Math.sin(G.yaw), cs = Math.cos(G.yaw), l = Math.hypot(f, s) || 1, ux = (-sn * f + cs * s) / l, uz = (-cs * f - sn * s) / l;
+  const w = weatherNow(), neige = !bourg && !voie && w?.type === 'neige' && w?.season === 'hiver', pente = f || s ? (h(ux * 2, uz * 2) - h(-ux * 2, -uz * 2)) / 4 : 0, raideur = Math.hypot(h(3, 0) - h(-3, 0), h(0, 3) - h(0, -3)) / 6;
+  if (bourg) return terrainSous({ rue: true, pente, combat });
+  return terrainSous({ voie: voie ? { tier: voie.e?.tier || (voie.e?.cls === 'grande' ? 'grande' : voie.e?.cls === 'route' ? 'route' : 'chemin'), surf: voie.surf, state: voie.state } : null, biome: z.place ? biomeAt(gx, gz) : null, culture: z.place && !voie ? landUse(gx, gz)?.kind : null, pente, raideur, neige, gue: !voie && z.place ? (() => { const r = riverNear(gx, gz); return !!r && r.d < r.w; })() : false, combat }); } /* dans l'eau hors d'une voie : un gué */
+function deplacementIci(dt, f, s) { const vivants = G.party.filter(alive), fats = vivants.map(fatigueDe); MARCHE.age += dt; if (MARCHE.age > 0.2 || !MARCHE.terrain) { MARCHE.terrain = terrainIci(f, s); MARCHE.age = 0; }
+  let allure = G.flags.allure && ALLURES[G.flags.allure] ? G.flags.allure : 'normale'; if (keys.has('ShiftLeft') || keys.has('ShiftRight')) allure = 'sprint';
+  if (ALLURES[allure].souffle > 0 && !fats.every(peutForcer)) { if (allure !== 'sprint' && G.flags.allure === allure) { G.flags.allure = 'rapide'; log('À bout de souffle : la compagnie reprend le pas.', 'dim'); } allure = fats.every((q) => etatFatigue(q.e).effort) ? 'rapide' : 'normale'; } /* le groupe court au souffle du plus court */
+  MARCHE.allure = allure; MARCHE.vitesse = vitesseGroupe(vivants.map(mouvementDe), MARCHE.terrain, allure, malusGroupe(fats)); return MARCHE; }
+function fatiguerMarche(metres, dt, D) { const ctx = contexteFatigue(); for (const c of G.party) { if (!alive(c)) continue; const fat = fatigueDe(c), avant = etatFatigue(fat.e); marcher(fat, { metres, secondes: dt, terrain: D.terrain, allure: ALLURES[D.allure], facteur: facteurPersonnel(profilFatigue(c), ctx) }); direEtat(c, avant, fat); } }
+function direEtat(c, avant, fat) { const e = etatFatigue(fat.e); if (e !== avant) { if (e.seuil < avant.seuil) { const r = remarque(c.name, e.id, G.time); if (r) log(r, e.id === 'fatigue' ? 'dim' : 'bad'); } G.ui.party?.(); } }
+// Le temps qui passe sans dormir pèse aussi ; les sauts d'horloge (nuit, trajet) sont comptés par le repos lui-même
+function veilleFatigue() { const t = G.time; if (MARCHE.temps != null) { const d = t - MARCHE.temps; if (d > 0 && d <= 30) { const ctx = contexteFatigue(); for (const c of G.party) { if (!alive(c)) continue; const fat = fatigueDe(c), avant = etatFatigue(fat.e); veiller(fat, d / 60, facteurPersonnel(profilFatigue(c), ctx)); direEtat(c, avant, fat); } } } MARCHE.temps = t; }
+function reposFatigue(type, o) { for (const c of G.party) if (!c.mort) reposer(fatigueDe(c), type, o); MARCHE.temps = G.time; G.ui.party?.(); }
+export function changerAllure(k) { const i = ORDRE_ALLURES.indexOf(G.flags.allure || 'normale'); G.flags.allure = k && ALLURES[k] ? k : ORDRE_ALLURES[(i + 1) % ORDRE_ALLURES.length]; log(`Allure : ${ALLURES[G.flags.allure].nom}.`, 'dim'); return G.flags.allure; }
+export function etatMarche() { const vivants = G.party.filter(alive); return { allure: MARCHE.allure, allureNom: ALLURES[MARCHE.allure]?.nom, choisie: G.flags.allure || 'normale', terrain: MARCHE.terrain, vitesse: +MARCHE.vitesse.toFixed(2), groupe: G.party.map((c) => ({ nom: c.name, M: mouvementDe(c), souffle: Math.round(fatigueDe(c).s), endurance: Math.round(fatigueDe(c).e), etat: etatFatigue(fatigueDe(c).e).nom, facteur: facteurPersonnel(profilFatigue(c), contexteFatigue()) })), pire: vivants.length ? etatFatigue(Math.min(...vivants.map((c) => fatigueDe(c).e))) : null }; }
 function updatePlayer(dt) {
   if(tactical.active&&TH){look.dx=look.dy=0;stick.x=stick.y=0;updateHeroes(dt,1);G.y=floorAt(G.pos.x,G.pos.z,G.y??G.zone.heightAt(G.pos.x,G.pos.z));camera.position.set(G.pos.x,G.y+EYE,G.pos.z);camera.rotation.set(0,G.yaw,0);torch.position.copy(camera.position);return}
   if(tactical.active){
@@ -1364,10 +1394,12 @@ function updatePlayer(dt) {
   const l = Math.hypot(f, s);
   if (l > 1) { f /= l; s /= l; }
   if (G.ride) { f = 0; s = 0; } // en diligence, on regarde le paysage
-  const sp = (G.zone.indoor ? 6.5 : 8) * dt, sn = Math.sin(G.yaw), cs = Math.cos(G.yaw);
+  /* vitesse : le Mouvement du groupe × le terrain sous ses pieds × l'allure × ce que la fatigue retire (deplacement.js) */
+  const D = deplacementIci(dt, f, s), sp = D.vitesse * dt, sn = Math.sin(G.yaw), cs = Math.cos(G.yaw), x0 = G.pos.x, z0 = G.pos.z;
   const dx = (-sn * f + cs * s) * sp, dz = (-cs * f - sn * s) * sp;
   if (!blocked(G.pos.x + dx, G.pos.z, 0.6)) G.pos.x += dx;
   if (!blocked(G.pos.x, G.pos.z + dz, 0.6)) G.pos.z += dz;
+  fatiguerMarche(Math.hypot(G.pos.x - x0, G.pos.z - z0), dt, D);
   if (l > 0.1) G.bob += dt * 9;
   if (G.ride) updateRide(dt);
   const fl = G.ride ? G.y : floorAt(G.pos.x, G.pos.z, G.y ?? 1e9 * 0 + G.zone.heightAt(G.pos.x, G.pos.z)); // on monte d'un pas, on redescend en tombant
@@ -1506,7 +1538,7 @@ export function frame(now) {
     updateCasting(dt);
     for (const b in G.buffs) G.buffs[b] = Math.max(0, G.buffs[b] - dt);
     if (!alive(G.party[G.sel]) || G.party[G.sel].rec > 0) advanceSel();
-    updatePlayer(dt);
+    updatePlayer(dt); veilleFatigue();
     if(G.zone.dangers?.length)for(const d of G.zone.dangers){
       if(G.flags.dangersSouterrains?.[d.key])continue;
       const units=tactical.active&&TH?TH.units:[{x:G.pos.x,z:G.pos.z,i:G.sel}];
