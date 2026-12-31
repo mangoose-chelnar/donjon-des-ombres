@@ -11,7 +11,7 @@ assert.ok(s,'lieu forestier absent');
 const mat=new THREE.MeshLambertMaterial({vertexColors:true}), geo=new THREE.BoxGeometry(), tex=new THREE.Texture();
 const mats=new Proxy({},{get:()=>mat}), group=new THREE.Group();
 let disposes=0;geo.addEventListener('dispose',()=>disposes++);
-const stream=createStreamer({gx:s.gx,gz:s.gz},group,mats,[],undefined,{geo:()=>geo,geoHi:()=>geo,rock:()=>geo,image:()=>({tex,w:3,h:5})});
+const stream=createStreamer({gx:s.gx,gz:s.gz},group,mats,[{ax:-70,az:0,bx:70,bz:0,w:8,surf:'terre'}],undefined,{geo:()=>geo,geoHi:()=>geo,rock:()=>geo,image:()=>({tex,w:3,h:5})});
 function check(){
  const d=stream.detail(),v=d.vegetation;
  assert.ok(v.total>0);
@@ -22,6 +22,11 @@ function check(){
 }
 for(let i=0;i<5;i++)stream.update(0,0,false);
 const before=check(), h=stream.heightAt(0,0), solid=stream.solidAt(0,0);
+const couverture=stream.detail().couverture;
+assert.ok(couverture.total>0&&couverture.total<2048&&couverture.lots<=8);
+for(const x of [-10,0,10])assert.equal(stream.chunkAt(x,0).couvertureAt({gx:s.gx+x,gz:s.gz,u:0,v:.9,patch:.5}),null,'route sans végétation décorative');
+console.log('Couverture forestière avec route',couverture);
+
 const ombres=creerOmbres(group,{hauteur:stream.solOmbre,arbres:stream.arbresOmbres,revision:stream.revisionOmbres});
 const soleil=profilLumiere(cycleSoleil(12),{light:.3},0,1);
 ombres.update(0,0,[],soleil,1,0);const nbOmbres=ombres.stats().arbres;
@@ -39,7 +44,7 @@ for(let i=0;i<12;i++){
  const x=i*16;stream.update(x,0,false);
  assert.ok(stream.chunkAt(x,0),'parcelle sous le joueur');
  const d=stream.detail();assert.ok(d.parcelles<=81);
- assert.ok(d.streaming.chargees<=4);
+ assert.ok(d.streaming.chargees<=4);assert.ok(d.couverture.total<2048);
  const far=stream.fogLimit(x,0,view,275,.05);assert.ok(far>.2&&far<=275);
 }
 check();console.log('Diagnostic streaming',stream.detail().streaming);

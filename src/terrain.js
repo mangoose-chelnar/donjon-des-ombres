@@ -1,3 +1,4 @@
+import {creerCouverture,typeSol} from './rendu-sol.js';
 import {hauteurTriangleSol} from './rendu-lumiere.js';
 import {creerVegetation} from './rendu-vegetation.js';
 import {cleParcelle,planParcelles,empreinteVue,profondeurDisponible,adoucirBrume} from './rendu-parcelles.js';
@@ -147,6 +148,10 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   const ax = anchor.gx, az = anchor.gz, chunks = new Map(), fresh = [], freshSites = [];
   const vegetation = creerVegetation(group, mats, veg);
   let revisionOmbres=0;
+  const couverture=creerCouverture(group,{anchor,sample:p=>{
+    const c=chunkAt(p.gx-ax,p.gz-az);
+    return c?c.couvertureAt(p):undefined;
+  }});
   const key = cleParcelle, charge=(cx,cz)=>chunks.has(key(cx,cz));
   // Chemins creux : certaines voies (s.sunk, en mètres) sont encaissées entre deux talus ; le sol est abaissé le long
   // de la voie, sauf aux abords d'une rivière où la chaussée monte au pont. Les tronçons sont rangés par cases de
@@ -484,11 +489,30 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
         }
       }
     }
+    c.couvertureAt=p=>{
+      const x=p.gx-ax,z=p.gz-az;
+      if(p.u>.88)return null;
+      if(!offRoad(x,z,1.3)||!clear(x,z,1.1)||!dry(x,z,1))return null;
+      if(c.blocks.some(q=>(x-q.x)**2+(z-q.z)**2<(q.r+.35)**2))return null;
+      const y=solVisuel(x,z);if(!Number.isFinite(y))return null;
+      const b=biomeAt(p.gx,p.gz),ld=landOf(x,z,b);
+      const a=c.objs[0].geometry.attributes.position.array,U=(x-lx0)*RES/CHUNK,V=(z-lz0)*RES/CHUNK;
+      const local=(u,v)=>hauteurTriangleSol(a,RES+1,u,v);
+      const dx=(local(U+.25,V)-local(U-.25,V))/(.5*CHUNK/RES),dz=(local(U,V+.25)-local(U,V-.25))/(.5*CHUNK/RES);
+      const pente=Math.atan(Math.hypot(dx,dz))*57.2958;
+      let arbre=false;
+      for(const t of c.trees)if(!t.soft&&!t.dead&&!/^(r_|rn_|h_)/.test(t.sp)){
+        const d=(x-t.x)**2+(z-t.z)**2;if(d<.36)return null;if(d<9)arbre=true;
+      }
+      const r=riverNear(p.gx,p.gz),berge=!!r&&r.d-r.w<18;
+      const type=typeSol(p,{b,alt:y,pente,terre:ld?.kind,berge,arbre});
+      return type?{type,y,dx,dz}:null;
+    };
     for (const o of c.objs) group.add(o);
     return c;
   }
   const BDOOR = new THREE.MeshLambertMaterial({ color: 0x241a12 });
-  const STRAW = new THREE.MeshLambertMaterial({ color: 0xcfae55 }), HIDE = new THREE.MeshLambertMaterial({ color: 0x6d5a44 }), CANVAS = new THREE.MeshLambertMaterial({ color: 0xd8d2c0 }), DITCH = new THREE.MeshLambertMaterial({ color: 0x27332c }), TRACK = new THREE.MeshLambertMaterial({ color: 0x74664f }), BARN = new THREE.MeshLambertMaterial({ color: 0x6e5338 }), THATCH = new THREE.MeshLambertMaterial({ color: 0x8f7c48 }), FURROW = new THREE.LineBasicMaterial({ color: 0x3a2a1c, transparent: true, opacity: 0.55 }); let season = veg?.season || 'ete';
+  const STRAW = new THREE.MeshLambertMaterial({ color: 0xcfae55 }), HIDE = new THREE.MeshLambertMaterial({ color: 0x6d5a44 }), CANVAS = new THREE.MeshLambertMaterial({ color: 0xd8d2c0 }), DITCH = new THREE.MeshLambertMaterial({ color: 0x27332c }), TRACK = new THREE.MeshLambertMaterial({ color: 0x74664f }), BARN = new THREE.MeshLambertMaterial({ color: 0x6e5338 }), THATCH = new THREE.MeshLambertMaterial({ color: 0x8f7c48 }), FURROW = new THREE.LineBasicMaterial({ color: 0x3a2a1c, transparent: true, opacity: 0.55 }); let season = veg?.season || 'ete';couverture.setSeason(season);
   let plantAt = null, vueAt = null, vue=null, mouvement=null, brume=null;
   let mesuresParcelles={chargees:0,restantes:0,ms:0,constructionMs:0,brume:null};
   function* arbres() { for (const c of chunks.values()) yield* c.trees; }
@@ -496,6 +520,16 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   function retirerParcelle(c) {
     for (const o of c.objs) { group.remove(o); o.geometry.dispose(); }
     for (const s of c.ruraux || []) group.remove(s.actor.obj);
+  }
+
+  function solVisuel(x,z){
+      const c=chunkAt(x,z);if(!c||!c.dry?.(x,z,0))return NaN;
+      const u=x+ax-c.cx*CHUNK,v=z+az-c.cz*CHUNK;
+      const dx=u<10?-1:u>CHUNK-10?1:0,dz=v<10?-1:v>CHUNK-10?1:0;
+      for(const i of dx?[0,dx]:[0])for(const j of dz?[0,dz]:[0])
+        if(chunks.get(key(c.cx+i,c.cz+j))?.poolsOmbres?.some(p=>(x-p.x)**2+(z-p.z)**2<p.r*p.r))return NaN;
+      const a=c.objs[0]?.geometry?.attributes?.position?.array;if(!a)return NaN;
+      return hauteurTriangleSol(a,RES+1,(x+ax-c.cx*CHUNK)*RES/CHUNK,(z+az-c.cz*CHUNK)*RES/CHUNK);
   }
 
   return {
@@ -510,23 +544,16 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       }
       return items;
     },
-    solOmbre(x,z){
-      const c=chunkAt(x,z);if(!c||!c.dry?.(x,z,0))return NaN;
-      const u=x+ax-c.cx*CHUNK,v=z+az-c.cz*CHUNK;
-      const dx=u<10?-1:u>CHUNK-10?1:0,dz=v<10?-1:v>CHUNK-10?1:0;
-      for(const i of dx?[0,dx]:[0])for(const j of dz?[0,dz]:[0])
-        if(chunks.get(key(c.cx+i,c.cz+j))?.poolsOmbres?.some(p=>(x-p.x)**2+(z-p.z)**2<p.r*p.r))return NaN;
-      const a=c.objs[0]?.geometry?.attributes?.position?.array;if(!a)return NaN;
-      return hauteurTriangleSol(a,RES+1,(x+ax-c.cx*CHUNK)*RES/CHUNK,(z+az-c.cz*CHUNK)*RES/CHUNK);
-    },
+    solOmbre:solVisuel,
     setLight(f){vegetation.setLight(f);},
     // Changement de saison : chaque espèce prend le feuillage du moment (les positions ne bougent pas)
     setDetail(q) {
       const old = vegetation.detail().qualite, nouveau = vegetation.setDetail(q);
+      couverture.setDetail(nouveau);
       if (nouveau !== old && plantAt) plant();
       return nouveau;
     },
-    detail: () => ({ ...vegetation.detail(), vegetation: vegetation.stats(), parcelles: chunks.size, streaming:{...mesuresParcelles} }),
+    detail: () => ({ ...vegetation.detail(), vegetation: vegetation.stats(), couverture:couverture.stats(), parcelles: chunks.size, streaming:{...mesuresParcelles} }),
     setView(v) { vue=v; },
     fogLimit(px,pz,v,maximum,dt) {
       const cible=profondeurDisponible(px+ax,pz+az,maximum,empreinteVue(v),CHUNK,charge);
@@ -534,17 +561,17 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       return Math.max(.2,brume);
     },
     setSeason(s) {
-      if (!veg || s === season) return;
+      if (s === season) return;
       season = s;
       for (const c of chunks.values()) {
         c.paint?.(); if (c.hay) c.hay.visible = s === 'ete' || s === 'automne';
         if (c.fur) c.fur.visible = s !== 'ete';
       }
-      vegetation.setSeason(s); if (plantAt) plant();
+      vegetation.setSeason(s); couverture.setSeason(s); if (plantAt) plant();
     },
     dispose() {
       for (const c of chunks.values()) retirerParcelle(c);
-      chunks.clear(); fresh.length = freshSites.length = 0; vegetation.dispose();
+      chunks.clear(); fresh.length = freshSites.length = 0; vegetation.dispose();couverture.dispose();
       for (const m of [BDOOR, STRAW, HIDE, CANVAS, DITCH, TRACK, BARN, THATCH, FURROW]) m.dispose();
       if (veg?.disposeMaterials) for (const m of new Set(Object.values(mats))) m?.dispose?.();
     },
@@ -589,6 +616,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       }
       if(changed)revisionOmbres++;
       if (changed || !plantAt || (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 49) { plantAt = [px, pz]; plant(); } // mise à jour des niveaux de détail tous les 7 m ou lors d'un changement de parcelle
+      couverture.update(px,pz,revisionOmbres,all);
       mesuresParcelles.ms=Math.round((performance.now()-debut)*10)/10;
     },
     grangesActives() { return [...chunks.values()].flatMap((c) => c.granges || []); },

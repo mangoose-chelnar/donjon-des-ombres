@@ -1,3 +1,4 @@
+import {creerCouverture,typeSol} from './rendu-sol.js';
 import {cycleSoleil,profilLumiere,creerOmbres} from './rendu-lumiere.js';
 import * as THREE from '../vendor/three.module.min.js';
 import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
@@ -29,6 +30,14 @@ try {
   const provider={geo:(sp,s)=>geo(sp,s,false),geoHi:(sp,s)=>geo(sp,s,true),image};
   let vegetation=creerVegetation(group,mats,provider),items=[],lastPos=NaN,lastQ=NaN,stats={},walking=false,position=0,last=performance.now(),hud=0;
   const reg=creerReglageRendu();
+  const solGroup=new THREE.Group();group.add(solGroup);let milieuSol=$('milieuSol').value;
+  const profilsSol={foret:{forest:.92},plaine:{},marais:{marsh:.9},montagne:{mount:.9,hills:.8}};
+  const nouveauSol=()=>creerCouverture(solGroup,{anchor:{gx:0,gz:0},sample:c=>{
+    if(Math.abs(c.gx)<4)return null;
+    const type=typeSol(c,{b:profilsSol[milieuSol],alt:milieuSol==='montagne'?1700:80,arbre:milieuSol==='foret',berge:milieuSol==='marais'&&c.patch>.6});return type?{type,y:0}:null;}});
+  let couverture=nouveauSol();
+  $('milieuSol').onchange=()=>{milieuSol=$('milieuSol').value;couverture.dispose();couverture=nouveauSol();};
+
   let revOmbres=0;
   const ombres=creerOmbres(group,{hauteur:()=>0,arbres:(x,z,r)=>items.filter(t=>Math.hypot(t.x-x,t.z-z)<r).map(t=>({...t,r:2.2*(.8+t.s*.25)})),revision:()=>revOmbres});
   function lumiere(){
@@ -50,7 +59,9 @@ try {
   densite();
   function frame(now){requestAnimationFrame(frame);const dt=(now-last)/1000;last=now;observerRendu(reg,dt);if(walking){position=(position+Math.min(.1,dt)*8)%200;$('distance').value=position;}
     if(Math.abs(position-lastPos)>3||lastQ!==reg.q)rebuild();
-    vegetation.position(0,-position);lumiere();camera.position.set(0,2.1,-position);camera.lookAt(0,3,-position-35);renderer.render(scene,camera);
-    if(now-hud>350){hud=now;$('distanceValeur').value=Math.round(position)+' m';const data=[['FPS',Math.round(1000/reg.ms)],['Objets',stats.total],['Détaillés',stats.detaille],['Simplifiés',stats.simplifie],['Images',stats.image],['Secours',stats.secours],['Lots',stats.lots],['Instances',stats.instances],['Fondus',stats.fondu],['Instances en réserve',stats.instancesTransition],['Appels',renderer.info.render.calls],['Triangles',renderer.info.render.triangles],['Ombres',ombres.stats().arbres]];$('mesures').replaceChildren(...data.map(([label,value])=>{const el=document.createElement('div'),b=document.createElement('strong');b.textContent=value;el.append(b,label);return el;}));$('etat').textContent='Qualité '+reg.q.toFixed(2)+' · '+vegetation.detail().detaille+' / '+vegetation.detail().image+' m';}
+    vegetation.position(0,-position);lumiere();
+    solGroup.visible=$('couverture').checked;couverture.setDetail(reg.q);couverture.setSeason($('saison').value);if(solGroup.visible)couverture.update(0,-position,0);
+    camera.position.set(0,2.1,-position);camera.lookAt(0,3,-position-35);renderer.render(scene,camera);
+    if(now-hud>350){hud=now;$('distanceValeur').value=Math.round(position)+' m';const data=[['FPS',Math.round(1000/reg.ms)],['Objets',stats.total],['Détaillés',stats.detaille],['Simplifiés',stats.simplifie],['Images',stats.image],['Secours',stats.secours],['Lots',stats.lots],['Instances',stats.instances],['Fondus',stats.fondu],['Instances en réserve',stats.instancesTransition],['Appels',renderer.info.render.calls],['Triangles',renderer.info.render.triangles],['Ombres',ombres.stats().arbres],['Sol',couverture.stats().total||0]];$('mesures').replaceChildren(...data.map(([label,value])=>{const el=document.createElement('div'),b=document.createElement('strong');b.textContent=value;el.append(b,label);return el;}));$('etat').textContent='Qualité '+reg.q.toFixed(2)+' · '+vegetation.detail().detaille+' / '+vegetation.detail().image+' m';}
   }requestAnimationFrame(frame);
 } catch(e){$('erreur').textContent='Rendu indisponible : '+e.message;console.error(e);}

@@ -509,3 +509,8 @@ visuelle temporaire changent. Les lieux, populations et connaissances restent id
 
 Aucun impact dialogue : éclairage et ombres de contact extérieures uniquement,
 sans changement de collision, visibilité tactique, météo réelle ou connaissance.
+
+## Rendu sol V5
+
+Aucun impact dialogue : les éléments bas sont exclusivement des décorations
+visuelles, sans récolte, collision, économie ou connaissance nouvelle.

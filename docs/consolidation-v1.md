@@ -431,3 +431,16 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   Pas d'ombres portées physiques, ni d'ombres des bâtiments, ni de changement
   sous terre. Atelier heure/ombres, statistiques via `api.detail()`.
   Tests CPU et intégration du terrain, rendu WebGL et coût GPU à vérifier.
+- Rendu sol V5 : couverture décorative près du joueur, sans entités, collisions
+  ni sauvegarde. Huit géométries procédurales originales (herbe, fougère, fleurs,
+  mousse, feuilles, racines, cailloux, roseaux) en lots instanciés. Grille absolue
+  de 2,2 m avec variations stables et densité selon le milieu, les pentes et
+  l'altitude ; exclusions du registre d'emprises, des voies, cultures (hors
+  pâtures/friches), troncs et eaux. Hauteur du maillage et orientation des
+  éléments bas selon la pente locale. Palettes saisonnières et végétaux réduits
+  en hiver. Rayon 16–42 m (26 m normal), marge de préchargement 4 m,
+  rétrécissement progressif sur les 7 derniers mètres par shader. Maximum 96
+  nouveaux candidats par mise à jour normale, cache local borné, 8 lots maximum.
+  Atelier de rendu : sélection de quatre milieux, saison et couverture visible.
+  Tests : `test-rendu-sol.mjs`, `test-rendu-stream.mjs`. Vérification GPU et
+  visuelle en jeu non faite ; pas de vent animé ni texture de neige dynamique.
