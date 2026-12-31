@@ -308,6 +308,25 @@ fabrique de pièces et une palette.
 **Travaux.** Généraliser `geometrieAtelier` + `PALETTE` aux sites ruraux et lieux
 remarquables ; sortir de `world.js` les objets construits à la main (étals, puits, portes).
 
+**Lot 4A — fait.** `construction-regles.js` (palette `MATERIAUX`, états d'un bâtiment) et
+`construction.js` (fabrique `geometriePiece` / `poserPiece`, fusion par matériau) sont la base
+commune. Les ateliers, les souterrains, les ouvrages nains et les sites ruraux y prennent leurs
+pièces et leurs couleurs (865 pièces d'atelier, naines et souterraines : empreinte identique avant
+et après). Les maisons des 1 671 sites ruraux ne sont plus des boîtes : chacune est une pièce
+`batiment` construite par `buildBuilding`, le moteur des villes et villages, à la mode du pays
+(`archOf`), avec les murs et le toit du milieu (`habitat-rural.js`). Identifiants, places, portes
+et intérieurs inchangés. L'ancienne recette de maison rurale (six boîtes) est supprimée. Les
+pièces sont posées à leur angle (les murets d'enclos étaient tous parallèles).
+États : `etatBati` / `aspectEtat` servent aux sites ruraux (endommagé, incendié) et la carcasse
+incendiée des bourgs prend le même matériau. « Délabré » et « abandonné » existent dans le
+vocabulaire mais aucune donnée de simulation ne les produit encore.
+
+**Reste (lot 4B).** Lieux remarquables (`lieux-remarquables-kit.js`, couleurs par sommets) et
+objets construits à la main dans `world.js` et `terrain.js` : à ramener sur la fabrique commune ;
+fermes et granges des lieux-dits (`terrain.js`, BARN/THATCH) ; variations par peuple (aucune ferme
+naine ou halfeline n'existe) ; niveau de détail commun aux sites isolés ; incendie des bourgs à
+faire passer entièrement par `aspectEtat`.
+
 ## 10. Routes et chemins
 
 **Constat.** Graphe de surface dans `province.js` (`routes`, `journey`, diligences, bateaux),

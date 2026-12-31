@@ -552,3 +552,7 @@ Aucun impact dialogue : géométrie végétale fixe, élimination des lots hors 
 ## Flou des lointains coupé par défaut
 
 Aucun impact dialogue : réglage de rendu (le flou masquait le lointain ; il reste disponible par `api.flou(true)`).
+
+## Construction commune (lot 4A) : une palette, une fabrique de pièces, les maisons des sites isolés par le moteur des villes
+
+Aucun impact dialogue : les sites ruraux gardent leurs identifiants, leurs portes, leurs intérieurs et leurs habitants ; seul l'aspect extérieur de leurs maisons change (celui du pays).
