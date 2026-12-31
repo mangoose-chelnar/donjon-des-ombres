@@ -693,6 +693,22 @@ Interface : les choix de mission ou de tiers remplacent les relances, le total r
 `initiatives`, `primes`, `appliques` et les étapes des offres s'ajoutent, tous optionnels. Corpus : `tools/parole/entrees-actes.mjs`
 (réponses réelles des nouveaux actes, dans `tools/parole/corpus-v2/`), sans réentraîner. Test : `npm run test:initiative`.
 
+## Interactions sociales et résolutions sans combat (lot 4)
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Actes sociaux | Persuader, marchander, intimider, mentir, glisser quelques pièces, rassurer, donner sa parole, accuser preuve à l'appui, en appeler à l'autorité, proposer un compromis | `src/social.js` : la chance (5 à 95 %) vient de la caractéristique de carrière (SOC, CD, INT, FM) et de son plan d'avancement, des gains de carrière reliés (`carrieres/jeu.js` : persuasion, marchandage, tromperie, intimidation, autorité), des savoir-faire de la carrière, de la carrure, de l'armure et de l'arme pour intimider, du rang social tiré de la carrière, et côté PNJ du caractère, de la confiance, de la réputation connue et des parjures passés |
+| Qui parle | Chaque acte affiche le meilleur orateur et sa chance ; quand l'écart entre membres atteint 10 points, un bouton « Orateur : … » permet de choisir | Les morts ne parlent pas ; aucun membre n'est inventé |
+| Issues | Réussite nette, réussite, demi-succès, échec ; chaque enjeu ne se tente qu'une fois | Le dé est tiré par le moteur ; un acte ne révèle qu'un fait que le PNJ sait, une somme dans ses moyens |
+| Enjeux reconnus | Prix d'une offre de mission, parole donnée (avance et échéance), fait refusé ou gardé, faux compte rendu (« c'est fait »), patrouille demandée à la garde ou au bourgmestre contre une bande traquée, receleur dénoncé, compromis entre la garde et la marchande rivales | Au plus quatre actes par conversation, derrière un seul bouton « Convaincre… » : la conversation garde 3 à 5 choix |
+| Suites durables | Un mensonge est démenti par le monde (bande toujours vivante, mission non tenue, faux mandat) ; une parole est tenue ou trahie à l'échéance ; une menace laisse une rancune. Affinité, réputation du village (et de la faction des brigands si on les dénonce), dette du payé indu ; le PNJ trompé vient menacer la compagnie | `bilanSocial` à chaque conversation ; effets idempotents par identifiant ; la réputation passe par le journal des actes et donc par le réseau des nouvelles |
+| Résolutions sans combat | La patrouille demandée est une vraie patrouille de la simulation (`demanderPatrouille` : signalement et escarmouche) ; si la bande tombe, la traque compte, payée à moitié (30 % en demi-succès) ; la preuve fait saisir le butin, ce qui clôt l'étape de rachat | La simulation décide des pertes ; aucune issue n'est écrite par le dialogue |
+
+Interface : bouton « Convaincre… » dans la conversation, quand un enjeu existe ; au plus quatre actes, l'orateur et Retour.
+Sauvegardes : `flags.social` (mensonges, promesses, parjures, dettes) et `memoire.social` (menaces, faits obtenus), tous
+optionnels ; les anciennes parties se relisent sans migration. Corpus : `tools/parole/entrees-actes.mjs` y ajoute les actes
+sociaux joués par la compagnie du jeu (`corpus-v2/`), sans réentraîner. Test : `npm run test:social`.
+
 ## Pack Montures et Transport V1 : modèles et bêtes visibles
 
 Aucun impact dialogue : modèles, animations et affichage des bêtes de la compagnie. Les services d'écurie et de ferrage

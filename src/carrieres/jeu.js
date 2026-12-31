@@ -37,10 +37,13 @@ export function jalon(ch, id) { return M.recompenser(progressionDe(ch), id, GAIN
 
 // Talents dont l'effet est relié au jeu. ancrage : toucherMelee, toucherTir (points de pourcentage au toucher),
 // degatsMelee (% de dégâts), defense (points retirés au toucher adverse), reduction (% de dégâts physiques reçus),
-// prixAchat (% sur le prix d'achat chez un marchand).
+// prixAchat (% sur le prix d'achat chez un marchand) ; persuasion, marchandage, tromperie, intimidation, autorite (tests sociaux).
 export const EFFETS = {
   'G-ARM-01': [{ ancrage: 'toucherMelee', v: 5 }], 'G-ARM-03': [{ ancrage: 'degatsMelee', v: 5 }], 'G-TIR-01': [{ ancrage: 'toucherTir', v: 5 }],
-  'G-DEF-01': [{ ancrage: 'defense', v: 5 }], 'G-DEF-07': [{ ancrage: 'defense', v: 5 }, { ancrage: 'reduction', v: 5 }], 'R-RES-02': [{ ancrage: 'prixAchat', v: -5 }],
+  'G-DEF-01': [{ ancrage: 'defense', v: 5 }], 'G-DEF-07': [{ ancrage: 'defense', v: 5 }, { ancrage: 'reduction', v: 5 }], 'R-RES-02': [{ ancrage: 'prixAchat', v: -5 }, { ancrage: 'marchandage', v: 5 }],
+  // Interactions sociales (social.js) : points de pourcentage aux tests de conversation
+  'R-TRO-01': [{ ancrage: 'tromperie', v: 5 }], 'R-TRO-03': [{ ancrage: 'persuasion', v: 5 }], 'R-TRO-06': [{ ancrage: 'tromperie', v: 5 }], 'R-TRO-10': [{ ancrage: 'tromperie', v: 10 }],
+  'L-THE-03': [{ ancrage: 'persuasion', v: 5 }], 'L-THE-09': [{ ancrage: 'autorite', v: 10 }], 'G-TAC-05': [{ ancrage: 'autorite', v: 10 }, { ancrage: 'intimidation', v: 5 }], 'R-RES-10': [{ ancrage: 'marchandage', v: 5 }],
 };
 export const relie = (talentId) => !!EFFETS[talentId];
 export function effet(ch, ancrage) { const p = ch?.prog; if (!p) return 0; let v = 0; for (const id of p.learnedTalentIds) for (const e of EFFETS[id] || []) if (e.ancrage === ancrage) v += e.v; return ancrage === 'reduction' ? Math.min(50, v) : Math.max(-30, Math.min(30, v)); }

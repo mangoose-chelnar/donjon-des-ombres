@@ -229,6 +229,8 @@ export function groupsNear(gx, gz, r, now) { if (!S || !S.pos) return []; const 
     if (!at || Math.hypot(at[0] - gx, at[1] - gz) > r) continue;
     const sg = (pt.etat === 'retour' ? -1 : 1) * (pt.rev ? -1 : 1); out.push({ id: pt.id, kind: 'patrouille', faction: 'empire', pop: pt.n, gx: at[0], gz: at[1], dx: at[2] * sg, dz: at[3] * sg, moving: Math.abs(pt.s - pt.s0) > PATROL_PACE * frac, etat: pt.etat === 'halte' ? 'bivouac' : pt.etat === 'retour' ? 'retour' : 'marche', de: pt.de, vers: pt.vers, visite:siteRural(pt.ruralStop)?.name, terrain: 'route' }); }
   return out; }
+// Une patrouille demandée par la compagnie à une autorité (lot 4) : la garde signale et accroche la bande ; la simulation décide des pertes.
+export function demanderPatrouille(spot, force = 30, sector = null) { const p = S && S.spots.find((q) => q.id === spot); if (!p || !live(p)) return 0; const sec = sector ?? p.sector; patrolReport(S, sec, Math.min(60, force), p.faction); return patrolSkirmish(S, p.id, Math.max(1, Math.round(force / 6))); }
 export const patrolCount = () => (S?.patrols || []).length;
 
 // ---------------------------------------------------------------------------

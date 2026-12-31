@@ -7,6 +7,7 @@ const i = (p) => import('../../' + p);
 const { DB, registerExtension } = await i('src/registry.js'), { initProvince, resolveZone, zoneOf } = await i('src/province.js'), { initRivers } = await i('src/rivers.js');
 const { initPopulations } = await i('src/populations.js'), { actualiserEconomie, economieState } = await i('src/economie-province.js');
 const D = await i('src/dialogues.js'), { makeDialogueContext, advanceProvinceNews } = await i('src/dialogue-province.js');
+const So = await i('src/dialogue-influence.js'), { HEROES, ITEMS } = await i('src/data.js'), equipement = { arme: (ch) => ITEMS[ch.equip?.weapon] || null, armure: (ch) => ITEMS[ch.equip?.armor] || null };
 const Mi = await i('src/dialogue-missions.js'), { initiativeDe } = await i('src/pnj-initiative.js'), { contactsOf } = await i('src/dialogue-social.js');
 registerExtension((await i('content/base.js')).default); initRivers((await i('content/stirland-rivieres.js')).default); initProvince((await i('content/stirland-localites.js')).default);
 const sim = initPopulations(null, { learn: false }); actualiserEconomie(); sim.day0 = 0;
@@ -17,9 +18,11 @@ const Q = {
   relance: { source: ['Qui vous l’a dit ?', 'Vous le tenez d’où ?', 'Comment le savez-vous ?'], preciser: ['Pouvez-vous préciser ?', 'C’est-à-dire ?', 'Vous en savez plus ?'], lieu: ['Où exactement ?', 'C’est de quel côté ?'], enqueter: ['Qui d’autre pourrait savoir ?', 'À qui d’autre demander ?'] },
   aide: ['Avez-vous du travail pour nous ?', 'On cherche de l’ouvrage.', 'Besoin d’aide ?', 'Il y a quelque chose à faire, par ici ?'],
   mission: { prix: ['C’est trop peu.', 'Vous pouvez payer davantage ?'], delai: ['Il nous faudrait plus de temps.'], avance: ['Une avance, peut-être ?'], conditions: ['Et si on fait à notre façon ?'], accepter: ['Marché conclu.', 'On s’en charge.'], refuser: ['Non merci.'], compte: ['C’est fait.', 'Nous revenons de là-bas.'] },
+  social: { persuader: ['Allons, soyez raisonnable.', 'Réfléchissez : c’est votre intérêt.'], marchander: ['Faisons un prix honnête.', 'À ce prix-là, non.'], intimider: ['Je ne vous le demanderai pas deux fois.', 'Vous feriez mieux de coopérer.'], mentir: ['Nous en avons vu d’autres.', 'Nous venons de la part du bailli.', 'C’est fait.'], corrompre: ['Ceci pourrait vous aider à vous souvenir.'], rassurer: ['N’ayez crainte, cela restera entre nous.', 'Nous ne vous voulons aucun mal.'], engager: ['Vous avez ma parole.', 'Je vous le promets.'], autorite: ['La garde doit s’en occuper.'], accuser: ['Voici la preuve.'], compromis: ['Trouvons un arrangement.'] },
   politique: ['Qui tient le pays ?', 'Qui commande, ici ?', 'Vous avez des rivaux ?', 'On s’entend bien avec les voisins ?'],
 };
 const out = [], push = (npc, m, c, question, r, topic) => { if (r?.text) out.push({ npc: { name: npc.name, title: npc.title, role: npc.role, age: npc.age, race: npc.race, id: npc.id, fonction: npc.fonction, metier: npc.metier, job: npc.job }, memoire: { visits: m.visits, affinity: m.affinity }, ctx: { placeName: c.placeName, festival: c.festival }, question, reponse: { action: r.action || 'franc', text: r.text }, topic }); };
+const P = HEROES.map((h) => structuredClone(h)), { etatMissions } = await i('src/missions.js');
 const L = DB.province.list.filter((p) => !p.gate);
 for (const p of L.sort(() => rnd() - .5).slice(0, +process.argv[2] || 60)) {
   let N; try { resolveZone(zoneOf(p)); N = (DB.zones[zoneOf(p)]?.npcs || []).filter((n) => n.name); } catch { continue; }
@@ -33,6 +36,8 @@ for (const p of L.sort(() => rnd() - .5).slice(0, +process.argv[2] || 60)) {
     const m = D.begin(st, npc, c).m, monde = Mi.mondeMissions({ jour: c.day, sim, econ: economieState(), flags });
     // Relances après une vraie réponse
     const topic = pick(['securite', 'commerce', 'rumeurs', 'routes']), r0 = D.answer(st, npc, c, topic);
+    const joue = (mission) => { const L = So.choixSociaux(flags, npc, c, monde, P, { mission, equipement }); if (!L.length) return; const e = pick(L); push(npc, m, c, pick(Q.social[e.acte]), So.jouer(flags, npc, c, monde, e, { party: P, d100: 1 + Math.floor(rnd() * 100), bourse: 60, equipement }), 'social_' + e.acte); };
+    if (['refus', 'prudent'].includes(r0?.action) && rnd() < .8) joue(null); // insister sur un fait refusé
     for (const k of D.relancesPossibles(m, c.day).slice(0, 2)) push(npc, m, c, pick(Q.relance[k]), D.relance(st, npc, c, k, contactsOf(npc, c.roster || [])), 'relance_' + k);
     // Initiative
     const ini = initiativeDe(flags, npc, { npc, role: D.profession(npc), m, ctx: c, monde, skill: (t) => D.skillFor(npc, t), bourse: 80 });
@@ -40,7 +45,8 @@ for (const p of L.sort(() => rnd() - .5).slice(0, +process.argv[2] || 60)) {
     // Missions : offre, négociation, accord, compte rendu trop tôt
     const s = Mi.solliciter(flags, npc, c, monde, { contacts: contactsOf(npc, c.roster || []) });
     if (s) { push(npc, m, c, pick(Q.aide), s, 'mission_offre');
-      if (s.mission) { for (const d of ['prix', 'delai', 'avance'].filter(() => rnd() < .6)) push(npc, m, c, pick(Q.mission[d]), Mi.acteMission(flags, npc, c, monde, s.mission, d), 'mission_' + d);
+      if (s.mission && rnd() < .6) joue(s.mission); // convaincre, marchander, intimider… avant la négociation
+      if (s.mission && etatMissions(flags).offres[s.mission]?.statut === 'proposee') { for (const d of ['prix', 'delai', 'avance'].filter(() => rnd() < .6)) push(npc, m, c, pick(Q.mission[d]), Mi.acteMission(flags, npc, c, monde, s.mission, d), 'mission_' + d);
         const a = rnd() < .7 ? 'accepter' : 'refuser'; push(npc, m, c, pick(Q.mission[a]), Mi.acteMission(flags, npc, c, monde, s.mission, a), 'mission_' + a);
         if (a === 'accepter') push(npc, m, c, pick(Q.mission.compte), Mi.acteMission(flags, npc, c, monde, s.mission, 'compte'), 'mission_compte'); } }
     // Politique
