@@ -529,3 +529,7 @@ les connaissances. Les annonces déjà existantes des sommets sont conservées.
 ## Coefficients de déplacement consignés
 
 Aucun impact dialogue : décision de conception notée dans `docs/consolidation-v1.md`, non réalisée.
+
+## Végétation : plus de trame de points
+
+Aucun impact dialogue : chaque arbre change de représentation d'un coup, à son propre seuil, au lieu d'un fondu tramé visible à l'arrêt.

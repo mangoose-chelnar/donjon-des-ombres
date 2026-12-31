@@ -17,6 +17,8 @@ export function niveauVegetation(distance, ancien, seuils) {
 
 // Zones de fondu en mètres, et marge correspondant aux 7 m entre reconstructions.
 export const MARGE_VEGETATION = 7;
+// Demi-largeur, en mètres, de la fenêtre où un arbre passe d'une représentation à l'autre (près, loin)
+export const FENETRE_FONDU = [0.02, 0.02]; /* quasi nulle : chaque arbre change d'un coup, à son propre seuil. Une fenêtre plus large laissait une trame de points visible sur les arbres arrêtés dedans. */
 export function bandesVegetation(q = 1) {
   const {proche,image}=seuilsVegetation(q);
   const a=Math.max(3,proche*.16), b=Math.max(10,image*.12);
@@ -44,17 +46,23 @@ export function materialTransition(base,n,uniformes) {
 varying vec2 vLodCentre;
 uniform vec2 lodPosition;
 uniform vec4 lodBandes;
+#define LOD_DEMI_A ${FENETRE_FONDU[0].toFixed(2)}
+#define LOD_DEMI_B ${FENETRE_FONDU[1].toFixed(2)}
 float lodBayer2(vec2 p) { return mod(p.x+p.y,2.0)*2.0+p.y; }
 float lodBayer4(vec2 p) { p=mod(floor(p),4.0);return (4.0*lodBayer2(mod(p,2.0))+lodBayer2(floor(p/2.0))+.5)/16.0; }
 `).replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
 float lodD=distance(lodPosition,vLodCentre);
-float lodA=1.0-smoothstep(lodBandes.x,lodBandes.y,lodD);
-float lodB=1.0-smoothstep(lodBandes.z,lodBandes.w,lodD);
+// Chaque arbre a son propre seuil dans la bande, et ne se tramé que sur une fenêtre étroite autour de ce seuil :
+// le fondu ne dure que le temps de la franchir. Un arbre immobile dans la bande n'est plus tramé en permanence.
+float lodH=fract(sin(dot(vLodCentre,vec2(12.9898,78.233)))*43758.5453);
+float lodSA=mix(lodBandes.x+LOD_DEMI_A,lodBandes.y-LOD_DEMI_A,lodH),lodSB=mix(lodBandes.z+LOD_DEMI_B,lodBandes.w-LOD_DEMI_B,lodH);
+float lodA=1.0-smoothstep(lodSA-LOD_DEMI_A,lodSA+LOD_DEMI_A,lodD);
+float lodB=1.0-smoothstep(lodSB-LOD_DEMI_B,lodSB+LOD_DEMI_B,lodD);
 float lodR=lodBayer4(gl_FragCoord.xy);
 ${['if(lodR>=lodA) discard;','if(lodR<lodA || lodR>=lodB) discard;','if(lodR<lodB) discard;'][n]}
 `);
   };
-  material.customProgramCacheKey=()=> 'vegetation-fondu-v2-'+n;
+  material.customProgramCacheKey=()=> 'vegetation-fondu-v4-'+n;
   return material;
 }
 
