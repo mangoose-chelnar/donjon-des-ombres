@@ -572,6 +572,57 @@ Aucun impact dialogue : les services, titulaires, métiers et sujets existants
 sont conservés ; seules la taille des locaux et la répartition des pièces et
 du mobilier changent.
 
+## Parole libre : modèle de parole du jeu
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Question tapée au clavier | Un transformeur de 9,5 millions de paramètres, entraîné pour le jeu (`parole-modele.js`, poids `assets/ia/parole.bin`), redit avec la voix du personnage la réponse choisie par le moteur | Il ne reçoit que cette réponse, le profil visible (métier, peuple, âge, lien, titre) et la question ; jamais l'état du simulateur ni un fait refusé |
+| Noms et nombres | Masqués avant le modèle, remis après ; une fente absente ne peut pas être produite | Le modèle ne peut ni inventer ni écorcher un nom ou un chiffre |
+| Contrôle | Confiance du modèle (log-probabilité moyenne, seuil `SEUIL`), information perdue, mot inconnu du vocabulaire, métier, nombre ou créature que le moteur n'a pas dits, répétition, sortie du rôle : jusqu'à trois tirages, puis la réponse du moteur | Contrôle lexical et de confiance : une tournure maladroite peut passer ; hors sujet, c'est le plus souvent la réponse du moteur qui s'affiche |
+
+Le sujet, le ton (franc, prudent, rumeur, refus…) et la mémoire restent ceux du moteur : la question tapée est d'abord
+reconnue par `topicOf`, comme avant. Poids figés, calcul dans un worker, aucun appel réseau autre que le fichier des
+poids. Sauvegardes inchangées. Exemples d'entraînement tirés des vraies réponses du moteur dans la province
+(`tools/parole/`), reformulés hors jeu par Gemma 4 E2B (Apache 2.0). Tests : `npm run test:parole`.
+
+## Compréhension des questions tapées
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Question tapée | Un réseau de 2,1 millions de paramètres (`comprendre.js`, poids `assets/ia/comprendre.bin`) choisit le sujet du moteur, même sans ses mots-clés : 72 % de questions reformulées reconnues contre 36 % | S'il hésite, `topicOf` décide, comme avant ; le sujet reste traité par le moteur, avec ses connaissances, ses refus et sa mémoire |
+| Intentions | Mission (vers le sujet `aide`), salutation (vers `quotidien`) ; négociation, adieu, remerciement, menace et hors sujet reconnus mais encore sans réponse propre | Les actes de négociation viendront avec le générateur de quêtes |
+| Packs ajoutés | Prototype tiré de l'intitulé, des alias et des mots ; ne l'emporte jamais sur les mots-clés | Une dizaine de questions d'exemple et 30 s d'entraînement le mettent au niveau des autres sujets |
+
+Aucun fait nouveau n'est exposé : le réseau ne fait qu'orienter vers un sujet existant. Poids figés, sauvegardes
+inchangées. Tests : `npm run test:comprendre`, mesures : `node tools/parole/audit/comprendre.mjs --modele assets/ia/comprendre.bin`.
+
+## Dialogue à choix d'abord : relances et réponses variées
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Choix proposés | Restent le mode par défaut : 3 à 5 questions selon le métier, l'horizon, la mémoire, la confiance et les événements (`choixDialogue`), sans passer par le réseau de compréhension | Inchangé |
+| Relances | Après une réponse franche, prudente, rumeur ou déformée, les sujets qui la prolongent passent en tête avec une question de suite (« C'est de quel côté ? », « Faut-il s'en inquiéter ? ») ; rien après un refus ou une ignorance, ni pour un sujet déjà abordé | Ce sont des sujets existants : mêmes connaissances, mêmes refus ; les relances d'enquête, de quête et de négociation viendront avec le contrat de faits |
+| Réponse à une question déjà posée | Le modèle de parole varie la formulation de la réponse du moteur, avec le même contrôle et le même repli | Seulement à partir de la 2e fois : la 1re réponse reste immédiate |
+
+Les trois modes (choix, mots-clés, question libre) passent par le même `answer` du moteur. Toutes les actions
+(services, rations, quêtes) restent accessibles par les choix, sans clavier. Sauvegardes inchangées.
+Test : `tools/test-dialogues-choix.mjs`.
+
+
+## Contrat de faits et relances d'enquête
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Contrat de faits | Deux champs optionnels : `lieu` et `temoin` ; la certitude (observé, rapporté, rumeur, périmé, erroné) est déduite de `hops`, `quality`, `ttl`, `temoin` et du ton de la réponse | Aucun registre nouveau : `normalizeFact` borne les champs, les fournisseurs existants restent valides tels quels |
+| « Qui vous l'a dit ? » | Le PNJ cite la source du fait (ou dit l'avoir vu), avec la date relative, et précise « ça a pu changer » pour une rumeur ou un fait périmé | Refus si le fait est confidentiel et la confiance basse, ou si le PNJ est peu honnête ; une version déformée reste vague (« tout le monde le dit ») |
+| « Pouvez-vous préciser ? » | Seulement après une réponse prudente, rumeur ou déformée : donne le détail du fait (ou sa version déformée) | Rien au-delà du `detail` du fait ; refusé pour un secret |
+| « Où exactement ? » | Indication de carte approximative (niveau ≤ 2) ou texte `lieu` | Jamais après une version déformée |
+| « Qui d'autre pourrait savoir ? » | Oriente vers un proche du PNJ (`contactsOf`) plus compétent sur le sujet, sinon vers un métier | Jamais vers soi-même ; aussi après « je ne sais pas » |
+
+Les relances ne portent que sur la dernière réponse du jour, ne se répètent pas, et occupent au plus 2 des
+3 à 5 choix. Le modèle de parole ne fait que reformuler leur texte. Mémoire du PNJ : `dernier` et `relances`
+(optionnels, les anciennes sauvegardes se relisent). Test : `npm run test:dialogues-relances`.
+
 ## Agriculture et paysages ruraux V1
 Aucun impact dialogue : les cultures et la saison sont déjà décrites par le
 terroir existant. Ce lot change le rendu et le point de travail des paysans, sans modifier production, lieux,
@@ -612,6 +663,35 @@ Aucun impact dialogue : aspect et comportement des brigands dans leurs camps. Ce
   secret. Contrôle de contenu et d'accès : `test-montures.mjs` M10 (écuries chez le maître de relais, ferrage chez le
   forgeron, rien chez l'aubergiste) et M08.
 - Quêtes : rien d'ajouté dans ce lot (escortes, convois et livraisons viendront avec les véhicules et les caravanes).
+
+## Missions, négociation et politique (lot 2)
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| « Besoin d'aide ? » | Un commanditaire propose une vraie mission (raison, prix, délai, conditions, approches possibles) ; sinon un habitant oriente vers celui qui en a une, s'il le connaît ; sinon la réponse ordinaire (petit service de ration) reste | Gestionnaire `missions.js` ; il faut un fait connu du PNJ (contrat de faits, champ `ref`) ou un besoin réel, et des moyens. La plupart des habitants n'ont pas de mission |
+| Traquer une bande | Après un pillage (défense locale) ou un raid du canton, la garde, un notable, un marchand, un aubergiste, ou un paysan ou artisan du lieu frappé | Accomplie quand la bande n'existe plus et que la compagnie l'a combattue ; prise par d'autres si elle disparaît sans elle |
+| Négocier des vivres | Disette ici et voisin qui a du grain (économie) : un marchand, un aubergiste, un notable ou un prêtre envoie négocier | Accomplie à l'arrivée au village voisin ; la livraison passe par l'économie (`livraisonConvenue`) ; sans objet si la disette cesse |
+| Négociation | Prix, délai, avance, conditions : une fois chacun ; réponse selon les moyens, l'urgence, la confiance, la prudence et la réputation connue | Jamais au-delà des moyens ; pas de délai si c'est urgent ; pas d'avance à un inconnu |
+| « Qui tient le pays ? » (pack `politique`) | Rivalités, alliances, intérêts divergents selon le rang et l'horizon ; secrets réservés aux membres | Sources : économie (querelle du grain), stratégie (guerre contre les bandes proches), packs |
+| « Ce qu'on dit de nous » | Les actes de la compagnie (missions réussies ou manquées) se savent sur place, puis à 20 km par jour | Journal `politique.actes`, idempotent |
+
+Interface : 3 choix de mission au plus (accepter, négocier…, refuser ; puis rendre compte, renoncer), le total reste
+de 3 à 5. Les missions acceptées sont au journal. Sauvegardes : `missions`, `politique`, `arrivees`, `coupsContre`
+s'ajoutent, tous optionnels. Test : `npm run test:missions`.
+
+## Initiative des PNJ, quêtes à étapes et nouvelles portées (lot 3)
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Caractère et objectifs | Traits (sociable, honnête, prudent, hardi, ambitieux, rancunier) et objectifs du moment (protéger le bourg, nourrir les siens, obtenir réparation, faire affaire, garder ses secrets) | Personnalité de la mémoire, hardiesse, métier, aisance, faits connus ; calculés à la demande pour les seuls PNJ présents (`pnj-initiative.js`) |
+| Initiative | Un habitant proche peut interpeller la compagnie : avertissement, demande d'aide, mission, reconnaissance (avec prime d'une garde ou d'un notable), menace, proposition commerciale | Au plus un par lieu et par jour, trois PNJ examinés, jamais en combat ni panneau ouvert ; une mission ou une prime passe par le gestionnaire des missions |
+| Agir sans quête | Une bande détruite par la compagnie entre dans la réputation (acte « spontané ») ; une mission qui la visait se règle d'elle-même et le commanditaire paie 60 %, une fois | Les coups portés sont comptés par bande (`coupsContre`) ; la bande doit avoir disparu dans la simulation |
+| Butin volé | Quête à deux étapes (trouver le receleur par un habitant bien informé, puis racheter ou reprendre le butin), information incomplète, rivale de la traque de la garde : traiter avec les brigands fâche le capitaine | Choix de tiers (au plus 2) dans le dialogue d'un autre habitant ; prix du rachat tiré de l'offre |
+| Nouvelles | Portées par un convoi marchand qui emprunte le tronçon, la patrouille qui fait ce trajet (sécurité), le messager d'un relais à l'autre (nouvelles urgentes), sinon des voyageurs qui ne passent pas tous les jours ; la source dit le porteur | Réseau existant (`dialogue-nouvelles.js`) ; les actes de la compagnie y partent de leur lieu, la réputation suit ce réseau (le repli à 20 km/jour ne sert que sans réseau) |
+
+Interface : les choix de mission ou de tiers remplacent les relances, le total reste de 3 à 5. Sauvegardes :
+`initiatives`, `primes`, `appliques` et les étapes des offres s'ajoutent, tous optionnels. Corpus : `tools/parole/entrees-actes.mjs`
+(réponses réelles des nouveaux actes, dans `tools/parole/corpus-v2/`), sans réentraîner. Test : `npm run test:initiative`.
 
 ## Pack Montures et Transport V1 : modèles et bêtes visibles
 

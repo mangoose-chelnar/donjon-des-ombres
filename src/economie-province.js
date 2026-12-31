@@ -82,3 +82,16 @@ export function offreRation(id,base){const e=economieState();return e?rationOffe
 export function acheterRation(id,prix){const e=economieState();return e?sellRation(e,id,prix):false}
 export function verifierEconomie(){const e=economieState();return e?validate(e):[]}
 export { GOODS };
+// Pour les missions et la politique : lectures pures de l'économie (aucune écriture), et une seule écriture convenue
+export const enPenurie=(e,id)=>{const t=e?.settlements?.find(q=>q.id===id);return t?t.shortageDays>0||t.foodCoverage<.85:null};
+// Le voisin le plus proche (à moins de `km`) qui a du grain de reste quand celui-ci en manque
+export function voisinAbondant(e,id,km=25){
+ const t=e?.settlements?.find(q=>q.id===id);if(!t||!enPenurie(e,id))return null; // coordonnées de l’économie en mètres
+ let best=null;for(const o of e.settlements){if(o===t||enPenurie(e,o.id)||(o.foodCoverage??0)<1||(o.stock?.grain||0)<60)continue;const d=Math.hypot(o.x-t.x,o.z-t.z)/1000;if(d<=km&&(!best||d<best.km))best={id:o.id,nom:o.nom,prix:o.prix?.pain??6,km:+d.toFixed(1),x:o.x,z:o.z};}
+ return best;
+}
+// Une livraison conclue par la compagnie : le grain passe d'un grenier à l'autre, dans la limite de ce qu'il y a
+export function livraisonConvenue(e,de,vers,bien='grain',qte=40){
+ const a=e?.settlements?.find(q=>q.id===de),b=e?.settlements?.find(q=>q.id===vers);if(!a||!b||!(qte>0))return 0;
+ const n=Math.min(qte,Math.max(0,(a.stock?.[bien]||0)-20));if(!n)return 0;a.stock[bien]-=n;b.stock[bien]=(b.stock[bien]||0)+n;return n;
+}

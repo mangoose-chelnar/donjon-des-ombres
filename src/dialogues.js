@@ -38,6 +38,8 @@ const PROFILES={
  mendiant:{commerce:.45,routes:.35,securite:.68,rumeurs:.94,religion:.46,magie:.18,nature:.28},
  habitant:{commerce:.46,routes:.41,securite:.39,rumeurs:.53,religion:.5,magie:.18,nature:.43}
 };
+// Confiance du PNJ envers la compagnie : relation personnelle (affinité) et habitude (visites). Une seule formule.
+export const confiance=m=>clamp(.24+(m?.affinity||0)*.65+Math.min(m?.visits||0,10)*.025);
 export function profession(npc){
  if(npc.fonction&&METIERS[npc.fonction])return METIERS[npc.fonction].profil; // un personnage particulier parle de ce que sa fonction lui fait connaître
  const s=norm(npc.title+' '+(npc.metier||'')+' '+(npc.job||'')+' '+npc.role+' '+npc.id); // le métier d'origine compte aussi : le titre peut être accordé au féminin, ou dire l'âge
@@ -116,10 +118,19 @@ export function availableFact(m,npc,ctx,topic){
  return m.knowledge.filter(f=>(!ctx.factChoice||f.id===ctx.factChoice)&&(topic==='rumeurs'?f.news:f.topic===topic)).sort((a,b)=>b.day-a.day||b.quality-a.quality)[0]||null;
 }
 const quote=s=>'« '+s+' »';
+// Degré de certitude d'un fait pour celui qui le sait : jamais l'état du monde, seulement ce qu'il en a reçu.
+export function certitude(f,day,action){
+ if(!f)return 'inconnu';
+ if(action==='deforme')return 'erroné';
+ if(day-f.day>f.ttl/2)return 'périmé';
+ if((f.hops||0)===0&&(f.temoin||f.quality>=.85))return 'observé';
+ return (f.hops||0)<=1&&f.quality>=.6?'rapporté':'rumeur';
+}
 export function answer(state,npc,ctx,input){
  const topic=topicOf(input),{m}=getMemory(state,npc,ctx);
- if(!topic)return {text:quote('Je ne comprends pas ce que vous cherchez. Parlez-moi de mon métier, des routes ou des nouvelles.'),action:'inconnu'};
+ if(!topic){m.dernier=null;return {text:quote('Je ne comprends pas ce que vous cherchez. Parlez-moi de mon métier, des routes ou des nouvelles.'),action:'inconnu'};}
  const repeat=m.asked[topic]||0; m.asked[topic]=Math.min(20,repeat+1);
+ m.dernier=null; // les relances ne portent que sur la réponse qui vient d'être donnée
  // Qui parle : un enfant ne sait que sa maison et ses jeux, et le dit avec ses mots ; il renvoie aux siens pour le reste.
  // Les proches : d'après le registre des dynasties quand le lieu en a un (parenté réelle, y compris hors de la maison et défunts), sinon d'après le foyer généré.
  const an=anDe(ctx.day||0),PR=npc.membre&&npc.foyer?.reg?prochesReg(npc.membre,npc.foyer,npc.foyer.reg,an,profilDe):null,proches=PR?PR.maison.map(p=>({...p,occupation:p.occupation??ansDits(p.ans)})):npc.membre&&npc.foyer?prochesDe(npc.membre,npc.foyer,an).filter(p=>p.vivant&&p.ans>=0):null,pick=(l,k='')=>l[Math.floor(hash(m.name+k+Math.floor(ctx.day))*l.length)];
@@ -162,8 +173,8 @@ export function answer(state,npc,ctx,input){
  const choices=topic==='orientation'?ctx.facts.filter(f=>f.topic===topic&&f.mapHint):[];
  const chosen=choices.length?choices[repeat%choices.length]:null;
  const fact=availableFact(m,npc,chosen?{...ctx,facts:[chosen],factChoice:chosen.id}:ctx,topic);
- if(!fact)return {topic,action:'ignorance',text:quote('Je n’en sais rien de sûr. '+(topic==='magie'?'Demandez plutôt à un érudit ou à un prêtre.':topic==='commerce'?'Voyez les marchands.':topic==='securite'?'La garde en saura peut-être davantage.':'Quelqu’un d’autre pourra peut-être vous renseigner.'))};
- const trust=clamp(.24+m.affinity*.65+Math.min(m.visits,10)*.025);
+ if(!fact){m.dernier={topic,fact:null,action:'ignorance',day:ctx.day};return {topic,action:'ignorance',text:quote('Je n’en sais rien de sûr. '+(topic==='magie'?'Demandez plutôt à un érudit ou à un prêtre.':topic==='commerce'?'Voyez les marchands.':topic==='securite'?'La garde en saura peut-être davantage.':'Quelqu’un d’autre pourra peut-être vous renseigner.'))};}
+ const trust=confiance(m);
  const fatigue=ctx.hour>=21||ctx.hour<6?.8:.25,age=Math.max(0,ctx.day-fact.day);
  const quality=clamp(fact.quality-age*.018);
  const x=[quality,m.personality.social,trust,fatigue,fact.secret||.1,m.personality.honesty,clamp(repeat/5),fact.urgency||.4];
@@ -179,6 +190,7 @@ export function answer(state,npc,ctx,input){
   const known=state.heard.findIndex(r=>r.id===fact.id&&r.from===npc.name);if(known>=0)state.heard.splice(known,1);state.heard.push({id:fact.id,from:npc.name,day:ctx.day,topic:fact.topic,text:phrase,action,source:action==='deforme'?null:fact.source,eventDay:fact.day,hops:fact.hops||0});
   if(state.heard.length>40)state.heard.shift();
  }
+ m.dernier={topic,fact:fact.id,action,day:ctx.day}; // ce dont on vient de parler, pour les relances
  const hint=fact.mapHint;const mapHint=hint&&['franc','prudent','rumeur'].includes(action)?{...hint,level:action==='franc'?hint.level:Math.min(2,hint.level),radius:action==='franc'?hint.radius:Math.max(1500,hint.radius)}:null;
  return {topic,action,mapHint,text:quote(phrase),fact:action==='refus'?null:{id:fact.id,source:fact.source,day:fact.day,hops:fact.hops||0,quality}};
 }
@@ -210,3 +222,49 @@ export function taskAction(state,npc,ctx,action,inventory){
 export function tasks(state,day){
  return Object.entries(state.npcs).filter(([,m])=>m.task?.status==='active'&&day<=m.task.until).map(([id,m])=>({id,name:m.name,place:m.place,until:m.task.until,text:'Apporter une ration'}));
 }
+
+// Relances sur ce dont on vient de parler : la source, une précision, le lieu, ou quelqu'un d'autre à interroger.
+// Elles ne lisent que le fait déjà su (mémoire du personnage) et le voisinage réel : aucun fait de plus, aucun secret.
+export const RELANCES_FAIT={source:'Qui vous l’a dit ?',preciser:'Pouvez-vous préciser ?',lieu:'Où exactement ?',enqueter:'Qui d’autre pourrait savoir ?'};
+const cleRelance=d=>d.fact||('?'+d.topic+'@'+d.day); // une ignorance n'a pas de fait : on la repère par sujet et jour
+export function relancesPossibles(m,day){
+ const d=m?.dernier;if(!d||d.day!==day)return [];
+ if(d.action==='ignorance')return (m.relances||{})[cleRelance(d)+':enqueter']!=null?[]:['enqueter']; // jour 0 compris
+ const f=m.knowledge.find(k=>k.id===d.fact);if(!f||d.action==='refus')return [];
+ const out=['source'];
+ if(['prudent','rumeur','deforme'].includes(d.action)&&f.detail&&f.detail!==f.short)out.push('preciser');
+ if((f.mapHint||f.lieu)&&d.action!=='deforme')out.push('lieu'); // une version déformée ne mène nulle part
+ out.push('enqueter');
+ return out.filter(k=>(m.relances||{})[cleRelance(d)+':'+k]==null);
+}
+export function relance(state,npc,ctx,kind,contacts=[]){
+ const {m}=getMemory(state,npc,ctx),d=m.dernier;
+ if(!d||d.day!==ctx.day||!relancesPossibles(m,ctx.day).includes(kind))return {action:'inconnu',text:quote('De quoi parlions-nous, déjà ?')};
+ const f=d.fact?m.knowledge.find(k=>k.id===d.fact):null,trust=confiance(m),age=f?Math.max(0,ctx.day-f.day):0;
+ {m.relances??={};m.relances[cleRelance(d)+':'+kind]=ctx.day;const cles=Object.keys(m.relances);if(cles.length>24)delete m.relances[cles[0]];}
+ const quand=age===0?'aujourd’hui':age===1?'hier':'il y a '+age+' jours';
+ if(kind==='source'){
+  const c=certitude(f,ctx.day,d.action);
+  // Un secret ne se rattache pas à sa source devant un inconnu ; un menteur brouille la piste.
+  if((f.secret||0)>.5&&trust<.5||m.personality.honesty<.4&&(f.secret||0)>.3)return {topic:d.topic,action:'refus',text:quote('Peu importe qui me l’a dit.')};
+  const qui=/ \(conversation\)$/.test(f.source)?'De '+f.source.replace(/ \(conversation\)$/,'')+', qui m’en a parlé':'D’où je le tiens ? '+f.source.charAt(0).toUpperCase()+f.source.slice(1);
+  const t=c==='observé'?'Je l’ai vu de mes yeux, '+quand+'.':c==='erroné'?'Tout le monde le dit, voilà tout.':qui+', '+quand+'.'+(c==='rumeur'||c==='périmé'?' Ça a pu changer depuis.':'');
+  return {topic:d.topic,action:c==='observé'?'franc':'prudent',text:quote(t),fact:{id:f.id,source:f.source,day:f.day,hops:f.hops||0,quality:f.quality}};
+ }
+ if(kind==='preciser'){
+  if((f.secret||0)>.5&&trust<.5)return {topic:d.topic,action:'refus',text:quote('J’en ai déjà trop dit.')};
+  return {topic:d.topic,action:d.action==='deforme'?'deforme':'rumeur',text:quote(d.action==='deforme'?(f.distorted||f.short):f.detail),fact:{id:f.id,source:f.source,day:f.day,hops:f.hops||0,quality:f.quality}};
+ }
+ if(kind==='lieu'){
+  const h=f.mapHint;
+  if(!h)return {topic:d.topic,action:'prudent',text:quote('Du côté de '+f.lieu+', à ce qu’on dit. Je ne saurais pas être plus précis.')};
+  return {topic:d.topic,action:'franc',mapHint:{...h,level:Math.min(2,h.level),radius:Math.max(1500,h.radius)},text:quote(f.lieu?'Du côté de '+f.lieu+'. Je vous le montre sur votre carte.':'Je vous montre à peu près où, sur votre carte.')};
+ }
+ // Enquête : quelqu'un du voisinage réel qui en sait plus long sur ce sujet ; à défaut, le métier qui le saurait.
+ const fiche=c=>(ctx.roster||[]).find(r=>r.id===c.id)||{role:npc.role,...c}; // le contact tel que la population le décrit
+ const best=contacts.filter(c=>c.id!==npc.id&&c.name).map(c=>({c,k:skillFor(fiche(c),d.topic),s:skillFor(fiche(c),d.topic)+(c.strength||0)*.3})).filter(x=>x.k>skillFor(npc,d.topic)+.15).sort((a,b)=>b.s-a.s)[0];
+ if(best)return {topic:d.topic,action:'franc',text:quote('Allez voir '+best.c.name+(best.c.title?', '+best.c.title.toLowerCase():'')+'. '+(best.c.kind==='famille'?'C’est de la famille : dites que vous venez de ma part.':'On en sait plus long que moi là-bas.')),contact:best.c.id};
+ const metier={securite:'à la garde',garnison:'à la garde',tactiques:'aux gens d’armes',commerce:'aux marchands',convois:'aux marchands',rumeurs:'à l’aubergiste',routes:'aux voyageurs, à l’auberge',magie:'à un érudit ou à un prêtre',religion:'au prêtre',souterrains:'aux mineurs, s’il en reste',navigation:'aux bateliers'}[d.topic];
+ return {topic:d.topic,action:'ignorance',text:quote(metier?'Demandez plutôt '+metier+'.':'Je ne vois personne ici qui en sache plus.')};
+}
+
