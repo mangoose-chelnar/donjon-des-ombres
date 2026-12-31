@@ -13,16 +13,18 @@ export const TYPES_RURAUX={
  verger:{nom:'Verger',metier:'Maraîcher',bien:'grain',r:25},
  relais:{nom:'Relais rural',metier:'Charretier',bien:null,r:19}
 };
+import { palette } from './construction-regles.js';
 import {composition} from './habitat-rural.js';
-export const PALETTE={chaume:0xa08a52,bardeau:0x5c4632,lauze:0x6c6e6c,roseau:0x8a8250,wood:0x705038,stone:0x88847b,plaster:0xb1a28a,roof:0x594638,iron:0x47494a,dark:0x29251f,earth:0x796343,leaf:0x596c35,crop:0xb49b58};
+export const PALETTE=palette('chaume','bardeau','lauze','roseau','wood','stone','plaster','roof','iron','dark','earth','leaf','crop'); /* tirée de la palette commune */
 export const TOITS=['roof','chaume','bardeau','lauze','roseau'];
 const MURS={torchis:'plaster',bois:'wood',pierre:'stone'};
 // o : { cle (identifiant du site), milieu, peuple, nature (moulin) } — les mêmes entrées que pour un lieu-dit (habitat-rural.js)
 export function recetteRurale(type,o={}){
  const a=[],put=(shape,mat,x,z,w,h,d,y=0,angle=0,solid=true)=>a.push({shape,mat,x,z,w,h,d,y,angle,solid});
  const b=(...v)=>put('box',...v), roof=(x,z,w,d,y)=>put('roof','roof',x,z,w,2,d,y,0,false);
- const house=(x,z,w=7,d=6,murs='torchis',h=3,toit='roof')=>{b('stone',x,z,w,.7,d);b(MURS[murs]||'plaster',x,z,w,h,d,.7);a[a.length-1].porte=true;put('roof',toit,x,z,w+.6,2,d+.6,h+.7,0,false);b('dark',x,z+d/2+.03,1.1,2,.14,.7,0,false);b('wood',x-w/2+.25,z+d/2+.08,.25,3,.18,.7,0,false);b('wood',x+w/2-.25,z+d/2+.08,.25,3,.18,.7,0,false);};
- const log=(x,z)=>put('cyl','wood',x,z,1.0,4,1,0,Math.PI/2);
+ /* un bâtiment est une seule pièce : le moteur commun (buildings.js) en fait les murs, le toit, la porte et les fenêtres, à la mode du pays */
+ const house=(x,z,w=7,d=6,murs='torchis',h=3,toit='roof')=>{put('batiment',MURS[murs]||'plaster',x,z,w,h+.7,d);Object.assign(a[a.length-1],{porte:true,murs,toit});};
+ const log=(x,z)=>{put('cyl','wood',x,z,1.0,4,1);a[a.length-1].couche=true;};
  const field=(x,z)=>{for(let i=0;i<8;i++)b('crop',x+i*1.35,z,.48,.26,10,0,0,false)};
  const fence=(x,z)=>{for(let i=0;i<6;i++)b('wood',x+i*2,z,.17,1.25,.17);b('wood',x+5,z,10,.18,.18,.78,0,false)};
  // Muret de pierre sèche : rangées de moellons empilés, hauteur ~0.9 m, avec assises décalées.

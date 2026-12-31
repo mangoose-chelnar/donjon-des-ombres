@@ -1,5 +1,6 @@
+import { palette } from './construction-regles.js';
 // Géométrie originale CC0. Unités : mètres, origine au sol, Y vertical.
-export const PALETTE={bois:0x65462f,clair:0xa78354,fer:0x595c5d,pierre:0x77736a,toile:0xc2ad83,cuir:0x78523e,rouge:0x78443e,vert:0x52654a,or:0xb69b58,grain:0xc7a05f,noir:0x322d29,feu:0xe37c32,papier:0xd9c8a4,eau:0x46656a};
+export const PALETTE=palette('bois','clair','fer','pierre','toile','cuir','rouge','vert','or','grain','noir','feu','papier','eau'); /* tirée de la palette commune */
 const B=(mat,x,y,z,w,h,d,angle=0,shape='box')=>({shape,mat,x,y,z,w,h,d,angle});
 const C=(mat,x,y,z,w,h,d=w,angle=0)=>B(mat,x,y,z,w,h,d,angle,'cyl');
 const S=(mat,x,y,z,w,h,d=w)=>B(mat,x,y,z,w,h,d,0,'sphere');

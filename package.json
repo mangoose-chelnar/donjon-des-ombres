@@ -69,7 +69,9 @@
     "test:emprise-terrain": "node tools/test-emprise-terrain.mjs",
     "test:pnj": "node tools/test-pnj.mjs",
     "test:rendu-vegetation": "node tools/test-rendu-vegetation.mjs",
-    "test:rendu-flou": "node tools/test-rendu-flou.mjs"
+    "test:rendu-flou": "node tools/test-rendu-flou.mjs",
+    "test:construction": "node tools/test-construction.mjs",
+    "test:habitat-fonctionnel": "node tools/test-habitat-fonctionnel.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

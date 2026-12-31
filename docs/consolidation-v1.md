@@ -308,6 +308,25 @@ fabrique de pièces et une palette.
 **Travaux.** Généraliser `geometrieAtelier` + `PALETTE` aux sites ruraux et lieux
 remarquables ; sortir de `world.js` les objets construits à la main (étals, puits, portes).
 
+**Lot 4A — fait.** `construction-regles.js` (palette `MATERIAUX`, états d'un bâtiment) et
+`construction.js` (fabrique `geometriePiece` / `poserPiece`, fusion par matériau) sont la base
+commune. Les ateliers, les souterrains, les ouvrages nains et les sites ruraux y prennent leurs
+pièces et leurs couleurs (865 pièces d'atelier, naines et souterraines : empreinte identique avant
+et après). Les maisons des 1 671 sites ruraux ne sont plus des boîtes : chacune est une pièce
+`batiment` construite par `buildBuilding`, le moteur des villes et villages, à la mode du pays
+(`archOf`), avec les murs et le toit du milieu (`habitat-rural.js`). Identifiants, places, portes
+et intérieurs inchangés. L'ancienne recette de maison rurale (six boîtes) est supprimée. Les
+pièces sont posées à leur angle (les murets d'enclos étaient tous parallèles).
+États : `etatBati` / `aspectEtat` servent aux sites ruraux (endommagé, incendié) et la carcasse
+incendiée des bourgs prend le même matériau. « Délabré » et « abandonné » existent dans le
+vocabulaire mais aucune donnée de simulation ne les produit encore.
+
+**Reste (lot 4B).** Lieux remarquables (`lieux-remarquables-kit.js`, couleurs par sommets) et
+objets construits à la main dans `world.js` et `terrain.js` : à ramener sur la fabrique commune ;
+fermes et granges des lieux-dits (`terrain.js`, BARN/THATCH) ; variations par peuple (aucune ferme
+naine ou halfeline n'existe) ; niveau de détail commun aux sites isolés ; incendie des bourgs à
+faire passer entièrement par `aspectEtat`.
+
 ## 10. Routes et chemins
 
 **Constat.** Graphe de surface dans `province.js` (`routes`, `journey`, diligences, bateaux),
@@ -563,3 +582,40 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
 - Élimination supplémentaire des lots dont la sphère est entièrement au-delà
   de la profondeur de brume, avec marge de 10 m et restauration en tactique.
   Aucun arbre encore visible ne change de maillage ni ne disparaît par ce test.
+
+### Habitat fonctionnel V1 — programme de pièces et condition sociale
+- Les auberges des plans organiques essaient d'occuper une emprise adaptée (11 × 13 m
+  au village, 14 × 17 m en ville, 16 × 20 m en relais), d'abord en s'étendant
+  derrière leur porte, sinon en prenant une grande parcelle libre. La rue, les
+  autres bâtiments, les parcelles réservées, les enceintes et les accès sont
+  protégés ; si l'espace manque, le petit bâtiment reste. Les plans quadrillés
+  demandent encore une réservation dédiée. Le nom et l'identifiant restent
+  ceux de l'auberge, mais son emplacement peut changer.
+- Le programme impose désormais la salle commune sur au moins la moitié du
+  rez-de-chaussée, la cuisine et les réserves sont réparties derrière elle ;
+  si un logis est trop court, il ne conserve que la salle commune. Une table
+  est réservée quand une case libre existe ; les modèles et meubles existants
+  sont réutilisés. Les auberges générées adoptent un volume rectangulaire.
+- Les manoirs urbains passent de 26 × 16 à 32 × 20 m, les palais de 46 × 24
+  à 60 × 32 m, et celui d'une capitale de 10 000 habitants ou plus à 72 × 38 m.
+  La réservation de la parcelle et le bâtiment utilisent les mêmes dimensions.
+- Les petites maisons pauvres ont un volume simple et un enduit sale (sauf collines et marais), sans
+  cave, au plus un étage ; leurs pièces et meubles sont modestes. Les logis
+  aisés ont salon, cabinet, tapis, armoires et lits de meilleure qualité selon
+  la place. Les immeubles pauvres en ville gardent leurs étages.
+- Limites : les anciens plans comportent encore le facteur d'agrandissement
+  intérieur de 1,2 et une approximation des corps composés des palais ;
+  ce lot ne remplace pas l'intégralité du générateur de plans. Les anciennes
+  sauvegardes dans un bâtiment modifié demandent un essai de reprise. Aucun
+  nouveau stock, aucune économie individuelle, aucun téléchargement de mobilier.
+  Voir test-habitat-fonctionnel.mjs pour l'audit des auberges et des dimensions.
+- Ressources à examiner si un meuble manque : Medieval Tavern Kit (CC0,
+  https://the-fools-foundry.itch.io/medieval-tavern-kit), Medieval Props Pack
+  (CC0, https://mint.gg/free-3d-medieval-prop-models), 50 Medieval Props (CC0,
+  https://agentonair.itch.io/50-medieval-props-free-3d-pack).
+  Audit des 512 plans d'auberge : toutes disposent d'une salle commune couvrant
+  au moins la moitié des cases intérieures du rez-de-chaussée et d'une cuisine;
+  Toutes ont une table dans la salle, avec l’aubergiste réel et la graine exacte. 329 emprises atteignent 100 m², 183 non.
+  2 palais, 9 manoirs, 3 748 habitations pauvres recensés. Contrôles de dialogue
+  et cartographie réussis. L'audit complet des portes et l'essai de sauvegarde
+  ancienne ne sont pas exécutés pour ce lot.

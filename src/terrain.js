@@ -20,7 +20,7 @@ import {milieuDe} from './habitat-rural.js';
 // d'ancre à mi-chemin (voir game.js) ; le paysage étant absolu, la bascule ne se voit pas.
 import * as THREE from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { placesNear, layoutOf, buildingCount } from './province.js';
+import { placesNear, layoutOf, buildingCount, archOf } from './province.js';
 import { riverNear, riverSegsIn, FORD } from './rivers.js';
 import { createMassif } from './massif.js';
 import { torrentsIn } from './torrents.js';
@@ -478,7 +478,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     c.remarquables=[];
     for(const s of remarquables){const p=nains.find(p=>p.id===s.id),model=p?modeleNaine(p,ax,az,H):modeleDuLieu(s,s.gx-ax,s.gz-az,H,biomeAt(s.gx,s.gz));c.objs.push(...model.objects);if(p)c.nainBlocks=(c.nainBlocks||[]).concat(model.blocks);else c.blocks.push(...model.blocks);c.remarquables.push({id:s.id,...model.point,entree:model.entree,architecture:model.architecture});}
     c.ruraux=[];
-    for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H,milieuDe(biomeAt(s.gx,s.gz)));c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor,doors:model.doors,applyDamage:model.applyDamage});group.add(model.actor.obj)}
+    for(const s of ruraux){const model=modeleRural(s,s.gx-ax,s.gz-az,H,milieuDe(biomeAt(s.gx,s.gz)),{tex:veg?.tex,arch:archOf(s)}); /* les maisons d'un site isolé sont celles du pays, comme au village */c.objs.push(...model.objects);c.ruralBlocks=(c.ruralBlocks||[]).concat(model.blocks);c.ruraux.push({id:s.id,...model.point,npc:model.npc,actor:model.actor,doors:model.doors,applyDamage:model.applyDamage});group.add(model.actor.obj)}
     // Animaux domestiques : le bétail des sites d'élevage. Seuls les sites actifs ont leurs bêtes ;
     // un site sinistré perd son troupeau. Le taureau est le seul agressif.
     // Au printemps, les jeunes (agneaux, porcelets, veaux) accompagnent les adultes.

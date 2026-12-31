@@ -13,7 +13,7 @@ const rngOf = (str) => { let a = 2166136261; for (const c of str) a = Math.imul(
 const pick = (R, l) => l[Math.floor(R() * l.length)];
 const L = (o) => new THREE.MeshLambertMaterial(o);
 const M = {}; let tex = null;
-const mat = (key, make) => (M[key] = M[key] || make());
+const mat = (key, make) => { if (!M[key]) { M[key] = make(); M[key].name = key; } return M[key]; }; /* le nom dit le rôle : r: toit, w: mur */
 const PLASTER = { creme: 0xe8dcc0, ocre: 0xd9b877, rose: 0xdcbfae, blanc: 0xeeeae0, gris: 0xb9b2a4, sale: 0x8f8573 };
 function wallMat(k) {
   if (k === 'pierre') return mat('w:pierre', () => L({ map: tex('stone', 2) }));
@@ -244,7 +244,7 @@ function sign(g, use, name, door, R) {
 
 // Construit le bâtiment dans `group`. Renvoie la porte, le point d'entrée devant elle, et les emprises au sol.
 function prepareBuilding(env, b, legacy = false) {
-  const R = rngOf(`${b.id || ''}:${Math.round(b.x)}:${Math.round(b.z)}:${b.use || b.kind}`), side = b.door || 's', along = side === 's' || side === 'n';
+  const R = rngOf(b.graine ?? `${b.id || ''}:${Math.round(b.x)}:${Math.round(b.z)}:${b.use || b.kind}`), /* b.graine : pour un bâtiment dont les coordonnées locales changent (sites isolés) */ side = b.door || 's', along = side === 's' || side === 'n';
   // b.rot : orientation libre (la façade regarde vers (sin rot, cos rot)) ; alors w est la façade et d la profondeur
   const free = b.rot != null, F = free || along ? b.w : b.d, Dp = free || along ? b.d : b.w, turn = free ? b.rot : { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[side];
   const A = ARCH[b.arch] || ARCH[env.arch] || ARCH.centre;

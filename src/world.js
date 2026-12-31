@@ -2,6 +2,7 @@ import {creerRenduArchitecture} from './rendu-architecture.js';
 import { modeleSouterrain } from './souterrains-modeles.js';
 import { MODULES, STATIONS, MOBILIER } from './atelier-metiers-recettes.js';
 import { modeleAtelier } from './atelier-metiers-modeles.js';
+import { materiauCalcine } from './construction.js';
 import { METIERS } from './metiers.js';
 import {RURAL_RECIPES} from './sites-ruraux-interieurs.js';
 // Monde : registre des zones (extensible) et construction 3D des zones extérieures et des donjons.
@@ -147,7 +148,7 @@ function buildOutdoor(id, cfg, flags) {
     river: new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.86 }), stone: new THREE.MeshLambertMaterial({ map: tex('stone', 1) }),
     water: new THREE.MeshLambertMaterial({ color: 0x26342c, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   }, [...localRoads(place), ...streetSegs(cfg)], (h, x, z) => (hill ? lerp(h, hill.h, Math.exp(-((x - hill.x) ** 2 + (z - hill.z) ** 2) / hill.s)) : h),
-    { season: flags?.vegSeason || 'ete', disposeMaterials: true, architectureLOD, geo: (sp, s) => { accorderModeles(`v_${sp}_${s}`, `vh_${sp}_${s}`); return smoothed(`v_${sp}_${s}`); }, geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), rock: (sp) => modelGeometry(sp) }) : null; // routes de la province + rues du lieu
+    { season: flags?.vegSeason || 'ete', disposeMaterials: true, architectureLOD, tex, geo: (sp, s) => { accorderModeles(`v_${sp}_${s}`, `vh_${sp}_${s}`); return smoothed(`v_${sp}_${s}`); }, geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), rock: (sp) => modelGeometry(sp) }) : null; // routes de la province + rues du lieu
   const heightAt = stream ? (x, z) => stream.heightAt(x, z) : (x, z) => {
     const k = sstep(flat, flat + 46, Math.hypot(x, z));
     let h = (noise2(x * 0.028 + 5, z * 0.028 + 9) * 10 + noise2(x * 0.09, z * 0.09) * 2.2 - 3.5) * k * (0.6 + 0.4 * sstep(-40, 60, x));
@@ -202,7 +203,7 @@ function buildOutdoor(id, cfg, flags) {
   }
 
   // Conséquences visibles de la simulation (raids, pénuries, voisins sinistrés) : voir consequences.js
-  const etat = cfg.settlement ? etatLocalite(cfg.settlement) : null, conseq = { brulees: 0, chantiers: 0 }, conseqActors = [], depDoors = [], Mchar = new THREE.MeshLambertMaterial({ color: 0x24201c });
+  const etat = cfg.settlement ? etatLocalite(cfg.settlement) : null, conseq = { brulees: 0, chantiers: 0 }, conseqActors = [], depDoors = [], Mchar = materiauCalcine() /* le même calciné que pour les sites isolés (construction.js) */;
   // Bâtiments
   const M = {
     plaster: new THREE.MeshLambertMaterial({ map: tex('plaster', 2), color: 0xe8dcc0 }),
