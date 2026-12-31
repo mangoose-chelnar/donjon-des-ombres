@@ -626,3 +626,7 @@ ont été inscrits au lot 4.
 - Chariots embourbés ou abandonnés : un constat au journal, tiré de l'état réel de la voie ; les habitants n'en disent
   rien de plus que ce qu'ils savaient déjà de l'état des routes.
 - Aucun impact dialogue pour les cavaliers visibles et les bêtes d'écurie.
+
+## Échelle du Mouvement : 8 m/s de base
+
+Aucun impact dialogue : réglage de la vitesse de marche de la compagnie.

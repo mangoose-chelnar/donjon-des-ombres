@@ -2,6 +2,10 @@
 // La plaine est la référence (Mouvement × 1 mètre par seconde) ; les routes donnent des bonus, seuls les terrains
 // difficiles ralentissent. Les coefficients ne se cumulent pas : une route en forêt vaut son coefficient de route.
 export const MOUVEMENT = { humain: 4, nain: 3, halfelin: 4, elfe: 5 }; /* caractéristique M par peuple */
+// Ce que vaut un point de Mouvement, en mètres par seconde : un humain (M 4) fait 8 m/s en plaine à la marche normale —
+// l'allure du jeu avant les coefficients de terrain, que le joueur a demandé de retrouver. Les rapports entre terrains,
+// allures et montures ne changent pas ; seuls les temps de trajet sont divisés par deux.
+export const METRES_PAR_MOUVEMENT = 2;
 export const mouvementDe = (c) => { if (c?.M) return c.M; const r = String(c?.race || '').toLowerCase(); return MOUVEMENT[Object.keys(MOUVEMENT).find((k) => r.startsWith(k.slice(0, 4)))] ?? MOUVEMENT.humain; };
 // vitesse : coefficient sur le Mouvement ; fatigue : coût relatif par kilomètre. route : la voie porte elle-même le terrain.
 export const TERRAINS = {
@@ -11,7 +15,7 @@ export const TERRAINS = {
   chemin: { nom: 'chemin de terre', vitesse: 1.3, fatigue: 0.85, route: true },
   sentier: { nom: 'sentier', vitesse: 1.15, fatigue: 0.95, route: true },
   rue: { nom: 'rue', vitesse: 1, fatigue: 0.9 }, /* en ville : pas de bonus, pour ne pas traverser un bourg en courant d'air */
-  interieur: { nom: 'intérieur', vitesse: 1, fatigue: 1 },
+  interieur: { nom: 'intérieur', vitesse: 0.8, fatigue: 1 }, /* 6,4 m/s pour un humain : on ne court pas dans les maisons ni sous terre */
   plaine: { nom: 'plaine', vitesse: 1, fatigue: 1 },
   prairie: { nom: 'prairie', vitesse: 1, fatigue: 1 },
   champ: { nom: 'champs cultivés', vitesse: 0.95, fatigue: 1.1 },
@@ -49,7 +53,7 @@ export const ALLURES = {
 };
 export const ORDRE_ALLURES = ['prudente', 'normale', 'rapide', 'course']; /* celles qu'on choisit ; le sprint se tient à la touche */
 // Vitesse du groupe en mètres par seconde : M moyen des valides × terrain × allure × ce que la fatigue retire
-export function vitesseGroupe(Ms, terrain, allure = 'normale', malusFatigue = 1) { const m = Ms.length ? Ms.reduce((a, b) => a + b, 0) / Ms.length : MOUVEMENT.humain; return m * (terrain?.vitesse ?? 1) * (ALLURES[allure] || ALLURES.normale).vitesse * malusFatigue; }
+export function vitesseGroupe(Ms, terrain, allure = 'normale', malusFatigue = 1) { const m = Ms.length ? Ms.reduce((a, b) => a + b, 0) / Ms.length : MOUVEMENT.humain; return m * METRES_PAR_MOUVEMENT * (terrain?.vitesse ?? 1) * (ALLURES[allure] || ALLURES.normale).vitesse * malusFatigue; }
 // La carte de bivouac du jour peut aider la marche : une seule carte, un seul bonus, plafonné. V : { vitesse (part en
 // plus), terrains: { id: part de vitesse en plus }, endurance (part de fatigue en moins) } ; rend le terrain corrigé.
 export const PLAFOND_CARTE = { vitesse: 0.1, terrain: 0.3, endurance: 0.25 };

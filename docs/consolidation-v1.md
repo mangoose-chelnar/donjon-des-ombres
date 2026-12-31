@@ -772,3 +772,13 @@ après la mort d'un défenseur.
   tournent ; cavaliers à califourchon (ils sont assis, jambes devant) ; passagers visibles dans la diligence ;
   risque d'embourbement appliqué en jeu ; véhicules de la compagnie.
 - **Prévu plus tard** : animaux en low-poly plus anatomique, moins cubique.
+
+
+## Échelle du Mouvement : 8 m/s de base (décision du joueur)
+
+À l'essai, la marche à 4 m/s en plaine paraissait trop lente. Un point de Mouvement vaut désormais 2 m/s
+(`METRES_PAR_MOUVEMENT`, `deplacement.js`) : un humain fait 8 m/s en plaine à la marche normale, comme avant les
+coefficients de terrain. Les rapports entre terrains, allures et montures sont inchangés ; les temps du tableau d'origine
+sont divisés par deux (10 km en plaine : 21 min ; sur chaussée : 12 min). Intérieurs et souterrains : ×0,8 (6,4 m/s).
+Plafond d'une compagnie montée relevé de 15 à 24 m/s. La fatigue par kilomètre ne change pas : une étape fatigue autant,
+elle dure seulement moins longtemps.
