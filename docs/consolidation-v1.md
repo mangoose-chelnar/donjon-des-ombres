@@ -321,6 +321,33 @@ les convois, les voyages et la guerre le lisent.
 **Travaux.** Vérifier que les arêtes de l'économie sont celles de `province.js` (à lire), y
 rattacher les chemins ruraux, puis les seuils souterrains.
 
+### Déplacement fondé sur le Mouvement — décision de conception (à réaliser à l'étape « déplacements et routes »)
+
+La plaine est la vitesse de référence (M × 1) ; les routes donnent des bonus ; seuls les
+terrains difficiles imposent des malus. Vitesse en m/s = M × coefficient (humain : M 4).
+
+| Terrain | Coefficient | Humain M4 |
+| --- | --- | --- |
+| Grande chaussée impériale | × 1,75 | 7 m/s |
+| Route pavée | × 1,60 | 6,4 m/s |
+| Route entretenue | × 1,50 | 6 m/s |
+| Chemin de terre | × 1,30 | 5,2 m/s |
+| Sentier | × 1,15 | 4,6 m/s |
+| Plaine, prairie, pâturage | × 1,00 | 4 m/s |
+| Champs cultivés | × 0,95 | 3,8 m/s |
+| Forêt claire | × 0,90 | 3,6 m/s |
+| Collines | × 0,85 | 3,4 m/s |
+| Forêt dense | × 0,75 | 3 m/s |
+| Pierrier | × 0,65 | 2,6 m/s |
+| Montagne escarpée, marécage, neige profonde | × 0,50 | 2 m/s |
+
+Modificateurs : route dégradée (bonus réduit), route boueuse (bonus fortement réduit), montée
+(ralentissement proportionnel à la pente), descente douce (+10 % au plus), pont (coefficient de
+la route prolongée), gué (ralentissement temporaire), rue urbaine × 1,00.
+Les coefficients ne se cumulent pas : une route en forêt prend le coefficient de la route.
+En combat, pas de bonus routier : l'équilibre tactique reste fondé sur le Mouvement.
+Valable pour le joueur comme pour les caravanes et les armées. Non réalisé à ce jour.
+
 ## 11. Bestiaire
 
 **Constat.** Un catalogue : `MONSTERS` dans `data.js` (62 créatures : 54 modèles, 7 bêtes
@@ -486,3 +513,5 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
 - Tests `test-rendu-horizon.mjs`, `test-rendu-horizon-province.mjs`.
   Compte rendu de clôture : `docs/audit-rendu-final.md`. La vérification
   visuelle WebGL reste requise sur une machine disposant d'un navigateur.
+- Rendu V1 à V7 (branche économie) fusionné et vérifié en jeu : captures, liste de contrôle de
+  `docs/audit-rendu-final.md`, audit des portes, cadence avant / après.

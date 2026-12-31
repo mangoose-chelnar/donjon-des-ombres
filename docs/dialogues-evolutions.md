@@ -525,3 +525,7 @@ changement de lieu, accès, collision, connaissance ou état de la population.
 Aucun impact dialogue : les silhouettes lointaines se fondent dans le décor
 sans découvrir un lieu, annoncer un nom, créer un PNJ, une collision ou modifier
 les connaissances. Les annonces déjà existantes des sommets sont conservées.
+
+## Coefficients de déplacement consignés
+
+Aucun impact dialogue : décision de conception notée dans `docs/consolidation-v1.md`, non réalisée.
