@@ -130,7 +130,7 @@ function hurt(i) {
 }
 // L'état de fatigue se dit en un mot à côté du nom, seulement quand il compte (ni jauge ni chiffre)
 // L'allure et le terrain, quand ils changent quelque chose à la marche
-function allureDite() { const m = Game.etatMarche?.(); if (!m?.terrain || G.zone?.indoor) return ''; const t = m.terrain, dit = [m.allure !== 'normale' ? m.allureNom : '', t.vitesse !== 1 ? t.nom : ''].filter(Boolean).join(', '); return dit ? ' · ' + dit : ''; }
+function allureDite() { const m = Game.etatMarche?.(); if (!m?.terrain || G.zone?.indoor) return ''; const t = m.terrain, dit = [m.monte ? 'en selle' : '', m.allure !== 'normale' ? m.allureNom : '', t.vitesse !== 1 ? t.nom : ''].filter(Boolean).join(', '); return dit ? ' · ' + dit : ''; }
 function fatigueDite(i) { const e = Game.etatMarche?.().groupe[i]; return e && !['Reposé', 'En forme'].includes(e.etat) && !G.party[i].mort ? ` <span style="font-size:.72em;opacity:.85;color:${e.etat === 'Fatigué' ? '#d8c48a' : '#e08a6a'}">· ${e.etat.toLowerCase()}</span>` : ''; }
 function buildParty() {
   const p = $('party'); p.innerHTML = '';
@@ -276,7 +276,7 @@ function bivouacPanel() { const E = Game.bivouacEtat(), B = E.B, nx = E.suivant,
   <div class="menu"><button data-a="bivDormir">Dormir sans jouer de carte</button></div>
   <h3>Sans dormir</h3><p class="hint">${esc(chargeDite())}</p><div class="menu"><button data-a="bivHalte">Courte halte (10 minutes : on reprend son souffle)</button><button data-a="bivRepas">Pause repas (une demi-heure, une ration : un peu d’endurance)</button></div>`; }
 // La charge, dite en une phrase : qui porte trop
-function chargeDite() { const L = Game.etatMarche().charge || [], lourds = L.filter((q) => q.etat !== 'leger'); return lourds.length ? 'Charge : ' + lourds.map((q) => `${q.nom} est ${q.etat === 'surcharge' ? 'surchargé' : 'chargé'} (${Math.round(q.total)} sur ${Math.round(q.portage)})`).join(', ') + '.' : 'Personne ne porte trop.'; }
+function chargeDite() { const M = Game.etatMarche(), L = M.charge || [], lourds = L.filter((q) => q.etat !== 'leger'), betes = (M.montures || []).filter((b) => !b.garde), dit = betes.length ? ' Bêtes : ' + betes.map((b) => `${b.nom} (${b.espece}, ${b.montee ? 'montée' : b.porte ? 'porte les sacs' : 'suit'}${b.etat === 'Reposé' || b.etat === 'En forme' ? '' : ', ' + b.etat.toLowerCase()})`).join(', ') + '.' : ''; return ( lourds.length ? 'Charge : ' + lourds.map((q) => `${q.nom} est ${q.etat === 'surcharge' ? 'surchargé' : 'chargé'} (${Math.round(q.total)} sur ${Math.round(q.portage)})`).join(', ') + '.' : 'Personne ne porte trop.') + dit; }
 function menuPanel() {
   const ext = DB.extensions.map((e) => `${esc(e.name)} ${esc(e.version)}`).join(' · ');
   return `${head('Menu')}<div class="menu"><button data-a="close">Reprendre</button><button data-a="save">Sauvegarder</button><button data-a="exporter">Exporter la partie</button><button data-a="importer">Importer une partie</button>${confirmNew ? '<button data-a="restart" class="danger">Confirmer : tout recommencer</button>' : '<button data-a="asknew">Nouvelle partie</button>'}</div>

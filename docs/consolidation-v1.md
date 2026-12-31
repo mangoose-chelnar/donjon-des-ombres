@@ -412,8 +412,27 @@ moyen de ses membres valides et au malus moyen de leur fatigue. Touche V : allur
   seul bonus par jour ; plafonds : vitesse +10 %, terrain +30 %, endurance −25 %, portage +25 %, nuit +15 points ;
   vitesse générale et bonus de terrain ne s'additionnent pas (le plus fort des deux). Les cartes « de rencontre »
   s'apprennent auprès des vieux routiers des auberges (mécanisme existant, `routierDe`). Objet nouveau : sangles et bâts.
-**Reste (lots 4 à 7)** : montures et animaux de transport, écuries et déplacement monté, fatigue en combat tactique,
-extension aux patrouilles, hordes, armées, caravanes. **Non fait** : âge et morphologie, chambre confortable comme service.
+**Lot 4 — montures et animaux de transport, règles et intégration : fait.** `montures.js` (pur) : huit animaux (cheval de
+selle, de voyage, destrier, de trait, poney, mule, âne, bœuf) avec Mouvement, Endurance, santé, charge de bât, traction,
+adaptation aux terrains, prix ; quatre familles (monture individuelle, bât, traction, militaire) ; sept harnachements ;
+trois véhicules préparés (données seules). Une seule liste de bêtes (`G.flags.ecurie`).
+- *Sans mécanisme parallèle* : la vitesse passe par `vitesseGroupe` (le Mouvement de la compagnie devient celui de ses
+  bêtes quand chacun a la sienne), la fatigue des bêtes par `marcher` et `facteurPersonnel`, les sacs par `repartir`
+  (les bêtes prennent d'abord leur charge), le repos par `reposer`, les cartes par `bonusVoyage` (deux cartes
+  d'équipement : « Bêtes bouchonnées », « Bâts équilibrés »).
+- *Choix d'équilibrage* : qui monte quoi est automatique ; une bête bâtée porte et ne se monte pas ; on ne monte que si
+  chacun a sa bête, sinon la compagnie va au pas des marcheurs et les bêtes portent ; montée, elle va au pas de la bête
+  la plus lente sur ce terrain, jamais plus lentement qu'à pied, plafonnée à 15 m/s ; en selle la route coûte 35 % au
+  cavalier ; une bête mange une demi-ration par nuit hors pâture ; pension 2 co par bête et par jour ; ferrage 6 co,
+  un mois, −12 % de coût de route ; revente à 60 %.
+- *Garde* : les bêtes attendent dehors quand on entre dans une maison ou sous terre (leurs sacs y restent), et se
+  retrouvent en ressortant ; pension à l'écurie.
+- *Services* : le maître de relais vend, harnache et prend en pension ; le forgeron ferre. L'offre suit la taille du lieu.
+**Non fait dans ce lot** : pack 3D (animaux, harnais, cavaliers, véhicules) et bêtes visibles en jeu ; attelages et
+véhicules en jeu ; prix reliés aux marchés de l'économie (prix de base selon la taille du lieu) ; blessures des bêtes en
+combat ; marchands de chevaux distincts des relais.
+**Reste (lots 5 à 7)** : assets et déplacement monté visible, fatigue en combat tactique, extension aux patrouilles,
+hordes, armées, caravanes. **Non fait** : âge et morphologie, chambre confortable comme service.
 
 ## 11. Bestiaire
 

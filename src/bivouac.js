@@ -39,6 +39,8 @@ export const CARTES = {
   raquettes: { nom: 'Trace dans la neige', texte: 'Appris d’un charbonnier des hauts : on ouvre la trace à tour de rôle.', effet: { voyage: { terrains: { neige: 0.3 } } }, source: 'decouverte' },
   onguent: { nom: 'Onguent des marcheurs', texte: 'Recette d’un colporteur : pieds graissés, courroies refaites. La nuit repose davantage.', effet: { recuperation: 10 }, source: 'decouverte' },
   bat: { nom: 'Bâts et courroies', texte: 'Avec de bonnes sangles, la charge se porte mieux.', effet: { voyage: { charge: 0.25 } }, source: 'objet', objet: 'sangles' },
+  pansage: { nom: 'Bêtes bouchonnées', texte: 'On étrille, on vérifie les fers et les sangles. Demain, la route pèse moins à tout le monde.', effet: { voyage: { endurance: 0.1 }, recuperation: 6 }, source: 'objet', objet: 'monture' },
+  bat_equilibre: { nom: 'Bâts équilibrés', texte: 'La charge est refaite bête par bête : elles portent davantage.', effet: { voyage: { charge: 0.2 } }, source: 'objet', objet: 'bete_de_bat' },
   chants: { nom: 'Vieux chants de marche', texte: 'Appris d’un routier. La compagnie repart d’un bon pas : deux heures gagnées, +3 pour toucher.', effet: { marche: 2, toucher: 3 }, source: 'decouverte' },
 };
 export const REGLES_BIVOUAC = { risqueBase: 0.12, risqueHostile: 0.3, feu: 0.08, guet: 0.5, discretRang: 0.7, xpNuit: 3, xpDure: 3, xpAttaque: 6, fatigueMax: 3, malusFatigue: 0, /* le malus de fatigue vient désormais de l'état de chacun (fatigue.js) : une seule source */ heures: 8 };

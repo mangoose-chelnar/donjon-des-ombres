@@ -603,3 +603,12 @@ Aucun impact dialogue : correction de placement (granges et entrepôts chevaucha
 
 Aucun impact dialogue : aspect et comportement des brigands dans leurs camps. Ce que les habitants savent des camps
 (rumeurs, constats de patrouille) vient toujours des effectifs et des événements de la simulation, inchangés.
+
+## Voyage et logistique V2, lot 4 : montures et animaux de transport
+
+- Le maître de relais (`groom`, `content/base.js`) propose « Les écuries : bêtes, harnais, pension… » ; le forgeron
+  (`smith`) propose de ferrer. Chacun parle de ce qu'il vend : l'offre vient de la taille du lieu (`offreEcurie`), les
+  prix de `prixAnimal`, la pension due de `coutPension` — des données réelles du module, aucun événement inventé, aucun
+  secret. Contrôle de contenu et d'accès : `test-montures.mjs` M10 (écuries chez le maître de relais, ferrage chez le
+  forgeron, rien chez l'aubergiste) et M08.
+- Quêtes : rien d'ajouté dans ce lot (escortes, convois et livraisons viendront avec les véhicules et les caravanes).
