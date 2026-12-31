@@ -598,3 +598,8 @@ Aucun impact dialogue : correction de placement (granges et entrepôts chevaucha
   `test-bivouac.mjs` B11.
 - Aucun impact dialogue pour les haltes, les pauses repas et la charge : ce sont des gestes de la compagnie.
 - Quêtes : rien d'ajouté dans ce lot.
+
+## Pack Brigands et Campements V1
+
+Aucun impact dialogue : aspect et comportement des brigands dans leurs camps. Ce que les habitants savent des camps
+(rumeurs, constats de patrouille) vient toujours des effectifs et des événements de la simulation, inchangés.

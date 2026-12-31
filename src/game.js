@@ -63,6 +63,7 @@ import { descriptionSouterrain, traiterDanger, zonesDuDonjon, idDonjon, petitInt
 import { LIEUX, lieuRemarquable, infoLieu, decouvrirLieu, examinerLieu, lieuxConnus } from './lieux-remarquables.js';
 import { mouvementSepare, chemin, rayonUnite } from './terrain-tactique.js';
 import { riverNear } from './rivers.js';
+import { artDeRole, decisionCamp, entendAlerte, REGLES_CAMP, ROLES_BRIGANDS } from './camp-brigands.js';
 import { terrainSous, ALLURES, ORDRE_ALLURES, vitesseGroupe, mouvementDe, avecCarte } from './deplacement.js';
 import { fatigueDe, etatDe as etatFatigue, facteurPersonnel, marcher, veiller, effort as effortFatigue, peutForcer, reposer, reposDeBivouac, malusGroupe, remarque, peutManger, noterRepas, REGLES_FATIGUE } from './fatigue.js';
 import { portage, poidsPorte, poidsSacs, repartir, fatigueDeCharge, vitesseDeCharge } from './charge.js';
@@ -801,10 +802,10 @@ export function enterZone(id, at, quiet) {
 function echelleMonstres() { for (const def of Object.values(DB.monsters)) { if (def._b) continue; const p = profilMonstre(def); def.hpAncien = def.hp; def.hp = p.B; def.F = p.F; def.E = p.E; def.PA = p.PA; def._b = true; } }
 function spawn(sp) {
   echelleMonstres(); const def = DB.monsters[sp.type];
-  const actor = createActor(def.art, def.h, sp.type);
+  const actor = createActor((sp.role && artDeRole(sp.role)) || def.art, def.h, sp.type + (sp.role ? ':' + sp.role : '')); /* un brigand de camp porte le modèle de son rôle ; ses statistiques restent celles de son type */
   scene.add(actor.obj);
   // `sprite` désigne l'objet 3D affiché, qu'il s'agisse d'un sprite ou d'un modèle animé.
-  G.monsters.push({ id: sp.id, type: sp.type, spot:sp.spot, mission:sp.mission, def, actor, sprite: actor.obj, x: sp.x, z: sp.z, hx: sp.x, hz: sp.z, hp: def.hp, state: 'idle', cd: 0.6 + Math.random(), hurt: 0, wt: Math.random() * 3, wx: sp.x, wz: sp.z, dying: 0, ph: Math.random() * 6, yaw: Math.random() * 6 });
+  G.monsters.push({ id: sp.id, type: sp.type, role: sp.role || null, spot:sp.spot, mission:sp.mission, def, actor, sprite: actor.obj, x: sp.x, z: sp.z, hx: sp.x, hz: sp.z, hp: def.hp, state: 'idle', cd: 0.6 + Math.random(), hurt: 0, wt: Math.random() * 3, wx: sp.x, wz: sp.z, dying: 0, ph: Math.random() * 6, yaw: Math.random() * 6 });
 }
 
 function blocked(x, z, r) {
@@ -1087,12 +1088,16 @@ function updateMonsters(dt, t, light) {
     if (m.state === 'idle') {
       m.fear=Math.max(0,(m.fear||0)-dt*.08);
       m.wt -= dt;
-      if (m.wt <= 0) { m.wt = 2 + Math.random() * 4; m.wx = m.hx + (Math.random() - 0.5) * 8; m.wz = m.hz + (Math.random() - 0.5) * 8; }
+      /* brigand de camp : au calme chacun tient son poste (le chef et le guetteur n'en bougent guère) ; alerté sans rien voir, il se regroupe autour du chef */
+      const camp = m.role ? decisionCamp({ role: m.role, alerteRecue: !!m.alerteCamp, sante: m.hp / m.def.hp, ennemiVisible: false }) : null;
+      if (camp && m.alerteCamp) { m.alerteCamp -= dt; const chef = G.monsters.find((o) => o.role === 'chef' && o.spot === m.spot && !o.dying); if (chef && chef !== m && camp.etat !== 'rassembler') { m.wx = chef.x + Math.cos(m.ph) * 2.2; m.wz = chef.z + Math.sin(m.ph) * 2.2; m.wt = 1; } else { m.wx = m.hx; m.wz = m.hz; m.wt = 1; } if (m.alerteCamp <= 0) m.alerteCamp = 0; }
+      if (m.wt <= 0) { const r = camp ? (m.role === 'chef' || m.role === 'guetteur' ? 1.2 : m.role === 'eclaireuse' ? 14 : 4) : 8; m.wt = 2 + Math.random() * 4; m.wx = m.hx + (Math.random() - 0.5) * r; m.wz = m.hz + (Math.random() - 0.5) * r; }
       const wd = Math.hypot(m.wx - m.x, m.wz - m.z);
-      if (wd > 0.5) { move(m, (m.wx - m.x) / wd * m.def.speed * 0.3 * dt, (m.wz - m.z) / wd * m.def.speed * 0.3 * dt); moving = true; }
-      if (d < m.def.aggro && (m.mission!=='defendre'||Math.hypot(tp.x-m.hx,tp.z-m.hz)<38) && los(m.x, m.z, tp.x, tp.z)) {
+      if (wd > 0.5) { const pas = m.alerteCamp ? 0.8 : 0.3; move(m, (m.wx - m.x) / wd * m.def.speed * pas * dt, (m.wz - m.z) / wd * m.def.speed * pas * dt); moving = true; }
+      if (d < m.def.aggro * (m.alerteCamp ? REGLES_CAMP.vigilance : 1) && (m.mission!=='defendre'||Math.hypot(tp.x-m.hx,tp.z-m.hz)<38) && los(m.x, m.z, tp.x, tp.z)) {
         m.state = 'chase';
         for (const o of G.monsters) if (o.state === 'idle' && !o.def.prey && allies(m,o) && Math.hypot(o.x - m.x, o.z - m.z) < 12) o.state = 'chase';
+        if (m.role) { let n = 0; for (const o of G.monsters) if (o.state === 'idle' && !o.dying && entendAlerte(m, o)) { o.alerteCamp = 40; n++; } if (n && !m.aCrie) { m.aCrie = true; log(`Un ${ROLES_BRIGANDS[m.role].nom} donne l'alerte : le camp s'agite.`, 'bad'); } } /* celui qui a vu appelle ; ceux qui entendent se regroupent, sans savoir où vous êtes */
         tacSlotTimer=0;
       }
     } else {

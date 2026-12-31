@@ -686,3 +686,17 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   `test-cultures-province.mjs`. La limite d'affichage reste perceptible au loin ;
   la cadence GPU, l'aspect visuel, les dégâts de guerre dans les champs et la
   couverture de tous les nouveaux sites ruraux restent à vérifier.
+
+
+## Pack Brigands et Campements V1 — intégré
+
+- Les 18 modèles du pack (CC0) sont dans `assets/models/` ; les types `brigand`, `brigand_tireur` et `pillard` gardent
+  leurs identifiants, leurs statistiques et leur faction, et portent les nouveaux modèles (armes comprises).
+- `camp-brigands.js` (règles pures) : plan du camp, six rôles, décision de camp, alerte à portée de voix. Le plan répartit
+  les défenseurs que le site matérialise déjà sur ses effectifs ; il ne crée ni ne déplace personne.
+- `terrain.js` : le décor des campements de brigands vient du plan (l'ancien décor reste en secours si les modèles
+  manquent). `game.js` : chaque défenseur porte le modèle de son rôle et tient son poste ; celui qui voit le joueur
+  appelle ses compagnons de camp à moins de 30 m, qui se regroupent autour du chef sans savoir où est le joueur.
+- Le repli reste celui du moral et du plan de combat existants (`combat-ia.js`) : pas de second contrôleur.
+- Non fait : rondes de l'éclaireuse sur le tracé du plan, plateforme de guet praticable, affectations conservées après
+  la mort d'un défenseur (les rôles sont réattribués dans l'ordre à chaque chargement de la parcelle).

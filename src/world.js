@@ -3,6 +3,7 @@ import { modeleSouterrain } from './souterrains-modeles.js';
 import { MODULES, STATIONS, MOBILIER } from './atelier-metiers-recettes.js';
 import { modeleAtelier } from './atelier-metiers-modeles.js';
 import { materiauCalcine } from './construction.js';
+import { MODELES_BRIGANDS } from './camp-brigands.js';
 import { METIERS } from './metiers.js';
 import {RURAL_RECIPES} from './sites-ruraux-interieurs.js';
 // Monde : registre des zones (extensible) et construction 3D des zones extérieures et des donjons.
@@ -148,7 +149,7 @@ function buildOutdoor(id, cfg, flags) {
     river: new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.86 }), stone: new THREE.MeshLambertMaterial({ map: tex('stone', 1) }),
     water: new THREE.MeshLambertMaterial({ color: 0x26342c, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   }, [...localRoads(place), ...streetSegs(cfg)], (h, x, z) => (hill ? lerp(h, hill.h, Math.exp(-((x - hill.x) ** 2 + (z - hill.z) ** 2) / hill.s)) : h),
-    { season: flags?.vegSeason || 'ete', disposeMaterials: true, architectureLOD, tex, etatSite: etatSiteRural, geo: (sp, s) => { accorderModeles(`v_${sp}_${s}`, `vh_${sp}_${s}`); return smoothed(`v_${sp}_${s}`); }, geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), rock: (sp) => modelGeometry(sp) }) : null; // routes de la province + rues du lieu
+    { season: flags?.vegSeason || 'ete', disposeMaterials: true, architectureLOD, tex, prop, etatSite: etatSiteRural, geo: (sp, s) => { accorderModeles(`v_${sp}_${s}`, `vh_${sp}_${s}`); return smoothed(`v_${sp}_${s}`); }, geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), rock: (sp) => modelGeometry(sp) }) : null; // routes de la province + rues du lieu
   const heightAt = stream ? (x, z) => stream.heightAt(x, z) : (x, z) => {
     const k = sstep(flat, flat + 46, Math.hypot(x, z));
     let h = (noise2(x * 0.028 + 5, z * 0.028 + 9) * 10 + noise2(x * 0.09, z * 0.09) * 2.2 - 3.5) * k * (0.6 + 0.4 * sstep(-40, 60, x));
@@ -872,6 +873,7 @@ function buildDungeon(id, cfg, flags) {
 export function zoneModels() {
   const out = [...ROCK_MODELS, ...HYDRO_MODELS, ...SOLDAT_MODELS, ...PNJ_MODELS, ...FLORA_ALL.flatMap((sp) => ['printemps', 'ete', 'automne', 'hiver'].flatMap((s) => [`v_${sp}_${s}`, `vh_${sp}_${s}`])), 'chest', 'chest_gold', 't_crate_stack', 't_barrel', 't_sack_pile', 't_rope_coil', 'q_stall_cart_empty', 't_table_long', 't_food_ham', 't_food_bread', 't_pitcher', 't_food_pie', 't_keg', 'q_banner_1', 'q_banner_2', 't_barrel_open_water', 't_woodpile', 't_fireplace', 't_bench_long', 't_stool_three', 'q_stall_empty', 'q_stall_cart_empty', 'q_farmcrate_apple', 'q_farmcrate_carrot', 'q_dummy', 'q_weaponstand', 'tent', 'gravestone', 'grave_A', 'grave_B', 'gravemarker_A', 'weaponrack', 'barrel', 'crate_A_big'];
   out.push(...Object.values(RURAL_RECIPES).flat(),'rubble_half','rubble_large','t_table_medium_broken');
+  out.push(...MODELES_BRIGANDS); /* rôles et décor des campements de brigands */
   for (const r of Object.values(ROLES)) out.push(...modelsOf(r.art));
   for (const rec of Object.values(DB.interiors)) for (const lvl of Object.values(rec).flat()) for (const rm of [lvl.front, ...(lvl.back || []), ...(lvl.rooms || [])].filter(Boolean)) out.push(...(rm.wall || []), ...(rm.center || []), ...(rm.top || []), ...(rm.rug || []), rm.counter, rm.altar);
   for (const z of Object.values(DB.zones)) {

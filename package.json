@@ -72,7 +72,8 @@
     "test:construction": "node tools/test-construction.mjs",
     "test:habitat-fonctionnel": "node tools/test-habitat-fonctionnel.mjs",
     "test:emprises-batiments": "node tools/test-emprises-batiments.mjs",
-    "test:deplacement": "node tools/test-deplacement.mjs"
+    "test:deplacement": "node tools/test-deplacement.mjs",
+    "test:camp-brigands": "node tools/test-camp-brigands.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

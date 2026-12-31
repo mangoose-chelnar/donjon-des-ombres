@@ -12,6 +12,7 @@ import {empriseAutour} from './territoire.js';
 import {modeleRural} from './sites-ruraux-modeles.js';
 import {milieuDe} from './habitat-rural.js';
 import {maisonFusionnee} from './construction-maisons.js';
+import {planCampBrigands} from './camp-brigands.js';
 // Terrain continu de la province. Le relief, les milieux (plaine, forêt, collines, marais), les
 // arbres, les mares et les routes dépendent de la position absolue sur la carte : on retrouve donc
 // exactement le même paysage d'où qu'on vienne. Le terrain est construit par carrés (« parcelles »
@@ -447,19 +448,23 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     //   hommes-bêtes : pierre dressée et cercle de pierres ; morts-vivants : tombes et tertre ; Empire : tentes claires et
     //   bannière. Un campement détruit ne laisse que des pieux calcinés. Les défenseurs sortent de l'effectif du groupe.
     for (const s of csites) { const wood = [], hide = [], stone = [], dark = [], pale = [], R = 12, y0 = H(s.x, s.z), put = (list, g, x, y, z, ry = 0) => { if (ry) g.rotateY(ry); g.translate(x, y, z); list.push(g); }, hs = (k) => hash(s.gx * 0.013 + k * 1.7, s.gz * 0.017 + k);
-      const ruin = s.status === 'detruit' || (s.kind === 'camp' && s.pop <= 0), camp = s.kind === 'camp', f = s.faction;
+      const ruin = s.status === 'detruit' || (s.kind === 'camp' && s.pop <= 0), camp = s.kind === 'camp', f = s.faction; let planBrigands = null;
       put(dark, new THREE.CylinderGeometry(1.1, 1.3, 0.1, 8), s.x, y0 + 0.06, s.z); // le foyer
       if (ruin) { for (let k = 0; k < 9; k++) { const a = k * 0.7, x = s.x + Math.cos(a) * R * (0.5 + hs(k) * 0.5), z = s.z + Math.sin(a) * R * (0.5 + hs(k + 3) * 0.5); put(dark, new THREE.BoxGeometry(0.25, 0.5 + hs(k) * 1.2, 0.25), x, H(x, z) + 0.3, z); } }
       else {
         if (f === 'orques' || f === 'gobelins') { const n = camp ? 34 : 0; for (let k = 0; k < n; k++) { if (k % 17 < 2) continue; const a = k / n * 6.2832, x = s.x + Math.cos(a) * R, z = s.z + Math.sin(a) * R; put(wood, new THREE.BoxGeometry(0.3, f === 'orques' ? 2.9 : 2.1, 0.3), x, H(x, z) + (f === 'orques' ? 1.3 : 0.95), z, a); }
           const tents = camp ? (f === 'orques' ? 5 : 7) : 3; for (let k = 0; k < tents; k++) { const a = k / tents * 6.2832 + 0.4, d = R * (camp ? 0.55 : 0.5), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, r = f === 'orques' ? 2.5 : 1.7; put(hide, new THREE.ConeGeometry(r, r * 1.2, 7), x, H(x, z) + r * 0.6, z, hs(k) * 3); }
           if (camp) { put(wood, new THREE.BoxGeometry(0.4, 4.2, 0.4), s.x + 2.5, y0 + 2.1, s.z + 1.5); put(pale, new THREE.BoxGeometry(0.7, 0.6, 0.6), s.x + 2.5, y0 + 4.3, s.z + 1.5); } } // totem au crâne
+        else if (f === 'brigands' && veg?.prop?.('camp_foyer')) { /* campement du pack Brigands : décor modulaire et postes, sur le plan commun (camp-brigands.js) */
+          planBrigands = planCampBrigands({ id: s.id, ids: Array.from({ length: 12 }, (_, k) => 'd' + k), pop: 12, angle: hs(3) * 6.28, petit: !camp });
+          for (const q of planBrigands.assets) { const x = s.x + q.x, z = s.z + q.z; if (!dry(x, z, 1)) continue; const o = veg.prop(q.model); if (!o) continue; o.position.set(x, H(x, z), z); o.rotation.y = q.yaw; (c.campProps ||= []).push(o); group.add(o); if (/tente|abri|guet|chariot|table/.test(q.model)) c.blocks.push({ x, z, r: /chariot|tente/.test(q.model) ? 1.6 : 1.1 }); } }
         else if (f === 'brigands') { for (let k = 0; k < (camp ? 5 : 2); k++) { const a = k * 1.3 + 0.5, x = s.x + Math.cos(a) * 7, z = s.z + Math.sin(a) * 7, g = new THREE.BoxGeometry(3.4, 0.14, 2.6); g.rotateX(0.75); put(wood, g, x, H(x, z) + 0.85, z, a + 1.57); put(wood, new THREE.BoxGeometry(0.9, 0.7, 0.9), x + 1.8, H(x + 1.8, z) + 0.35, z + 1); } }
         else if (f === 'hommes_betes') { put(stone, new THREE.BoxGeometry(1.5, 5.2, 1.2), s.x + 3, y0 + 2.5, s.z, 0.3); for (let k = 0; k < 9; k++) { const a = k / 9 * 6.2832, x = s.x + 3 + Math.cos(a) * 6, z = s.z + Math.sin(a) * 6; put(stone, new THREE.BoxGeometry(0.8, 1.3 + hs(k), 0.6), x, H(x, z) + 0.6, z, a); } }
         else if (f === 'morts_vivants') { for (let k = 0; k < 16; k++) { const x = s.x - 8 + (k % 4) * 3.4 + hs(k), z = s.z + 3 + Math.floor(k / 4) * 2.8; put(stone, new THREE.BoxGeometry(0.7, 1.1, 0.22), x, H(x, z) + 0.5, z, (hs(k + 5) - 0.5) * 0.5); } put(stone, new THREE.ConeGeometry(3.2, 2.2, 8), s.x - 3, y0 + 1.0, s.z - 5); put(dark, new THREE.BoxGeometry(1.1, 1.3, 0.5), s.x - 3, y0 + 0.6, s.z - 1.9); } // tombes et tertre ouvert
         else { for (let k = 0; k < 5; k++) { const x = s.x - 8 + k * 4, z = s.z + 5; put(pale, new THREE.ConeGeometry(1.8, 2.3, 4), x, H(x, z) + 1.15, z, 0.785); } put(wood, new THREE.BoxGeometry(0.16, 5.5, 0.16), s.x, y0 + 2.75, s.z - 3); put(pale, new THREE.BoxGeometry(1.6, 1.0, 0.06), s.x + 0.9, y0 + 4.9, s.z - 3); } // camp impérial : tentes et bannière
         if (f !== 'empire' && BANDS[f]) { const list = BANDS[f], ep = ecology.epoch ? Math.floor(ecology.epoch() / 10) : 0, n = Math.max(2, Math.min(camp ? 9 : 12, Math.round(s.pop / (camp ? 8 : 3)))); // les défenseurs présents : une part de l'effectif
-          for (let k = 0; k < Math.min(n, s.pop); k++) { const a = hs(k + 20) * 6.28, d = 2 + hs(k + 40) * (R - 4); fresh.push({ id: `c${s.id}_${k}_${ep}`, type: list[k % list.length], x: s.x + Math.cos(a) * d, z: s.z + Math.sin(a) * d, wild: true, spot: s.id, mission: 'defendre' }); } } }
+          for (let k = 0; k < Math.min(n, s.pop); k++) { const a = hs(k + 20) * 6.28, d = 2 + hs(k + 40) * (R - 4), r = planBrigands?.defenseurs[k]; /* au camp de brigands : chacun son rôle, son modèle et son poste ; l'effectif reste celui du site */
+            fresh.push(r ? { id: `c${s.id}_${k}_${ep}`, type: r.type, role: r.role, x: s.x + r.poste.x, z: s.z + r.poste.z, wild: true, spot: s.id, mission: 'defendre' } : { id: `c${s.id}_${k}_${ep}`, type: list[k % list.length], x: s.x + Math.cos(a) * d, z: s.z + Math.sin(a) * d, wild: true, spot: s.id, mission: 'defendre' }); } } }
       if (wood.length) c.objs.push(new THREE.Mesh(mergeGeometries(wood), BARN)); if (hide.length) c.objs.push(new THREE.Mesh(mergeGeometries(hide), HIDE)); if (stone.length) c.objs.push(new THREE.Mesh(mergeGeometries(stone), mats.stone));
       if (dark.length) c.objs.push(new THREE.Mesh(mergeGeometries(dark), DITCH)); if (pale.length) c.objs.push(new THREE.Mesh(mergeGeometries(pale), CANVAS));
       freshSites.push({ ...s, ruin }); }
@@ -548,6 +553,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   function retirerParcelle(c) {
     for (const o of c.objs) { architectureLOD.retirer(o); group.remove(o); o.geometry.dispose(); }
     for (const s of c.ruraux || []) group.remove(s.actor.obj);
+    for (const o of c.campProps || []) group.remove(o); /* décor de camp : modèles partagés, rien à libérer */
   }
 
   function solVisuel(x,z){
