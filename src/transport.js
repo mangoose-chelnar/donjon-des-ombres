@@ -1,0 +1,26 @@
+// Transport : ce que sont les convois qui circulent déjà dans l'économie, et ce qui peut leur arriver sur la route.
+// Règles pures. Rien n'est créé ici : ni marchandise, ni soldat, ni bête — on lit les convois de l'économie
+// (economie.js : origine, destination, bien, quantité, escorte, itinéraire) et on leur donne une fonction, une fiche,
+// et des aléas de route tirés de l'état réel des voies. Leur retard ou leur perte pèse sur la destination par les
+// mécanismes existants (stocks non livrés, pénurie, prix).
+import { passageVehicule, EQUIPAGES } from './montures.js';
+export const VIVRES = ['grain', 'farine', 'pain', 'viande'];
+export const FONCTIONS = { commerce: 'convoi marchand', caravane: 'caravane', ravitaillement: 'convoi de ravitaillement', secours: 'convoi de secours' };
+export const REGLES_TRANSPORT = { caravane: { etapes: 4, lots: 100 }, secours: { degats: 0.15 }, immobilisation: { jours: [1, 2] }, arrivage: 1 /* jours pendant lesquels un arrivage se voit au marché */ };
+const hsh = (s) => { let h = 2166136261; for (const k of String(s)) { h ^= k.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
+// La fonction d'un convoi, d'après ce qu'il porte et où il va. dest : la localité de l'économie (pénurie, dégâts) ;
+// militaire : la destination est-elle en alerte ou tenue par une garnison (lu par l'appelant dans la défense locale)
+export function fonctionConvoi(c, { dest = null, militaire = false } = {}) { const vivres = VIVRES.includes(c.good), R = REGLES_TRANSPORT; if (vivres && dest && ((dest.shortageDays || 0) > 0 || (dest.damage || 0) >= R.secours.degats)) return 'secours'; if (militaire && (vivres || c.good === 'outils')) return 'ravitaillement'; if ((c.path?.length || 0) >= R.caravane.etapes && (c.originalQty || c.qty) >= R.caravane.lots) return 'caravane'; return 'commerce'; }
+// L'équipage qui convient à cette fonction (montures.js : EQUIPAGES) : le chariot des caravanes et du ravitaillement, la charrette sinon
+export const equipageDeFonction = (f) => (f === 'caravane' ? EQUIPAGES.convoi : f === 'ravitaillement' || f === 'secours' ? EQUIPAGES.ravitaillement : EQUIPAGES.charretier);
+export const statutConvoi = (c, jour) => ((c.haltUntil || 0) > jour ? 'immobilisé' : (c.wait || 0) > 0 ? 'retardé' : 'en route');
+// La fiche d'un convoi : origine, destination, fonction, chargement, escorte, itinéraire, état
+export function ficheConvoi(c, { jour = 0, nom = (id) => id, dest = null, militaire = false } = {}) { const fonction = fonctionConvoi(c, { dest, militaire }); return { id: c.id, fonction, fonctionNom: FONCTIONS[fonction], origine: c.from, origineNom: nom(c.from), destination: c.to, destinationNom: nom(c.to), chargement: { bien: c.good, lots: +(+c.qty).toFixed(1), aDepart: +(c.originalQty ?? c.qty).toFixed(1) }, escorte: c.escort || 0, itineraire: { etapes: c.path?.length || 0, etape: c.index || 0, troncons: (c.path || []).map((p) => p.id) }, depart: c.depart ?? null, statut: statutConvoi(c, jour), pertes: +((c.originalQty ?? c.qty) - c.qty).toFixed(1) }; }
+// Aléas de route du jour : sur une voie boueuse, un véhicule chargé peut s'embourber un jour ou deux. voie(idTroncon) rend
+// { tier, w, surf, state } (la voie réelle) ou null. Rend les événements ; marque c.haltUntil (lu par le transit de l'économie).
+export function aleasDeRoute(eco, voie) { const out = []; for (const c of eco.convoys || []) { if (c.status !== 'route' || (c.haltUntil || 0) > eco.day) continue; const seg = c.path?.[c.index]; if (!seg) continue; const v = voie(seg.id); if (!v) continue; const P = passageVehicule((c.originalQty || c.qty) >= REGLES_TRANSPORT.caravane.lots ? 'chariot' : 'charrette', { voie: { ...v, w: Math.max(v.w ?? 3, 2.6) } }); /* le réseau marchand passe partout où l'économie l'a tracé : on ne juge ici que l'état de la voie */
+    if (P.passe && P.risque > 0 && hsh(c.id + ':' + eco.day + ':boue') < P.risque) { const [a, b] = REGLES_TRANSPORT.immobilisation.jours, jours = a + Math.floor(hsh(c.id + ':' + eco.day + ':duree') * (b - a + 1)); c.haltUntil = eco.day + jours; out.push({ type: 'convoi_immobilise', convoi: c.id, route: seg.id, jours, cause: 'boue', bien: c.good, destination: c.to }); } } return out; }
+// Ce qu'un marché a vu arriver ou partir récemment (pour montrer le déchargement) : d'après les événements réels de l'économie
+export function mouvementsDuMarche(eco, lieu, jour = eco?.day ?? 0) { const ev = (eco?.events || []).filter((e) => jour - e.jour <= REGLES_TRANSPORT.arrivage && jour >= e.jour); return { arrivages: ev.filter((e) => e.type === 'livraison' && e.localite === lieu).map((e) => ({ bien: e.bien, lots: e.quantite, convoi: e.convoi })), departs: ev.filter((e) => e.type === 'depart_convoi' && e.origine === lieu).map((e) => ({ bien: e.bien, lots: e.quantite, convoi: e.convoi, vers: e.destination })) }; }
+// Ce que la disparition ou le retard d'un convoi coûte à sa destination : la part de son besoin qui n'arrive pas
+export function manqueALaDestination(c, dest) { if (!dest) return null; const stock = dest.stock?.[c.good] ?? 0; return { bien: c.good, lots: +(+c.qty).toFixed(1), stock: +(+stock).toFixed(1), critique: VIVRES.includes(c.good) && ((dest.shortageDays || 0) > 0 || stock < c.qty) }; }

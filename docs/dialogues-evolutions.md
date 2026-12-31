@@ -714,3 +714,13 @@ Aucun impact dialogue : réglage de la vitesse de marche de la compagnie.
 ## Convois économiques : bêtes de trait du pack
 
 Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchand (marchandise, origine, destination) est inchangé.
+
+## Transports : bêtes et écuries, convois immobilisés
+
+- Pack `betes-et-convois` (`dialogue-contenu.js`). Sujet « Bêtes et écuries » : qui vend des bêtes ici, d'après la taille
+  réelle du lieu et la présence d'un relais (`offreEcurie`) ; là où il n'y a pas d'écurie, on le dit. Compétents :
+  voyageurs, aubergistes, marchands, paysans, artisans, gardes.
+- Nouvelle d'un convoi embourbé : tirée des convois réels de l'économie (`haltUntil`), connue seulement dans la localité
+  qui l'attend ; ailleurs on n'en sait rien. Aucun secret.
+- Contrôle de contenu et d'accès : `test-transport.mjs` T06 ; `test-dialogues-extensibles.mjs` (onze packs, trente-deux
+  sujets, « acheter un cheval » → montures).

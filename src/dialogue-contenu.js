@@ -1,3 +1,4 @@
+import { offreEcurie, ANIMAUX } from './montures.js';
 import {architectureNaine} from './architecture-naine-recettes.js';
 import {etatSousSol} from './guerre-souterraine.js';
 import {defenseLocale} from './defense-localites.js';
@@ -37,6 +38,26 @@ registerDialoguePack({id:'economie',description:'Marchés, productions, artisana
    if(!all.length)return [f('convois','arrivees:'+c.day,'Aucun arrivage en route n’est enregistré pour aujourd’hui.','Aucun nouvel arrivage signalé.',{ttl:2,source:'marchands'})];
    const categories=[...new Set(all.map(q=>noun[q.good]||q.good))].slice(0,4);
    return [f('convois','arrivees:'+c.day,all.length+' convoi(s) sont attendus, notamment : '+categories.join(', ')+'. '+(late.length?late.length+' sont retardés.':'Aucun retard signalé.'),late.length?'Des livraisons sont retardées.':'Des marchandises sont attendues.',{news:late.length>0,ttl:2,source:'commandes commerciales',secret:.3,urgency:late.length?.75:.2})];
+  }}
+ ]});
+// Bêtes, écuries et convois immobilisés : ce qu'on en sait là où l'on vit. L'offre vient de la taille du lieu
+// (montures.js : offreEcurie), les convois de l'économie réelle. Rien d'inventé ; l'ignorance est dite.
+registerDialoguePack({id:'betes-et-convois',description:'Montures, écuries, ferrage, convois immobilisés',
+ topics:{
+  montures:{label:'Bêtes et écuries',words:'cheval chevaux mule mulet ane poney boeuf monture montures ecurie ecuries bat selle acheter ferrer marechal pension',aliases:['acheter un cheval','où trouver une mule','faire ferrer'],knowledge:'commerce',skills:{voyageur:.97,aubergiste:.85,marchand:.82,artisan:.7,paysan:.72,garde:.6}}
+ },
+ providers:[
+  {id:'ecuries',topics:['montures'],read:c=>{
+   if(!c.here)return [];
+   const offre=offreEcurie({id:c.here.id,pop:c.here.pop||0,relais:!!c.here.relay});
+   if(!offre.length)return [f('montures','ecurie:'+c.here.id,'Il n’y a pas d’écurie ici : pour une bête, il faut gagner un bourg ou un relais de diligence.','On ne vend pas de bêtes ici.',{ttl:60,source:'gens du lieu'})];
+   return [f('montures','ecurie:'+c.here.id,'Le maître de relais vend des bêtes — '+offre.map(t=>ANIMAUX[t].nom).join(', ')+' —, le harnachement, et prend en pension celles qu’on lui laisse. Le forgeron ferre.','On trouve des bêtes et du cuir à l’écurie.',{ttl:60,source:'écurie du lieu'})];
+  }},
+  {id:'embourbes',topics:['convois','montures'],news:true,read:c=>{
+   if(!c.here||!c.economy)return [];
+   const pris=c.economy.convoys.filter(q=>q.to===c.here.id&&q.status==='route'&&(q.haltUntil||0)>c.economy.day);
+   if(!pris.length)return [];
+   return [f('convois','immobilises:'+c.day,pris.length+' convoi(s) attendu(s) ici sont immobilisés sur la route, embourbés : '+[...new Set(pris.map(q=>noun[q.good]||q.good))].join(', ')+'.','Un convoi est embourbé en chemin.',{news:true,ttl:2,source:'voyageurs',urgency:.6})];
   }}
  ]});
 registerDialoguePack({id:'transports',description:'Diligences, bateaux, horaires et destinations',

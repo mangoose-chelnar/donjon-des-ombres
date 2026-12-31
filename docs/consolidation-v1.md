@@ -792,3 +792,40 @@ coefficients de terrain. Les rapports entre terrains, allures et montures sont i
 sont divisés par deux (10 km en plaine : 21 min ; sur chaussée : 12 min). Intérieurs et souterrains : ×0,8 (6,4 m/s).
 Plafond d'une compagnie montée relevé de 15 à 24 m/s. La fatigue par kilomètre ne change pas : une étape fatigue autant,
 elle dure seulement moins longtemps.
+
+
+## Transports : convois, marchés, savoirs du voyage
+
+**Constat.** L'économie (`economie.js`) faisait déjà circuler des convois réels : origine, destination, bien, quantité,
+escorte, itinéraire, blocage devant une route fermée, détour, pertes selon la menace de la route, livraison. Leur retard
+ou leur perte pèse sur la destination par les stocks (pénurie, prix). Rien n'a été recréé.
+
+**Ajouté.**
+- `transport.js` (pur) : `fonctionConvoi` (commerce, caravane, ravitaillement, secours — d'après le bien, le trajet, la
+  pénurie ou les dégâts de la destination, l'alerte de sa défense), `ficheConvoi`, `aleasDeRoute` (embourbement d'un ou
+  deux jours sur voie boueuse, d'après l'état réel du tronçon — `voieDe` de `province.js`), `mouvementsDuMarche`
+  (arrivages et départs d'après les événements réels), `manqueALaDestination`.
+- `economie.js` : le transit respecte `haltUntil` (une ligne). `economie-province.js` : les aléas sont tirés chaque
+  jour avant le transit et consignés comme événements (`convoi_immobilise`).
+- Marchés : une charrette et sa bête là où l'on charge ou décharge ce qui a réellement été livré ou expédié la veille ou
+  le jour même.
+- Savoirs du voyage, lus dans le référentiel des carrières : Équitation (bon cavalier : la route coûte 35 % au lieu de
+  55 %), Orientation (ménage les forces), Survie extrême (intempéries sans effet), Dressage (bêtes −10 %), Marchandage
+  (−5 % à l'achat, +5 % à la vente à l'écurie).
+- Dialogues : sujet « Bêtes et écuries » ; nouvelle d'un convoi embourbé, connue seulement là où on l'attend.
+- Mesuré en jeu sur huit jours : 503 départs, 484 livraisons, 11 pertes, 9 immobilisations ; 19 convois en route.
+
+**Vérifié — interface de dialogue issue de l'IA de parole V2.** Questions contextuelles proposées à l'ouverture ;
+« Autres sujets… » ouvre cinq catégories paginées ; « Parler librement… » ouvre un champ facultatif ; un mot-clé
+(« orques ») et une phrase libre (« où puis-je acheter un cheval ? ») obtiennent une réponse, la seconde par le nouveau
+sujet. Aucune erreur.
+
+**Non fait.**
+- Le joueur ne peut pas encore attaquer, secourir, escorter ni détourner un convoi ; pas de mission de convoi ; pas
+  d'effet de réputation ni de politique.
+- Convois militaires : il n'existe pas de flux de ravitaillement militaire dans la simulation ; les convois de
+  l'économie qui vont vers une localité en alerte sont seulement classés « ravitaillement ». L'escorte reste un nombre
+  de l'économie (non prélevé sur les garnisons). Les patrouilles de la simulation ne sont pas dessinées montées (seuls
+  les patrouilleurs croisés sur la route le sont).
+- Haltes, relais et stationnement aux portes des villes ; caravanes dessinées en file avec le chariot (elles gardent la
+  charrette des convois) ; Commandement (réservé au chantier tactique).

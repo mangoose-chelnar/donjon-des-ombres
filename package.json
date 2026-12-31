@@ -81,7 +81,8 @@
     "test:camp-brigands": "node tools/test-camp-brigands.mjs",
     "test:montures": "node tools/test-montures.mjs",
     "test:pack-montures": "node tools/test-pack-montures.mjs",
-    "generer:montures": "node tools/generer-montures.mjs assets/models"
+    "generer:montures": "node tools/generer-montures.mjs assets/models",
+    "test:transport": "node tools/test-transport.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",
