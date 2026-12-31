@@ -53,10 +53,12 @@ function taskAvailable(npc,m,ctx) {
   const t=m?.task, day=ctx.day??0;
   if(npc.age==='enfant'||npc.role==='traveller')return false;
   if(t&&day<=t.until&&['active','offered'].includes(t.status))return true;
+  if(ctx.prime&&(!t||day>t.until+7))return true;
   return !!(ctx.shortage&&ctx.placeId&&AIDE.has(profession(npc))&&(!t||day>t.until+7));
 }
 function labelOf(id,t,npc,m,ctx) {
   if(id==='aide'&&taskAvailable(npc,m,ctx)){
+    if(m?.task?.type==='prime'&&['active','offered'].includes(m.task.status)&&(ctx.day??0)<=m.task.until)return 'À propos de la prime';
     if(m?.task?.status==='active')return 'À propos de la ration demandée';
     if(m?.task?.status==='offered')return 'À propos du service proposé';
   }

@@ -541,3 +541,17 @@ Aucun impact dialogue : passe de rendu (flou progressif au loin) et correction d
 ## Correctif graphique V7.1
 Aucun impact dialogue : raccord atmosphérique et précision des UV répétées,
 sans effet sur la simulation, les accès ou la découverte.
+
+## Parole libre (modèle local) et primes du guet
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Question tapée au clavier | Un petit modèle local met en mots la réplique choisie par le moteur (`dialogue-ia.js`, relais `/__ia` de `serveur.js`) | Il ne reçoit que cette réplique, l'identité visible du personnage et les trois derniers échanges ; jamais l'état du simulateur ni un fait refusé |
+| Contrôle des réponses | Nom propre ou nombre étranger au moteur, information perdue, sortie de rôle : la réplique du moteur est affichée | Contrôle lexical : une affirmation fausse sans nom ni nombre peut encore passer |
+| Sujet « Besoin d'aide ? » | Gardes et notables (à défaut, l'aubergiste, puis les autres métiers du village) proposent une prime contre la faction la plus présente | Groupes réels du canton et des cantons voisins (`primeDuCanton`) ; une prime à la fois par bourg, dix jours, objet tiré de la table de butin commune |
+| Réputation | Une prime remplie est rapportée aux connaissances du garde, comme une ration | `recordAid`, à partir du lendemain |
+
+Les boutons de sujets gardent leurs réponses immédiates. Le modèle ne modifie rien dans la partie : services, primes et
+récompenses restent décidés par les règles. Les poids du réseau de dialogue ne changent pas. Format de sauvegarde
+inchangé : une prime est une demande personnelle (`task`) d'un nouveau type. Seuls les ennemis tués en surface comptent.
+Tests : `npm run test:dialogues-ia` (faux modèle, aucun téléchargement).

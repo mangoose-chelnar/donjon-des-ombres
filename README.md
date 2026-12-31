@@ -38,6 +38,18 @@ Pour obtenir malgré tout le jeu en un seul fichier (à envoyer à quelqu'un, pa
 
 Sur écran tactile : moitié gauche pour marcher, moitié droite pour regarder, appui bref pour frapper.
 
+## Parler librement aux habitants (facultatif)
+
+Avec un petit modèle de langue installé sur la même machine, on tape ses questions en phrases et les habitants
+répondent avec leurs mots. Rien ne part sur Internet, et le jeu reste complet sans cela.
+
+1. Installer [Ollama](https://ollama.com/download), version récente.
+2. Dans un terminal : `ollama pull gemma4:e2b-it-qat` (4,3 Go à télécharger).
+3. Lancer le jeu avec Node (`node serveur.js` ou `jouer.bat`), puis, face à un habitant : « Parler librement… ».
+
+Le modèle tourne sur le processeur, pour laisser la carte graphique au jeu. Réglages, en variables d'environnement :
+`DDO_IA_MODELE` (autre modèle), `DDO_IA_CARTE=1` (carte graphique permise), `DDO_IA_URL`, `DDO_IA=0` (désactiver).
+
 ## Contenu actuel
 
 - **Leicheberg** et les Collines Hantées : village, habitants, boutique, taverne, chapelle, deux quêtes.

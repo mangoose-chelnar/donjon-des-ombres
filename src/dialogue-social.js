@@ -36,8 +36,8 @@ function record(state,npc,ctx,report){
  t.reports.push({...report,from:npc.id,name:npc.name,day:ctx.day});
  if(t.reports.length>MAX_REPORTS){const i=t.reports.findIndex(r=>r.type==='news');t.reports.splice(i<0?0:i,1);}
 }
-export function recordAid(state,npc,ctx){
- record(state,npc,ctx,{id:'aide:'+npc.id+':'+ctx.day,type:'aid',ttl:14});
+export function recordAid(state,npc,ctx,service='ration'){
+ record(state,npc,ctx,{id:'aide:'+npc.id+':'+ctx.day,type:'aid',service,ttl:14});
 }
 // Une nouvelle apprise peut être répétée à ses contacts, jamais un fait secret,
 // ni une rumeur déjà transportée par le réseau de voisinage.
@@ -55,7 +55,7 @@ export function socialFacts(state,npc,ctx){
   const c=byId.get(r.from);
   if(!c||r.day>=ctx.day||ctx.day-r.day>r.ttl)continue;
   if(r.type==='aid'){
-   out.push({id:r.id,topic:'reputation_locale',day:r.day,quality:.75*c.strength+.15,ttl:14,hops:1,news:false,source:r.name,secret:.1,detail:r.name+' a parlé de votre aide. Vous lui avez apporté une ration.',short:r.name+' a apprécié votre aide.',socialRelay:true});
+   out.push({id:r.id,topic:'reputation_locale',day:r.day,quality:.75*c.strength+.15,ttl:14,hops:1,news:false,source:r.name,secret:.1,detail:r.name+' a parlé de votre aide. '+(r.service==='prime'?'Vous avez rempli sa prime de chasse.':'Vous lui avez apporté une ration.'),short:r.name+' a apprécié votre aide.',socialRelay:true});
   }else if(r.fact&&ctx.day-r.fact.day<=r.fact.ttl){
    const f=r.fact;out.push({...f,hops:Math.min(10,(f.hops||0)+1),quality:f.quality*(.65+.2*c.strength),source:r.name+' (conversation)',socialRelay:true});
   }

@@ -76,6 +76,34 @@ async function update() {
   } catch (e) { console.log(`Mise à jour impossible pour l'instant (${e.message}) : le jeu démarre avec la version présente.`); }
 }
 
+// --------------------------------------------------------------------------- Parole libre (facultatif)
+// Relais vers Ollama, installé à part sur la même machine : le jeu envoie une conversation, reçoit une réplique. Le modèle
+// tourne sur le processeur, pour laisser la mémoire de la carte graphique au jeu (DDO_IA_CARTE=1 laisse Ollama choisir).
+// Autre modèle : DDO_IA_MODELE ; autre adresse : DDO_IA_URL ; DDO_IA=0 désactive tout.
+const IA = { modele: process.env.DDO_IA_MODELE || conf.ia?.modele || 'gemma4:e2b-it-qat', url: (process.env.DDO_IA_URL || 'http://127.0.0.1:11434').replace(/\/$/, ''), active: process.env.DDO_IA !== '0' };
+const ollama = (chemin, corps, delai) => fetch(IA.url + chemin, { ...(corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) } : {}), signal: AbortSignal.timeout(delai) });
+const demandeIA = (messages) => ({ model: IA.modele, messages, stream: false, think: false, keep_alive: '30m', options: { num_predict: 120, num_ctx: 2048, temperature: 0.6, ...(process.env.DDO_IA_CARTE === '1' ? {} : { num_gpu: 0 }) } });
+async function etatIA() {
+  if (!IA.active) return { disponible: false, raison: 'désactivée' };
+  try {
+    const noms = ((await (await ollama('/api/tags', null, 2000)).json()).models || []).map((m) => m.name), disponible = noms.includes(IA.modele) || noms.includes(IA.modele + ':latest');
+    if (disponible) ollama('/api/chat', demandeIA([]), 120000).then((r) => r.arrayBuffer()).catch(() => {}); // charge le modèle d'avance : la première réponse n'attend pas
+    return { disponible, modele: IA.modele, ...(disponible ? {} : { raison: `modèle absent : ollama pull ${IA.modele}` }) };
+  } catch (e) { return { disponible: false, raison: 'Ollama n\'est pas lancé' }; }
+}
+async function relaisIA(req, res) {
+  const json = (code, o) => res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(o));
+  // Réservé à la page du jeu : un autre site ouvert dans le navigateur ne peut ni nommer cet hôte ni envoyer ce type de contenu
+  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')) return json(403, {});
+  if (req.method === 'GET') return json(200, await etatIA());
+  if (req.method !== 'POST' || !/^application\/json\b/.test(req.headers['content-type'] || '')) return json(415, {});
+  if (!IA.active) return json(503, {});
+  const parts = []; let size = 0; for await (const c of req) { size += c.length; if (size > 32768) return json(413, {}); parts.push(c); }
+  let messages; try { messages = JSON.parse(Buffer.concat(parts).toString('utf8')).messages; } catch (e) { return json(400, {}); }
+  if (!Array.isArray(messages) || !messages.length || messages.length > 12 || messages.some((m) => !['system', 'user', 'assistant'].includes(m?.role) || typeof m.content !== 'string')) return json(400, {});
+  try { const r = await ollama('/api/chat', demandeIA(messages.map(({ role, content }) => ({ role, content }))), 30000); return r.ok ? json(200, { texte: (await r.json()).message?.content || '' }) : json(502, {}); } catch (e) { return json(502, {}); }
+}
+
 // --------------------------------------------------------------------------- Serveur
 // Empreinte des fichiers du jeu : la page la consulte et se recharge quand elle change
 async function stamp(dir = root) {
@@ -97,6 +125,7 @@ if (!args.includes('--sans-maj') && await update()) {
 createServer(async (req, res) => {
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (path === '/__ia') { await relaisIA(req, res); return; }
     if (path === '/__maj') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end(String(await stamp())); return; }
     // Sauvegardes sur disque (dossier sauvegardes/) : le navigateur y dépose l'état de la province, trop lourd pour son
     // propre stockage, et le relit au chargement. GET lit, PUT écrit ; le nom est limité à des lettres, chiffres et tirets.
@@ -116,5 +145,6 @@ createServer(async (req, res) => {
 }).listen(port, '127.0.0.1', () => {
   const url = `http://localhost:${port}/`;
   console.log(`Donjon des Ombres : ${url}   (Ctrl+C pour arrêter)`);
+  etatIA().then((e) => console.log(e.disponible ? `Parole libre des habitants : active (${e.modele}).` : `Parole libre des habitants : inactive (${e.raison}). Le jeu fonctionne sans.`));
   if (!process.env.DDO_NO_OPEN) exec(process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`, () => {});
 }).on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Le port ${port} est déjà utilisé : fermez l'autre fenêtre du jeu, ou lancez « node serveur.js 8080 ».` : e.message); process.exit(1); });

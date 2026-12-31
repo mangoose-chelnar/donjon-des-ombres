@@ -13,7 +13,7 @@ import {SITES_RURAUX,pnjRural,siteRural,decouvrirRural} from './sites-ruraux.js'
 import { horloge, anDe } from './foyers.js';
 import { detresse } from './foyers-economie.js';
 import { reparer, creerDynasties, creerRegistre, doter, relier, jourDuLieu, jourDeRoute, accueillirAttente, moisAgrege, mesures, verifier as verifierDynasties } from './dynasties.js';
-import { stateOf } from './dialogues.js';
+import { stateOf, noterPrime } from './dialogues.js';
 import { regard } from './personnages.js';
 import { etatEtal } from './marches.js';
 import { nouvelId, enveloppe, ouvrir, choisirPartie, choisirProvince, provinceDe } from './sauvegarde.js';
@@ -53,7 +53,7 @@ import { vegSeason, dateOf } from './calendar.js';
 import { soldat, HAUTEUR } from './soldats.js';
 import { updateConvois, retirerConvois, convoiVisible, bilanConvoisVisibles } from './convois.js';
 import { economieEtapes, economieReport, economieState, offreRation, acheterRation, GOODS } from './economie-province.js';
-import { initPopulations, resetPopulations, populationsState, provinceLisible, tousLesCamps, sectorAt, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
+import { initPopulations, resetPopulations, populationsState, provinceLisible, tousLesCamps, sectorAt, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport, factionOf } from './populations.js';
 import { ecology } from './terrain.js';
 import { VueTactique } from './vue-tactique.js';
 import { etatLocalite, constat } from './consequences.js';
@@ -960,6 +960,7 @@ function kill(m) {
   // la bête ou l'ennemi sort de sa population : pas de réapparition, la province s'en souvient
   if (m.wild && G.zone.place && populationsReady()) { const r = m.spot ? playerKillSpot(m.spot) : playerKill(m.type, G.zone.place.gx + m.x, G.zone.place.gz + m.z);
     if (r && r.reste === 0) log(r.espece ? `C'était le dernier ${m.def.name.toLowerCase()} de ce canton.` : `La bande est anéantie.`, 'info'); }
+  if (m.wild && G.zone.place && G.flags.dialogues) for (const p of noterPrime(G.flags.dialogues, factionOf(m.type), sectorAt(G.zone.place.gx + m.x, G.zone.place.gz + m.z), Math.floor(G.time / 1440))) log(p.fini ? `Prime accomplie : retournez voir ${p.name} (${p.place}).` : `Prime de ${p.name} : ${p.fait} sur ${p.besoin}.`, p.fini ? 'good' : 'info');
   giveXp(m.def.xp);
   if (m.def.boss) { const r = Math.random(), cer = r < 0.12 ? 4 : r < 0.47 ? 3 : 0; if (cer) { const pool = Object.keys(DB.items).filter((k) => DB.items[k].type === 'grimoire' && DB.items[k].cercle === cer && availableGrimoire(k)), gid = pool[rand(0, pool.length - 1)]; if (gid) { G.bag.push(gid); log(`Butin rare : ${item(gid).name}.`, 'good'); } } } // les grands cercles ne se trouvent que là
   hook('kill', m);

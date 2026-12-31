@@ -182,13 +182,35 @@ export function answer(state,npc,ctx,input){
  const hint=fact.mapHint;const mapHint=hint&&['franc','prudent','rumeur'].includes(action)?{...hint,level:action==='franc'?hint.level:Math.min(2,hint.level),radius:action==='franc'?hint.radius:Math.max(1500,hint.radius)}:null;
  return {topic,action,mapHint,text:quote(phrase),fact:action==='refus'?null:{id:fact.id,source:fact.source,day:fact.day,hops:fact.hops||0,quality}};
 }
+// Qui parle au nom du lieu : la garde et les notables ; à défaut, ceux que le village écoute le plus.
+const PORTE_PAROLE=[['garde','notable'],['aubergiste'],['marchand','pretre'],['artisan','forestier','batelier'],['paysan'],['habitant']];
+const rangPrime=npc=>{if(npc.age==='enfant'||npc.age==='adolescent'||npc.role==='traveller')return 99;const r=PORTE_PAROLE.findIndex(l=>l.includes(profession(npc)));return r<0?99:r;};
+const libellePrime=p=>p.besoin+' '+p.nom;
+const solde=p=>p.or+' couronnes'+(p.objetNom?' et ceci : '+p.objetNom.toLowerCase():'');
+export const donnePrime=(npc,roster=[])=>{const r=rangPrime(npc);return r<99&&(r===0||r<=Math.min(99,...roster.map(rangPrime)));};
+// Un ennemi abattu dehors compte pour les primes actives visant sa faction, dans le canton du commanditaire ou un canton voisin.
+export function noterPrime(state,faction,secteur,day){
+ const faites=[];if(!state?.npcs||!faction||!secteur)return faites;
+ for(const m of Object.values(state.npcs)){const t=m.task;
+  if(t?.type!=='prime'||t.status!=='active'||day>t.until||t.faction!==faction||t.fait>=t.besoin)continue;
+  if(t.secteur!==secteur.id&&!secteur.neighbors?.includes(t.secteur))continue;
+  t.fait++;faites.push({name:m.name,place:m.place,fait:t.fait,besoin:t.besoin,fini:t.fait>=t.besoin});
+ }
+ return faites;
+}
 function help(m,npc,ctx){
  if(npc.role==='traveller')return {topic:'aide',text:quote('Rien pour l’instant, je poursuis ma route.')};
  const t=m.task;
  if(t?.status==='active'&&ctx.day>t.until)t.status='expired';
+ if(t?.type==='prime'&&t.status==='active'){const reste=t.besoin-t.fait;return reste>0?{topic:'aide',text:quote('Il en reste '+reste+' à abattre. Revenez me voir ensuite, d’ici '+Math.max(1,t.until-ctx.day)+' jour(s).')}:{topic:'aide',text:quote('Le compte y est. Voici votre solde : '+solde(t)+'.'),task:'deliver',taskLabel:'Toucher la prime'};}
+ if(t?.type==='prime'&&t.status==='offered'&&ctx.day<=t.until)return {topic:'aide',text:quote('La prime tient toujours : '+libellePrime(t)+', pour '+solde(t)+'.'),task:'accept',taskLabel:'Accepter la prime'};
  if(t?.status==='active')return {topic:'aide',text:quote('Avez-vous trouvé cette ration ?'),task:'deliver'};
  if(t?.status==='offered'&&ctx.day<=t.until)return {topic:'aide',text:quote('Il me manque une ration pour le foyer. Pourriez-vous m’aider ?'),task:'accept'};
  if(t&&ctx.day<=t.until+7)return {topic:'aide',text:quote(t.status==='done'?'Grâce à vous, je m’en suis sorti. Merci.':'Non, j’ai dû m’arranger autrement.')};
+ if(ctx.prime){ // calculée pour ce PNJ seulement s'il parle au nom du lieu
+  m.task={type:'prime',status:'offered',created:ctx.day,until:ctx.day+10,fait:0,...ctx.prime};
+  return {topic:'aide',text:quote('Des '+ctx.prime.nom+' sont signalés dans le canton. Abattez-en '+ctx.prime.besoin+' d’ici dix jours, et vous aurez '+solde(ctx.prime)+'.'),task:'accept',taskLabel:'Accepter la prime'};
+ }
  if(ctx.shortage&&ctx.placeId&&['paysan','artisan','habitant','mendiant'].includes(m.role)){
   m.task={type:'ration',status:'offered',created:ctx.day,until:ctx.day+3};
   return {topic:'aide',text:quote('Il manque des vivres ici. Une ration pour mon foyer ferait une vraie différence.'),task:'accept'};
@@ -198,6 +220,7 @@ function help(m,npc,ctx){
 export function taskAction(state,npc,ctx,action,inventory){
  const {m}=getMemory(state,npc,ctx),t=m.task;
  if(!t||ctx.day>t.until){if(t&&t.status!=='done')t.status='expired';return {text:quote('Il est trop tard, je me suis arrangé autrement.')};}
+ if(t.type==='prime')return primeAction(state,npc,ctx,action,inventory,m,t);
  if(action==='accept'&&t.status==='offered'){t.status='active';return {text:quote('Merci. Rapportez-moi une ration avant trois jours.'),task:'deliver'};}
  if(action==='deliver'&&t.status==='active'){
   if(inventory.food<1)return {text:quote('Vous n’avez pas de ration à me donner.'),task:'deliver'};
@@ -207,6 +230,16 @@ export function taskAction(state,npc,ctx,action,inventory){
  }
  return {text:quote('Nous avons déjà réglé cette affaire.')};
 }
+function primeAction(state,npc,ctx,action,sac,m,t){
+ if(action==='accept'&&t.status==='offered'){t.status='active';t.until=ctx.day+10;return {text:quote('Entendu. Revenez quand '+libellePrime(t)+' ne nuiront plus à personne.')};}
+ if(action==='deliver'&&t.status==='active'){
+  if(t.fait<t.besoin)return {text:quote('Le compte n’y est pas : il en reste '+(t.besoin-t.fait)+'.')};
+  t.status='done';sac.gold=(sac.gold||0)+t.or;if(t.objet)(sac.bag??=[]).push(t.objet);
+  m.affinity=clamp(m.affinity+.35);recordAid(state,npc,ctx,'prime');
+  return {text:quote('Bon travail. Le canton respire un peu mieux.'),done:true};
+ }
+ return {text:quote('Nous avons déjà réglé cette affaire.')};
+}
 export function tasks(state,day){
- return Object.entries(state.npcs).filter(([,m])=>m.task?.status==='active'&&day<=m.task.until).map(([id,m])=>({id,name:m.name,place:m.place,until:m.task.until,text:'Apporter une ration'}));
+ return Object.entries(state.npcs).filter(([,m])=>m.task?.status==='active'&&day<=m.task.until).map(([id,m])=>({id,name:m.name,place:m.place,until:m.task.until,text:m.task.type==='prime'?(m.task.fait>=m.task.besoin?'Toucher la prime : '+solde(m.task):'Abattre des '+m.task.nom+' dans le canton ('+m.task.fait+'/'+m.task.besoin+')'):'Apporter une ration'}));
 }

@@ -11,7 +11,7 @@ import { advanceNews, localNews } from './dialogue-nouvelles.js';
 import { socialFacts, seedLocalConversations } from './dialogue-social.js';
 import { mentalMap, orientationFacts } from './dialogue-horizon.js';
 import { boatLines } from './province.js';
-import { stateOf as dialogueState, skillFor, profession } from './dialogues.js';
+import { stateOf as dialogueState, skillFor, profession, hash, donnePrime } from './dialogues.js';
 import { collectDialogueFacts } from './dialogue-registre.js';
 import './dialogue-contenu.js';
 const FACTION={hommes_rats:'hommes-rats',orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
@@ -65,6 +65,16 @@ export function advanceProvinceNews(flags){
   }
  }
  return news;
+}
+// Prime du guet : proposée seulement si la simulation place vraiment assez d'ennemis dans le canton ou à côté, une à la
+// fois par bourg. Le montant suit la menace ; l'objet vient de la table de butin commune.
+export function primeDuCanton(flags,here,day,sector,threat,sim,items=DB.items,butin=DB.loot){
+ if(!here||!sector||!threat?.faction||!FACTION[threat.faction]||threat.level<=.25)return null;
+ if(Object.values(flags?.dialogues?.npcs||{}).some(m=>m.task?.type==='prime'&&m.placeId===here.id&&(m.task.status==='offered'?day<=m.task.until:day<=m.task.until+7)))return null;
+ const presents=(sim?.spots||[]).filter(p=>p.pop>0&&p.status!=='detruit'&&p.kind!=='faune'&&p.faction===threat.faction&&(p.sector===sector.id||sector.neighbors?.includes(p.sector))).reduce((n,p)=>n+p.pop,0);
+ const besoin=Math.min(8,3+Math.round(threat.level*5));if(presents<besoin)return null;
+ const choix=[...new Set(butin)].filter(id=>items[id]&&items[id].type!=='quest'&&items[id].price<=besoin*12),objet=besoin>=5&&choix.length?choix[Math.floor(hash(here.id+':prime:'+day)*choix.length)]:null;
+ return {faction:threat.faction,nom:FACTION[threat.faction],secteur:sector.id,besoin,or:besoin*8,objet,objetNom:objet?items[objet].name:null};
 }
 export function makeDialogueContext(G,api,npc,requested=null){
  const here=api.here?.(),day=Math.floor(G.time/1440),hour=(G.time%1440)/60,placeId=here?.id||G.zone?.id||'inconnu',placeName=here?.name||G.zone?.cfg?.name||'les environs';
@@ -122,6 +132,7 @@ export function makeDialogueContext(G,api,npc,requested=null){
  }
 
  const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,war:sim?.guerreSouterraine||G.flags?.guerreCache,sites,npc,social,orientation,threat},requested);
+ if(here&&donnePrime(npc,roster))ctx.prime=primeDuCanton(G.flags,here,day,sector,threat,sim);
  // Les nouvelles de voisinage conservent leur identifiant original et leur date.
  facts.push(...social.filter(f=>f.news));
  // Les anciennes sources restent compatibles. Les packs nouveaux ne lisent
