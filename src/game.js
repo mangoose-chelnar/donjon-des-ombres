@@ -748,7 +748,7 @@ export function enterZone(id, at, quiet) {
   if (!resolveZone(id)) return log("Cette route n'est pas encore ouverte.", 'bad');
   G.casting=[];
   if(tactical.active){heroesStop();tactical.close()}
-  if (G.zone) { retirerConvois(G.zone); G.zone.ombres?.dispose(); G.zone.stream?.dispose?.(); scene.remove(G.zone.group); }
+  if (G.zone) { retirerConvois(G.zone); G.zone.ombres?.dispose(); G.zone.stream?.dispose?.(); G.zone.architectureLOD?.dispose(); scene.remove(G.zone.group); }
   for (const m of G.monsters) scene.remove(m.sprite);
   for (const p of G.projectiles) scene.remove(p.sprite);
   for (const f of G.fx) scene.remove(f.sprite);

@@ -1,3 +1,9 @@
+import {creerRenduArchitecture} from './rendu-architecture.js';
+import {buildBuilding} from './buildings.js';
+import {modeleNaine} from './architecture-naine-modeles.js';
+import {planNaine} from './architecture-naine.js';
+import {LIEUX} from './lieux-remarquables.js';
+import {architectureNaine} from './architecture-naine-recettes.js';
 import {creerCouverture,typeSol} from './rendu-sol.js';
 import {cycleSoleil,profilLumiere,creerOmbres} from './rendu-lumiere.js';
 import * as THREE from '../vendor/three.module.min.js';
@@ -30,10 +36,18 @@ try {
   const provider={geo:(sp,s)=>geo(sp,s,false),geoHi:(sp,s)=>geo(sp,s,true),image};
   let vegetation=creerVegetation(group,mats,provider),items=[],lastPos=NaN,lastQ=NaN,stats={},walking=false,position=0,last=performance.now(),hud=0;
   const reg=creerReglageRendu();
+  const archGroup=new THREE.Group(),lodArch=creerRenduArchitecture();group.add(archGroup);archGroup.visible=false;
+  const demo=[{x:-12,z:-26,r:12,kind:'house',w:12,d:10,floors:2,shape:'l'},{x:13,z:-72,r:12,kind:'house',w:13,d:10,floors:1,shape:'longere'},{x:-18,z:-122,r:17,kind:'temple',w:14,d:18,floors:1,shape:'simple'}];
+  for(const [i,b] of demo.entries())buildBuilding({group:archGroup,arch:'centre',y:0,tex:()=>null},{...b,id:'atelier-'+i,door:'s',use:b.kind,wall:'creme'});
+  const site=LIEUX.find(s=>architectureNaine(s)?.type==='forteresse');
+  if(site){const p=planNaine(site,()=>0),n=modeleNaine(p,site.gx-28,site.gz+198,()=>0);for(const o of n.objects)archGroup.add(o);demo.push({x:28,z:-198,r:36});}
+  for(const o of archGroup.children)lodArch.ajouter(o);
+  const occupeDemo=(x,z)=>$('architecture').checked&&demo.some(b=>Math.hypot(x-b.x,z-b.z)<b.r);
+
   const solGroup=new THREE.Group();group.add(solGroup);let milieuSol=$('milieuSol').value;
   const profilsSol={foret:{forest:.92},plaine:{},marais:{marsh:.9},montagne:{mount:.9,hills:.8}};
   const nouveauSol=()=>creerCouverture(solGroup,{anchor:{gx:0,gz:0},sample:c=>{
-    if(Math.abs(c.gx)<4)return null;
+    if(Math.abs(c.gx)<4||occupeDemo(c.gx,c.gz))return null;
     const type=typeSol(c,{b:profilsSol[milieuSol],alt:milieuSol==='montagne'?1700:80,arbre:milieuSol==='foret',berge:milieuSol==='marais'&&c.patch>.6});return type?{type,y:0}:null;}});
   let couverture=nouveauSol();
   $('milieuSol').onchange=()=>{milieuSol=$('milieuSol').value;couverture.dispose();couverture=nouveauSol();};
@@ -49,19 +63,20 @@ try {
   }
   function seed(n){let a=521;const r=()=>((a=Math.imul(1664525,a)+1013904223>>>0)/4294967296);return Array.from({length:n},(_,i)=>{const x=(r()-.5)*270;return {x:Math.abs(x)<5?Math.sign(x||1)*5:x,y:0,z:-r()*320,s:.8+r(),k:r(),sp:i%17===0?'absent':'sapin'};});}
   function rebuild(){vegetation.setDetail(reg.q);vegetation.setSeason($('saison').value);stats=vegetation.rebuild(items,0,-position);lastPos=position;lastQ=reg.q;}
-  function densite(){const n=Number($('densite').value);$('densiteValeur').value=n;items=seed(n);revOmbres++;rebuild();}
+  function densite(){const n=Number($('densite').value);$('densiteValeur').value=n;items=seed(n).filter(t=>!occupeDemo(t.x,t.z));revOmbres++;rebuild();}
   function resize(){const c=$('view');const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe($('viewport'));resize();
   $('qualite').onchange=()=>{reglerRendu(reg,$('qualite').value==='auto'?'auto':Number($('qualite').value));rebuild()};
   $('distance').oninput=()=>{position=Number($('distance').value);walking=false;$('marche').textContent='Parcourir la forêt';rebuild()};
   $('marche').onclick=()=>{walking=!walking;$('marche').textContent=walking?'Arrêter':'Parcourir la forêt';};
+  $('architecture').onchange=()=>{archGroup.visible=$('architecture').checked;couverture.dispose();couverture=nouveauSol();densite();};
   $('densite').oninput=densite;$('saison').onchange=rebuild;
   $('manquant').onchange=()=>{vegetation.dispose();vegetation=creerVegetation(group,mats,provider);rebuild()};
   densite();
   function frame(now){requestAnimationFrame(frame);const dt=(now-last)/1000;last=now;observerRendu(reg,dt);if(walking){position=(position+Math.min(.1,dt)*8)%200;$('distance').value=position;}
     if(Math.abs(position-lastPos)>3||lastQ!==reg.q)rebuild();
     vegetation.position(0,-position);lumiere();
-    solGroup.visible=$('couverture').checked;couverture.setDetail(reg.q);couverture.setSeason($('saison').value);if(solGroup.visible)couverture.update(0,-position,0);
+    lodArch.setDetail(reg.q);lodArch.update(0,-position);solGroup.visible=$('couverture').checked;couverture.setDetail(reg.q);couverture.setSeason($('saison').value);if(solGroup.visible)couverture.update(0,-position,0);
     camera.position.set(0,2.1,-position);camera.lookAt(0,3,-position-35);renderer.render(scene,camera);
-    if(now-hud>350){hud=now;$('distanceValeur').value=Math.round(position)+' m';const data=[['FPS',Math.round(1000/reg.ms)],['Objets',stats.total],['Détaillés',stats.detaille],['Simplifiés',stats.simplifie],['Images',stats.image],['Secours',stats.secours],['Lots',stats.lots],['Instances',stats.instances],['Fondus',stats.fondu],['Instances en réserve',stats.instancesTransition],['Appels',renderer.info.render.calls],['Triangles',renderer.info.render.triangles],['Ombres',ombres.stats().arbres],['Sol',couverture.stats().total||0]];$('mesures').replaceChildren(...data.map(([label,value])=>{const el=document.createElement('div'),b=document.createElement('strong');b.textContent=value;el.append(b,label);return el;}));$('etat').textContent='Qualité '+reg.q.toFixed(2)+' · '+vegetation.detail().detaille+' / '+vegetation.detail().image+' m';}
+    if(now-hud>350){hud=now;$('distanceValeur').value=Math.round(position)+' m';const data=[['FPS',Math.round(1000/reg.ms)],['Objets',stats.total],['Détaillés',stats.detaille],['Simplifiés',stats.simplifie],['Images',stats.image],['Secours',stats.secours],['Lots',stats.lots],['Instances',stats.instances],['Fondus',stats.fondu],['Instances en réserve',stats.instancesTransition],['Appels',renderer.info.render.calls],['Triangles',renderer.info.render.triangles],['Ombres',ombres.stats().arbres],['Sol',couverture.stats().total||0],['Détails bâtis',archGroup.visible?lodArch.stats().triangles:0]];$('mesures').replaceChildren(...data.map(([label,value])=>{const el=document.createElement('div'),b=document.createElement('strong');b.textContent=value;el.append(b,label);return el;}));$('etat').textContent='Qualité '+reg.q.toFixed(2)+' · '+vegetation.detail().detaille+' / '+vegetation.detail().image+' m';}
   }requestAnimationFrame(frame);
 } catch(e){$('erreur').textContent='Rendu indisponible : '+e.message;console.error(e);}

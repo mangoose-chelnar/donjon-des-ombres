@@ -1,3 +1,4 @@
+import {creerRenduArchitecture} from './rendu-architecture.js';
 import {creerCouverture,typeSol} from './rendu-sol.js';
 import {hauteurTriangleSol} from './rendu-lumiere.js';
 import {creerVegetation} from './rendu-vegetation.js';
@@ -147,6 +148,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   roads = [...roads, ...cheminsRuraux(anchor)];
   const ax = anchor.gx, az = anchor.gz, chunks = new Map(), fresh = [], freshSites = [];
   const vegetation = creerVegetation(group, mats, veg);
+  const architectureLOD=veg?.architectureLOD||creerRenduArchitecture();
   let revisionOmbres=0;
   const couverture=creerCouverture(group,{anchor,sample:p=>{
     const c=chunkAt(p.gx-ax,p.gz-az);
@@ -508,7 +510,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       const type=typeSol(p,{b,alt:y,pente,terre:ld?.kind,berge,arbre});
       return type?{type,y,dx,dz}:null;
     };
-    for (const o of c.objs) group.add(o);
+    for (const o of c.objs) {group.add(o);architectureLOD.ajouter(o);}
     return c;
   }
   const BDOOR = new THREE.MeshLambertMaterial({ color: 0x241a12 });
@@ -518,7 +520,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   function* arbres() { for (const c of chunks.values()) yield* c.trees; }
   function plant() { if (plantAt) { vegetation.rebuild(arbres(),...plantAt); if(vueAt)vegetation.position(...vueAt); } }
   function retirerParcelle(c) {
-    for (const o of c.objs) { group.remove(o); o.geometry.dispose(); }
+    for (const o of c.objs) { architectureLOD.retirer(o); group.remove(o); o.geometry.dispose(); }
     for (const s of c.ruraux || []) group.remove(s.actor.obj);
   }
 
@@ -549,11 +551,11 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     // Changement de saison : chaque espèce prend le feuillage du moment (les positions ne bougent pas)
     setDetail(q) {
       const old = vegetation.detail().qualite, nouveau = vegetation.setDetail(q);
-      couverture.setDetail(nouveau);
+      couverture.setDetail(nouveau);architectureLOD.setDetail(nouveau);
       if (nouveau !== old && plantAt) plant();
       return nouveau;
     },
-    detail: () => ({ ...vegetation.detail(), vegetation: vegetation.stats(), couverture:couverture.stats(), parcelles: chunks.size, streaming:{...mesuresParcelles} }),
+    detail: () => ({ ...vegetation.detail(), vegetation: vegetation.stats(), couverture:couverture.stats(), architecture:architectureLOD.stats(), parcelles: chunks.size, streaming:{...mesuresParcelles} }),
     setView(v) { vue=v; },
     fogLimit(px,pz,v,maximum,dt) {
       const cible=profondeurDisponible(px+ax,pz+az,maximum,empreinteVue(v),CHUNK,charge);
@@ -571,7 +573,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     },
     dispose() {
       for (const c of chunks.values()) retirerParcelle(c);
-      chunks.clear(); fresh.length = freshSites.length = 0; vegetation.dispose();couverture.dispose();
+      chunks.clear(); fresh.length = freshSites.length = 0; vegetation.dispose();couverture.dispose();architectureLOD.dispose();
       for (const m of [BDOOR, STRAW, HIDE, CANVAS, DITCH, TRACK, BARN, THATCH, FURROW]) m.dispose();
       if (veg?.disposeMaterials) for (const m of new Set(Object.values(mats))) m?.dispose?.();
     },
@@ -616,7 +618,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       }
       if(changed)revisionOmbres++;
       if (changed || !plantAt || (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 49) { plantAt = [px, pz]; plant(); } // mise à jour des niveaux de détail tous les 7 m ou lors d'un changement de parcelle
-      couverture.update(px,pz,revisionOmbres,all);
+      couverture.update(px,pz,revisionOmbres,all);architectureLOD.update(px,pz);
       mesuresParcelles.ms=Math.round((performance.now()-debut)*10)/10;
     },
     grangesActives() { return [...chunks.values()].flatMap((c) => c.granges || []); },

@@ -6,6 +6,7 @@
 //
 // Repère local : centre de l'emprise au sol, la façade (porte) regarde vers +z.
 import * as THREE from '../vendor/three.module.min.js';
+import {marquerDetails,celluleArchitecture} from './rendu-architecture.js';
 import { enrichirPlan, pansCroupes } from './architecture.js';
 
 const rngOf = (str) => { let a = 2166136261; for (const c of str) a = Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0; return () => (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296; };
@@ -111,13 +112,13 @@ function volume(g, v, R) {
     const ext = (v.jetty || 0) * s, y = s * v.sh, wall = s === 0 && v.base ? v.base : v.wall, timbered = v.timber && !(s === 0 && v.base);
     d = v.d + ext; cz = v.z + ext / 2;
     box(g, wallMat(wall), v.w, v.sh, d, v.x, y + v.sh / 2, cz);
-    if (timbered) frame(g, v, v.w, d, cz, y, R);
-    if (s && v.jetty) box(g, T(), v.w + 0.12, 0.24, 0.34, v.x, y, cz + d / 2 - 0.12); // sablière saillante de l'encorbellement
+    if (timbered) marquerDetails(g,()=>frame(g, v, v.w, d, cz, y, R));
+    if (s && v.jetty) marquerDetails(g,()=>box(g, T(), v.w + 0.12, 0.24, 0.34, v.x, y, cz + d / 2 - 0.12)); // sablière saillante de l'encorbellement
     const x0 = v.x - v.w / 2 + 0.45, x1 = v.x + v.w / 2 - 0.45, z0 = cz - d / 2 + 0.45, z1 = cz + d / 2 - 0.45;
-    if (v.win.f) windows(g, v, 'f', x0, x1, cz + d / 2, y, R, s === 0);
-    if (v.win.b) windows(g, v, 'b', x0, x1, cz - d / 2, y, R, s === 0);
-    if (v.win.l) windows(g, v, 'l', z0, z1, v.x - v.w / 2, y, R, s === 0);
-    if (v.win.r) windows(g, v, 'r', z0, z1, v.x + v.w / 2, y, R, s === 0);
+    if (v.win.f) marquerDetails(g,()=>windows(g, v, 'f', x0, x1, cz + d / 2, y, R, s === 0));
+    if (v.win.b) marquerDetails(g,()=>windows(g, v, 'b', x0, x1, cz - d / 2, y, R, s === 0));
+    if (v.win.l) marquerDetails(g,()=>windows(g, v, 'l', z0, z1, v.x - v.w / 2, y, R, s === 0));
+    if (v.win.r) marquerDetails(g,()=>windows(g, v, 'r', z0, z1, v.x + v.w / 2, y, R, s === 0));
   }
   const top = v.storeys * v.sh, W = v.w + (v.roof === 'flat' ? 0 : 0.7), D = d + (v.roof === 'flat' ? 0 : 0.7);
   const rh = roof(g, v, v.x, top, cz, W, D, R);
@@ -125,7 +126,7 @@ function volume(g, v, R) {
   if (v.dormers && v.ridge === 'x' && v.roof === 'gable') for (let i = 0, n = Math.max(1, Math.floor(v.w / 3.4)); i < n; i++) { // lucarnes sur le pan côté rue
     const x = v.x - v.w / 2 + (i + 0.5) * v.w / n, z = cz + D * 0.27, y = top + rh * 0.28;
     box(g, wallMat(v.wall), 1.1, 1, 1.1, x, y + 0.5, z); const p = new THREE.Mesh(prism(1.35, 1.3, 0.6), roofMat(v.roofMat)); p.position.set(x, y + 1, z); g.add(p);
-    box(g, GLASS(), 0.6, 0.6, 0.06, x, y + 0.5, z + 0.56);
+    marquerDetails(g,()=>box(g, GLASS(), 0.6, 0.6, 0.06, x, y + 0.5, z + 0.56));
   }
   if (v.decor) {
     // Ventilation de la récolte ou claire-voie de stockage, impostes et traverses.
@@ -140,7 +141,7 @@ function round(g, v, R) {
   const o = new THREE.Mesh(new THREE.CylinderGeometry(v.r, v.r * 1.04, v.h, 14), wallMat(v.wall)); o.position.set(v.x, v.h / 2, v.z); g.add(o);
   if (v.roof === 'flat') { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; const m = box(g, wallMat(v.wall), 0.8, 0.9, 0.5, v.x + Math.sin(a) * (v.r - 0.2), v.h + 0.45, v.z + Math.cos(a) * (v.r - 0.2)); m.rotation.y = a; } }
   else { const c = new THREE.Mesh(new THREE.ConeGeometry(v.r + 0.45, v.rh || v.r * 1.5, 14), roofMat(v.roofMat)); c.position.set(v.x, v.h + (v.rh || v.r * 1.5) / 2, v.z); g.add(c); }
-  for (let y = 2; y < v.h - 0.8; y += 2.9) { const a = R() * 6.28; const w = box(g, GLASS(), 0.3, 0.8, 0.12, v.x + Math.sin(a) * v.r, y, v.z + Math.cos(a) * v.r); w.rotation.y = a; } // meurtrières
+  for (let y = 2; y < v.h - 0.8; y += 2.9) { const a = R() * 6.28; const w = box(g, GLASS(), 0.3, 0.8, 0.12, v.x + Math.sin(a) * v.r, y, v.z + Math.cos(a) * v.r); w.rotation.y = a; w.userData.archDetail=true; } // meurtrières
 }
 
 // --------------------------------------------------------------------------- Architectures régionales
@@ -288,13 +289,13 @@ export function buildBuilding(env, b) {
       surfs.push({ x: sx, z: (zLow + zTop) / 2, hw: 0.55, hd: (zTop - zLow) / 2, y0: 0, y1: y + 0.06 }, { x: v0.x - 0.5, z: zc, hw: gw / 2 + 0.55, hd: 0.82, y0: y + 0.06, y1: y + 0.06 });
       stairAt = { x: v0.x, z: zc, y: y + 0.06 }; } // la porte de l'étage s'ouvre sur la galerie
   }
-  sign(g, b.dep ? 'house' : use, b.sign, door, R); // une remise n'a pas d'enseigne
+  marquerDetails(g,()=>sign(g, b.dep ? 'house' : use, b.sign, door, R)); // une remise n'a pas d'enseigne
   if (lift) { // pilotis sous chaque angle, et quelques marches devant la porte
     for (const v of V) for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, T(), 0.26, lift + 0.1, 0.26, v.x + sx * (v.w / 2 - 0.25), -lift / 2, v.z + sz * (v.d / 2 - 0.25));
     for (let k = 0; k < 4; k++) box(g, T(), door.w + 0.5, 0.14, 0.42, door.x, -lift + 0.14 + k * 0.27, door.z + 1.95 - k * 0.42);
   }
   g.position.set(b.x, env.y + lift, b.z); g.rotation.y = turn; g.updateMatrix();
-  for (const o of [...g.children]) { o.applyMatrix4(g.matrix); env.group.add(o); }
+  for (const o of [...g.children]) { o.applyMatrix4(g.matrix);o.userData.archOwner=true;o.userData.archCell=celluleArchitecture(b.x,b.z); env.group.add(o); }
   const c = Math.cos(turn), s = Math.sin(turn), W = (x, z) => ({ x: b.x + x * c + z * s, z: b.z - x * s + z * c });
   // emprises au sol, orientées comme le bâtiment : { x, z, hw, hd, rot }
   const boxes = [...V.filter((v) => !v.open).map((v) => ({ x: v.x, z: v.z, w: v.w, d: v.d })), ...Rd.map((r) => ({ x: r.x, z: r.z, w: r.r * 2, d: r.r * 2 }))].map((v) => { const p = W(v.x, v.z); return { x: p.x, z: p.z, hw: v.w / 2 + 0.2, hd: v.d / 2 + 0.2, rot: turn }; });

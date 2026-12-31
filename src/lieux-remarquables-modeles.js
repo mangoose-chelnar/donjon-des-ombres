@@ -88,7 +88,7 @@ export function modeleDuLieu(s,x,z,H,biome=null){
  const gx=x+point.x,gz=z+point.z,g=moduleGeometrie('stele',{w:.42,h:.85,d:.34,variant:s.variant});g.translate(gx,H(gx,gz)+.35,gz);(lists.pale??=[]).push(g);
  const objects=[];for(const [mat,geoms] of Object.entries(lists)){// indexed vs non-indexed : normaliser avant fusion
   const parts=geoms.map(g=>g.index?g.toNonIndexed():g);const geo=mergeGeometries(parts);for(const q of parts)q.dispose();for(const q of geoms)if(q.index)q.dispose();
-  const mesh=new THREE.Mesh(geo,material);mesh.castShadow=true;mesh.receiveShadow=true;objects.push(mesh);
+  const mesh=new THREE.Mesh(geo,material);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.archDetail=mat==='patine';objects.push(mesh);
  }
  return {objects,blocks,point:{x:gx,z:gz},patine:patine?.profile,decorations:patine?.decorations.length??0};
 }

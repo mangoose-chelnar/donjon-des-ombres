@@ -2,12 +2,13 @@ import * as THREE from '../vendor/three.module.min.js';
 import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
 import {geometrieAtelier} from './atelier-metiers-modeles.js';
 import {PALETTE} from './atelier-metiers-recettes.js';
+import {detailNain} from './rendu-architecture.js';
 import {piecesNaine} from './architecture-naine.js';
 const materials={};
 // Modèle en coordonnées locales du monde ; les supports reposent sur la terrasse, jamais sur un plan flottant.
 export function modeleNaine(plan,ax,az,H){
  const lists={},blocks=[];
- const put=(p,x,z,y,angle)=>{const g=geometrieAtelier({...p,x,z,y,angle});(lists[p.mat]??=[]).push(g);};
+ const put=(p,x,z,y,angle)=>{const g=geometrieAtelier({...p,x,z,y,angle});(lists[(detailNain(p)?'d:':'c:')+p.mat]??=[]).push(g);};
  const block=(p,x,z,angle)=>{
   // La collision ne vise que les volumes au niveau du sol, pas les linteaux/couronnements.
   if(!p.solid||p.y>1.3)return;
@@ -25,9 +26,9 @@ export function modeleNaine(plan,ax,az,H){
  }
  // Pavage de l'approche suit exactement la hauteur retouchée, sans marche invisible.
  for(let v=plan.approche+2;v<plan.front-1;v+=3){
-  for(const u of [-2.5,0,2.5]){const [gx,gz]=plan.world(u,v),x=gx-ax,z=gz-az,h=H(x,z);put({shape:'box',mat:'pierre',w:2.1,h:.07,d:1.5,solid:false},x,z,h-.04,plan.angle);}
+  for(const u of [-2.5,0,2.5]){const [gx,gz]=plan.world(u,v),x=gx-ax,z=gz-az,h=H(x,z);put({shape:'box',mat:'pierre',w:2.1,h:.07,d:1.5,solid:false,module:'dalle'},x,z,h-.04,plan.angle);}
  }
- const objects=[];for(const [mat,gs] of Object.entries(lists)){const g=mergeGeometries(gs);gs.forEach(q=>q.dispose());materials[mat]??=new THREE.MeshLambertMaterial({color:PALETTE[mat],flatShading:true});const mesh=new THREE.Mesh(g,materials[mat]);mesh.castShadow=true;mesh.receiveShadow=true;objects.push(mesh);}
+ const objects=[];for(const [key,gs] of Object.entries(lists)){const mat=key.slice(2),detail=key.startsWith('d:');const g=mergeGeometries(gs);gs.forEach(q=>q.dispose());materials[mat]??=new THREE.MeshLambertMaterial({color:PALETTE[mat],flatShading:true});const mesh=new THREE.Mesh(g,materials[mat]);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.archDetail=detail;objects.push(mesh);}
  const point={x:plan.borne[0]-ax,z:plan.borne[1]-az},entree={x:plan.entree[0]-ax,z:plan.entree[1]-az};
  return {objects,blocks,point,entree,architecture:plan.type};
 }

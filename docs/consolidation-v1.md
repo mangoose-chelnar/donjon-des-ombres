@@ -444,3 +444,20 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   Atelier de rendu : sélection de quatre milieux, saison et couverture visible.
   Tests : `test-rendu-sol.mjs`, `test-rendu-stream.mjs`. Vérification GPU et
   visuelle en jeu non faite ; pas de vent animé ni texture de neige dynamique.
+
+### Rendu architecture V6
+- Premier niveau de détail commun aux bâtiments urbains, ouvrages nains et
+  patine des lieux remarquables. Les volumes, toits, portes, escaliers,
+  fortifications et collisions restent identiques. Seules les pièces décoratives
+  fines (colombages, vitres, enseignes, ornements, certains pavages) sont masquées.
+- Lots urbains de détail par matériau et cellule absolue de 48 m ; fondu
+  tramé stable entre 42 et 72 m en qualité normale (seuils modulés par la
+  qualité), masquage complet ensuite. Matériaux dédiés partagés et libérés
+  avec les parcelles ou la zone. Aucun nouveau générateur territorial.
+- Atelier de rendu : option architecture, maison, temple et forteresse ;
+  diagnostic des lots et triangles de détail. Tests
+  `test-rendu-architecture.mjs`, `test-rendu-architecture-ville.mjs`.
+- Les bâtiments demeurent soumis au streaming et au brouillard existants :
+  ce lot n'ajoute pas de panorama distant, ni ne simplifie les volumes
+  principaux. Les modèles ruraux et les animations des portes ne changent
+  pas. Validation visuelle WebGL encore nécessaire.

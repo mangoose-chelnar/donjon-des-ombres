@@ -514,3 +514,8 @@ sans changement de collision, visibilité tactique, météo réelle ou connaissa
 
 Aucun impact dialogue : les éléments bas sont exclusivement des décorations
 visuelles, sans récolte, collision, économie ou connaissance nouvelle.
+
+## Rendu architecture V6
+
+Aucun impact dialogue : visibilité graphique des détails seulement, sans
+changement de lieu, accès, collision, connaissance ou état de la population.

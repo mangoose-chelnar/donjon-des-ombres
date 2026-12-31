@@ -1,3 +1,4 @@
+import {creerRenduArchitecture} from './rendu-architecture.js';
 import { modeleSouterrain } from './souterrains-modeles.js';
 import { MODULES, STATIONS, MOBILIER } from './atelier-metiers-recettes.js';
 import { modeleAtelier } from './atelier-metiers-modeles.js';
@@ -133,6 +134,7 @@ function buildOutdoor(id, cfg, flags) {
   const flat = cfg.flat || 34; // rayon aplani autour du centre du bourg
   // Lieu de la province : le sol vient du terrain continu, construit par parcelles autour du joueur
   const place = cfg.settlement ? settlement(cfg.settlement) : null;
+  const architectureLOD=creerRenduArchitecture();
   const stream = place ? createStreamer(place, group, {
     ground: new THREE.MeshLambertMaterial({ map: tex('grass', 1), vertexColors: true }),
     rock: new THREE.MeshLambertMaterial({ map: tex('rock', 1), vertexColors: true }),
@@ -145,7 +147,7 @@ function buildOutdoor(id, cfg, flags) {
     river: new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.86 }), stone: new THREE.MeshLambertMaterial({ map: tex('stone', 1) }),
     water: new THREE.MeshLambertMaterial({ color: 0x26342c, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   }, [...localRoads(place), ...streetSegs(cfg)], (h, x, z) => (hill ? lerp(h, hill.h, Math.exp(-((x - hill.x) ** 2 + (z - hill.z) ** 2) / hill.s)) : h),
-    { season: flags?.vegSeason || 'ete', disposeMaterials: true, geo: (sp, s) => smoothed(`v_${sp}_${s}`), geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), rock: (sp) => modelGeometry(sp), image: (sp, s) => impostor(`v_${sp}_${s}`) }) : null; // routes de la province + rues du lieu
+    { season: flags?.vegSeason || 'ete', disposeMaterials: true, architectureLOD, geo: (sp, s) => smoothed(`v_${sp}_${s}`), geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), rock: (sp) => modelGeometry(sp), image: (sp, s) => impostor(`v_${sp}_${s}`) }) : null; // routes de la province + rues du lieu
   const heightAt = stream ? (x, z) => stream.heightAt(x, z) : (x, z) => {
     const k = sstep(flat, flat + 46, Math.hypot(x, z));
     let h = (noise2(x * 0.028 + 5, z * 0.028 + 9) * 10 + noise2(x * 0.09, z * 0.09) * 2.2 - 3.5) * k * (0.6 + 0.4 * sstep(-40, 60, x));
@@ -608,17 +610,29 @@ function buildOutdoor(id, cfg, flags) {
   }
 
   const spawns = (cfg.spawns || []).map((s, i) => ({ id: `${id}:${i}`, type: s[0], x: s[1], z: s[2] }));
-  // Fusion des objets fixes par matériau : un bourg de 200 maisons reste une poignée d'appels de rendu
-  const batches = new Map();
+  // Volumes statiques inchangés. Les détails architecturaux sont fusionnés
+  // par matériau ET cellule pour pouvoir cacher les lots réellement lointains.
+  const batches = new Map(),details=new Map();
   for (const o of [...group.children]) {
     if (!o.isMesh || o.isInstancedMesh || o.children.length || o.geometry.attributes.color || !o.geometry.attributes.uv) continue;
     o.updateMatrix();
     const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix);
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-    if (!batches.has(o.material)) batches.set(o.material, []);
-    batches.get(o.material).push(g); group.remove(o);
+    let list;
+    if(o.userData.archDetail){
+      if(!details.has(o.material))details.set(o.material,new Map());
+      const cells=details.get(o.material),cell=o.userData.archCell;
+      if(!cells.has(cell))cells.set(cell,[]);list=cells.get(cell);
+    }else{
+      if(!batches.has(o.material))batches.set(o.material,[]);list=batches.get(o.material);
+    }
+    list.push(g);group.remove(o);if(o.userData.archOwner)o.geometry.dispose();
   }
-  for (const [m, list] of batches) { const g = mergeGeometries(list); if (g) group.add(new THREE.Mesh(g, m)); }
+  for(const [m,list] of batches){const g=mergeGeometries(list);if(g)group.add(new THREE.Mesh(g,m));for(const q of list)q.dispose();}
+  for(const [m,cells] of details)for(const list of cells.values()){
+    const g=mergeGeometries(list);if(g){const mesh=new THREE.Mesh(g,m);mesh.userData.archDetail=true;mesh.userData.archDispose=true;group.add(mesh);architectureLOD.ajouter(mesh);}
+    for(const q of list)q.dispose();
+  }
 
   dressOrchard(flags?.vegSeason || 'ete');
   // Remises et granges des faubourgs : la façade donne parfois sur un recoin fermé (contre le rempart, une clôture). Dans
@@ -671,8 +685,8 @@ function buildOutdoor(id, cfg, flags) {
       break;
     }
   }
-  return { group, indoor: false, ateliers, conseq: etat ? { etat, ...conseq } : null, etals, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
-    update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); } };
+  return { group, indoor: false, architectureLOD, ateliers, conseq: etat ? { etat, ...conseq } : null, etals, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
+    update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); else if(pos)architectureLOD.update(pos.x,pos.z); } };
 }
 
 // ---------------------------------------------------------------------------
