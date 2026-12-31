@@ -7,6 +7,9 @@ import { makeDialogueContext } from './dialogue-province.js';
 import { TOPICS } from './dialogue-registre.js';
 import { chargerIA, chargerComprehension, sujetDeQuestion, iaDisponible, parler } from './dialogue-ia.js';
 import { choixDialogue, pageDialogue, relancesProposees, MAX_CHOIX } from './dialogue-choix.js';
+import { solliciter, choixMission, acteMission, mondeMissions, offreOuverteDe, etatMissions } from './dialogue-missions.js';
+import { populationsState } from './populations.js';
+import { economieState } from './economie-province.js';
 import { RACES } from './carrieres/jeu.js';
 import { VOCATIONS, BRANCHES, CARRIERES } from './carrieres/catalogue.js';
 import { carrierePanel, action as carriereAction, ACTIONS as CAR_ACTIONS } from './carrieres/interface.js';
@@ -69,6 +72,7 @@ const ACTIONS = {
   castnow: (v) => { Game.cast(tab, v); render(); },
   dialogueTopic: (v) => askDialogue(v),
   dialogueRelance: (v) => askRelance(v),
+  dialogueMission: (v) => askMission(v),
   dialogueMenu: (v) => {if(!dlg||panel!=='dialogue')return;dlg.menu=v;dlg.page=0;render();if(v==='keyword')$('dialogue-mot')?.focus();else $('dialogue-choix')?.querySelector('button')?.focus();},
   dialoguePage: (v) => {if(!dlg||panel!=='dialogue')return;dlg.page=Math.max(0,Number(v)||0);render();$('dialogue-choix')?.querySelector('button')?.focus();},
   mapMode: (v) => { mapMode = v; render(); },
@@ -240,6 +244,10 @@ function rumoursPanel() {
   const list=(G.flags.dialogues?.heard||[]).slice(-8).reverse();
   return list.length?'<h3>Nouvelles entendues</h3><ul class="quests">'+list.map(r=>'<li><b>'+esc(r.from)+'</b><p>'+esc(r.text)+'</p><small>'+esc(provenance(r,r.action,r.eventDay??r.day))+'</small></li>').join('')+'</ul>':'';
 }
+function missionsPanel(){
+  const st=G.flags.missions,j=jourJeu(),L=st?Object.values(st.offres).filter(o=>o.statut==='acceptee'):[];
+  return L.length?'<h3>Missions</h3><ul class="quests">'+L.map(o=>'<li><b>'+esc(o.nom)+' · '+esc(o.commanditaire.nom)+', '+esc(o.commanditaire.lieuNom||'')+'</b><p>'+esc(o.raison)+' Récompense : '+(o.nature?esc(o.nature):o.prix+' couronnes'+(o.avance?' (dont '+o.avance+' reçues)':''))+' — reste '+Math.max(0,o.echeance-j)+' jour(s).</p></li>').join('')+'</ul>':'';
+}
 function personalTasksPanel(){
   const list=G.flags.dialogues?dialogueTasks(dialogueState(G.flags),Math.floor(G.time/1440)):[];
   return list.length?'<h3>Services personnels</h3><ul class="quests">'+list.map(t=>'<li><b>'+esc(t.name)+' · '+esc(t.place)+'</b><p>'+esc(t.text)+' — reste '+Math.max(0,t.until-Math.floor(G.time/1440))+' jour(s).</p></li>').join('')+'</ul>':'';
@@ -248,7 +256,7 @@ function journalPanel() {
   const qs = Object.keys(G.quests).filter((id) => DB.quests[id]).map((id) => { const q = G.quests[id], d = DB.quests[id]; return `<li class="${q.s === 'done' ? 'done' : ''}"><b>${esc(d.name)}</b>${q.s === 'done' ? ' <small>terminée</small>' : ''}<p>${esc(d.text(q, api))}</p></li>`; }).join('');
   const e = api.economie?.(), t = e?.local, labels = {grain:'Céréales',farine:'Farine',pain:'Pain',viande:'Viande',bois:'Bois',minerai:'Minerai',outils:'Outils'};
   const marche = t ? `<section><h3>Marché de ${esc(t.nom)}</h3><p>${Math.round(t.couverture * 100)} % des besoins alimentaires couverts · ${e.convois} convois en province · ${Math.round(t.degats*100)} % dégâts économiques</p><dl class="keys">${Object.entries(t.prix).map(([k,v]) => `<dt>${esc(labels[k] || k)}</dt><dd>${v.toFixed(1)} co/lot · ${Math.floor(t.stocks[k])} lots</dd>`).join('')}</dl></section>` : '';
-  return `${head('Journal de quêtes')}<ul class="quests">${qs || '<li><em>Aucune quête pour le moment. Parlez aux habitants de Leicheberg.</em></li>'}</ul>${marche}${personalTasksPanel()}${rumoursPanel()}`;
+  return `${head('Journal de quêtes')}<ul class="quests">${qs || '<li><em>Aucune quête pour le moment. Parlez aux habitants de Leicheberg.</em></li>'}</ul>${marche}${missionsPanel()}${personalTasksPanel()}${rumoursPanel()}`;
 }
 function mapPanel() {
   const here = Game.currentSettlement(), sel = Prov.settlement(mapSel);
@@ -299,7 +307,8 @@ function dialogue(npc) {
   // Les dialogues scénarisés et leurs services restent intacts.
   const soins=npc.role==='villager'&&!DB.npcs[npc.id]?api.soinsDe?.(npc):null; /* celui qui soigne propose ses services, en plus de la conversation */
   const node=npc.role==='villager'&&!DB.npcs[npc.id]?{text:session.text,options:soins?.options.length?[{label:'Demander des soins…',go:()=>api.soinsDe(npc)}]:[]}:original;
-  dlg={npc,node,response:null,memory:session.m,context:ctx,menu:'main',page:0,lastTopic:null,attente:null};panel=null;open('dialogue');
+  const engagee=offreOuverteDe(etatMissions(G.flags),npc.id);
+  dlg={npc,node,response:null,memory:session.m,context:ctx,menu:'main',page:0,lastTopic:null,attente:null,mission:engagee?.statut==='acceptee'?engagee.id:null};panel=null;open('dialogue');
 }
 const interrompre=()=>{dlg?.attente?.abort();if(dlg)dlg.attente=null;}; // une action du joueur l'emporte sur une réponse en cours
 // Question tapée au clavier : le moteur décide de la réponse, puis le modèle de parole du jeu la met en mots.
@@ -319,10 +328,30 @@ function askRelance(kind) {
   if(noted)log(dlg.npc.name+' vous indique '+noted.name+' — noté sur la carte.','good');
   dlg.menu='main';dlg.page=0;render();$('dialogue-reponse')?.focus({preventScroll:true});
 }
+// Missions : le gestionnaire décide, le dialogue relaie. Le monde y est lu, jamais modifié, sauf par les effets convenus.
+const jourJeu=()=>Math.floor(G.time/1440);
+function mondeIci(){const E=economieState(),t=E?.settlements?.find(q=>q.id===dlg?.context?.placeId);return mondeMissions({jour:jourJeu(),sim:populationsState(),econ:E,flags:G.flags,x:t?.x??null,z:t?.z??null});}
+const jeuMissions=()=>({or:n=>api.gold(n),objet:id=>{if(DB.items[id]){G.bag.push(id);log('Reçu : '+DB.items[id].name+'.','good');}},econ:economieState(),lieuXZ:id=>economieState()?.settlements?.find(t=>t.id===id)});
+function askMission(acte){
+  if(!dlg||panel!=='dialogue'||!dlg.mission)return;
+  interrompre();
+  if(acte==='negocier'){dlg.menu='nego';render();return;}
+  const r=acteMission(G.flags,dlg.npc,dlg.context,mondeIci(),dlg.mission,acte,jeuMissions());
+  dlg.response={topic:'aide',action:'franc',text:r.text};
+  if(r.accepte)log('Nouvelle mission : '+etatMissions(G.flags).offres[dlg.mission].nom+' pour '+dlg.npc.name+'.','good');
+  dlg.menu=r.menu==='nego'&&choixMission(G.flags,dlg.mission,'nego').length?'nego':'main';
+  if(!choixMission(G.flags,dlg.mission).length)dlg.mission=null;
+  render();$('dialogue-reponse')?.focus({preventScroll:true});
+}
 function askDialogue(topic,libre=false) {
   if(!dlg||panel!=='dialogue')return;
   interrompre();
   const cible=libre?(sujetDeQuestion(topic)??topic):topic; // une question tapée : le sujet compris par le réseau, sinon les mots-clés
+  if(topicOf(cible)==='aide'){ // une mission réelle passe avant le petit service ; sinon, la réponse ordinaire
+    const ctxM=makeDialogueContext(G,api,dlg.npc,null);dlg.context={...dlg.context,facts:ctxM.facts};
+    const m=solliciter(G.flags,dlg.npc,ctxM,mondeIci(),{contacts:contactsOf(dlg.npc,dlg.context.roster||[]),jeu:jeuMissions()});
+    if(m){dlg.response={topic:'aide',action:m.action,text:m.text};dlg.mission=m.mission;dlg.lastTopic='aide';dlg.menu='main';dlg.page=0;render();$('dialogue-reponse')?.focus({preventScroll:true});return;}
+  }
   dlg.response=dialogueAnswer(dialogueState(G.flags),dlg.npc,makeDialogueContext(G,api,dlg.npc,topicOf(cible)||'quotidien'),cible);
   const ici=Game.currentSettlement(),topicId=topicOf(cible);
   dlg.lastTopic=topicId;dlg.menu='main';dlg.page=0;
@@ -342,13 +371,18 @@ function dialoguePanel() {
   const back=res&&actions.length?'<button data-a="dialogueReturn">Relire</button>':'';
   const options=actions.map((o,i)=>`<button data-a="opt" data-v="${i}">${esc(o.label)}</button>`).join('');
   const button=t=>`<button data-a="dialogueTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`;
-  const suites=res&&!dlg.attente?relancesProposees(dlg.memory,dlg.context.day??0,Math.min(2,MAX_CHOIX-actions.length-(task?1:0))):[];
-  const totalActions=actions.length+(task?1:0)+suites.length;
+  const mis=dlg.mission&&!dlg.attente?choixMission(G.flags,dlg.mission,mode==='nego'?'nego':'main'):[];
+  const misB=mis.map(c=>`<button data-a="dialogueMission" data-v="${esc(c.id)}">${esc(c.label)}</button>`).join('');
+  const suites=res&&!dlg.attente&&!mis.length?relancesProposees(dlg.memory,dlg.context.day??0,Math.min(2,MAX_CHOIX-actions.length-(task?1:0))):[];
+  const totalActions=actions.length+(task?1:0)+suites.length+mis.length;
   const model=choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:Math.max(0,MAX_CHOIX-totalActions),lastTopic:dlg.lastTopic,lastAction:res?.action,exclude:task?['aide']:[]});
   const group=model.groups.find(g=>mode==='g:'+g.id);
   const motCle=iaDisponible()?'Parler librement…':'Mot-clé…';
   let choices='',footer='';
-  if(mode==='categories'){
+  if(mode==='nego'){
+    choices='<h3>Négocier</h3><div class="dialogue-actions opts">'+misB+'</div>';
+    footer='<button data-a="dialogueMenu" data-v="main">Retour</button>';
+  }else if(mode==='categories'){
     choices='<h3>Autres sujets</h3><div class="dialogue-grid">'+model.groups.map(g=>`<button data-a="dialogueMenu" data-v="g:${esc(g.id)}">${esc(g.label)}</button>`).join('')+'</div>';
     footer=`<button data-a="dialogueMenu" data-v="main">Retour</button><button data-a="dialogueMenu" data-v="keyword">${motCle}</button>`;
   }else if(mode==='keyword'){
@@ -360,7 +394,7 @@ function dialoguePanel() {
     footer='<button data-a="dialogueMenu" data-v="categories">Autres sujets</button><button data-a="dialogueMenu" data-v="main">Retour</button>';
   }else{
     // Les options écrites à la main et les services restent prioritaires.
-    choices=(options||task?'<div class="dialogue-actions opts">'+options+task+'</div>':'')+(suites.length?'<div class="dialogue-grid dialogue-suites">'+suites.map(t=>`<button data-a="dialogueRelance" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('')+'</div>':'')+(model.suggested.length?'<div class="dialogue-grid">'+model.suggested.map(button).join('')+'</div>':'');
+    choices=(options||task||misB?'<div class="dialogue-actions opts">'+options+misB+task+'</div>':'')+(suites.length?'<div class="dialogue-grid dialogue-suites">'+suites.map(t=>`<button data-a="dialogueRelance" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('')+'</div>':'')+(model.suggested.length?'<div class="dialogue-grid">'+model.suggested.map(button).join('')+'</div>':'');
     footer=(model.groups.length?'<button data-a="dialogueMenu" data-v="categories">Autres sujets…</button>':'')+`<button data-a="dialogueMenu" data-v="keyword">${motCle}</button>`+back;
   }
   return `<header><h2>${esc(dlg.npc.name)}</h2><button data-a="close" aria-label="Terminer la conversation">Au revoir</button></header>

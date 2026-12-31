@@ -802,7 +802,7 @@ export function enterZone(id, at, quiet) {
       }
       if(!ok){G.pos={x:z.start.x,z:z.start.z};z.stream?.update(G.pos.x,G.pos.z,true);log('Le débouché est encombré : vous gagnez la localité voisine.','info');}
     }
-    if (z.place) (G.flags.visited = G.flags.visited || {})[z.place.id] = 1;
+    if (z.place) { (G.flags.visited = G.flags.visited || {})[z.place.id] = 1; (G.flags.arrivees ??= {})[z.place.id] = Math.floor(G.time / 1440); } // le jour de la dernière arrivée : une mission « allez à… » se vérifie ainsi
   }
   G.ui.banner?.(z.cfg.name, z.cfg.sub);
   if (z.conseq) { const c = constat(z.conseq.etat, z.conseq); if (c) log(c, 'info'); } // ce que la simulation a laissé de visible ici
@@ -977,6 +977,7 @@ function kill(m) {
   if (m.def.boss || Math.random() < 0.14) { const id = m.def.loot || DB.loot[rand(0, DB.loot.length - 1)]; if (DB.items[id]) { G.bag.push(id); log(`Butin : ${item(id).name}.`, 'good'); } }
   if (m.def.meat) { G.food += m.def.meat; log(`Gibier : ${m.def.meat} ration${m.def.meat > 1 ? 's' : ''} de viande.`, 'good'); }
   // la bête ou l'ennemi sort de sa population : pas de réapparition, la province s'en souvient
+  if (m.spot) { const C = (G.flags.coupsContre ??= {}); C[m.spot] = (C[m.spot] || 0) + 1; } // la compagnie a combattu cette bande : une mission de traque le sait
   if (m.wild && G.zone.place && populationsReady()) { const r = m.spot ? playerKillSpot(m.spot) : playerKill(m.type, G.zone.place.gx + m.x, G.zone.place.gz + m.z);
     if (r && r.reste === 0) log(r.espece ? `C'était le dernier ${m.def.name.toLowerCase()} de ce canton.` : `La bande est anéantie.`, 'info'); }
   giveXp(m.def.xp);

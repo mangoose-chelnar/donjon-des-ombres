@@ -663,3 +663,18 @@ Aucun impact dialogue : aspect et comportement des brigands dans leurs camps. Ce
   secret. Contrôle de contenu et d'accès : `test-montures.mjs` M10 (écuries chez le maître de relais, ferrage chez le
   forgeron, rien chez l'aubergiste) et M08.
 - Quêtes : rien d'ajouté dans ce lot (escortes, convois et livraisons viendront avec les véhicules et les caravanes).
+
+## Missions, négociation et politique (lot 2)
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| « Besoin d'aide ? » | Un commanditaire propose une vraie mission (raison, prix, délai, conditions, approches possibles) ; sinon un habitant oriente vers celui qui en a une, s'il le connaît ; sinon la réponse ordinaire (petit service de ration) reste | Gestionnaire `missions.js` ; il faut un fait connu du PNJ (contrat de faits, champ `ref`) ou un besoin réel, et des moyens. La plupart des habitants n'ont pas de mission |
+| Traquer une bande | Après un pillage (défense locale) ou un raid du canton, la garde, un notable, un marchand, un aubergiste, ou un paysan ou artisan du lieu frappé | Accomplie quand la bande n'existe plus et que la compagnie l'a combattue ; prise par d'autres si elle disparaît sans elle |
+| Négocier des vivres | Disette ici et voisin qui a du grain (économie) : un marchand, un aubergiste, un notable ou un prêtre envoie négocier | Accomplie à l'arrivée au village voisin ; la livraison passe par l'économie (`livraisonConvenue`) ; sans objet si la disette cesse |
+| Négociation | Prix, délai, avance, conditions : une fois chacun ; réponse selon les moyens, l'urgence, la confiance, la prudence et la réputation connue | Jamais au-delà des moyens ; pas de délai si c'est urgent ; pas d'avance à un inconnu |
+| « Qui tient le pays ? » (pack `politique`) | Rivalités, alliances, intérêts divergents selon le rang et l'horizon ; secrets réservés aux membres | Sources : économie (querelle du grain), stratégie (guerre contre les bandes proches), packs |
+| « Ce qu'on dit de nous » | Les actes de la compagnie (missions réussies ou manquées) se savent sur place, puis à 20 km par jour | Journal `politique.actes`, idempotent |
+
+Interface : 3 choix de mission au plus (accepter, négocier…, refuser ; puis rendre compte, renoncer), le total reste
+de 3 à 5. Les missions acceptées sont au journal. Sauvegardes : `missions`, `politique`, `arrivees`, `coupsContre`
+s'ajoutent, tous optionnels. Test : `npm run test:missions`.

@@ -38,6 +38,8 @@ const PROFILES={
  mendiant:{commerce:.45,routes:.35,securite:.68,rumeurs:.94,religion:.46,magie:.18,nature:.28},
  habitant:{commerce:.46,routes:.41,securite:.39,rumeurs:.53,religion:.5,magie:.18,nature:.43}
 };
+// Confiance du PNJ envers la compagnie : relation personnelle (affinité) et habitude (visites). Une seule formule.
+export const confiance=m=>clamp(.24+(m?.affinity||0)*.65+Math.min(m?.visits||0,10)*.025);
 export function profession(npc){
  if(npc.fonction&&METIERS[npc.fonction])return METIERS[npc.fonction].profil; // un personnage particulier parle de ce que sa fonction lui fait connaître
  const s=norm(npc.title+' '+(npc.metier||'')+' '+(npc.job||'')+' '+npc.role+' '+npc.id); // le métier d'origine compte aussi : le titre peut être accordé au féminin, ou dire l'âge
@@ -172,7 +174,7 @@ export function answer(state,npc,ctx,input){
  const chosen=choices.length?choices[repeat%choices.length]:null;
  const fact=availableFact(m,npc,chosen?{...ctx,facts:[chosen],factChoice:chosen.id}:ctx,topic);
  if(!fact){m.dernier={topic,fact:null,action:'ignorance',day:ctx.day};return {topic,action:'ignorance',text:quote('Je n’en sais rien de sûr. '+(topic==='magie'?'Demandez plutôt à un érudit ou à un prêtre.':topic==='commerce'?'Voyez les marchands.':topic==='securite'?'La garde en saura peut-être davantage.':'Quelqu’un d’autre pourra peut-être vous renseigner.'))};}
- const trust=clamp(.24+m.affinity*.65+Math.min(m.visits,10)*.025);
+ const trust=confiance(m);
  const fatigue=ctx.hour>=21||ctx.hour<6?.8:.25,age=Math.max(0,ctx.day-fact.day);
  const quality=clamp(fact.quality-age*.018);
  const x=[quality,m.personality.social,trust,fatigue,fact.secret||.1,m.personality.honesty,clamp(repeat/5),fact.urgency||.4];
@@ -238,7 +240,7 @@ export function relancesPossibles(m,day){
 export function relance(state,npc,ctx,kind,contacts=[]){
  const {m}=getMemory(state,npc,ctx),d=m.dernier;
  if(!d||d.day!==ctx.day||!relancesPossibles(m,ctx.day).includes(kind))return {action:'inconnu',text:quote('De quoi parlions-nous, déjà ?')};
- const f=d.fact?m.knowledge.find(k=>k.id===d.fact):null,trust=clamp(.24+m.affinity*.65+Math.min(m.visits,10)*.025),age=f?Math.max(0,ctx.day-f.day):0;
+ const f=d.fact?m.knowledge.find(k=>k.id===d.fact):null,trust=confiance(m),age=f?Math.max(0,ctx.day-f.day):0;
  {m.relances??={};m.relances[cleRelance(d)+':'+kind]=ctx.day;const cles=Object.keys(m.relances);if(cles.length>24)delete m.relances[cles[0]];}
  const quand=age===0?'aujourd’hui':age===1?'hier':'il y a '+age+' jours';
  if(kind==='source'){

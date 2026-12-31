@@ -58,6 +58,7 @@ function warn(id,e){
  const text=id+' : '+String(e?.message||e).slice(0,200);
  if(!errors.includes(text)){errors.push(text);if(errors.length>30)errors.shift();}
 }
+const refDeFait=r=>{if(!r||typeof r!=='object'||typeof r.type!=='string')return undefined;const o={};for(const [k,v] of Object.entries(r).slice(0,10))if(v===null||typeof v==='number'&&Number.isFinite(v)||typeof v==='boolean'||typeof v==='string'&&v.length<=80)o[k]=v;return o;};
 function normalizeFact(raw,p,ctx){
  if(!raw||typeof raw.key!=='string'||!raw.key.trim()||!p.topics.includes(raw.topic)||typeof raw.detail!=='string'||!raw.detail.trim()||typeof raw.short!=='string'||!raw.short.trim())fail('fait incomplet');
  const day=raw.day??ctx.day,quality=raw.quality??.9,ttl=raw.ttl??7,hops=raw.hops??0;
@@ -66,7 +67,9 @@ function normalizeFact(raw,p,ctx){
  const hint=raw.mapHint, mapHint=hint&&typeof hint.id==='string'&&hint.id.length<=120&&Number.isInteger(hint.level)&&hint.level>=1&&hint.level<=3&&Number.isFinite(hint.radius)&&hint.radius>=0&&hint.radius<=12000?{id:hint.id,level:hint.level,radius:hint.radius}:undefined;
  return {mapHint,id:p.pack+':'+p.id+':'+ctx.placeId+':'+raw.key.slice(0,120),topic:raw.topic,day,quality,ttl,hops,source:String(raw.source||'connaissance locale').slice(0,100),news:!!raw.news,secret:raw.secret??.1,urgency:raw.urgency??.3,detail:raw.detail.slice(0,500),short:raw.short.slice(0,300),distorted:typeof raw.distorted==='string'?raw.distorted.slice(0,500):undefined,
   // Contrat de faits : où cela se passe, et si la source l'a vu elle-même (sinon, ouï-dire)
-  lieu:typeof raw.lieu==='string'&&raw.lieu.trim()?raw.lieu.trim().slice(0,80):undefined,temoin:raw.temoin===true||undefined};
+  lieu:typeof raw.lieu==='string'&&raw.lieu.trim()?raw.lieu.trim().slice(0,80):undefined,temoin:raw.temoin===true||undefined,
+  // Référence structurée pour les gestionnaires (missions, politique) : quelques valeurs simples, jamais affichées
+  ref:refDeFait(raw.ref)};
 }
 export function collectDialogueFacts(ctx,requested){
  const facts=new Map();

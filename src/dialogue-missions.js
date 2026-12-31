@@ -1,0 +1,101 @@
+// Actes de dialogue des missions : solliciter, négocier (prix, délai, avance, conditions), accepter, refuser,
+// rendre compte, renoncer. Ce module ne fait que relier la conversation au gestionnaire des missions et à la
+// politique : chaque texte dit ce que le gestionnaire a décidé, rien de plus. Les effets (or, réputation, affinité,
+// économie) sont appliqués par les gestionnaires concernés, une seule fois chacun.
+import { etatMissions, avancer, proposer, negocier, accepter, refuser, renoncer, rendreCompte, offreOuverteDe, missionDeConnaissance, appliquerEffets, DEMANDES } from './missions.js';
+import './missions-modeles.js';
+import { etatPolitique, inscrire, entite, reputationConnue } from './politique.js';
+import { getMemory, profession, skillFor, confiance } from './dialogues.js';
+import { horizon } from './dialogue-horizon.js';
+import { enPenurie, voisinAbondant, livraisonConvenue } from './economie-province.js';
+
+const q = (s) => '« ' + s + ' »';
+export const LIBELLES = { accepter: 'Accepter la mission', negocier: 'Négocier…', refuser: 'Refuser', compte: 'Rendre compte', renoncer: 'Renoncer à la mission', prix: 'Demander davantage', delai: 'Demander plus de temps', avance: 'Demander une avance', conditions: 'Discuter des conditions' };
+const APPROCHE = { combat: 'par les armes', enquete: 'en enquêtant', negociation: 'en négociant', infiltration: 'en s’infiltrant', diplomatie: 'par la diplomatie' };
+
+// Le monde tel que les missions le lisent : uniquement des lectures des gestionnaires (simulation, économie, journal)
+export function mondeMissions({ jour, sim = null, econ = null, flags = {}, x = null, z = null }) {
+  return {
+    jour, x, z,
+    bande: (id) => { const p = sim?.spots?.find((s) => s.id === id); if (!p) return null; return { fini: !(p.pop > 0) || !['actif', undefined].includes(p.status), coups: flags.coupsContre?.[id] || 0, faction: p.faction }; },
+    abondance: (id) => voisinAbondant(econ, id),
+    penurie: (id) => enPenurie(econ, id),
+    arrivee: (id) => flags.arrivees?.[id],
+  };
+}
+
+function contexte(flags, npc, ctx, monde) {
+  const role = profession(npc), { m } = getMemory(flags.dialogues ?? (flags.dialogues = { v: 1, npcs: {}, heard: [], serial: 0 }), npc, ctx);
+  return { npc, role, m, ctx, monde, skill: (t) => skillFor(npc, t) };
+}
+const prixDit = (o) => o.nature ? 'Je n’ai pas d’argent, mais je vous donnerai ' + o.nature + '.' : 'Je peux offrir ' + o.prix + ' couronnes' + (o.avance ? ', dont ' + o.avance + ' d’avance' : '') + '.';
+const delaiDit = (o, jour) => { const j = o.echeance - jour; return j <= 0 ? 'C’est pour aujourd’hui.' : 'Il faudrait que ce soit fait d’ici ' + j + ' jour' + (j > 1 ? 's' : '') + '.'; };
+export function texteOffre(o, jour) {
+  const voies = o.approches.slice(0, 3).map((a) => APPROCHE[a]).filter(Boolean);
+  return q(o.texte + ' ' + prixDit(o) + ' ' + delaiDit(o, jour) + (o.conditions.length ? ' Une chose : ' + o.conditions.map((c) => c.dit.toLowerCase()).join(' ; ') + '.' : '')) + (voies.length > 1 ? ' (On peut s’y prendre ' + voies.slice(0, -1).join(', ') + ' ou ' + voies.at(-1) + '.)' : '');
+}
+
+// Applique des effets par les gestionnaires concernés ; `jeu` : { or(n), objet(id), econ, lieuXZ(id) }
+export function appliquer(flags, effets, jeu, ctx, npc) {
+  const pol = etatPolitique(flags), st = etatMissions(flags);
+  return appliquerEffets(st, effets, {
+    or: (n) => jeu.or?.(n),
+    objet: (id) => jeu.objet?.(id),
+    affinite: (_id, d) => { const { m } = getMemory(flags.dialogues, npc, ctx); m.affinity = Math.max(-1, Math.min(1, m.affinity + d)); },
+    reputation: (e) => { const p = jeu.lieuXZ?.(e.ref) || {}; inscrire(pol, { id: e.id, entite: entite(e.niveau, e.ref), delta: e.delta, jour: ctx.day, x: p.x ?? null, z: p.z ?? null, raison: e.raison }); },
+    economie: (e) => { if (e.action === 'livraison') livraisonConvenue(jeu.econ, e.de, e.vers, e.bien, e.qte); },
+  });
+}
+
+// « Avez-vous du travail pour nous ? » — le commanditaire propose (ou rappelle) sa mission ; sinon on oriente vers
+// celui qui en a une, si on le connaît ; sinon on n'invente rien et le dialogue garde sa réponse ordinaire.
+export function solliciter(flags, npc, ctx, monde, { contacts = [], jeu = {} } = {}) {
+  const st = etatMissions(flags), c = contexte(flags, npc, ctx, monde);
+  appliquer(flags, avancer(st, monde), jeu, ctx, npc);
+  const fin = Object.values(st.offres).find((o) => o.commanditaire.id === npc.id && ['prise_par_autres', 'echouee', 'sans_objet'].includes(o.statut) && o.fin != null && !o.dite);
+  if (fin) { fin.dite = true; return { action: 'franc', mission: null, text: q({ prise_par_autres: 'L’affaire est réglée : d’autres s’en sont chargés avant vous.', echouee: 'Le délai est passé. Je ne compte plus sur vous pour cette affaire.', sans_objet: 'Finalement, je n’ai plus besoin de vous : les choses se sont arrangées.' }[fin.statut]) }; }
+  const o = proposer(st, c);
+  if (o?.statut === 'acceptee') return { action: 'franc', mission: o.id, text: q('Alors, cette affaire ? ' + delaiDit(o, ctx.day)) };
+  if (o) return { action: 'franc', mission: o.id, text: texteOffre(o, ctx.day) };
+  const autre = missionDeConnaissance(st, npc, contacts, ctx.placeId);
+  if (autre) return { action: 'prudent', mission: null, text: q('Moi, non. Mais ' + autre.commanditaire.nom + (autre.commanditaire.titre ? ', ' + autre.commanditaire.titre.toLowerCase() + ',' : '') + ' cherche des gens : ' + autre.raison.charAt(0).toLowerCase() + autre.raison.slice(1)) };
+  return null;
+}
+
+// Les choix d'une mission (3 au plus), pour garder 3 à 5 choix en tout
+export function choixMission(flags, id, menu = 'main') {
+  const o = etatMissions(flags).offres[id]; if (!o) return [];
+  if (o.statut === 'proposee' && menu === 'nego') return DEMANDES.filter((d) => !o.demandes[d] && (d !== 'conditions' || o.conditions.some((k) => k.negociable)) && !(o.nature && ['prix', 'avance'].includes(d))).map((d) => ({ id: d, label: LIBELLES[d] }));
+  if (o.statut === 'proposee') return [{ id: 'accepter', label: LIBELLES.accepter }, ...(DEMANDES.some((d) => !o.demandes[d]) ? [{ id: 'negocier', label: LIBELLES.negocier }] : []), { id: 'refuser', label: LIBELLES.refuser }];
+  if (o.statut === 'acceptee') return [{ id: 'compte', label: LIBELLES.compte }, { id: 'renoncer', label: LIBELLES.renoncer }];
+  return [];
+}
+
+// Un acte sur la mission ; rend le texte du commanditaire (ce que le gestionnaire a décidé)
+export function acteMission(flags, npc, ctx, monde, id, acte, jeu = {}) {
+  const st = etatMissions(flags), o = st.offres[id]; if (!o) return { text: q('De quoi parlez-vous ?') };
+  const { m } = getMemory(flags.dialogues, npc, ctx), pol = flags.politique || { actes: [] };
+  const H = horizon(npc, profession(npc)).km, rep = reputationConnue(pol, { x: monde.x ?? null, z: monde.z ?? null, jour: ctx.day, horizonKm: H }, entite('village', ctx.placeId)).valeur;
+  if (DEMANDES.includes(acte)) {
+    const r = negocier(st, id, acte, { confiance: confiance(m), reputation: rep, prudence: m.personality?.caution ?? .5 });
+    appliquer(flags, r.effets, jeu, ctx, npc);
+    const T = {
+      prix: { accord: 'Soit, ' + o.prix + ' couronnes. Mais pas un sou de plus.', contre: 'Je ne peux pas aller jusque-là. Disons ' + o.prix + ' couronnes.', refus: o.nature ? 'Je n’ai rien d’autre à offrir.' : 'C’est mon dernier mot : ' + o.prix + ' couronnes.' },
+      delai: { accord: 'Bon. ' + delaiDit(o, ctx.day), refus: o.urgente ? 'Impossible : il faut que ce soit fait vite.' : 'Non, le temps presse aussi pour moi.' },
+      avance: { accord: 'Voici ' + o.avance + ' couronnes d’avance, quand vous accepterez. Le reste à votre retour.', refus: 'Je ne paie qu’une fois le travail fait. Je ne vous connais pas assez.' },
+      conditions: { accord: 'Faites comme vous l’entendez sur ce point.', refus: 'Non, j’y tiens.' },
+    }[acte];
+    return { text: q(T[r.issue] || T.refus), issue: r.issue, menu: 'nego' };
+  }
+  if (acte === 'accepter') { const r = accepter(st, id, ctx.day); appliquer(flags, r.effets, jeu, ctx, npc); return { text: q('Marché conclu. ' + (o.avance ? 'Voici votre avance. ' : '') + 'Revenez me voir quand ce sera fait.'), accepte: r.ok }; }
+  if (acte === 'refuser') { refuser(st, id, ctx.day); return { text: q('Tant pis. Je trouverai quelqu’un d’autre.') }; }
+  if (acte === 'renoncer') { const r = renoncer(st, id, ctx.day); appliquer(flags, r.effets, jeu, ctx, npc); return { text: q('Je vois. J’aurais préféré le savoir plus tôt.') }; }
+  if (acte === 'compte') {
+    const r = rendreCompte(st, id, monde);
+    if (!r.ok) return { text: q('Ce n’est pas encore fait, à ce que je sais. ' + delaiDit(o, ctx.day)) };
+    appliquer(flags, r.effets, jeu, ctx, npc);
+    return { text: q('C’est donc fait ! ' + (o.nature ? 'Voici ' + o.nature + ', comme promis.' : 'Voici ' + (o.prix - o.avance) + ' couronnes, comme convenu.') + ' On s’en souviendra, ici.'), fini: true };
+  }
+  return { text: q('Hm ?') };
+}
+export { offreOuverteDe, etatMissions };

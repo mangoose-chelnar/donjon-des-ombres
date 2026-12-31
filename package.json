@@ -12,6 +12,7 @@
     "test:parole": "node tools/test-parole.mjs",
     "test:comprendre": "node tools/test-comprendre.mjs",
     "test:dialogues-relances": "node tools/test-dialogues-relances.mjs",
+    "test:missions": "node tools/test-missions.mjs",
     "test:dialogues-province": "node tools/test-dialogues-province.mjs",
     "test:dialogues-extensibles": "node tools/test-dialogues-extensibles.mjs",
     "verifier:dialogues": "node tools/verifier-dialogues.mjs",
