@@ -519,3 +519,9 @@ visuelles, sans récolte, collision, économie ou connaissance nouvelle.
 
 Aucun impact dialogue : visibilité graphique des détails seulement, sans
 changement de lieu, accès, collision, connaissance ou état de la population.
+
+## Rendu horizon V7
+
+Aucun impact dialogue : les silhouettes lointaines se fondent dans le décor
+sans découvrir un lieu, annoncer un nom, créer un PNJ, une collision ou modifier
+les connaissances. Les annonces déjà existantes des sommets sont conservées.

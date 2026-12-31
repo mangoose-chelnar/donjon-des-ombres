@@ -131,22 +131,22 @@ export function createSky(scene) {
   const N = 420, sp = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const a = Math.random() * 6.2832, e = Math.asin(Math.random() * 0.95 + 0.04), r = 340; sp[i * 3] = Math.cos(a) * Math.cos(e) * r; sp[i * 3 + 1] = Math.sin(e) * r; sp[i * 3 + 2] = Math.sin(a) * Math.cos(e) * r; }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
   const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); stars.frustumCulled = false; stars.renderOrder = -6; scene.add(stars);
-  const place = (m, hour, rise, span, tilt, size, cam, vis) => { // course d'est en ouest ; t : part de la traversée
+  const place = (m, hour, rise, span, tilt, size, cam, vis, distance=1) => { // course d'est en ouest ; t : part de la traversée
     const t = (((hour - rise) % 24) + 24) % 24 / span; m.visible = vis > 0.02 && t >= 0 && t <= 1; if (!m.visible) return;
-    const el = 0.1 + Math.sin(t * Math.PI) * tilt, az = Math.PI * t, r = 320; // lever à l'est (+x), culmination au sud (+z), coucher à l'ouest
+    const el = 0.1 + Math.sin(t * Math.PI) * tilt, az = Math.PI * t, r = 320*distance; // lever à l'est (+x), culmination au sud (+z), coucher à l'ouest
     m.position.set(cam.position.x + Math.cos(az) * Math.cos(el) * r, cam.position.y + Math.sin(el) * r, cam.position.z + Math.sin(az) * Math.cos(el) * r * 0.8);
-    m.scale.setScalar(size); m.lookAt(cam.position); m.material.opacity = vis;
+    m.scale.setScalar(size*distance); m.lookAt(cam.position); m.material.opacity = vis;
   };
   return {
-    update(time, cam, night, grey, indoor, force) {
+    update(time, cam, night, grey, indoor, force, distance=1) {
       if (indoor) { mann.visible = morr.visible = false; stars.material.opacity = 0; return; }
       const mo = moons(time, force), hour = (time / 60) % 24, clear = Math.max(0, 1 - grey * 1.15), vis = night * clear;
       const km = Math.round(mo.mann.phase * 32) + '', kr = Math.round(mo.morr.lit * 16) + ':' + Math.round(mo.morr.size * 8);
       if (dm.key !== km) { dm.key = km; draw(dm, '#eef0f4', 'rgba(60,66,84,0.55)', mo.mann.lit, mo.mann.phase < 0.5); }
       if (dr.key !== kr) { dr.key = kr; draw(dr, '#9fe08a', 'rgba(30,60,36,0.5)', mo.morr.lit, true); }
-      place(mann, hour, 18.5, 12, 0.85, 26, cam, vis);
-      place(morr, hour, mo.morr.rise, 9, 0.55, 13 * mo.morr.size, cam, mo.morr.lit < 0.05 ? 0 : vis);
-      stars.position.copy(cam.position); stars.material.opacity = vis * 0.9;
+      place(mann, hour, 18.5, 12, 0.85, 26, cam, vis,distance);
+      place(morr, hour, mo.morr.rise, 9, 0.55, 13 * mo.morr.size, cam, mo.morr.lit < 0.05 ? 0 : vis,distance);
+      stars.position.copy(cam.position); stars.scale.setScalar(distance); stars.material.opacity = vis * 0.9;
     },
   };
 }

@@ -461,3 +461,28 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   ce lot n'ajoute pas de panorama distant, ni ne simplifie les volumes
   principaux. Les modèles ruraux et les animations des portes ne changent
   pas. Validation visuelle WebGL encore nécessaire.
+
+### Rendu horizon V7 — clôture du chantier
+- Remplace le panorama montagneux projeté (SKY) : huit grilles absolues
+  emboîtées (pas de 64 m à 8 192 m), couverture maximale d'environ 65 km
+  de chaque côté, bord raccordé par interpolation. Le terrain proche,
+  les distances de brume, la collision et les routes jouables restent inchangés.
+- Même fonction d'altitude qu'en jeu ; le calcul lointain utilise une emprise
+  estimée des villages à partir du nombre officiel de bâtiments, plutôt que
+  de construire leur plan pour aplanir la vallée. Ce n'est pas le sol de jeu.
+- Silhouettes des localités proches de l'horizon (jusqu'à six, dans un rayon
+  d'environ 3 km), murs et volumes des monuments, forteresses naines de
+  surface, couverture forestière simplifiée, rubans sur les vrais tracés
+  routiers et fluviaux jusqu'à 2,3 km. Les arbres secondaires et les maisons
+  ordinaires sont des approximations graphiques, pas des objets interactifs.
+- Brume et lumière du jour appliquées à la couleur lointaine ; transition
+  près du sol détaillé, aucun horizon en souterrain ou en vue tactique.
+  Les astres conservent leur taille angulaire derrière le relief.
+- Calcul étalé (96 sommets au maximum par appel, cible de 4 ms non
+  garantie par le navigateur), cache borné à 12 000 échantillons, conservation
+  de l'ancien paysage jusqu'au remplacement complet, libération à la sortie.
+- Diagnostic via `detail()` : grilles, échantillons, triangles, travaux en
+  attente, durée CPU, silhouettes. Aucun nouvel état de sauvegarde.
+- Tests `test-rendu-horizon.mjs`, `test-rendu-horizon-province.mjs`.
+  Compte rendu de clôture : `docs/audit-rendu-final.md`. La vérification
+  visuelle WebGL reste requise sur une machine disposant d'un navigateur.

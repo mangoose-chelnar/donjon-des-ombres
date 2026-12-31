@@ -1,3 +1,5 @@
+import {HORIZON_FAR} from './rendu-horizon.js';
+import {horizonDeProvince} from './rendu-horizon-province.js';
 import {cycleSoleil,profilLumiere,creerOmbres} from './rendu-lumiere.js';
 import {creerReglageRendu,reglerRendu,observerRendu} from './rendu-vegetation.js';
 import {assurerGuerre,creerGuerreSouterraine,decorerGuerre,tuerSousSol,seuilCondamne,rapportGuerre} from './guerre-souterraine.js';
@@ -410,7 +412,7 @@ export const api = {
   festival: () => festNow(), nextFestival: () => { const z = G.zone, base = z && DB.zones[z.id.split('~')[0]]; return nextFestival(G.time, z?.place ? { id: z.place.id, name: z.place.name } : null, base?.role); }, day: () => G.time / 1440,
   alert: (placeId, minutes = 240) => { (G.flags.alerts = G.flags.alerts || {})[placeId] = minutes ? G.time + minutes : 0; },
   weather: (type, season) => { G.flags.weather = type || season ? { type, season } : null; },
-  detail: (q) => { const s = G.zone?.stream; if (!s?.setDetail) return null; if (q != null) s.setDetail(reglerRendu(FLUIDE,q)); return { ...s.detail(), ombres:G.zone.ombres?.stats(), automatique: FLUIDE.auto, ips: Math.round(1000 / FLUIDE.ms), rendu: renderer ? { appels:renderer.info.render.calls, triangles:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures } : null }; }, // nombre = qualité fixe ; 'auto' = adaptation conservatrice
+  detail: (q) => { const s = G.zone?.stream; if (!s?.setDetail) return null; if (q != null) s.setDetail(reglerRendu(FLUIDE,q)); return { ...s.detail(), ombres:G.zone.ombres?.stats(), horizon:G.zone.horizon?.stats(), automatique: FLUIDE.auto, ips: Math.round(1000 / FLUIDE.ms), rendu: renderer ? { appels:renderer.info.render.calls, triangles:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures } : null }; }, // nombre = qualité fixe ; 'auto' = adaptation conservatrice
   land: () => { const z = G.zone; if (!z?.place || z.indoor) return null; const l = landUse(z.place.gx + G.pos.x, z.place.gz + G.pos.z); return l ? { nom: l.name, culture: l.crop, nature: l.kind, terroir: l.place.name } : null; }, // la parcelle où se tient le joueur
   spawn: (type, x, z) => { if (!DB.monsters[type]) return null; spawn({ id: 'essai' + G.monsters.length + '_' + Math.round(x) + '_' + Math.round(z), type, x, z }); return G.monsters[G.monsters.length - 1]; }, // pour les essais : fait paraître un monstre
   groups: () => [...GROUPS].map(([id, q]) => ({ id, faction: q.info?.faction, etat: q.info?.etat, hostiles: q.mons.filter((m) => !m.gone).length, soldats: q.men.length })), // hordes et détachements matérialisés autour du joueur
@@ -748,7 +750,7 @@ export function enterZone(id, at, quiet) {
   if (!resolveZone(id)) return log("Cette route n'est pas encore ouverte.", 'bad');
   G.casting=[];
   if(tactical.active){heroesStop();tactical.close()}
-  if (G.zone) { retirerConvois(G.zone); G.zone.ombres?.dispose(); G.zone.stream?.dispose?.(); G.zone.architectureLOD?.dispose(); scene.remove(G.zone.group); }
+  if (G.zone) { retirerConvois(G.zone); G.zone.ombres?.dispose(); G.zone.horizon?.dispose(); G.zone.stream?.dispose?.(); G.zone.architectureLOD?.dispose(); scene.remove(G.zone.group); }
   for (const m of G.monsters) scene.remove(m.sprite);
   for (const p of G.projectiles) scene.remove(p.sprite);
   for (const f of G.fx) scene.remove(f.sprite);
@@ -758,6 +760,8 @@ export function enterZone(id, at, quiet) {
   preparerFoyers(id.split('~')[0]); // leur situation du jour : épargne, dettes, patrimoine
   const z = (G.zone = buildZone(id, G.flags));
   scene.add(z.group);
+  if(z.place&&!z.indoor&&z.stream)z.horizon=horizonDeProvince(z.group,z.place,z.cfg,z.roadSegs);
+  camera.far=z.horizon?HORIZON_FAR:400;camera.updateProjectionMatrix();
   const s = (at && at.link ? z.linkPos?.[at.link] || DB.zones[id]?.linkAt?.[at.link] : at) || z.start; // `at.link` : arriver sur l'escalier correspondant
   G.pos = { x: s.x, z: s.z }; G.yaw = s.yaw ?? G.yaw ?? 0; G.pitch = 0; G.y = null;
   for (const sp of z.spawns) if (!G.flags.dead[sp.id] && DB.monsters[sp.type]) spawn(sp);
@@ -1449,34 +1453,20 @@ function updateGates(force) {
 // Lointains : au-delà de la brume, le relief qui domine le joueur de plusieurs centaines de mètres se détache sur le
 // ciel, comme une silhouette bleutée (montagnes vues de la plaine, sommets voisins vus d'un col). C'est un panorama
 // ramené à moins de 400 m de la caméra, recalculé tous les 250 m de marche.
-const SKY = { mesh: null, at: null, n: 132, k: 30, d0: 1500, d1: 62000, last: '' };
-function updateSkyline(c) {
-  const z = G.zone, out = z && !z.indoor && z.place && weather.cur.fog >= 0.75;
-  if (!out) { if (SKY.mesh) SKY.mesh.visible = false; return; }
-  const gx = z.place.gx + G.pos.x, gz = z.place.gz + G.pos.z, eye = (G.y ?? z.heightAt(G.pos.x, G.pos.z)) + 1.7;
-  if (!SKY.at || Math.hypot(gx - SKY.at[0], gz - SKY.at[1]) > 250 || Math.abs(eye - SKY.at[2]) > 40) {
-    SKY.at = [gx, gz, eye];
-    let near = false; for (let a = 0; a < 12 && !near; a++) for (const d of [0, 9000, 22000, 42000, 64000]) if (biomeAt(gx + Math.cos(a * 0.5236) * d, gz + Math.sin(a * 0.5236) * d).mount > 0.05) { near = true; break; }
-    SKY.has = near;
-    if (near) {
-      const { n, k: K } = SKY, pos = new Float32Array(n * K * 3), col = new Float32Array(n * K * 3), idx = [];
-      for (let j = 0; j < K; j++) { const d = SKY.d0 * Math.pow(SKY.d1 / SKY.d0, j / (K - 1)), r = 300 + 85 * j / (K - 1), fade = Math.exp(-d / 48000);
-        for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, h = landHeight(gx + Math.cos(a) * d, gz + Math.sin(a) * d, []), q = (j * n + i) * 3;
-          pos[q] = Math.cos(a) * r; pos[q + 1] = (h - eye) / d * r; pos[q + 2] = Math.sin(a) * r;
-          const vis = Math.min(1, Math.max(0, (h - eye - 50) / 320)) * fade, snow = Math.min(1, Math.max(0, (h - 2500) / 400)), wood = 1 - Math.min(1, Math.max(0, (h - 1300) / 500));
-          const tint = [0.72 - 0.1 * wood + 0.85 * snow, 0.76 - 0.03 * wood + 0.66 * snow, 0.83 - 0.12 * wood + 0.5 * snow];
-          for (let e = 0; e < 3; e++) col[q + e] = 1 + (tint[e] - 1) * vis; } }
-      for (let j = K - 2; j >= 0; j--) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, a + n, b, b, a + n, b + n); }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx);
-      if (!SKY.mesh) { SKY.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); SKY.mesh.frustumCulled = false; scene.add(SKY.mesh); }
-      else { SKY.mesh.geometry.dispose(); SKY.mesh.geometry = geo; }
-    }
-    // sommets et cols : on annonce celui qu'on atteint
-    const f = mountainFeatures(gx, gz, 320).sort((p, q) => Math.hypot(p.gx - gx, p.gz - gz) - Math.hypot(q.gx - gx, q.gz - gz))[0], key = f ? f.name : '';
-    if (key && key !== SKY.last) log(`Vous atteignez ${f.label === 'aiguille' ? "l'aiguille" : (['selle', 'brèche', 'dent', 'cime'].includes(f.label) ? 'la ' : 'le ') + f.label} ${f.name}, ${f.alt.toLocaleString('fr-FR')} m.`, 'info');
-    SKY.last = key;
+// Le panorama V7 utilise le relief réel, en grilles absolues. L'annonce des sommets
+// demeure indépendante du détail graphique et de ses budgets.
+const SKY={at:null,last:'',zone:null};
+function updateSkyline(c,dt,jour){
+  const z=G.zone;
+  if(z?.horizon)z.horizon.actualiser(G.pos.x,G.pos.z,{ciel:c,brume:weather.cur.fog,jour,dt,tactique:tactical.active});
+  if(!z||z.indoor||!z.place||weather.cur.fog<.75)return;
+  const gx=z.place.gx+G.pos.x,gz=z.place.gz+G.pos.z;
+  if(SKY.zone!==z.id||!SKY.at||Math.hypot(gx-SKY.at[0],gz-SKY.at[1])>250){
+    SKY.zone=z.id;SKY.at=[gx,gz];
+    const f=mountainFeatures(gx,gz,320).sort((p,q)=>Math.hypot(p.gx-gx,p.gz-gz)-Math.hypot(q.gx-gx,q.gz-gz))[0],key=f?f.name:'';
+    if(key&&key!==SKY.last)log(`Vous atteignez ${f.label==='aiguille'?"l'aiguille":(['selle','brèche','dent','cime'].includes(f.label)?'la ':'le ')+f.label} ${f.name}, ${f.alt.toLocaleString('fr-FR')} m.`,'info');
+    SKY.last=key;
   }
-  if (SKY.mesh) { SKY.mesh.visible = !!SKY.has; SKY.mesh.position.copy(camera.position); SKY.mesh.material.color.copy(c); }
 }
 function updateSky(dt = 0.016) {
   const cycle=cycleSoleil(hourOf()), f=cycle.jour,dusk=cycle.crepuscule;
@@ -1487,7 +1477,7 @@ function updateSky(dt = 0.016) {
   // météo : lumière, brume et précipitations du pays traversé
   const wl = weather.update(dt, weatherNow(), camera, G.zone.group, f, G.time), marsh = G.zone.cfg.biome === 'marsh';
   scene.fog.far = (marsh ? 130 : 275) * weather.cur.fog; /* par temps clair, on voit le relief jusqu'au bord du terrain bâti */ scene.fog.near = Math.min(marsh ? 12 : 45, scene.fog.far * 0.2);
-  updateSkyline(c);
+  updateSkyline(c,dt,f);
   updatePopulations(dt); updateGroups(dt, 0.35 + 0.65 * f);
   const profil=profilLumiere(cycle,mo,weather.cur.grey,wl);
   G.zone.profilLumiere=profil;
@@ -1496,7 +1486,7 @@ function updateSky(dt = 0.016) {
   sun.color.set(0xfff0d0).lerp(new THREE.Color(0xffb875),dusk);
   G.zone.stream?.setLight(profil.feuillage);
   hemi.color.set(0xdfe8ff).lerp(new THREE.Color(0xcfd6e6), night * 0.6).lerp(new THREE.Color(0x9fe08a), night * mo.green * 0.6);
-  sky.update(G.time, camera, Math.max(0, night * 1.4 - 0.4), weather.cur.grey, false, fearMoons());
+  sky.update(G.time, camera, Math.max(0, night * 1.4 - 0.4), weather.cur.grey, false, fearMoons(),G.zone.horizon?300:1);
   return profil.acteurs;
 }
 
@@ -1566,6 +1556,7 @@ export function frame(now) {
     scene.fog.far=G.zone.stream.fogLimit(G.pos.x,G.pos.z,{yaw:G.yaw,pitch:G.pitch,fov:camera.fov,aspect:camera.aspect},ff,dt);
     scene.fog.near=Math.min(fn,scene.fog.far*.2);
   }
+  if(G.zone.horizon)G.zone.horizon.root.visible=!tactical.active&&G.zone.horizon.stats().visible;
   const hi = hemi.intensity; if (tactical.active && G.zone.indoor) hemi.intensity = Math.max(hi, 0.85); // sous terre, vue de haut : assez de jour pour lire les lieux
   try { renderer.render(scene, tactical.active?tactical.camera:camera); } catch (e) { window.bootError?.(e.message); }
   scene.fog.near = fn; scene.fog.far = ff; hemi.intensity = hi;

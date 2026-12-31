@@ -20,7 +20,7 @@ import {milieuDe} from './habitat-rural.js';
 // d'ancre à mi-chemin (voir game.js) ; le paysage étant absolu, la bascule ne se voit pas.
 import * as THREE from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { placesNear, layoutOf } from './province.js';
+import { placesNear, layoutOf, buildingCount } from './province.js';
 import { riverNear, riverSegsIn, FORD } from './rivers.js';
 import { createMassif } from './massif.js';
 import { torrentsIn } from './torrents.js';
@@ -64,16 +64,16 @@ export function biomeAt(gx, gz) {
 export function biomeName(gx, gz) { const b = biomeAt(gx, gz); return b.marsh > 0.5 ? 'marsh' : b.forest > 0.5 ? 'forest' : b.hills > 0.5 ? 'hills' : 'plain'; }
 
 // Aplanissement autour des localités : 1 dans l'emprise du bourg, 0 au-delà
-function flatWeight(gx, gz, places) {
+function flatWeight(gx, gz, places, emprise) {
   let w = 0;
-  for (const p of places) { const F = layoutOf(p).flat, d = Math.hypot(gx - p.gx, gz - p.gz); if (d < F + 150) w = Math.max(w, 1 - sstep(F, F + 150, d)); }
+  for (const p of places) { const F = emprise(p), d = Math.hypot(gx - p.gx, gz - p.gz); if (d < F + 150) w = Math.max(w, 1 - sstep(F, F + 150, d)); }
   return w;
 }
 const MASSIF = createMassif((x, z) => biomeAt(x, z).mount);
 // Les lieux habités et les rivières de la montagne sont au fond d'une vallée : le massif s'efface autour d'eux
-function valley(gx, gz) {
+function valley(gx, gz, emprise) {
   let v = 1;
-  for (const p of placesNear(gx, gz, 3400)) { const F = layoutOf(p).flat; v = Math.min(v, sstep(F + 200, F + 3000, Math.hypot(gx - p.gx, gz - p.gz))); }
+  for (const p of placesNear(gx, gz, 3400)) { const F = emprise(p); v = Math.min(v, sstep(F + 200, F + 3000, Math.hypot(gx - p.gx, gz - p.gz))); }
   const r = riverNear(gx, gz); if (r) v = Math.min(v, sstep(r.w + 80, r.w + 1800, r.d));
   return v;
 }
@@ -95,8 +95,8 @@ function orient(si, sj, S) {
 }
 export function landUse(gx, gz) { const r = riverNear(gx, gz); if (r && r.d < r.w + 10) return null; const ps = placesNear(gx, gz, 900), sl = Math.hypot(height(gx + 4, gz, ps) - height(gx - 4, gz, ps), height(gx, gz + 4, ps) - height(gx, gz - 4, ps)) / 8, l = landAt(gx, gz, placesNear(gx, gz, CROWN_MAX + 700).filter(crownOf), biomeAt(gx, gz), flatOf, orient, sl); return l ? { ...l, name: landName(l) } : null; }
 export const mountainFeatures = (gx, gz, r) => (biomeAt(gx, gz).mount > 0 ? MASSIF.featuresNear(gx, gz, r).map((f) => ({ ...f, nominal: f.alt, alt: Math.round(height(f.gx, f.gz, [])) })).filter((f) => f.alt > f.nominal * 0.7 && f.alt > 300) : []);
-export function height(gx, gz, places) {
-  const w = flatWeight(gx, gz, places);
+export function height(gx, gz, places, emprise=flatOf) {
+  const w = flatWeight(gx, gz, places, emprise);
   let h = 0;
   if (w < 1) {
     const b = biomeAt(gx, gz), relief = (0.42 + 1.5 * b.hills) * (1 - 0.85 * b.marsh);
@@ -105,7 +105,7 @@ export function height(gx, gz, places) {
     // la plaine ondule : de longues houles d'une dizaine de mètres, et des ondulations plus courtes par-dessus
     const swell = ((noise2(gx * 0.0011 + 61.7, gz * 0.0011 + 12.9) * 2 - 1) * 11 + (noise2(gx * 0.0031 + 7.1, gz * 0.0031 + 88.2) * 2 - 1) * 6.5 + (noise2(gx * 0.0085 + 3.9, gz * 0.0085 + 41.3) * 2 - 1) * 3.6) * (1 - 0.8 * b.marsh);
     // la montagne : un massif construit (sommets, crêtes, cols, versants, vallées), voir src/massif.js
-    const peak = b.mount > 0 ? MASSIF.heightAt(gx, gz, b.mount * valley(gx, gz)) : 0;
+    const peak = b.mount > 0 ? MASSIF.heightAt(gx, gz, b.mount * valley(gx, gz, emprise)) : 0;
     h = (swell + peak) * (1 - w) + crest * (1 - w) + ((noise2(gx * 0.004 + 1.7, gz * 0.004 + 4.2) * 2 - 1) * 13 + (noise2(gx * 0.017 + 5, gz * 0.017 + 9) * 2 - 1) * 4 + (noise2(gx * 0.08, gz * 0.08) - 0.5) * 1.4) * relief * (1 - w);
   }
   const r = riverNear(gx, gz);
@@ -115,6 +115,11 @@ export function height(gx, gz, places) {
   }
   return h;
 }
+// Le panorama ne doit pas construire des plans, PNJ ou intérieurs de villages
+// distants. Même relief et mêmes vallées, avec l'emprise estimée d'après le
+// nombre officiel de bâtiments, uniquement pour le niveau de détail lointain.
+const empriseHorizon=p=>Math.max(40,35+13*Math.sqrt(buildingCount(p)));
+export const heightHorizon=(gx,gz)=>height(gx,gz,placesNear(gx,gz,900),empriseHorizon);
 export const planArchitectureNaine=s=>architectureNaine(s)?planNaine(s,(x,z)=>height(x,z,placesNear(x,z,900))):null;
 export const WATER_Y = -0.45, DECK_Y = 1.05;
 // Hauteur du tablier d'un pont en ce point (0 hors de l'eau) : la chaussée monte doucement sur les berges
