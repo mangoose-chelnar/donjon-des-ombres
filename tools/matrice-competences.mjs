@@ -64,6 +64,11 @@ const lignesThemes = Object.entries(THEMES).map(([th, { branches, savoirs }]) =>
   return `| ${th} | ${branches.map((b) => b + ' ' + C.BRANCHES.find((x) => x.id === b).name).join(' ; ')} | ${t.length} talents sans usage (${t.slice(0, 6).map((x) => x.id + ' ' + x.name).join(', ')}${t.length > 6 ? '…' : ''}) | ${savoirs.join(', ')} |`;
 });
 
+// 5. Systèmes voisins qui portent aussi un savoir-faire de la compagnie, hors catalogue (à relier, pas à dupliquer)
+const BV = await import('../src/bivouac.js');
+const lignesBivouac = Object.entries(BV.CARTES).map(([k, c]) => `| carte « ${esc(c.nom)} » | ${c.source === 'classe' ? 'classe du jeu : ' + c.classe : c.source === 'rang' ? 'rang de la compagnie ' + c.rang : c.source === 'decouverte' ? 'apprise en chemin' : 'de base'} | ${esc(c.texte)} |`);
+const lignesTaches = Object.entries(BV.TACHES).map(([k, t]) => `| tâche « ${esc(t.nom)} » | par défaut : ${['soldat', 'brisefer', 'pretresse', 'sorcier', 'forestier', 'filou', 'lettre'].filter((c) => BV.tacheParDefaut({ cls: c }) === k).join(', ') || 'au choix'} | ${esc(t.dit)} |`);
+
 const md = `# Matrice des compétences
 
 Fichier produit par \`node tools/matrice-competences.mjs\` : ne pas l'éditer à la main. Les usages sont relevés dans le
@@ -96,6 +101,18 @@ ${lignesSF.join('\n')}
 | Thème | Branches concernées | Talents encore sans usage | Savoir-faire concernés |
 | --- | --- | --- | --- |
 ${lignesThemes.join('\n')}
+
+## Systèmes voisins (hors catalogue des carrières)
+
+Le bivouac a ses tâches et ses cartes, liées à la classe du jeu (\`cls\`) ou au rang de la compagnie, sans test de
+compétence ; les PNJ ont leurs propres compétences de savoir (\`skillFor\`, par métier), qui ne concernent pas la compagnie.
+Ces systèmes ne sont pas recopiés : les lots suivants les relient au catalogue (par exemple une carte de forestier
+ouverte par la vocation F plutôt que par la classe, une tâche qui profite d'un talent de survie).
+
+| Élément | Accès | Effet |
+| --- | --- | --- |
+${lignesTaches.join('\n')}
+${lignesBivouac.join('\n')}
 
 ## Talents par branche
 

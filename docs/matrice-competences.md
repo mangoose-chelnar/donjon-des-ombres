@@ -94,6 +94,52 @@ Acquis en entrant dans une carrière et gardés ensuite (`knowHowIds`). Entre pa
 | voyage | F-MOB Mobilité et exploration ; F-ANI Animaux et dressage ; F-SUR Survie et nature | 30 talents sans usage (F-SUR-01 Cueillette, F-SUR-02 Feu de camp, F-SUR-03 Pêche, F-SUR-04 Orientation, F-SUR-05 Herboristerie, F-SUR-06 Résistance climatique…) | EQUITATION_BASE, ORIENTATION_BASE, CAMP_BASE, DRESSAGE_BASE, SOINS_ANIMAUX_BASE |
 | lieux remarquables | L-ERU Érudition et connaissances ; L-MAG Magie et occultisme ; L-THE Théologie et éloquence ; L-ART Artisanat et ingénierie ; F-PIS Pistage et perception | 48 talents sans usage (F-PIS-01 Observation, F-PIS-02 Ouïe fine, F-PIS-03 Vue perçante, F-PIS-04 Lecture des traces, F-PIS-05 Recherche, F-PIS-06 Sens du danger…) | ARCHIVES_BASE, LECTURE_BASE, MATERIAUX_BASE, RECHERCHE_BASE |
 
+## Systèmes voisins (hors catalogue des carrières)
+
+Le bivouac a ses tâches et ses cartes, liées à la classe du jeu (`cls`) ou au rang de la compagnie, sans test de
+compétence ; les PNJ ont leurs propres compétences de savoir (`skillFor`, par métier), qui ne concernent pas la compagnie.
+Ces systèmes ne sont pas recopiés : les lots suivants les relient au catalogue (par exemple une carte de forestier
+ouverte par la vocation F plutôt que par la classe, une tâche qui profite d'un talent de survie).
+
+| Élément | Accès | Effet |
+| --- | --- | --- |
+| tâche « Guet » | par défaut : soldat, filou | Moins de risques, et l’on n’est pas surpris. |
+| tâche « Feu et cuisine » | par défaut : au choix | Chacun récupère une Blessure de plus. |
+| tâche « Soins » | par défaut : pretresse | Les blessures se referment plus vite. |
+| tâche « Entretien des armes » | par défaut : brisefer | Premier coup du lendemain plus rude. |
+| tâche « Fourrage » | par défaut : forestier | Une chance de trouver de quoi manger. |
+| tâche « Étude » | par défaut : sorcier, lettre | Un peu d’expérience pour celui qui étudie. |
+| carte « Ragoût du soir » | de base | Un vrai repas chaud. Chacun récupère deux Blessures de plus. |
+| carte « Veillée d’armes » | de base | On répète les passes d’armes. +5 pour toucher demain. |
+| carte « Départ avant l’aube » | de base | On lève le camp tôt : deux heures gagnées. |
+| carte « Feu éteint » | de base | Ni feu ni bruit. Aucun bonus, mais presque aucun risque. |
+| carte « Histoires au coin du feu » | de base | On se raconte la route. Le bivouac rapporte davantage d’expérience. |
+| carte « Affûtage » | de base | Lames et pointes refaites. +1 aux dégâts du premier coup de chacun. |
+| carte « Grand feu » | rang de la compagnie 1 | Un feu clair : on dort chaud, la fatigue s’efface. Mais on le voit de loin. |
+| carte « Pistes relevées » | classe du jeu : forestier | On lit le terrain alentour : un lieu des environs est repéré. |
+| carte « Collets posés » | classe du jeu : forestier | Du gibier au matin : une ration, si la chance s’en mêle. |
+| carte « Prière à Sigmar » | classe du jeu : pretresse | Les blessures légères se referment dans la nuit. |
+| carte « Veille du brise-fer » | classe du jeu : brisefer | Le nain ne dort que d’un œil. Aucune surprise possible cette nuit. |
+| carte « Étude du grimoire » | classe du jeu : sorcier | Le sorcier étudie : sa réserve de magie est pleine au matin, et il gagne en savoir. |
+| carte « Tours de garde serrés » | rang de la compagnie 3 | Relèves courtes, tous dorment un peu moins mais bien. +5 pour toucher, aucune surprise. |
+| carte « Festin de route » | rang de la compagnie 2 | On mange comme à la ville : trois Blessures de plus, fatigue effacée. |
+| carte « Abri de branchages » | rang de la compagnie 2 | Une hutte montée à la hâte : la pluie et le froid ne comptent plus. |
+| carte « Camp dissimulé » | apprise en chemin | Appris d’un braconnier. Le camp ne se voit pas à dix pas, et l’on n’y est jamais surpris. |
+| carte « Tisane des bois » | apprise en chemin | Recette d’une herboriste. Une Blessure de plus pour chacun, et la fatigue s’efface. |
+| carte « Pas cadencé » | classe du jeu : soldat | Le soldat règle le pas de tous. Demain, la route fatigue moins. |
+| carte « Marche forcée » | rang de la compagnie 2 | On partira d’un pas vif et on le tiendra : la compagnie va plus vite demain. |
+| carte « Charges réparties » | de base | On refait les sacs : chacun porte ce qu’il peut, et un peu mieux. |
+| carte « Lever tard » | de base | On laisse le soleil monter. La nuit repose davantage, mais la journée commence tard. |
+| carte « Itinéraire reconnu » | classe du jeu : forestier | Le forestier a repéré les passages : bois et collines se traversent mieux demain. |
+| carte « Pas des montagnes » | classe du jeu : brisefer | Le nain mène la marche : lent, régulier, sans une halte de trop. La route fatigue moins, la montagne aussi. |
+| carte « Passes du marais » | apprise en chemin | Appris d’un tourbier : où poser le pied, où ne pas le poser. |
+| carte « Trace dans la neige » | apprise en chemin | Appris d’un charbonnier des hauts : on ouvre la trace à tour de rôle. |
+| carte « Onguent des marcheurs » | apprise en chemin | Recette d’un colporteur : pieds graissés, courroies refaites. La nuit repose davantage. |
+| carte « Bâts et courroies » | de base | Avec de bonnes sangles, la charge se porte mieux. |
+| carte « Bêtes bouchonnées » | de base | On étrille, on vérifie les fers et les sangles. Demain, la route pèse moins à tout le monde. |
+| carte « Bâts équilibrés » | de base | La charge est refaite bête par bête : elles portent davantage. |
+| carte « Vieux chants de marche » | apprise en chemin | Appris d’un routier. La compagnie repart d’un bon pas : deux heures gagnées, +3 pour toucher. |
+
 ## Talents par branche
 
 ### G-ARM Maîtrise des armes
