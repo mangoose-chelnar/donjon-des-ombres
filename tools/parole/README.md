@@ -31,6 +31,7 @@ exemples : le jeu ne l'embarque pas.
 ```sh
 D=/tmp/parole; mkdir -p $D
 for g in 7 11 23 37; do node tools/parole/entrees.mjs 300 $D/entrees-$g.json $g; done   # vraies réponses du moteur
+cp tools/parole/corpus-v2/*.json $D/                                                  # actes V2 (relances, missions, initiative, politique)
 node tools/parole/choisir.mjs $D                                                       # tous.json et un choix varié (choix.json)
 node tools/parole/professeur-lancer.mjs $D/choix.json $D/maitre.jsonl 4               # reformulations validées
 cp tools/parole/questions.json $D/ && node tools/parole/preparer.mjs $D 3000          # jetons
@@ -42,3 +43,10 @@ npm run test:parole
 `entrees.mjs` injecte de vrais types d'événements (raids, pénuries, dégâts) dans une simulation isolée, comme
 `test-dialogues-province`, pour que les réponses couvrent tous les cas. Les exemples « copie » apprennent au modèle à
 redire fidèlement ; les exemples « libre », issus du professeur, à reformuler.
+
+## Corpus V2 (actes de dialogue)
+
+`node tools/parole/entrees-actes.mjs <lieux> <sortie.json> <graine>` produit de vraies réponses du moteur pour les
+actes ajoutés en V2 : relances, offres et négociations de missions, initiative des PNJ, sujet « politique ».
+Les fichiers sont gardés dans `corpus-v2/` et s'ajoutent au corpus à la prochaine version du modèle, sans changer
+sa taille. Le modèle livré n'est pas réentraîné à chaque lot.

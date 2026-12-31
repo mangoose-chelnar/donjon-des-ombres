@@ -17,11 +17,11 @@ const pillage = { id: 'securite:leicheberg:defense:pillee:9', topic: 'securite',
 const disette = { id: 'commerce:leicheberg:marché:10', topic: 'commerce', day: 10, detail: 'Le pain se négocie autour de 9.5 couronnes le lot. Les vivres manquent aux foyers.', short: 'Les vivres deviennent difficiles à trouver.', quality: .94, ttl: 3, hops: 0, source: 'observation locale', ref: { type: 'marche', localite: 'leicheberg', penurie: true, prix: 9.5 } };
 const ctx = (day = 10, facts = [pillage, disette]) => ({ day, hour: 11, placeId: 'leicheberg', placeName: 'Leicheberg', facts, roster: [brandt, greta, elsa, hans] });
 const econ = () => ({ day: 10, settlements: [
-  { id: 'leicheberg', nom: 'Leicheberg', x: 100, z: 100, shortageDays: 3, foodCoverage: .6, stock: { grain: 10 }, prix: { pain: 9.5 } },
-  { id: 'hirschfeld', nom: 'Hirschfeld', x: 108, z: 104, shortageDays: 0, foodCoverage: 1.4, stock: { grain: 300 }, prix: { pain: 6 } },
-  { id: 'wurtbad', nom: 'Wurtbad', x: 160, z: 100, shortageDays: 0, foodCoverage: 1.6, stock: { grain: 900 }, prix: { pain: 5 } }] });
+  { id: 'leicheberg', nom: 'Leicheberg', x: 100000, z: 100000, shortageDays: 3, foodCoverage: .6, stock: { grain: 10 }, prix: { pain: 9.5 } },
+  { id: 'hirschfeld', nom: 'Hirschfeld', x: 108000, z: 104000, shortageDays: 0, foodCoverage: 1.4, stock: { grain: 300 }, prix: { pain: 6 } },
+  { id: 'wurtbad', nom: 'Wurtbad', x: 160000, z: 100000, shortageDays: 0, foodCoverage: 1.6, stock: { grain: 900 }, prix: { pain: 5 } }] });
 const sim = () => ({ spots: [{ id: 'C7', kind: 'camp', faction: 'brigands', pop: 14, status: 'actif', sector: 3 }] });
-let or = 0; const jeu = (E) => ({ or: (n) => { or += n; }, econ: E, lieuXZ: (id) => E.settlements.find((t) => t.id === id) });
+let or = 0; const jeu = (E) => ({ or: (n) => { or += n; }, econ: E, lieuXZ: (id) => { const t = E.settlements.find((q) => q.id === id); return t && { x: t.x / 1000, z: t.z / 1000 }; } });
 
 // 1. Leicheberg pillé : le capitaine propose de traquer la bande, une seule fois, avec ses moyens
 let flags = {}, E = econ(), S = sim(), M = () => mondeMissions({ jour: flags._jour ?? 10, sim: S, econ: E, flags, x: 100, z: 100 });
@@ -33,7 +33,7 @@ assert.match(r.text, /pillés/); assert.match(r.text, new RegExp(o.prix + ' cour
 assert.deepEqual(choixMission(flags, id).map((c) => c.id), ['accepter', 'negocier', 'refuser']);
 assert.equal(solliciter(flags, brandt, ctx(), M()).mission, id, 'redemander rappelle la même offre');
 // Un autre commanditaire possible ne double pas la même bande ; la fermière sans le sou ne propose rien ; un habitant oriente
-const s2 = solliciter(flags, greta, ctx(), M(), { jeu: jeu(E) }); assert.ok(!s2?.mission || etatMissions(flags).offres[s2.mission].objectif.spot !== 'C7', 'pas deux missions sur la même bande');
+const s2 = solliciter(flags, greta, ctx(), M(), { jeu: jeu(E) }); assert.ok(!s2?.mission || etatMissions(flags).offres[s2.mission].modele !== 'traque_bande', 'pas deux traques de la même bande (une mission rivale, si : lot 3)');
 assert.equal(solliciter(flags, elsa, ctx(), M())?.mission ?? null, null, 'pas de moyens : pas d’offre');
 const ref = solliciter(flags, hans, ctx(), M(), { contacts: [{ id: brandt.id, name: brandt.name, kind: 'voisin', strength: .6 }] });
 assert.equal(ref.mission, null); assert.match(ref.text, /Konrad Brandt/);

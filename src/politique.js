@@ -42,17 +42,20 @@ export function etatPolitique(flags) { if (!flags.politique || flags.politique.v
 export function inscrire(state, a) {
   if (!a || typeof a.id !== 'string' || typeof a.entite !== 'string' || !Number.isFinite(a.delta) || !Number.isInteger(a.jour)) throw Error('Acte politique invalide');
   if (state.actes.some((x) => x.id === a.id)) return false; // une même mission ne compte jamais deux fois
-  state.actes.push({ id: a.id, entite: a.entite, delta: clamp(a.delta, -.5, .5), jour: a.jour, x: a.x ?? null, z: a.z ?? null, raison: String(a.raison || '').slice(0, 160) });
+  state.actes.push({ id: a.id, entite: a.entite, delta: clamp(a.delta, -.5, .5), jour: a.jour, x: a.x ?? null, z: a.z ?? null, lieu: a.lieu ?? null, spontane: !!a.spontane || undefined, raison: String(a.raison || '').slice(0, 160) });
   if (state.actes.length > 400) state.actes.shift();
   return true;
 }
 export const reputationPublique = (state, id) => clamp(state.actes.filter((a) => a.entite === id).reduce((s, a) => s + a.delta, 0));
-const arrive = (a, { x = null, z = null, jour, horizonKm = 10 }) => { if (a.jour > jour) return false; const km = a.x == null || x == null ? 0 : Math.hypot(a.x - x, a.z - z); return km <= Math.max(horizonKm, PORTEE[niveauDe(a.entite)] ?? 10) && (jour - a.jour) * VITESSE_NOUVELLES >= km; };
+// Une nouvelle est arrivée : sur place, ou portée jusqu'ici par le réseau des nouvelles (marchands, patrouilles,
+// messagers, voyageurs). Sans ce réseau (essais, provinces sans routes), repli sur la distance et VITESSE_NOUVELLES.
+const arrive = (a, { x = null, z = null, jour, horizonKm = 10, lieu = null, nouvelles = null }) => { if (a.jour > jour) return false;
+  if (nouvelles && lieu) { if (a.lieu === lieu) return true; const at = nouvelles.records?.['acte:' + a.id]?.at?.[lieu]; return !!at && at.day <= jour; } const km = a.x == null || x == null ? 0 : Math.hypot(a.x - x, a.z - z); return km <= Math.max(horizonKm, PORTEE[niveauDe(a.entite)] ?? 10) && (jour - a.jour) * VITESSE_NOUVELLES >= km; };
 // Les actes de la compagnie dont la nouvelle a pu parvenir à ce PNJ (les plus récents d'abord)
 export const actesConnus = (state, ou) => (state?.actes || []).filter((a) => arrive(a, ou)).sort((a, b) => b.jour - a.jour);
 // Ce qu'un PNJ sait de la réputation de la compagnie auprès d'une puissance : seulement les actes dont la nouvelle a pu lui parvenir
-export function reputationConnue(state, { x = null, z = null, jour, horizonKm = 10 }, id) {
-  const L = (state?.actes || []).filter((a) => a.entite === id && arrive(a, { x, z, jour, horizonKm })); // la nouvelle doit être arrivée
+export function reputationConnue(state, ou, id) {
+  const L = (state?.actes || []).filter((a) => a.entite === id && arrive(a, ou)); // la nouvelle doit être arrivée
   return { valeur: clamp(L.reduce((s, a) => s + a.delta, 0)), actes: L.length };
 }
 
@@ -85,3 +88,7 @@ export function faitsPolitiques(monde, npc, opts = {}) {
   const jour = opts.jour ?? 0;
   return relationsConnues(monde, npc, opts).slice(0, 6).map((r) => ({ id: 'pol:' + r.id, topic: 'politique', day: r.jour ?? jour, quality: r.ouiDire ? .55 : .85, hops: r.ouiDire ? 2 : r.dedans ? 0 : 1, ttl: 20, source: r.ouiDire ? 'on-dit' : r.dedans ? 'les affaires de la maison' : 'ce qui se dit en ville', secret: r.secret, detail: r.detail, short: r.short, news: false, urgency: r.type === 'rivalite' ? .5 : .3, ref: { type: 'relation', relation: r.id, nature: r.type, niveau: r.niveau, a: r.a, b: r.b } }));
 }
+
+// Un acte de la compagnie sous la forme d'une nouvelle, pour le réseau des nouvelles (il part de son lieu)
+export const nouvelleDActe = (a) => ({ lieu: a.lieu, fact: { id: 'acte:' + a.id, topic: 'reputation_locale', day: a.jour, news: true, hops: 0, quality: .9, source: 'ce qu’on raconte', ttl: 40, secret: 0, urgency: a.delta < 0 ? .5 : .4,
+  detail: 'On raconte qu’une compagnie ' + a.raison + '.', short: 'On parle d’une compagnie qui ' + a.raison + '.' } });

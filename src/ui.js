@@ -7,7 +7,9 @@ import { makeDialogueContext } from './dialogue-province.js';
 import { TOPICS } from './dialogue-registre.js';
 import { chargerIA, chargerComprehension, sujetDeQuestion, iaDisponible, parler } from './dialogue-ia.js';
 import { choixDialogue, pageDialogue, relancesProposees, MAX_CHOIX } from './dialogue-choix.js';
-import { solliciter, choixMission, acteMission, mondeMissions, offreOuverteDe, etatMissions } from './dialogue-missions.js';
+import { solliciter, choixMission, acteMission, mondeMissions, offreOuverteDe, etatMissions, choixTiers, acteDeTiers, acteSpontane, appliquer as appliquerMission } from './dialogue-missions.js';
+import { choisirInitiative, effetsInitiative } from './pnj-initiative.js';
+import { getMemory as memoireDe, profession as professionDe, skillFor as competence } from './dialogues.js';
 import { populationsState } from './populations.js';
 import { economieState } from './economie-province.js';
 import { RACES } from './carrieres/jeu.js';
@@ -31,7 +33,7 @@ let provinceView={zoom:1,dx:0,dz:0};const mapLayers={relief:true,roads:true,wate
 let carTx = 0, mapMode = 'alentours', mapZoom = 1, mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
 
 export function initUI() {
-  Object.assign(G.ui, { title: () => { buildParty(); showTitle(); }, party: buildParty, log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close(), bivouac: () => open('bivouac') });
+  Object.assign(G.ui, { title: () => { buildParty(); showTitle(); }, party: buildParty, log, refresh, hurt, banner, dialogue, death, shop, key, isOpen: () => !!panel, closePanel: () => close(), bivouac: () => open('bivouac'), initiative: (L) => initiativeProche(L), acteSpontane: (a) => noterActe(a) });
   $('panel').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b.dataset.v); });
   $('panel').addEventListener('submit',e=>{if(e.target.id!=='dialogue-keyword')return;e.preventDefault();const input=e.target.elements.mot; if(input?.value.trim())askDialogue(input.value.slice(0,120),true);});
   $('panel').addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.id==='dialogue-mot'){e.preventDefault();e.stopPropagation();act('dialogueMenu','main');}});
@@ -73,6 +75,7 @@ const ACTIONS = {
   dialogueTopic: (v) => askDialogue(v),
   dialogueRelance: (v) => askRelance(v),
   dialogueMission: (v) => askMission(v),
+  dialogueTiers: (v) => askTiers(v),
   dialogueMenu: (v) => {if(!dlg||panel!=='dialogue')return;dlg.menu=v;dlg.page=0;render();if(v==='keyword')$('dialogue-mot')?.focus();else $('dialogue-choix')?.querySelector('button')?.focus();},
   dialoguePage: (v) => {if(!dlg||panel!=='dialogue')return;dlg.page=Math.max(0,Number(v)||0);render();$('dialogue-choix')?.querySelector('button')?.focus();},
   mapMode: (v) => { mapMode = v; render(); },
@@ -307,8 +310,14 @@ function dialogue(npc) {
   // Les dialogues scénarisés et leurs services restent intacts.
   const soins=npc.role==='villager'&&!DB.npcs[npc.id]?api.soinsDe?.(npc):null; /* celui qui soigne propose ses services, en plus de la conversation */
   const node=npc.role==='villager'&&!DB.npcs[npc.id]?{text:session.text,options:soins?.options.length?[{label:'Demander des soins…',go:()=>api.soinsDe(npc)}]:[]}:original;
-  const engagee=offreOuverteDe(etatMissions(G.flags),npc.id);
-  dlg={npc,node,response:null,memory:session.m,context:ctx,menu:'main',page:0,lastTopic:null,attente:null,mission:engagee?.statut==='acceptee'?engagee.id:null};panel=null;open('dialogue');
+  const engagee=offreOuverteDe(etatMissions(G.flags),npc.id),abord=abords.get(npc.id);abords.delete(npc.id);
+  let ouverture=null,mission=engagee?.statut==='acceptee'?engagee.id:null;
+  if(abord){ // il est venu vers vous : il dit ce qui l'amène ; une mission passe par le gestionnaire, une prime aussi
+    appliquerMission(G.flags,effetsInitiative(G.flags,abord),jeuMissions(),ctx,npc);
+    ouverture={topic:'aide',action:'franc',text:'« '+abord.text+' »'};
+    if(abord.suite==='mission'){const m=solliciter(G.flags,npc,ctx,mondeMissions({jour:ctx.day,sim:populationsState(),econ:economieState(),flags:G.flags}),{jeu:jeuMissions()});if(m?.mission){ouverture.text+=' '+m.text;mission=m.mission;}}
+  }
+  dlg={npc,node,response:ouverture,memory:session.m,context:ctx,menu:'main',page:0,lastTopic:null,attente:null,mission};panel=null;open('dialogue');
 }
 const interrompre=()=>{dlg?.attente?.abort();if(dlg)dlg.attente=null;}; // une action du joueur l'emporte sur une réponse en cours
 // Question tapée au clavier : le moteur décide de la réponse, puis le modèle de parole du jeu la met en mots.
@@ -330,8 +339,26 @@ function askRelance(kind) {
 }
 // Missions : le gestionnaire décide, le dialogue relaie. Le monde y est lu, jamais modifié, sauf par les effets convenus.
 const jourJeu=()=>Math.floor(G.time/1440);
-function mondeIci(){const E=economieState(),t=E?.settlements?.find(q=>q.id===dlg?.context?.placeId);return mondeMissions({jour:jourJeu(),sim:populationsState(),econ:E,flags:G.flags,x:t?.x??null,z:t?.z??null});}
-const jeuMissions=()=>({or:n=>api.gold(n),objet:id=>{if(DB.items[id]){G.bag.push(id);log('Reçu : '+DB.items[id].name+'.','good');}},econ:economieState(),lieuXZ:id=>economieState()?.settlements?.find(t=>t.id===id)});
+function mondeIci(){const E=economieState(),t=E?.settlements?.find(q=>q.id===dlg?.context?.placeId);return mondeMissions({jour:jourJeu(),sim:populationsState(),econ:E,flags:G.flags,x:t?t.x/1000:null,z:t?t.z/1000:null});} // km
+const jeuMissions=()=>({or:n=>api.gold(n),objet:id=>{if(DB.items[id]){G.bag.push(id);log('Reçu : '+DB.items[id].name+'.','good');}},econ:economieState(),lieuXZ:id=>{const t=economieState()?.settlements?.find(q=>q.id===id);return t?{x:t.x/1000,z:t.z/1000}:null;}});
+// Initiative : parmi les habitants tout proches (déjà là), un seul peut venir vers la compagnie, une fois par jour et par lieu.
+// Calcul à la demande, rarement : jamais pour toute la population, jamais pendant un panneau ouvert.
+const abords=new Map();let abordT=0;
+function initiativeProche(L){
+  if(panel||!L?.length||Date.now()-abordT<20000)return;abordT=Date.now();
+  const r=choisirInitiative(G.flags,L.slice(0,3),n=>{const c=makeDialogueContext(G,api,n,null);return {npc:n,role:professionDe(n),m:memoireDe(dialogueState(G.flags),n,c).m,ctx:c,monde:mondeMissions({jour:c.day,sim:populationsState(),econ:economieState(),flags:G.flags}),skill:t=>competence(n,t),bourse:G.gold};});
+  if(!r)return;abords.set(r.pnj.id,r);
+  log(r.nom+' vous interpelle : '+'« '+r.text+' »','info');
+}
+function noterActe(a){
+  const S=populationsState(),lieu=Object.entries(S?.defenseLocalites||{}).find(([,d])=>d.auteur===a.spot)?.[0]||Game.currentSettlement()?.id;
+  if(lieu&&acteSpontane(G.flags,{...a,jour:jourJeu(),lieu},jeuMissions()))log('La nouvelle se répandra : vous avez détruit cette bande.','info');
+}
+function askTiers(cle){
+  if(!dlg||panel!=='dialogue')return;interrompre();
+  dlg.response={topic:'aide',action:'franc',text:acteDeTiers(G.flags,dlg.npc,dlg.context,mondeIci(),cle,jeuMissions(),G.gold).text};
+  dlg.menu='main';render();$('dialogue-reponse')?.focus({preventScroll:true});
+}
 function askMission(acte){
   if(!dlg||panel!=='dialogue'||!dlg.mission)return;
   interrompre();
@@ -372,9 +399,10 @@ function dialoguePanel() {
   const options=actions.map((o,i)=>`<button data-a="opt" data-v="${i}">${esc(o.label)}</button>`).join('');
   const button=t=>`<button data-a="dialogueTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`;
   const mis=dlg.mission&&!dlg.attente?choixMission(G.flags,dlg.mission,mode==='nego'?'nego':'main'):[];
-  const misB=mis.map(c=>`<button data-a="dialogueMission" data-v="${esc(c.id)}">${esc(c.label)}</button>`).join('');
-  const suites=res&&!dlg.attente&&!mis.length?relancesProposees(dlg.memory,dlg.context.day??0,Math.min(2,MAX_CHOIX-actions.length-(task?1:0))):[];
-  const totalActions=actions.length+(task?1:0)+suites.length+mis.length;
+  const tiers=!mis.length&&!dlg.attente&&mode==='main'?choixTiers(G.flags,dlg.npc,dlg.context,mondeIci(),G.gold):[];
+  const misB=[...mis.map(c=>({...c,a:'dialogueMission'})),...tiers.map(c=>({...c,a:'dialogueTiers'}))].map(c=>`<button data-a="${c.a}" data-v="${esc(c.id)}">${esc(c.label)}</button>`).join('');
+  const suites=res&&!dlg.attente&&!mis.length&&!tiers.length?relancesProposees(dlg.memory,dlg.context.day??0,Math.min(2,MAX_CHOIX-actions.length-(task?1:0))):[];
+  const totalActions=actions.length+(task?1:0)+suites.length+mis.length+tiers.length;
   const model=choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:Math.max(0,MAX_CHOIX-totalActions),lastTopic:dlg.lastTopic,lastAction:res?.action,exclude:task?['aide']:[]});
   const group=model.groups.find(g=>mode==='g:'+g.id);
   const motCle=iaDisponible()?'Parler librement…':'Mot-clé…';

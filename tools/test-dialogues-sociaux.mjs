@@ -4,7 +4,7 @@ import { contactsOf,recordConversation,socialFacts,seedLocalConversations } from
 import { stateOf,begin,answer,taskAction,skillFor,availableFact,getMemory } from '../src/dialogues.js';
 import '../src/dialogue-contenu.js';
 const places=[{id:'a',name:'A',sector:0},{id:'b',name:'B',sector:1},{id:'c',name:'C',sector:2},{id:'d',name:'D',sector:3}];
-const sim={day:0,day0:0,sectors:[{settlements:[{nom:'A'}]},{settlements:[{nom:'B'}]},{settlements:[{nom:'C'}]},{settlements:[{nom:'D'}]}],events:[{jour:0,secteur:0,type:'raid_reussi',faction:'gobelins',id:'raid-test'}],economie:{day:0,events:[],edges:[{id:'ab',a:'a',b:'b',length:30000,risk:0,closedUntil:0},{id:'bc',a:'b',b:'c',length:10000,risk:.4,closedUntil:0}]}};
+const sim={day:0,day0:0,sectors:[{settlements:[{nom:'A'}]},{settlements:[{nom:'B'}]},{settlements:[{nom:'C'}]},{settlements:[{nom:'D'}]}],events:[{jour:0,secteur:0,type:'raid_reussi',faction:'gobelins',id:'raid-test'}],economie:{day:0,events:[],convoys:[{status:'route',path:[{id:'ab'},{id:'bc'}]}] /* un convoi fait la route : il porte la nouvelle */,edges:[{id:'ab',a:'a',b:'b',length:30000,risk:0,closedUntil:0},{id:'bc',a:'b',b:'c',length:10000,risk:.4,closedUntil:0}]}};
 const tick=day=>{sim.day=sim.economie.day=day;advanceNews(sim,day,places);};
 const news=(id,day)=>localNews(sim,id,day,places);
 tick(0);assert.equal(news('a',0).length,1);assert.equal(news('b',0).length,0);

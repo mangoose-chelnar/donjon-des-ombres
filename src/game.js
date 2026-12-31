@@ -253,7 +253,7 @@ function updateGroups(dt, light) {
     for (const m of g.mons) if (!m.dying && m.state === 'idle') { m.hx = x + m.ox; m.hz = zz + m.oz; if (q.moving && Math.hypot(m.hx - m.x, m.hz - m.z) > 5) { m.wx = m.hx; m.wz = m.hz; m.wt = 3; } } } // les membres suivent le groupe tant qu'ils n'ont pas vu le joueur
 }
 // La province vit : un jour de simulation par jour de jeu (rattrapé un jour à la fois après un voyage ou un repos)
-let popTick = 0, dayPlan = null;
+let popTick = 0, dayPlan = null, initT = 5;
 function updatePopulations(dt) {
   popTick -= dt; const anchor=G.zone?.place||currentSettlement()||settlement(G.zone?.cfg?.anchor);if (popTick > 0 || !G.started || !anchor) return; popTick = 2.5;
   if (!populationsReady()) {
@@ -979,6 +979,7 @@ function kill(m) {
   // la bête ou l'ennemi sort de sa population : pas de réapparition, la province s'en souvient
   if (m.spot) { const C = (G.flags.coupsContre ??= {}); C[m.spot] = (C[m.spot] || 0) + 1; } // la compagnie a combattu cette bande : une mission de traque le sait
   if (m.wild && G.zone.place && populationsReady()) { const r = m.spot ? playerKillSpot(m.spot) : playerKill(m.type, G.zone.place.gx + m.x, G.zone.place.gz + m.z);
+    if (r && r.reste === 0 && m.spot) G.ui.acteSpontane?.({ type: 'bande_detruite', spot: m.spot, faction: m.faction || m.def?.faction || 'brigands' }); // un acte sans mission : le monde s'en souviendra
     if (r && r.reste === 0) log(r.espece ? `C'était le dernier ${m.def.name.toLowerCase()} de ce canton.` : `La bande est anéantie.`, 'info'); }
   giveXp(m.def.xp);
   if (m.def.boss) { const r = Math.random(), cer = r < 0.12 ? 4 : r < 0.47 ? 3 : 0; if (cer) { const pool = Object.keys(DB.items).filter((k) => DB.items[k].type === 'grimoire' && DB.items[k].cercle === cer && availableGrimoire(k)), gid = pool[rand(0, pool.length - 1)]; if (gid) { G.bag.push(gid); log(`Butin rare : ${item(gid).name}.`, 'good'); } } } // les grands cercles ne se trouvent que là
@@ -1608,6 +1609,8 @@ export function frame(now) {
       n.actor.update(dt, light, false);
     }
     for (const a of G.zone.conseqActors || []) a.update(dt, light, false); // réfugiés et blessés
+    initT -= dt; if (initT <= 0) { initT = 3; // un habitant proche peut venir vers la compagnie (jamais en plein combat)
+      if (G.zone.place && !G.zone.indoor && !G.monsters.some((m) => !m.dying && m.state && m.state !== 'idle')) { const L = G.zone.npcs.filter((n) => n.role === 'villager' && n.membre && Math.hypot(n.x - G.pos.x, n.z - G.pos.z) < 12).sort((a, b) => Math.hypot(a.x - G.pos.x, a.z - G.pos.z) - Math.hypot(b.x - G.pos.x, b.z - G.pos.z)); if (L.length) G.ui.initiative?.(L); } }
     if (!G.ride) updateMonsters(dt, t, light);
     updateProjectiles(dt);
     G.zone.stream?.setView({yaw:G.yaw,pitch:G.pitch,fov:camera.fov,aspect:camera.aspect,far:scene.fog.far});

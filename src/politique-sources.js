@@ -10,9 +10,9 @@ import { HOSTILES } from './missions-modeles.js';
 registerSourcePolitique({ id: 'economie', read(monde) {
   const e = monde.econ, out = []; if (!e?.settlements) return out;
   for (const t of e.settlements) {
-    if (monde.x != null && Math.hypot(t.x - monde.x, t.z - monde.z) > 40) continue; // seulement autour de la conversation
+    if (monde.x != null && Math.hypot(t.x / 1000 - monde.x, t.z / 1000 - monde.z) > 40) continue; // économie en mètres, politique en km // seulement autour de la conversation
     if (!enPenurie(e, t.id)) continue; const v = voisinAbondant(e, t.id); if (!v) continue;
-    out.push({ id: 'grain:' + t.id + ':' + v.id, type: 'interet', niveau: 'village', a: entite('village', t.id), b: entite('village', v.id), objet: 'grain', x: t.x, z: t.z, secret: .15,
+    out.push({ id: 'grain:' + t.id + ':' + v.id, type: 'interet', niveau: 'village', a: entite('village', t.id), b: entite('village', v.id), objet: 'grain', x: t.x / 1000, z: t.z / 1000, secret: .15,
       detail: 'À ' + t.nom + ' on manque de grain, alors que ' + v.nom + ' en a de reste ; mais là-bas on vend cher et l’on se méfie des acheteurs.', short: t.nom + ' et ' + v.nom + ' ne s’entendent pas sur le grain.' });
   }
   return out;
@@ -24,10 +24,11 @@ registerSourcePolitique({ id: 'factions', read(monde) {
 } });
 
 // Ce que la conversation doit savoir de la politique, préparé une fois par contexte (lecture seule de l'état)
+// Actes : ceux d'ici ; ceux d'ailleurs, le réseau des nouvelles les apporte déjà (s'il existe)
 export function contextePolitique(flags, monde, npc, opts) {
-  const pol = flags?.politique || { actes: [] }, ou = { x: monde.x, z: monde.z, jour: opts.jour, horizonKm: opts.horizonKm };
+  const pol = flags?.politique || { actes: [] }, ou = { x: monde.x, z: monde.z, jour: opts.jour, horizonKm: opts.horizonKm, lieu: opts.ou?.id ?? null, nouvelles: monde.nouvelles ?? null };
   const relations = faitsPolitiques(monde, npc, { ...opts, x: monde.x, z: monde.z });
-  const actes = actesConnus(pol, ou).slice(0, 3).map((a) => ({ id: 'rep:' + a.id, topic: 'reputation_locale', day: a.jour, quality: a.jour === opts.jour ? .95 : .7, hops: a.jour === opts.jour ? 0 : 1, ttl: 40, source: 'ce qu’on raconte', secret: 0, news: true,
+  const actes = actesConnus(pol, ou).filter((a) => !ou.nouvelles || a.lieu === ou.lieu).slice(0, 3).map((a) => ({ id: 'rep:' + a.id, topic: 'reputation_locale', day: a.jour, quality: a.jour === opts.jour ? .95 : .7, hops: a.jour === opts.jour ? 0 : 1, ttl: 40, source: 'ce qu’on raconte', secret: 0, news: true,
     detail: 'On raconte que votre compagnie ' + a.raison + (a.delta < 0 ? '. Ça ne vous fait pas que des amis.' : '. On vous en sait gré.'), short: 'On parle de votre compagnie : elle ' + a.raison + '.', ref: { type: 'acte', acte: a.id } }));
   return { relations, actes, siens: entitesDe(npc, opts.ou || {}) };
 }

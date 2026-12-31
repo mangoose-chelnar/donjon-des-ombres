@@ -2,7 +2,7 @@
 // rendre compte, renoncer. Ce module ne fait que relier la conversation au gestionnaire des missions et à la
 // politique : chaque texte dit ce que le gestionnaire a décidé, rien de plus. Les effets (or, réputation, affinité,
 // économie) sont appliqués par les gestionnaires concernés, une seule fois chacun.
-import { etatMissions, avancer, proposer, negocier, accepter, refuser, renoncer, rendreCompte, offreOuverteDe, missionDeConnaissance, appliquerEffets, DEMANDES } from './missions.js';
+import { etatMissions, avancer, proposer, negocier, accepter, refuser, renoncer, rendreCompte, offreOuverteDe, missionDeConnaissance, appliquerEffets, DEMANDES, solderSansAccord, actesTiers, acteTiers, OUVERTES } from './missions.js';
 import './missions-modeles.js';
 import { etatPolitique, inscrire, entite, reputationConnue } from './politique.js';
 import { getMemory, profession, skillFor, confiance } from './dialogues.js';
@@ -16,7 +16,7 @@ const APPROCHE = { combat: 'par les armes', enquete: 'en enquêtant', negociatio
 // Le monde tel que les missions le lisent : uniquement des lectures des gestionnaires (simulation, économie, journal)
 export function mondeMissions({ jour, sim = null, econ = null, flags = {}, x = null, z = null }) {
   return {
-    jour, x, z,
+    jour, x, z, nouvelles: sim?.dialogueNews ?? null,
     bande: (id) => { const p = sim?.spots?.find((s) => s.id === id); if (!p) return null; return { fini: !(p.pop > 0) || !['actif', undefined].includes(p.status), coups: flags.coupsContre?.[id] || 0, faction: p.faction }; },
     abondance: (id) => voisinAbondant(econ, id),
     penurie: (id) => enPenurie(econ, id),
@@ -41,8 +41,8 @@ export function appliquer(flags, effets, jeu, ctx, npc) {
   return appliquerEffets(st, effets, {
     or: (n) => jeu.or?.(n),
     objet: (id) => jeu.objet?.(id),
-    affinite: (_id, d) => { const { m } = getMemory(flags.dialogues, npc, ctx); m.affinity = Math.max(-1, Math.min(1, m.affinity + d)); },
-    reputation: (e) => { const p = jeu.lieuXZ?.(e.ref) || {}; inscrire(pol, { id: e.id, entite: entite(e.niveau, e.ref), delta: e.delta, jour: ctx.day, x: p.x ?? null, z: p.z ?? null, raison: e.raison }); },
+    affinite: (id, d) => { const m = flags.dialogues?.npcs?.['p:' + id] || (id === npc.id ? getMemory(flags.dialogues, npc, ctx).m : null); if (m) m.affinity = Math.max(-1, Math.min(1, m.affinity + d)); }, // la mémoire du PNJ concerné, s'il en a une
+    reputation: (e) => { const p = jeu.lieuXZ?.(e.ref) || {}; inscrire(pol, { id: e.id, entite: entite(e.niveau, e.ref), delta: e.delta, jour: ctx.day, x: p.x ?? null, z: p.z ?? null, lieu: ['village', 'ville'].includes(e.niveau) ? e.ref : ctx.placeId, raison: e.raison }); },
     economie: (e) => { if (e.action === 'livraison') livraisonConvenue(jeu.econ, e.de, e.vers, e.bien, e.qte); },
   });
 }
@@ -54,6 +54,9 @@ export function solliciter(flags, npc, ctx, monde, { contacts = [], jeu = {} } =
   appliquer(flags, avancer(st, monde), jeu, ctx, npc);
   const fin = Object.values(st.offres).find((o) => o.commanditaire.id === npc.id && ['prise_par_autres', 'echouee', 'sans_objet'].includes(o.statut) && o.fin != null && !o.dite);
   if (fin) { fin.dite = true; return { action: 'franc', mission: null, text: q({ prise_par_autres: 'L’affaire est réglée : d’autres s’en sont chargés avant vous.', echouee: 'Le délai est passé. Je ne compte plus sur vous pour cette affaire.', sans_objet: 'Finalement, je n’ai plus besoin de vous : les choses se sont arrangées.' }[fin.statut]) }; }
+  // Travail fait sans accord : le commanditaire paie ce qu'il doit, une fois
+  const fait = Object.values(st.offres).find((x) => x.commanditaire.id === npc.id && x.sansAccord && !st.payees[x.id]);
+  if (fait) { const r = solderSansAccord(st, fait.id, ctx.day); appliquer(flags, r.effets, jeu, ctx, npc); return { action: 'franc', mission: null, text: q('On m’a dit que c’est vous qui avez réglé cette affaire, sans même que je vous le demande. ' + (fait.du ? 'Voici ' + fait.du + ' couronnes : c’est la moindre des choses.' : 'Merci.')) }; }
   const o = proposer(st, c);
   if (o?.statut === 'acceptee') return { action: 'franc', mission: o.id, text: q('Alors, cette affaire ? ' + delaiDit(o, ctx.day)) };
   if (o) return { action: 'franc', mission: o.id, text: texteOffre(o, ctx.day) };
@@ -75,7 +78,7 @@ export function choixMission(flags, id, menu = 'main') {
 export function acteMission(flags, npc, ctx, monde, id, acte, jeu = {}) {
   const st = etatMissions(flags), o = st.offres[id]; if (!o) return { text: q('De quoi parlez-vous ?') };
   const { m } = getMemory(flags.dialogues, npc, ctx), pol = flags.politique || { actes: [] };
-  const H = horizon(npc, profession(npc)).km, rep = reputationConnue(pol, { x: monde.x ?? null, z: monde.z ?? null, jour: ctx.day, horizonKm: H }, entite('village', ctx.placeId)).valeur;
+  const H = horizon(npc, profession(npc)).km, rep = reputationConnue(pol, { x: monde.x ?? null, z: monde.z ?? null, jour: ctx.day, horizonKm: H, lieu: ctx.placeId, nouvelles: monde.nouvelles ?? null }, entite('village', ctx.placeId)).valeur;
   if (DEMANDES.includes(acte)) {
     const r = negocier(st, id, acte, { confiance: confiance(m), reputation: rep, prudence: m.personality?.caution ?? .5 });
     appliquer(flags, r.effets, jeu, ctx, npc);
@@ -99,3 +102,22 @@ export function acteMission(flags, npc, ctx, monde, id, acte, jeu = {}) {
   return { text: q('Hm ?') };
 }
 export { offreOuverteDe, etatMissions };
+
+// Actes de tiers pour une mission en cours (un indicateur, un intermédiaire) : au plus deux choix
+export function choixTiers(flags, npc, ctx, monde, bourse = 0) { return actesTiers(etatMissions(flags), { ...contexte(flags, npc, ctx, monde), bourse }).map((a) => ({ id: a.mission + '|' + a.id, label: a.label })); }
+export function acteDeTiers(flags, npc, ctx, monde, cle, jeu = {}, bourse = 0) {
+  const [id, acte] = String(cle).split('|'), st = etatMissions(flags), r = acteTiers(st, { ...contexte(flags, npc, ctx, monde), bourse }, id, acte);
+  if (!r) return { text: q('Je ne vois pas de quoi vous parlez.') };
+  const effets = [...(r.effets || [])];
+  // Intérêts contraires : les commanditaires des missions rivales l'apprennent et le prennent mal
+  if (r.rivalite) for (const rid of st.offres[id]?.rivales || []) { const x = st.offres[rid]; if (x && OUVERTES.has(x.statut)) effets.push({ type: 'affinite', npc: x.commanditaire.id, delta: -.2, id: id + ':rival:' + rid }); }
+  appliquer(flags, effets, jeu, ctx, npc);
+  return { text: q(r.text) };
+}
+// Un acte de la compagnie sans mission (une bande détruite…) : il entre dans la réputation, part par le réseau des
+// nouvelles, et les missions qui le visaient se règlent d'elles-mêmes (le commanditaire paiera en partie).
+export function acteSpontane(flags, a, jeu = {}) {
+  if (a?.type !== 'bande_detruite' || !a.spot) return false;
+  const pol = etatPolitique(flags), p = jeu.lieuXZ?.(a.lieu) || {};
+  return inscrire(pol, { id: 'spont:bande:' + a.spot, entite: entite('village', a.lieu), delta: .12, jour: a.jour, x: p.x ?? null, z: p.z ?? null, lieu: a.lieu, spontane: true, raison: 'a détruit une bande de ' + (a.faction === 'brigands' ? 'brigands' : 'pillards') + ' qui menaçait le bourg' });
+}

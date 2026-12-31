@@ -42,6 +42,8 @@ export function avancer(state, monde) {
   for (const o of Object.values(state.offres)) {
     if (!OUVERTES.has(o.statut)) continue;
     const M = MODELES.get(o.modele);
+    // La compagnie a fait le travail sans avoir accepté : l'affaire est réglée, le commanditaire le saura et paiera en partie
+    if (o.statut === 'proposee' && M?.resolu?.(o, monde)) { o.statut = 'accomplie'; o.fin = monde.jour; o.sansAccord = true; o.du = Math.round(o.prix * .6); effets.push(...consequences(o, 'succes')); continue; }
     if (M?.obsolete?.(o, monde)) { o.statut = o.statut === 'acceptee' ? 'prise_par_autres' : 'sans_objet'; o.fin = monde.jour; continue; } // un autre groupe, ou le cours des choses
     if (monde.jour > o.echeance) {
       const engagee = o.statut === 'acceptee'; o.statut = engagee ? 'echouee' : 'expiree'; o.fin = monde.jour;
@@ -53,9 +55,9 @@ export function avancer(state, monde) {
 
 // Le PNJ a-t-il une mission ? Seulement s'il a une raison (un fait qu'il connaît ou un besoin réel), les moyens de
 // payer, et pas déjà une offre ouverte. La plupart des habitants n'en ont pas.
-export function proposer(state, c) {
-  const { npc, role } = c, sponsor = npc.id;
-  const ouverte = offreOuverteDe(state, sponsor); if (ouverte) return ouverte;
+// La meilleure mission que ce PNJ pourrait proposer, sans rien créer (l'initiative s'en sert pour décider d'aborder)
+export function candidatMission(state, c) {
+  const { npc, role } = c;
   const moyens = moyensDe(npc, role, c.ctx), choix = [];
   for (const M of MODELES.values()) {
     if (M.commanditaires && !M.commanditaires.includes(role)) continue;
@@ -69,14 +71,24 @@ export function proposer(state, c) {
   }
   if (!choix.length) return null;
   choix.sort((a, b) => b.o.urgence - a.o.urgence || a.id.localeCompare(b.id));
-  const { M, o, id, prix } = choix[0], jour = c.ctx.day;
+  return { ...choix[0], moyens };
+}
+export function proposer(state, c) {
+  const { npc, role } = c, sponsor = npc.id;
+  const ouverte = offreOuverteDe(state, sponsor); if (ouverte) return ouverte;
+  const best = candidatMission(state, c); if (!best) return null;
+  const { M, o, id, prix, moyens } = best, jour = c.ctx.day;
   const offre = state.offres[id] = {
     id, modele: M.id, nom: o.nom || M.nom, statut: 'proposee', jour,
     commanditaire: { id: sponsor, nom: npc.name, titre: npc.title || '', lieu: c.ctx.placeId, lieuNom: c.ctx.placeName, role },
     raison: o.raison, objectif: o.objectif || {}, texte: o.texte, approches: o.approches || M.approches,
     prix, moyens, nature: o.nature || null, avance: 0, echeance: jour + (o.jours ?? 5), urgente: o.urgence >= .75,
     conditions: o.conditions || [], consequences: o.consequences || {}, demandes: {}, connaissance: o.connaissance || null,
+    // Étapes (quêtes à plusieurs temps) et voies de résolution ; rivales : missions aux intérêts contraires (même objet)
+    etapes: (o.etapes || []).map((e) => ({ id: e.id, dit: e.dit, fait: false })), rivales: [],
   };
+  for (const r of Object.values(state.offres)) if (r !== offre && OUVERTES.has(r.statut) && o.objet && r.objet === o.objet) { r.rivales.push(id); offre.rivales.push(r.id); }
+  offre.objet = o.objet || null;
   return offre;
 }
 
@@ -145,3 +157,27 @@ export function missionDeConnaissance(state, npc, contacts, placeId) {
   const ids = new Set((contacts || []).map((c) => c.id));
   return Object.values(state.offres).find((o) => o.statut === 'proposee' && o.commanditaire.lieu === placeId && o.commanditaire.id !== npc.id && ids.has(o.commanditaire.id)) || null;
 }
+
+// Le commanditaire paie ce qu'il doit pour un travail fait sans accord (une fois)
+export function solderSansAccord(state, id, jour) {
+  const o = state.offres[id]; if (!o?.sansAccord || state.payees[o.id]) return { ok: false, effets: [] };
+  state.payees[o.id] = jour; const effets = [];
+  if (o.du > 0) effets.push({ type: 'or', montant: o.du, id: o.id + ':du' });
+  effets.push({ type: 'affinite', npc: o.commanditaire.id, delta: .25, id: o.id + ':merci' });
+  return { ok: true, offre: o, effets };
+}
+// Une étape faite (par un acte de dialogue d'un tiers, ou constatée dans le monde)
+export function franchirEtape(state, id, etape, jour) { const o = state.offres[id], e = o?.etapes?.find((x) => x.id === etape); if (!e || e.fait || o.statut !== 'acceptee') return false; e.fait = jour; return true; }
+export const etapeFaite = (o, id) => !!o?.etapes?.find((x) => x.id === id)?.fait;
+// Actes qu'un tiers (pas le commanditaire) peut offrir pour une mission en cours : un indicateur, un intermédiaire…
+export function actesTiers(state, c) {
+  const out = [];
+  for (const o of missionsActives(state)) { const M = MODELES.get(o.modele); for (const a of M?.tiers?.(o, c) || []) out.push({ ...a, mission: o.id }); }
+  return out.slice(0, 2);
+}
+export function acteTiers(state, c, id, acte) {
+  const o = state.offres[id], M = o && MODELES.get(o.modele); if (!M?.acteTiers || o.statut !== 'acceptee') return null;
+  return M.acteTiers(o, c, acte, { franchir: (e) => franchirEtape(state, id, e, c.ctx.day) });
+}
+// Prime pour un acte spontané (sans mission) : une fois par acte, dans la limite des moyens
+export function prime(state, cle, montant, npcId) { state.primes ??= {}; if (state.primes[cle]) return []; state.primes[cle] = 1; return montant > 0 ? [{ type: 'or', montant, id: 'prime:' + cle }, { type: 'affinite', npc: npcId, delta: .2, id: 'prime:' + cle + ':merci' }] : []; }

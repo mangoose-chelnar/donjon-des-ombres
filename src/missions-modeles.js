@@ -1,7 +1,7 @@
 // Modèles de missions génériques (toutes provinces). Chacun naît d'un fait que le commanditaire connaît ou d'un besoin
 // réel lu dans l'économie, et ne s'achève que sur ce que le monde montre. Une province, un peuple ou une faction
 // en ajoute par `registerMissionModel` (extensions), sans réentraîner aucun réseau.
-import { registerMissionModel } from './missions.js';
+import { registerMissionModel, etapeFaite } from './missions.js';
 
 export const HOSTILES = { brigands: 'les brigands', gobelins: 'les gobelins', hommes_betes: 'les hommes-bêtes', orques: 'les orques', morts_vivants: 'les morts' };
 // Les faits que ce PNJ tient pour sûrs : déjà appris de lui-même, ou vus ici et à sa portée (son métier le tient au courant)
@@ -32,6 +32,7 @@ registerMissionModel({
       raison: local ? 'Le bourg vient d’être pillé par ' + qui + '.' : 'On rapporte un raid de ' + qui + ' dans le canton.',
       texte: (local ? 'Ils nous ont pillés, et ils reviendront. ' : 'Un raid a frappé près d’ici. ') + 'Débarrassez-nous de cette bande de ' + qui.replace(/^les /, '') + '. Par les armes, ou en trouvant d’abord leur repaire ; certains disent même qu’on peut racheter ce qu’ils ont pris.',
       objectif: { type: 'bande', spot: f.ref.spot, faction: f.ref.faction, secteur: f.ref.secteur ?? null },
+      objet: 'bande:' + f.ref.spot, // une autre mission sur la même bande est rivale (intérêts contraires possibles)
       conditions: [{ id: 'prisonniers', dit: 'Ramener le chef vivant, si possible', negociable: true }],
       consequences: { succes: [{ type: 'reputation', niveau: 'village', ref: c.ctx.placeId, delta: .15, raison: 'a détruit une bande de pillards' }, { type: 'reputation', niveau: 'province', ref: 'stirland', delta: .03, raison: 'a détruit une bande de pillards' }],
         echec: [{ type: 'reputation', niveau: 'village', ref: c.ctx.placeId, delta: -.08, raison: 'n’a pas tenu parole contre les pillards' }] },
@@ -63,4 +64,44 @@ registerMissionModel({
   },
   resolu: (o, monde) => (monde.arrivee?.(o.objectif.lieu) ?? -1) >= o.accepte,
   obsolete: (o, monde) => monde.penurie?.(o.commanditaire.lieu) === false, // un convoi est arrivé entre-temps
+});
+
+// 3. Le butin volé : le marchand ou l'aubergiste pillé veut récupérer ses biens, quitte à traiter. Quête à étapes,
+// information incomplète (il ne sait pas où est le butin), deux résolutions (reprendre par la force, ou racheter
+// par un receleur) et un rival possible : la garde, qui ne veut pas qu'on traite avec des brigands.
+const VOIX_DU_BOURG = ['aubergiste', 'mendiant', 'habitant', 'artisan'];
+registerMissionModel({
+  id: 'butin_vole', nom: 'Retrouver le butin volé', approches: ['enquete', 'negociation', 'combat', 'infiltration'],
+  commanditaires: ['marchand', 'aubergiste'],
+  depuis(c) {
+    const f = faitsSurs(c, (f) => f.ref.type === 'defense' && f.ref.etat === 'pillee' && f.ref.spot && f.ref.faction === 'brigands')[0];
+    if (!f) return null; const b = c.monde.bande?.(f.ref.spot); if (!b || b.fini) return null;
+    return {
+      cle: f.ref.spot + ':' + c.npc.id, connaissance: f.id, urgence: .72, base: 110, jours: 10, objet: 'bande:' + f.ref.spot,
+      raison: 'Les brigands ont emporté ses marchandises lors du pillage.',
+      texte: 'Ces brigands ont emporté tout mon stock. Je ne sais pas où ils l’ont mis : quelqu’un en ville doit bien le savoir. Rapportez-le-moi, par la force ou en le rachetant, peu m’importe.',
+      objectif: { type: 'butin', spot: f.ref.spot },
+      etapes: [{ id: 'receleur', dit: 'Trouver qui revend le butin' }, { id: 'rachat', dit: 'Racheter le butin, ou le reprendre aux brigands' }],
+      consequences: { succes: [{ type: 'reputation', niveau: 'village', ref: c.ctx.placeId, delta: .06, raison: 'a rendu ses biens à un marchand pillé' }], echec: [] },
+    };
+  },
+  resolu: (o, monde) => etapeFaite(o, 'rachat') || (() => { const b = monde.bande?.(o.objectif.spot); return !!b?.fini && b.coups > 0; })(),
+  obsolete: (o, monde) => { const b = monde.bande?.(o.objectif.spot); return !!b?.fini && !(b.coups > 0) && !etapeFaite(o, 'rachat'); },
+  // Un tiers du bourg, bien informé, peut mettre sur la piste du receleur, puis servir d'intermédiaire
+  tiers(o, c) {
+    if (c.npc.id === o.commanditaire.id || c.ctx.placeId !== o.commanditaire.lieu || !VOIX_DU_BOURG.includes(c.role) || (c.skill?.('rumeurs') ?? 0) < .6) return [];
+    if (!etapeFaite(o, 'receleur')) return [{ id: 'receleur', label: 'Qui revend le butin des pillards ?' }];
+    if (!etapeFaite(o, 'rachat')) return [{ id: 'racheter', label: 'Racheter le butin (' + Math.round(o.prix * .6) + ' couronnes)' }];
+    return [];
+  },
+  acteTiers(o, c, acte, { franchir }) {
+    if (acte === 'receleur') { franchir('receleur'); return { text: 'Un receleur passe ici le soir. Je peux lui faire dire que vous cherchez ce qu’on a volé ; il en voudra cher.', effets: [] }; }
+    if (acte === 'racheter') {
+      const cout = Math.round(o.prix * .6); if ((c.bourse ?? 0) < cout) return { text: 'Il veut ' + cout + ' couronnes, et vous ne les avez pas.', effets: [] };
+      franchir('rachat');
+      return { text: 'Marché fait. Le butin vous attend ; portez-le à son propriétaire. Mais la garde n’aimera pas savoir qu’on a payé ces gens-là.', effets: [{ type: 'or', montant: -cout, id: o.id + ':rachat' },
+        { type: 'reputation', niveau: 'province', ref: 'stirland', delta: -.02, raison: 'a traité avec des brigands', id: o.id + ':traite' }], rivalite: true }; // les commanditaires rivaux le prennent mal (dialogue-missions)
+    }
+    return null;
+  },
 });

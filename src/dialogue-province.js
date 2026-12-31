@@ -11,6 +11,7 @@ import { advanceNews, localNews } from './dialogue-nouvelles.js';
 import { socialFacts, seedLocalConversations } from './dialogue-social.js';
 import { mentalMap, orientationFacts, horizon } from './dialogue-horizon.js';
 import { contextePolitique } from './politique-sources.js';
+import { nouvelleDActe } from './politique.js';
 import { boatLines } from './province.js';
 import { stateOf as dialogueState, skillFor, profession } from './dialogues.js';
 import { collectDialogueFacts } from './dialogue-registre.js';
@@ -52,8 +53,10 @@ export function eventFacts(state,sector,day){
 }
 export function advanceProvinceNews(flags){
  const sim=populationsState();if(!sim||!sim.economie||sim.day0===undefined)return null;
- const places=DB.province.list.filter(p=>!p.gate).map(p=>({id:p.id,name:p.name,pop:p.pop,sector:sectorAt(p.gx,p.gz)?.id}));
- const previous=sim.dialogueNews?.day, now=sim.day0+sim.day,news=advanceNews(sim,now,places);
+ const places=DB.province.list.filter(p=>!p.gate).map(p=>({id:p.id,name:p.name,pop:p.pop,relay:!!p.relay,sector:sectorAt(p.gx,p.gz)?.id}));
+ const previous=sim.dialogueNews?.day, now=sim.day0+sim.day;
+ const actes=(flags?.politique?.actes||[]).filter(a=>a.lieu&&now-a.jour<=2).map(nouvelleDActe); // les actes de la compagnie partent de leur lieu
+ const news=advanceNews(sim,now,places,actes);
  if(flags&&news&&previous!==news.day){
   const state=dialogueState(flags);
   // Seuls les bourgs visités et déjà générés participent au réseau individuel.
@@ -128,7 +131,7 @@ export function makeDialogueContext(G,api,npc,requested=null){
  if(!requested||['politique','reputation_locale'].includes(requested)){
   const role=profession(npc),proches=sim&&sector?new Set([sector.id,...(sector.roadNeighbors||[])]):null;
   const factionsProches=proches?[...new Set(sim.spots.filter(p=>p.kind!=='faune'&&p.pop>0&&proches.has(p.sector)).map(p=>p.faction))]:[];
-  politique=contextePolitique(G.flags,{econ:economy,x:market?.x??null,z:market?.z??null,factionsProches},npc,{role,jour:day,horizonKm:horizon(npc,role).km,ou:{id:here?.id}});
+  politique=contextePolitique(G.flags,{econ:economy,x:market?market.x/1000:null,z:market?market.z/1000:null,factionsProches,nouvelles:sim?.dialogueNews??null},npc,{role,jour:day,horizonKm:horizon(npc,role).km,ou:{id:here?.id}});
  }
  const all=collectDialogueFacts({...ctx,here,market,economy,sector,sim,war:sim?.guerreSouterraine||G.flags?.guerreCache,sites,npc,social,orientation,threat,politique},requested);
  // Les nouvelles de voisinage conservent leur identifiant original et leur date.

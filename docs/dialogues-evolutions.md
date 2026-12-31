@@ -678,3 +678,17 @@ Aucun impact dialogue : aspect et comportement des brigands dans leurs camps. Ce
 Interface : 3 choix de mission au plus (accepter, négocier…, refuser ; puis rendre compte, renoncer), le total reste
 de 3 à 5. Les missions acceptées sont au journal. Sauvegardes : `missions`, `politique`, `arrivees`, `coupsContre`
 s'ajoutent, tous optionnels. Test : `npm run test:missions`.
+
+## Initiative des PNJ, quêtes à étapes et nouvelles portées (lot 3)
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Caractère et objectifs | Traits (sociable, honnête, prudent, hardi, ambitieux, rancunier) et objectifs du moment (protéger le bourg, nourrir les siens, obtenir réparation, faire affaire, garder ses secrets) | Personnalité de la mémoire, hardiesse, métier, aisance, faits connus ; calculés à la demande pour les seuls PNJ présents (`pnj-initiative.js`) |
+| Initiative | Un habitant proche peut interpeller la compagnie : avertissement, demande d'aide, mission, reconnaissance (avec prime d'une garde ou d'un notable), menace, proposition commerciale | Au plus un par lieu et par jour, trois PNJ examinés, jamais en combat ni panneau ouvert ; une mission ou une prime passe par le gestionnaire des missions |
+| Agir sans quête | Une bande détruite par la compagnie entre dans la réputation (acte « spontané ») ; une mission qui la visait se règle d'elle-même et le commanditaire paie 60 %, une fois | Les coups portés sont comptés par bande (`coupsContre`) ; la bande doit avoir disparu dans la simulation |
+| Butin volé | Quête à deux étapes (trouver le receleur par un habitant bien informé, puis racheter ou reprendre le butin), information incomplète, rivale de la traque de la garde : traiter avec les brigands fâche le capitaine | Choix de tiers (au plus 2) dans le dialogue d'un autre habitant ; prix du rachat tiré de l'offre |
+| Nouvelles | Portées par un convoi marchand qui emprunte le tronçon, la patrouille qui fait ce trajet (sécurité), le messager d'un relais à l'autre (nouvelles urgentes), sinon des voyageurs qui ne passent pas tous les jours ; la source dit le porteur | Réseau existant (`dialogue-nouvelles.js`) ; les actes de la compagnie y partent de leur lieu, la réputation suit ce réseau (le repli à 20 km/jour ne sert que sans réseau) |
+
+Interface : les choix de mission ou de tiers remplacent les relances, le total reste de 3 à 5. Sauvegardes :
+`initiatives`, `primes`, `appliques` et les étapes des offres s'ajoutent, tous optionnels. Corpus : `tools/parole/entrees-actes.mjs`
+(réponses réelles des nouveaux actes, dans `tools/parole/corpus-v2/`), sans réentraîner. Test : `npm run test:initiative`.

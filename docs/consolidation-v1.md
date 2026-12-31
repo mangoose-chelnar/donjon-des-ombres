@@ -471,6 +471,7 @@ de faits.
 Fait : compréhension des questions tapées par un réseau figé (`comprendre.js`), devant `topicOf` qui reste le repli ; il oriente vers les sujets existants, sans source de faits propre.
 Fait : contrat de faits complété (`lieu`, `temoin`, `certitude` déduite) dans `normalizeFact` et `dialogues.js`, sans second registre ; les relances d'enquête relisent le fait déjà su et `contactsOf`.
 Fait : missions générées dans un seul gestionnaire (`missions.js`, modèles dans `missions-modeles.js`) ; les quêtes écrites (`DB.quests`, `G.quests`) et le petit service de ration restent. Politique (`politique.js`) : réputation publique de la compagnie, loyauté, relations lues dans l'économie et la stratégie ; l'affinité et la confiance restent dans la mémoire de dialogue, sans doublon.
+Fait : initiative des PNJ (`pnj-initiative.js`) calculée à la demande sur la mémoire de dialogue, les faits connus et le gestionnaire des missions, sans état propre hors `initiatives` ; les nouvelles gardent un seul réseau (`dialogue-nouvelles.js`), désormais avec porteurs (convois, patrouilles, messagers, voyageurs), qui porte aussi les actes de la compagnie.
 
 **Cible.** Une source de connaissances alimentée par les autres systèmes ; les services
 restent des actions, mais ce qu'ils disent vient de la même source.

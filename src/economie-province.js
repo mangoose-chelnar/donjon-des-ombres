@@ -86,8 +86,8 @@ export { GOODS };
 export const enPenurie=(e,id)=>{const t=e?.settlements?.find(q=>q.id===id);return t?t.shortageDays>0||t.foodCoverage<.85:null};
 // Le voisin le plus proche (à moins de `km`) qui a du grain de reste quand celui-ci en manque
 export function voisinAbondant(e,id,km=25){
- const t=e?.settlements?.find(q=>q.id===id);if(!t||!enPenurie(e,id))return null;
- let best=null;for(const o of e.settlements){if(o===t||enPenurie(e,o.id)||(o.foodCoverage??0)<1.1||(o.stock?.grain||0)<60)continue;const d=Math.hypot(o.x-t.x,o.z-t.z);if(d<=km&&(!best||d<best.km))best={id:o.id,nom:o.nom,prix:o.prix?.pain??6,km:+d.toFixed(1),x:o.x,z:o.z};}
+ const t=e?.settlements?.find(q=>q.id===id);if(!t||!enPenurie(e,id))return null; // coordonnées de l’économie en mètres
+ let best=null;for(const o of e.settlements){if(o===t||enPenurie(e,o.id)||(o.foodCoverage??0)<1||(o.stock?.grain||0)<60)continue;const d=Math.hypot(o.x-t.x,o.z-t.z)/1000;if(d<=km&&(!best||d<best.km))best={id:o.id,nom:o.nom,prix:o.prix?.pain??6,km:+d.toFixed(1),x:o.x,z:o.z};}
  return best;
 }
 // Une livraison conclue par la compagnie : le grain passe d'un grenier à l'autre, dans la limite de ce qu'il y a
