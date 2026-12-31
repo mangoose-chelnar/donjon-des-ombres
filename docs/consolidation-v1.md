@@ -766,8 +766,10 @@ après la mort d'un défenseur.
 - Mesure du rendu en ville (Wurtbad, rendu logiciel, 1000 × 560) : 6,8 images/s avec les détails des bâtiments à 170 m
   (237 000 triangles de détail), 6,8 à 110 m, 7,0 détails cachés ; 7,0 sans les quinze bêtes d'écurie. Ni les détails ni
   les bêtes ne pèsent de façon mesurable ici. À refaire sur une vraie carte graphique.
-- **Non fait** : les convois économiques gardent leur attelage propre (`convois.js`, `creerAttelage`) — à ramener sur les
-  modèles du pack ; convois militaires, ravitaillement et patrouilles de la simulation ne sont pas dessinés avec ces
+- Convois économiques (`convois.js`) : la bête de trait est celle du pack (`equipageConvoi` : bœufs pour le grain, le
+  bois, le minerai ; cheval de trait sinon ; deux bêtes au-delà de 150 lots). La charrette et la marchandise visible
+  restent celles du convoi. L'ancien cheval dessiné à la main ne sert plus qu'en secours, quand les modèles manquent.
+- **Non fait** : convois militaires, ravitaillement et patrouilles de la simulation ne sont pas dessinés avec ces
   équipages (seuls les voyageurs de la route le sont) ; caravanes ; animaux et véhicules sur les marchés ; roues qui
   tournent ; cavaliers à califourchon (ils sont assis, jambes devant) ; passagers visibles dans la diligence ;
   risque d'embourbement appliqué en jeu ; véhicules de la compagnie.

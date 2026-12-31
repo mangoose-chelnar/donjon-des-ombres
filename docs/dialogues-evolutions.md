@@ -630,3 +630,7 @@ ont été inscrits au lot 4.
 ## Échelle du Mouvement : 8 m/s de base
 
 Aucun impact dialogue : réglage de la vitesse de marche de la compagnie.
+
+## Convois économiques : bêtes de trait du pack
+
+Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchand (marchandise, origine, destination) est inchangé.

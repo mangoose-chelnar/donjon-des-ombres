@@ -3,7 +3,11 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { DB } from './registry.js';
 import { roadPoints } from './province.js';
-import { createActor } from './models.js';
+import { createActor, hasModel } from './models.js';
+import { creerBete } from './montures-rendu.js';
+import { ANIMAUX } from './montures.js';
+// L'attelage d'un convoi d'après ce qu'il porte : bœufs pour le pondéreux, cheval de trait sinon ; une seconde bête au-delà de 150 lots
+export const equipageConvoi=(good,qty=60)=>{const bete=['bois','minerai','grain','pierre'].includes(good)?'boeuf':'cheval_trait';return {vehicule:'charrette',betes:qty>150?[bete,bete]:[bete],M:ANIMAUX[bete].M}};
 import { economieState, GOODS } from './economie-province.js';
 import { populationsState } from './populations.js';
 import { fractionVoyage, curseurConvoi, positionSurRoute, distanceCorde } from './convois-position.js';
@@ -81,9 +85,14 @@ export function creerAttelage(good,qty=60){
     else{box(root,good==='minerai'?greys:plank,.53,.39,.54,x,y+.2,z);box(root,wood,.54,.06,.55,x,y+.42,z);box(root,iron,.045,.41,.55,x-.16,y+.2,z)}
   }
   for(const x of [-.57,.57])box(root,rope,.04,.05,2.2,x,1.43,-.8);
-  root.userData={type:'attelage',marchandise:good,lots:qty};
-  return {root,wheels,legs,animate(distance,phase,moving){for(const w of wheels)w.rotation.x+=distance/.54;for(let i=0;i<legs.length;i++)legs[i].rotation.x=moving?Math.sin(phase+(i===0||i===3?0:Math.PI))*.34:0},
-    dispose(){const geos=new Set(),mats=new Set();root.traverse(o=>{if(o.isMesh){geos.add(o.geometry);mats.add(o.material)}});for(const g of geos)g.dispose();for(const m of mats)m.dispose()}};
+  // La bête de trait : celle du pack Montures quand ses modèles sont chargés (bœufs pour le pondéreux, cheval de trait
+  // sinon ; deux bêtes pour une grosse charge). Le cheval dessiné ci-dessus ne reste qu'en secours, sans les modèles.
+  const E=equipageConvoi(good,qty),betes=[];
+  if(hasModel('mt_'+E.betes[0])){root.remove(horse);legs.length=0;E.betes.forEach((t,i)=>{const b=creerBete(t,['harnais','bride'],good+i);if(!b)return;b.obj.position.set(E.betes.length>1?(i%2?-.62:.62):0,0,2.15);root.add(b.obj);betes.push(b)})}
+  root.userData={type:'attelage',marchandise:good,lots:qty,betes:E.betes};
+  let marche=null;
+  return {root,wheels,legs,betes,animate(distance,phase,moving,dt=1/30,light=1){for(const w of wheels)w.rotation.x+=distance/.54;for(let i=0;i<legs.length;i++)legs[i].rotation.x=moving?Math.sin(phase+(i===0||i===3?0:Math.PI))*.34:0;if(marche!==moving){marche=moving;for(const b of betes)b.pose(moving?'walk':'idle')}for(const b of betes)b.update(dt,light)},
+    dispose(){for(const b of betes)root.remove(b.obj); /* les bêtes partagent les géométries du pack : on ne les libère pas avec la charrette */const geos=new Set(),mats=new Set();root.traverse(o=>{if(o.isMesh){geos.add(o.geometry);mats.add(o.material)}});for(const g of geos)g.dispose();for(const m of mats)m.dispose()}};
 }
 function createVisible(z,p,actorFactory){
   const cart=creerAttelage(p.good,p.qty),actors=[];
@@ -124,7 +133,7 @@ export function updateConvois(z,{time,pos,dt,light,economy=economieState(),pop=p
     // Projection et animation utilisent le même état : aucune simulation parallèle.
     if(g.loadBand!==Math.ceil(p.qty/38)){z.group.remove(g.cart.root);g.cart.dispose();g.cart=creerAttelage(p.good,p.qty);z.group.add(g.cart.root);g.loadBand=Math.ceil(p.qty/38)}
     let travel=g.last?Math.hypot(x-g.last.x,zz-g.last.z):0;if(travel>20)travel=0;
-    const walking=p.moving&&travel>.0001;g.phase+=travel*4;g.cart.root.position.set(x,z.heightAt(x,zz),zz);const slope=Math.atan2(z.heightAt(x+p.dx*2,zz+p.dz*2)-z.heightAt(x-p.dx*2,zz-p.dz*2),4);g.cart.root.rotation.set(-Math.max(-.25,Math.min(.25,slope)),p.yaw,0,"YXZ");g.cart.animate(travel,g.phase,walking);
+    const walking=p.moving&&travel>.0001;g.phase+=travel*4;g.cart.root.position.set(x,z.heightAt(x,zz),zz);const slope=Math.atan2(z.heightAt(x+p.dx*2,zz+p.dz*2)-z.heightAt(x-p.dx*2,zz-p.dz*2),4);g.cart.root.rotation.set(-Math.max(-.25,Math.min(.25,slope)),p.yaw,0,"YXZ");g.cart.animate(travel,g.phase,walking,dt,light);
     for(const a of g.actors){const ax=x+p.dz*a.side+p.dx*a.offset,az=zz-p.dx*a.side+p.dz*a.offset;a.actor.obj.position.set(ax,z.heightAt(ax,az),az);a.actor.face(p.yaw);if(g.walking!==walking)a.actor.pose(walking?'walk':'idle');if(d<160)a.actor.update(dt,light,false)}
     g.walking=walking;g.last={x,z:zz};g.info=p;g.it.x=x+p.dz*1.55+p.dx;g.it.z=zz-p.dx*1.55+p.dz;g.it.hidden=false;g.it.label='Parler au marchand ('+GOODS[p.good].nom.toLowerCase()+')';
   }
