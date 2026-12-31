@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Montures et transport — atelier</title>
+<style>html,body{margin:0;height:100%;background:#aebfcb;font:14px Georgia,serif;color:#221}#hud{position:fixed;left:12px;top:10px;background:#f4ecd8cc;padding:8px 12px;border-radius:4px;max-width:520px}canvas{display:block}select,button{font:inherit}</style></head>
+<body><div id="hud"><b>Montures et transport V1</b> — <select id="anim"><option>idle</option><option>walk</option><option>run</option><option>graze</option><option>rest</option></select> <label><input type="checkbox" id="lod"> niveau de détail 1</label> <label><input type="checkbox" id="nu"> sans harnais</label><div id="etat"></div></div>
+<script type="module">
+import * as THREE from './vendor/three.module.min.js';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { clone as cloner } from './vendor/SkeletonUtils.js';
+const ANIMAUX = ['cheval_selle', 'cheval_voyage', 'destrier', 'cheval_trait', 'poney', 'mule', 'ane', 'boeuf'], TENUE = { cheval_selle: ['selle', 'bride'], cheval_voyage: ['selle', 'bride', 'sacoches'], destrier: ['selle', 'bride', 'barde'], cheval_trait: ['harnais', 'bride'], poney: ['selle', 'bride'], mule: ['bat', 'bride'], ane: ['bat'], boeuf: ['harnais'] }, ATT = { selle: ['att_selle'], bride: ['att_bride'], sacoches: ['att_sacoche_g', 'att_sacoche_d'], bat: ['att_bat'], couverture: ['att_couverture'], harnais: ['att_harnais'], barde: ['att_barde'] };
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(devicePixelRatio); document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xaebfcb); scene.add(new THREE.HemisphereLight(0xffffff, 0x6a6048, 1.5)); const sol = new THREE.DirectionalLight(0xfff2dc, 1.6); sol.position.set(4, 9, 6); scene.add(sol);
+const terre = new THREE.Mesh(new THREE.PlaneGeometry(80, 40), new THREE.MeshLambertMaterial({ color: 0x74804c })); terre.rotation.x = -Math.PI / 2; scene.add(terre);
+const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 200), L = new GLTFLoader(), charge = (n) => L.loadAsync(`assets/models/mt_${n}.glb`), mixers = [], groupe = new THREE.Group(); scene.add(groupe);
+async function monter() { for (const m of mixers.splice(0)) m.stopAllAction(); groupe.clear(); const lod = document.getElementById('lod').checked ? '_lod1' : '', nu = document.getElementById('nu').checked, anim = document.getElementById('anim').value; let tri = 0;
+  for (const [i, id] of ANIMAUX.entries()) { const g = await charge(id + lod), o = cloner(g.scene); o.position.set((i - 3.5) * 2.4, 0, 0); o.rotation.y = 0.9; groupe.add(o); o.traverse((q) => { if (q.isMesh) tri += q.geometry.index.count / 3; });
+    if (!nu) for (const k of TENUE[id]) { const h = await charge(k); for (const [j, a] of ATT[k].entries()) { const n = o.getObjectByName(a); if (!n) continue; const p = h.scene.clone(); if (j) p.scale.x = -1; n.add(p); } }
+    const m = new THREE.AnimationMixer(o), c = g.animations.find((x) => x.name === anim); if (c) m.clipAction(c).play(); mixers.push(m); }
+  for (const [i, v] of ['charrette', 'chariot', 'diligence'].entries()) { const g = await charge(v); g.scene.position.set((i - 1) * 6.5, 0, -7); g.scene.rotation.y = 0.9; groupe.add(g.scene); }
+  document.getElementById('etat').textContent = `${ANIMAUX.length} animaux · ${Math.round(tri / ANIMAUX.length)} triangles par animal`; window.__pret = true; }
+for (const id of ['anim', 'lod', 'nu']) document.getElementById(id).onchange = monter; monter();
+const h = new THREE.Clock(); function taille() { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); } addEventListener('resize', taille); taille(); cam.position.set(0, 7.5, 22); cam.lookAt(0, 1, -2);
+r.setAnimationLoop(() => { const dt = h.getDelta(); for (const m of mixers) m.update(dt); r.render(scene, cam); });
+</script></body></html>
