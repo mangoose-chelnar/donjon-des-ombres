@@ -5,7 +5,7 @@
 </style></head>
 <body><header><h1>Atelier du rendu</h1><a href="index.html">Retour au jeu</a></header>
 <main><aside>
-<small>Forêt d'essai procédurale : même moteur de lots et de LOD que le jeu, sans les modèles de la province.</small>
+<small>Forêt d'essai procédurale : même moteur de lots 3D fixes que le jeu, sans les modèles de la province.</small>
 <label for="qualite">Qualité</label><select id="qualite"><option value="auto">Automatique stable</option><option value=".5">Basse</option><option value="1">Normale</option><option value="2">Élevée</option><option value="3">Maximale</option></select>
 <label for="distance">Position sur le chemin <output id="distanceValeur">0 m</output></label><input id="distance" type="range" min="0" max="200" value="0">
 <button id="marche">Parcourir la forêt</button>
@@ -17,6 +17,6 @@
 <label for="milieuSol">Milieu du sol</label><select id="milieuSol"><option value="foret">Forêt</option><option value="plaine">Plaine</option><option value="marais">Marais</option><option value="montagne">Montagne</option></select>
 <label><input id="ombres" type="checkbox" checked> Ombres de contact</label>
 <label><input id="manquant" type="checkbox"> Simuler un modèle manquant</label>
-<div id="mesures" aria-live="polite"></div><small>Le fondu réserve les deux niveaux de détail autour des seuils. Les instances de secours comprennent le tronc et le feuillage ; le nombre logique d'objets ne change pas. Les FPS dépendent de la machine.</small><p id="erreur" role="alert"></p>
+<div id="mesures" aria-live="polite"></div><small>La silhouette de chaque arbre reste fixe ; seuls les lots hors champ sont éliminés. Les instances de secours comprennent le tronc et le feuillage ; le nombre logique d'objets ne change pas. Les FPS dépendent de la machine.</small><p id="erreur" role="alert"></p>
 </aside><section id="viewport"><canvas id="view"></canvas><div id="etat"></div></section></main>
 <script type="module" src="src/atelier-rendu.js"></script></body></html>

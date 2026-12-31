@@ -17,6 +17,7 @@ function check(){
  assert.ok(v.total>0);
  assert.equal(v.total,v.detaille+v.simplifie+v.image+v.fixe+v.secours+v.invalides);
  assert.equal(v.invalides,0);
+ assert.equal(v.mode,'3d-fixe');assert.equal(v.image,0);assert.equal(v.changements,0);
  assert.equal(v.total+v.instancesTransition,v.instances);
  return v.total;
 }
@@ -52,7 +53,14 @@ for(let i=0;i<12;i++){
  assert.ok(d.streaming.chargees<=4);assert.ok(d.couverture.total<2048);
  const far=stream.fogLimit(x,0,view,275,.05);assert.ok(far>.2&&far<=275);
 }
-check();console.log('Diagnostic streaming',stream.detail().streaming);
+check();console.log('Diagnostic streaming',stream.detail().streaming);console.log('Lots de végétation fixes',stream.detail().vegetation);
+const cam=new THREE.PerspectiveCamera(68,1.77,.1,112000);
+cam.position.set(176,stream.heightAt(176,0)+2,0);cam.rotation.y=-Math.PI/2;
+stream.visibiliteVegetation(cam,65);
+const masques=stream.detail().vegetation;assert.ok(masques.instancesMasquees>0&&masques.instancesMasquees<masques.instances);
+console.log('Instances déjà dans la brume omises',masques.instancesMasquees,'/',masques.instances);
+stream.visibiliteVegetation(cam,Infinity);assert.equal(stream.detail().vegetation.instancesMasquees,0);
+
 ombres.dispose();stream.dispose();
 assert.equal(group.children.length,0);
 assert.equal(disposes,0);

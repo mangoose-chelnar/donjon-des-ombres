@@ -545,3 +545,6 @@ Aucun impact dialogue : transitions de niveau de détail des arbres (rendu seule
 ## Correctif graphique V7.1
 Aucun impact dialogue : raccord atmosphérique et précision des UV répétées,
 sans effet sur la simulation, les accès ou la découverte.
+
+## Rendu V7.2
+Aucun impact dialogue : géométrie végétale fixe, élimination des lots hors champ et flou adaptatif, sans effet sur la simulation.

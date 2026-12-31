@@ -7,7 +7,7 @@ import {RURAL_RECIPES} from './sites-ruraux-interieurs.js';
 // Monde : registre des zones (extensible) et construction 3D des zones extérieures et des donjons.
 import * as THREE from '../vendor/three.module.min.js';
 import { glow } from './art.js';
-import { createActor, hasModel, prop, modelsOf, modelGeometry, impostor, accorderModeles } from './models.js';
+import { createActor, hasModel, prop, modelsOf, modelGeometry, accorderModeles } from './models.js';
 import { DB } from './registry.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { SOLDAT_MODELS } from './soldats.js';
@@ -147,7 +147,7 @@ function buildOutdoor(id, cfg, flags) {
     river: new THREE.MeshLambertMaterial({ color: 0x35586a, transparent: true, opacity: 0.86 }), stone: new THREE.MeshLambertMaterial({ map: tex('stone', 1) }),
     water: new THREE.MeshLambertMaterial({ color: 0x26342c, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   }, [...localRoads(place), ...streetSegs(cfg)], (h, x, z) => (hill ? lerp(h, hill.h, Math.exp(-((x - hill.x) ** 2 + (z - hill.z) ** 2) / hill.s)) : h),
-    { season: flags?.vegSeason || 'ete', disposeMaterials: true, architectureLOD, geo: (sp, s) => { accorderModeles(`v_${sp}_${s}`, `vh_${sp}_${s}`); return smoothed(`v_${sp}_${s}`); }, geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), rock: (sp) => modelGeometry(sp), image: (sp, s) => { accorderModeles(`v_${sp}_${s}`, `vh_${sp}_${s}`); return impostor(`v_${sp}_${s}`); } }) : null; // routes de la province + rues du lieu
+    { season: flags?.vegSeason || 'ete', disposeMaterials: true, architectureLOD, geo: (sp, s) => { accorderModeles(`v_${sp}_${s}`, `vh_${sp}_${s}`); return smoothed(`v_${sp}_${s}`); }, geoHi: (sp, s) => smoothed(`vh_${sp}_${s}`), rock: (sp) => modelGeometry(sp) }) : null; // routes de la province + rues du lieu
   const heightAt = stream ? (x, z) => stream.heightAt(x, z) : (x, z) => {
     const k = sstep(flat, flat + 46, Math.hypot(x, z));
     let h = (noise2(x * 0.028 + 5, z * 0.028 + 9) * 10 + noise2(x * 0.09, z * 0.09) * 2.2 - 3.5) * k * (0.6 + 0.4 * sstep(-40, 60, x));
