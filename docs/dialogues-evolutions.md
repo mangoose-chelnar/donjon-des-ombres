@@ -537,3 +537,7 @@ Aucun impact dialogue : chaque arbre change de représentation d'un coup, à son
 ## Flou des lointains ; mouchetis des arbres corrigé
 
 Aucun impact dialogue : passe de rendu (flou progressif au loin) et correction d'un tirage calculé au pixel dans le nuanceur de la végétation.
+
+## Végétation : seuil propre à chaque arbre, hystérésis, fondu étroit, modèles accordés
+
+Aucun impact dialogue : transitions de niveau de détail des arbres (rendu seulement).

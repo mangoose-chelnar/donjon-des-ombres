@@ -521,6 +521,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   const BDOOR = new THREE.MeshLambertMaterial({ color: 0x241a12 });
   const STRAW = new THREE.MeshLambertMaterial({ color: 0xcfae55 }), HIDE = new THREE.MeshLambertMaterial({ color: 0x6d5a44 }), CANVAS = new THREE.MeshLambertMaterial({ color: 0xd8d2c0 }), DITCH = new THREE.MeshLambertMaterial({ color: 0x27332c }), TRACK = new THREE.MeshLambertMaterial({ color: 0x74664f }), BARN = new THREE.MeshLambertMaterial({ color: 0x6e5338 }), THATCH = new THREE.MeshLambertMaterial({ color: 0x8f7c48 }), FURROW = new THREE.LineBasicMaterial({ color: 0x3a2a1c, transparent: true, opacity: 0.55 }); let season = veg?.season || 'ete';couverture.setSeason(season);
   let plantAt = null, vueAt = null, vue=null, mouvement=null, brume=null;
+  let arretAt = null, arretFait = false, arretVu = 0;
   let mesuresParcelles={chargees:0,restantes:0,ms:0,constructionMs:0,brume:null};
   function* arbres() { for (const c of chunks.values()) yield* c.trees; }
   function plant() { if (plantAt) { vegetation.rebuild(arbres(),...plantAt); if(vueAt)vegetation.position(...vueAt); } }
@@ -623,6 +624,9 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       }
       if(changed)revisionOmbres++;
       if (changed || !plantAt || (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 49) { plantAt = [px, pz]; plant(); } // mise à jour des niveaux de détail tous les 7 m ou lors d'un changement de parcelle
+      /* en marche les arbres changent en fondu ; une demi-seconde après l'arrêt, la fenêtre de fondu se referme et les arbres sont fixés dans leur état : aucun ne reste tramé */
+      { const t0 = performance.now(), bouge = !arretAt || (px - arretAt[0]) ** 2 + (pz - arretAt[1]) ** 2 > 0.04, ecoule = Math.min(0.1, (t0 - (arretVu || t0)) / 1000); arretVu = t0; if (bouge) { arretAt = [px, pz, t0]; arretFait = false; } const immobile = t0 - arretAt[2] > 500, k = vegetation.fenetre(); vegetation.fenetre(immobile ? k - ecoule * 3.5 : k + ecoule * 5);
+        if (immobile && !arretFait && vegetation.fenetre() <= 0) { arretFait = true; if (plantAt && (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 0.25) { plantAt = [px, pz]; plant(); } } }
       couverture.update(px,pz,revisionOmbres,all);architectureLOD.update(px,pz);
       mesuresParcelles.ms=Math.round((performance.now()-debut)*10)/10;
     },
