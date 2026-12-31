@@ -600,3 +600,40 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
 - Élimination supplémentaire des lots dont la sphère est entièrement au-delà
   de la profondeur de brume, avec marge de 10 m et restauration en tactique.
   Aucun arbre encore visible ne change de maillage ni ne disparaît par ce test.
+
+### Habitat fonctionnel V1 — programme de pièces et condition sociale
+- Les auberges des plans organiques essaient d'occuper une emprise adaptée (11 × 13 m
+  au village, 14 × 17 m en ville, 16 × 20 m en relais), d'abord en s'étendant
+  derrière leur porte, sinon en prenant une grande parcelle libre. La rue, les
+  autres bâtiments, les parcelles réservées, les enceintes et les accès sont
+  protégés ; si l'espace manque, le petit bâtiment reste. Les plans quadrillés
+  demandent encore une réservation dédiée. Le nom et l'identifiant restent
+  ceux de l'auberge, mais son emplacement peut changer.
+- Le programme impose désormais la salle commune sur au moins la moitié du
+  rez-de-chaussée, la cuisine et les réserves sont réparties derrière elle ;
+  si un logis est trop court, il ne conserve que la salle commune. Une table
+  est réservée quand une case libre existe ; les modèles et meubles existants
+  sont réutilisés. Les auberges générées adoptent un volume rectangulaire.
+- Les manoirs urbains passent de 26 × 16 à 32 × 20 m, les palais de 46 × 24
+  à 60 × 32 m, et celui d'une capitale de 10 000 habitants ou plus à 72 × 38 m.
+  La réservation de la parcelle et le bâtiment utilisent les mêmes dimensions.
+- Les petites maisons pauvres ont un volume simple et un enduit sale (sauf collines et marais), sans
+  cave, au plus un étage ; leurs pièces et meubles sont modestes. Les logis
+  aisés ont salon, cabinet, tapis, armoires et lits de meilleure qualité selon
+  la place. Les immeubles pauvres en ville gardent leurs étages.
+- Limites : les anciens plans comportent encore le facteur d'agrandissement
+  intérieur de 1,2 et une approximation des corps composés des palais ;
+  ce lot ne remplace pas l'intégralité du générateur de plans. Les anciennes
+  sauvegardes dans un bâtiment modifié demandent un essai de reprise. Aucun
+  nouveau stock, aucune économie individuelle, aucun téléchargement de mobilier.
+  Voir test-habitat-fonctionnel.mjs pour l'audit des auberges et des dimensions.
+- Ressources à examiner si un meuble manque : Medieval Tavern Kit (CC0,
+  https://the-fools-foundry.itch.io/medieval-tavern-kit), Medieval Props Pack
+  (CC0, https://mint.gg/free-3d-medieval-prop-models), 50 Medieval Props (CC0,
+  https://agentonair.itch.io/50-medieval-props-free-3d-pack).
+  Audit des 512 plans d'auberge : toutes disposent d'une salle commune couvrant
+  au moins la moitié des cases intérieures du rez-de-chaussée et d'une cuisine;
+  Toutes ont une table dans la salle, avec l’aubergiste réel et la graine exacte. 329 emprises atteignent 100 m², 183 non.
+  2 palais, 9 manoirs, 3 748 habitations pauvres recensés. Contrôles de dialogue
+  et cartographie réussis. L'audit complet des portes et l'essai de sauvegarde
+  ancienne ne sont pas exécutés pour ce lot.

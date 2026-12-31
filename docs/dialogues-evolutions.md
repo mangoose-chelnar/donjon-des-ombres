@@ -565,3 +565,9 @@ Aucun impact dialogue : les sites ruraux gardent leurs identifiants, leurs porte
   celui du site), `test-pnj.mjs` (nom inchangé).
 - Aucun impact dialogue pour le reste : aspect des bâtiments (fonction, aisance, délabré, abandonné), niveau de détail,
   raccords au sol. Les états viennent des dégâts et de la pénurie que les habitants commentent déjà.
+
+## Habitat fonctionnel V1
+
+Aucun impact dialogue : les services, titulaires, métiers et sujets existants
+sont conservés ; seules la taille des locaux et la répartition des pièces et
+du mobilier changent.

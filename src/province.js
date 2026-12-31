@@ -928,7 +928,7 @@ function populate(zid, cfg, s) {
     const outer = wl > 0 ? ringAround(chosen.map(asLot), core, keep) : null, nInside = chosen.length;
     // Emplacement de la demeure du seigneur, réservé d'avance juste derrière le rempart nord (ou les dernières maisons) :
     // ni faubourg, ni grange, ni jardin ne s'y installe.
-    const palBig = pop >= 5000, palW = palBig ? 46 : 26, palD = palBig ? 24 : 16, palM = wl >= 3 ? 14 : 5;
+    const palBig = pop >= 5000, palW = pop >= 10000 ? 72 : palBig ? 60 : 32, palD = pop >= 10000 ? 38 : palBig ? 32 : 20, palM = wl >= 3 ? 14 : 5;
     const palNorth = Math.max(core + 6, ...(outer ? outer.pts.filter((q) => q[1] < 0 && Math.abs(q[0]) < palW / 2 + palM + 6).map((q) => -q[1] + 6) : chosen.map(asLot).filter((l) => l.z < 0 && Math.abs(l.x) < palW / 2 + palM + 6).map((l) => -l.z + Math.hypot(l.hw, l.hd) + 2)));
     const pal = town ? { x: 0, z: -(palNorth + palD / 2 + palM), hw: palW / 2 + palM + 2, hd: palD / 2 + palM + 2, rot: 0 } : null;
     const offPal = (o) => !pal || !overlap(pal, o.rot != null ? o : { ...asLot(o), rot: 0 });
@@ -973,8 +973,38 @@ function populate(zid, cfg, s) {
       let l = l0;
       const craft = uses[k] === 'craft', use = k === millAt ? 'mill' : craft ? 'shop' : uses[k] || 'house', big = use !== 'house';
       if ((use === 'temple' || use === 'mill') && bigLots.length) { // la chapelle et le moulin prennent une grande parcelle, sans masquer la porte d'une voisine
-        const bi = bigLots.findIndex((g) => !chosen.some((m) => m !== l0 && m.nx != null && Math.hypot(m.x + m.nx * (m.hd + 1.5) - g.x, m.z + m.nz * (m.hd + 1.5) - g.z) < Math.hypot(g.hw, g.hd) + 3));
+        const bi = bigLots.findIndex((g) => offPal(g) && !chosen.some((m) => m !== l0 && overlap(g,asLot(m))) && !chosen.some((m) => m !== l0 && m.nx != null && Math.hypot(m.x + m.nx * (m.hd + 1.5) - g.x, m.z + m.nz * (m.hd + 1.5) - g.z) < Math.hypot(g.hw, g.hd) + 3));
         if (bi >= 0) l = chosen[k] = bigLots.splice(bi, 1)[0];
+      }
+      // L'auberge se déploie vers l'arrière : la porte conserve son point sur la rue.
+      // Aucun déplacement des voisins, aucune extension forcée sur un rempart ou une rue.
+      if (use === 'tavern' && op && l.rot != null) {
+        const others = [...chosen.filter((m) => m !== l).map(asLot), ...authored.filter((b) => b.w).map((b) => ({ ...b, hw: b.w / 2, hd: b.d / 2, rot: b.rot || 0 }))];
+        const from = cfg.start || { x: 0, z: 9 };
+        const solids=authored.filter((b)=>b.w).map((b)=>({x:b.x,z:b.z,hw:b.w/2,hd:b.d/2,rot:b.rot||0}));
+        let auparavant=null;
+        const target = s.relay ? [16, 20] : town ? [14, 17] : [11, 13];
+        const fitsInn = (g) => {
+          if (!offPal(g) || !op.clear(g, others) || bigLots.some(q=>q!==g&&overlap(g,q)) || !cornersOf(g).every(([x,z]) => allowed(x,z))) return false;
+          if (outer && !cornersOf(g).every(([x,z]) => Math.hypot(x,z) < outer.at(Math.atan2(z,x)) - 4)) return false;
+          if (op.ring && cornersOf(g).some(([x,z]) => op.ring.some((b,i) => i && segDist(x,z,op.ring[i-1],b)<4))) return false;
+          const trial = [...chosen]; trial[k] = g;
+          const radius=Math.max(...trial.map(q=>q.dist),...chosen.map(q=>q.dist),40)+40;
+          auparavant ??= new Set(reachable(chosen,solids,from,radius));
+          const apres=new Set(reachable(trial,solids,from,radius));
+          return apres.has(g)&&[...auparavant].every(q=>q===l||apres.has(q));
+        };
+        // D'abord l'emplacement déjà réservé ; sinon une grande parcelle libre, avec le même identifiant.
+        for (const [w,d] of [target,[11,13],[9,11]]) {
+          const f = Math.max(l.f,w), dep = Math.max(l.dep,d), shift = (dep-l.dep)/2;
+          const g = { ...l, x:l.x-l.nx*shift, z:l.z-l.nz*shift, f, dep, hw:f/2, hd:dep/2 };
+          g.dist=Math.hypot(g.x,g.z);
+          if (fitsInn(g)) { l=chosen[k]=g; break; }
+        }
+        if (l.f*l.dep < 95) {
+          const bi=bigLots.findIndex((g)=>fitsInn(g));
+          if(bi>=0) l=chosen[k]=bigLots.splice(bi,1)[0];
+        }
       }
       const b = { kind: use === 'temple' ? 'temple' : 'house', id: 'g' + k, x: l.x, z: l.z, door: l.door, use,
         w: town ? 9 : big ? 9 : 7 + Math.floor(R() * 2), d: town ? 7 : big ? 8 : 6 + Math.floor(R() * 2), h: use === 'temple' ? 6.5 : use === 'mill' ? 9 : town ? 5.4 + Math.floor(R() * 3) * 0.6 : 4 + R(),
@@ -986,6 +1016,8 @@ function populate(zid, cfg, s) {
         b.wealth = l.wealth; b.row = b.kind === 'house';
         b.floors = use === 'temple' ? 0 : l.wealth === 'poor' ? 2 + (R() < 0.5 ? 1 : 0) : l.wealth === 'mid' ? 1 + (R() < 0.5 ? 1 : 0) : 2;
       } else { b.wealth = R() < 0.3 ? 'poor' : 'mid'; if (use === 'house' && ['ouest', 'est'].includes(cfg.arch) && R() < 0.5) b.floors = Math.max(b.floors, 1); } // maisons hautes à l'ouest et à l'est
+      if (use === 'tavern') { b.shape = 'simple'; b.floors = Math.max(1,b.floors); b.wealth = b.wealth === 'poor' ? 'mid' : b.wealth; }
+      if (use === 'house' && b.wealth === 'poor' && !b.row) { b.shape = 'simple'; if (!['collines','marais'].includes(cfg.arch)) b.wall = 'sale'; b.floors = Math.min(1,b.floors); b.cellar = false; }
       if (big) {
         b.sign = use === 'tavern' ? (s.relay && !relayNamed ? (relayNamed = true, `Relais de poste « ${innNames[k % innNames.length]} »`) : innNames[k % innNames.length]) : use === 'temple' ? 'Chapelle de Sigmar' : use === 'shop' ? `${craft ? pick(R, CRAFTS[eco.res]) : trades[k]?.nom || 'Échoppe'} ${pick(R, LAST)}` : use === 'forge' ? `Forge ${pick(R, LAST)}` : use === 'mill' ? `Moulin ${pick(R, LAST)}` : town ? 'Relais de diligence' : 'Écurie';
         b.keeper = keeperOf(cfg, zid, k, use, R);
@@ -1076,7 +1108,7 @@ function populate(zid, cfg, s) {
     if (cfg.spawns) cfg.spawns = cfg.spawns.filter((sp) => !chosen.some((l) => Math.hypot(l.x - sp[1], l.z - sp[2]) < 16)); // pas de créatures en pleine rue
     if (town) { // la demeure du seigneur, au bout de la grande rue du nord : manoir, ou palais dans une cité
       // Au plus près de la ville : juste derrière le rempart nord (ou les dernières maisons), là où rien ne gêne
-      const big = pop >= 5000, pw = big ? 46 : 26, pd = big ? 24 : 16, far = -(extent + pd / 2 + 10), mg = wl >= 3 ? 14 : 5;
+      const big = palBig, pw = palW, pd = palD, far = -(extent + pd / 2 + 10), mg = wl >= 3 ? 14 : 5;
       const others = [...cfg.buildings.filter((b) => b.w).map((b) => ({ x: b.x, z: b.z, hw: b.w / 2, hd: b.d / 2, rot: b.rot || 0 })), ...(cfg.yards || [])];
       const north = Math.max(core + 6, ...(outer ? outer.pts.filter((q) => q[1] < 0 && Math.abs(q[0]) < pw / 2 + mg + 6).map((q) => -q[1] + 6) : []));
       let pz = pal ? pal.z : -(north + pd / 2 + mg);
