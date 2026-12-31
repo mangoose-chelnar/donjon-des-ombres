@@ -1,4 +1,5 @@
 import {creerVegetation} from './rendu-vegetation.js';
+import {cleParcelle,planParcelles,empreinteVue,profondeurDisponible,adoucirBrume} from './rendu-parcelles.js';
 import {architectureNaine} from './architecture-naine-recettes.js';
 import {planNaine,reliefNain,empriseNaine} from './architecture-naine.js';
 import {modeleNaine} from './architecture-naine-modeles.js';
@@ -144,7 +145,7 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   roads = [...roads, ...cheminsRuraux(anchor)];
   const ax = anchor.gx, az = anchor.gz, chunks = new Map(), fresh = [], freshSites = [];
   const vegetation = creerVegetation(group, mats, veg);
-  const key = (cx, cz) => cx + ',' + cz;
+  const key = cleParcelle, charge=(cx,cz)=>chunks.has(key(cx,cz));
   // Chemins creux : certaines voies (s.sunk, en mètres) sont encaissées entre deux talus ; le sol est abaissé le long
   // de la voie, sauf aux abords d'une rivière où la chaussée monte au pont. Les tronçons sont rangés par cases de
   // 32 m : le creux se calcule de la même façon partout, que la parcelle soit construite ou non.
@@ -486,7 +487,8 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
   }
   const BDOOR = new THREE.MeshLambertMaterial({ color: 0x241a12 });
   const STRAW = new THREE.MeshLambertMaterial({ color: 0xcfae55 }), HIDE = new THREE.MeshLambertMaterial({ color: 0x6d5a44 }), CANVAS = new THREE.MeshLambertMaterial({ color: 0xd8d2c0 }), DITCH = new THREE.MeshLambertMaterial({ color: 0x27332c }), TRACK = new THREE.MeshLambertMaterial({ color: 0x74664f }), BARN = new THREE.MeshLambertMaterial({ color: 0x6e5338 }), THATCH = new THREE.MeshLambertMaterial({ color: 0x8f7c48 }), FURROW = new THREE.LineBasicMaterial({ color: 0x3a2a1c, transparent: true, opacity: 0.55 }); let season = veg?.season || 'ete';
-  let plantAt = null, vueAt = null;
+  let plantAt = null, vueAt = null, vue=null, mouvement=null, brume=null;
+  let mesuresParcelles={chargees:0,restantes:0,ms:0,constructionMs:0,brume:null};
   function* arbres() { for (const c of chunks.values()) yield* c.trees; }
   function plant() { if (plantAt) { vegetation.rebuild(arbres(),...plantAt); if(vueAt)vegetation.position(...vueAt); } }
   function retirerParcelle(c) {
@@ -502,7 +504,13 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       if (nouveau !== old && plantAt) plant();
       return nouveau;
     },
-    detail: () => ({ ...vegetation.detail(), vegetation: vegetation.stats(), parcelles: chunks.size }),
+    detail: () => ({ ...vegetation.detail(), vegetation: vegetation.stats(), parcelles: chunks.size, streaming:{...mesuresParcelles} }),
+    setView(v) { vue=v; },
+    fogLimit(px,pz,v,maximum,dt) {
+      const cible=profondeurDisponible(px+ax,pz+az,maximum,empreinteVue(v),CHUNK,charge);
+      brume=adoucirBrume(brume,cible,dt);mesuresParcelles.brume=Math.round(brume);
+      return Math.max(.2,brume);
+    },
     setSeason(s) {
       if (!veg || s === season) return;
       season = s;
@@ -537,21 +545,28 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
       return !!r && r.w > FORD && r.d < r.w + 1.5 && !c.roads.some((s) => segDist(lx, lz, s) < Math.max(s.w / 2, BRIDGE_HW) + 0.2); // dès que l'eau monte aux genoux
     },
     roadsNear(lx, lz) { return chunkAt(lx, lz)?.roads || []; },
-    // Charge les parcelles autour de (px, pz). `all` : tout d'un coup (à l'arrivée), sinon deux par appel.
+    // À l'arrivée, charger le carré historique en entier ; ensuite, budget
+    // de deux constructions au plus, sauf les parcelles de sécurité (20 m).
     update(px, pz, all) {
-      vueAt=[px,pz]; vegetation.position(px,pz); // le fondu évolue à chaque image, même sans réinstanciation
-      const cx0 = Math.floor((px + ax) / CHUNK), cz0 = Math.floor((pz + az) / CHUNK);
-      let made = 0, changed = false;
-      for (let r = 0; r <= RADIUS && (all || made < 2); r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
-        if (Math.max(Math.abs(i), Math.abs(j)) !== r || (!all && made >= 2)) continue;
-        const k = key(cx0 + i, cz0 + j);
-        if (!chunks.has(k)) { chunks.set(k, build(cx0 + i, cz0 + j)); made++; changed = true; }
+      const delta=vueAt?{x:px-vueAt[0],z:pz-vueAt[1]}:null;
+      if(delta&&Math.hypot(delta.x,delta.z)>.001&&Math.hypot(delta.x,delta.z)<CHUNK) mouvement=delta;
+      if(all)mouvement=null;
+      vueAt=[px,pz]; vegetation.position(px,pz);
+      const cx0=Math.floor((px+ax)/CHUNK),cz0=Math.floor((pz+az)/CHUNK);
+      const plan=planParcelles({x:px+ax,z:pz+az,taille:CHUNK,rayon:RADIUS,charge,mouvement,vue,all});
+      const debut=performance.now();
+      let made=0,changed=false;
+      for(const p of plan){
+        if(!all&&!p.urgence&&(made>=2||(made>0&&performance.now()-debut>=8)))break;
+        chunks.set(key(p.cx,p.cz),build(p.cx,p.cz));made++;changed=true;
       }
+      mesuresParcelles={...mesuresParcelles,chargees:made,restantes:plan.length-made,constructionMs:Math.round((performance.now()-debut)*10)/10};
       for (const [k, c] of chunks) if (Math.abs(c.cx - cx0) > RADIUS + 1 || Math.abs(c.cz - cz0) > RADIUS + 1) {
         retirerParcelle(c);
         chunks.delete(k); changed = true;
       }
       if (changed || !plantAt || (px - plantAt[0]) ** 2 + (pz - plantAt[1]) ** 2 > 49) { plantAt = [px, pz]; plant(); } // mise à jour des niveaux de détail tous les 7 m ou lors d'un changement de parcelle
+      mesuresParcelles.ms=Math.round((performance.now()-debut)*10)/10;
     },
     grangesActives() { return [...chunks.values()].flatMap((c) => c.granges || []); },
     rurauxActifs(){return [...chunks.values()].flatMap(c=>c.ruraux||[]);},

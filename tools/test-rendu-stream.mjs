@@ -25,8 +25,16 @@ stream.setDetail(.5);assert.equal(check(),before);
 stream.setDetail(3);assert.equal(check(),before);
 stream.setSeason('hiver');assert.equal(check(),before);
 assert.equal(stream.heightAt(0,0),h);assert.equal(stream.solidAt(0,0),solid);
-for(let i=0;i<6;i++)stream.update(180,0,false);
-check();
+const view={yaw:-Math.PI/2,pitch:0,fov:68,aspect:1.77,far:275};
+stream.setView(view);
+for(let i=0;i<12;i++){
+ const x=i*16;stream.update(x,0,false);
+ assert.ok(stream.chunkAt(x,0),'parcelle sous le joueur');
+ const d=stream.detail();assert.ok(d.parcelles<=81);
+ assert.ok(d.streaming.chargees<=4);
+ const far=stream.fogLimit(x,0,view,275,.05);assert.ok(far>.2&&far<=275);
+}
+check();console.log('Diagnostic streaming',stream.detail().streaming);
 stream.dispose();
 assert.equal(group.children.length,0);
 assert.equal(disposes,0);

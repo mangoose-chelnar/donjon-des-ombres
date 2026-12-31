@@ -409,3 +409,15 @@ sauvegarde, et une ligne dans `docs/dialogues-evolutions.md`.
   séparément les instances réservées et les arbres logiques. Tests mathématiques,
   injection dans les shaders Three et terrain ; compilation GPU et aspect en jeu
   à vérifier sur un navigateur WebGL. Pas de modification des sauvegardes.
+- Rendu terrain V3 : ordre de chargement des parcelles de 96 m selon la proximité,
+  la sécurité à 20 m et le déplacement (ou le regard) ; préchargement du côté de
+  la marche et du champ de vision, limité à la couronne de rétention existante
+  (81 parcelles au maximum). Arrivée synchrone historique de 49 parcelles ; en
+  marche, deux constructions par image au plus, arrêt après une construction
+  coûteuse (budget souple 8 ms), sauf priorité de sécurité. Brume temporairement
+  bornée par l'empreinte conservative du champ de vision sur les parcelles déjà
+  chargées ; retour graduel à la météo (45 m/s). Pas de changement en vue tactique.
+  Métriques dans `api.detail()` : constructions, reste, durée construction et
+  mise à jour, distance de brume. Tests d'ordre, couverture, déplacement et 300
+  sommets de raccord sur trois milieux ; GPU, fluidité et aspect à vérifier en jeu.
+  Pas de découpage interne d'une construction coûteuse ni de modification du relief.

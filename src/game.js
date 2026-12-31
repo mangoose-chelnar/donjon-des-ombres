@@ -1539,6 +1539,7 @@ export function frame(now) {
     for (const a of G.zone.conseqActors || []) a.update(dt, light, false); // réfugiés et blessés
     if (!G.ride) updateMonsters(dt, t, light);
     updateProjectiles(dt);
+    G.zone.stream?.setView({yaw:G.yaw,pitch:G.pitch,fov:camera.fov,aspect:camera.aspect,far:scene.fog.far});
     G.zone.update(dt, t, G.pos);
     if (G.zone.stream) roam(dt);
     if (G.zone.indoor) torch.intensity = (G.zone.ambient > 0.5 ? 6 : 20) + Math.sin(t * 9) * 1.5 + Math.sin(t * 23) * 0.8;
@@ -1550,6 +1551,10 @@ export function frame(now) {
   // Vue tactique : la caméra est à une centaine de mètres au-dessus du sol ; la brume du monde, réglée pour une vue à
   // hauteur d'homme, blanchirait tout. On l'écarte le temps du rendu, puis on la remet.
   const fn = scene.fog.near, ff = scene.fog.far; if (tactical.active) { scene.fog.near = 400; scene.fog.far = 2000; }
+  else if(G.zone.stream?.fogLimit){
+    scene.fog.far=G.zone.stream.fogLimit(G.pos.x,G.pos.z,{yaw:G.yaw,pitch:G.pitch,fov:camera.fov,aspect:camera.aspect},ff,dt);
+    scene.fog.near=Math.min(fn,scene.fog.far*.2);
+  }
   const hi = hemi.intensity; if (tactical.active && G.zone.indoor) hemi.intensity = Math.max(hi, 0.85); // sous terre, vue de haut : assez de jour pour lire les lieux
   try { renderer.render(scene, tactical.active?tactical.camera:camera); } catch (e) { window.bootError?.(e.message); }
   scene.fog.near = fn; scene.fog.far = ff; hemi.intensity = hi;

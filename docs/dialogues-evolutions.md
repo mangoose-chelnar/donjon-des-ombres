@@ -499,3 +499,8 @@ les informations accessibles aux PNJ restent identiques.
 
 Aucun impact dialogue : fondu visuel et filtrage des images uniquement ;
 positions, rencontres, collisions et informations de la province inchangées.
+
+## Rendu terrain V3
+
+Aucun impact dialogue : seul l'ordre de chargement des parcelles et la limite
+visuelle temporaire changent. Les lieux, populations et connaissances restent identiques.
