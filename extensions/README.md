@@ -1460,3 +1460,18 @@ registerSourcePolitique({ id: 'conseils_du_sud', read: (monde) => [{ id: 'pacte'
 Niveaux : individu, famille, guilde, village, ville, faction, province, empire. Un PNJ ne connaît une relation que si
 son métier suit ce niveau (`RANG_POLITIQUE`, un cran de plus par ouï-dire), qu'elle est à portée de son horizon, et,
 si elle est secrète (`secret` > 0,5), qu'il en est membre lui-même (individu, famille ou guilde). Coordonnées en km.
+
+## Interactions sociales : ce qu'un modèle de mission peut en attendre
+
+Les actes sociaux (`src/social.js`, `src/dialogue-influence.js`) ne créent ni offre ni issue : ils jouent sur des enjeux
+que le moteur connaît déjà. Un modèle de mission en profite sans rien déclarer : le prix et la parole donnée valent pour
+toute offre proposée. Deux crochets optionnels de modèle s'y ajoutent :
+
+- `part(offre, monde)` : la part de la récompense due quand le travail a été partagé (par exemple `o.partAutorite`
+  après une patrouille demandée) ; 1 par défaut ;
+- `resolu` peut tenir compte de `offre.voie` (`'autorite'`) pour reconnaître une issue obtenue sans combat.
+
+Les effets possibles s'ajoutent à la liste du gestionnaire : `securite` (patrouille demandée, exécutée par la simulation)
+et `dette` (somme due après un mensonge démenti). La chance d'un acte se lit dans les carrières : pour qu'une carrière
+d'extension compte, ajoutez ses gains aux ancrages `persuasion`, `marchandage`, `tromperie`, `intimidation` ou `autorite`
+de `src/carrieres/jeu.js`.

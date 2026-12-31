@@ -44,6 +44,8 @@ export function appliquer(flags, effets, jeu, ctx, npc) {
     affinite: (id, d) => { const m = flags.dialogues?.npcs?.['p:' + id] || (id === npc.id ? getMemory(flags.dialogues, npc, ctx).m : null); if (m) m.affinity = Math.max(-1, Math.min(1, m.affinity + d)); }, // la mémoire du PNJ concerné, s'il en a une
     reputation: (e) => { const p = jeu.lieuXZ?.(e.ref) || {}; inscrire(pol, { id: e.id, entite: entite(e.niveau, e.ref), delta: e.delta, jour: ctx.day, x: p.x ?? null, z: p.z ?? null, lieu: ['village', 'ville'].includes(e.niveau) ? e.ref : ctx.placeId, raison: e.raison }); },
     economie: (e) => { if (e.action === 'livraison') livraisonConvenue(jeu.econ, e.de, e.vers, e.bien, e.qte); },
+    securite: (e) => jeu.securite?.(e), // une patrouille demandée : la simulation la fait venir (patrolReport)
+    dette: (e) => { const S = (flags.social ??= { v: 1, mensonges: [], promesses: [], parjures: 0 }); (S.dettes ??= {})[e.npc] = (S.dettes[e.npc] || 0) + e.montant; },
   });
 }
 
