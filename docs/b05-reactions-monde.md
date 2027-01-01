@@ -11,6 +11,7 @@ parallèle : tout est lu dans `economie.js`, `transport.js`, `populations.js`, `
 | Table des événements militaires | `dialogue-nouvelles.js` (`EVENT`, `FACTION`) | Une seule table ; `dialogue-province.js` l'importe (la sienne, à qui manquait « camp évacué », est supprimée). |
 | Événements économiques | `dialogue-nouvelles.js` (`economicFact`) | En plus des pénuries : perte de convoi, convoi bloqué, pillé, dégagé, route fermée ; une livraison n'est racontée que si elle clôt une nouvelle (convoi bloqué ou en pertes). Pas de chiffre : la quantité reste dans l'économie. |
 | Fin d'un événement | `dialogue-nouvelles.js` (`finDe`) | La fin est une nouvelle (`fin:<id>`, champ `fins`) partie du lieu où elle se constate : disette finie (`enDisette`), route rouverte (tronçon rouvert), convoi dégagé ou arrivé, camp détruit ou évacué (clôt la bande qui en venait). Elle voyage comme les autres. |
+| Épisodes suivis | `dialogue-nouvelles.js` (`suivis`) | Un épisode ouvert (lieu en disette, tronçon fermé, convoi bloqué ou en pertes, bande) est suivi par ses identifiants existants, avec ceux des nouvelles qui en ont parlé, jusqu'à sa fin réelle : la fin part du lieu concerné même si ces nouvelles ont expiré du réseau. Borné (200 épisodes, 240 jours sans nouvelle) ; aucune nouvelle n'est conservée au-delà de sa durée. |
 | Savoir du PNJ | `dialogues.js` (`availableFact`) | Une fin reçue clôt la nouvelle ; sans elle, la dernière information reste, avec sa date (l'absence de nouvelle n'est pas une fin). |
 | Patrouilles | `dialogue-province.js` | Observation locale des patrouilles réelles (`S.patrols`) qui partent du lieu ou y viennent. |
 | Prix | `economie.js` (`prixEquilibre`, `enDisette`) | Le prix d'équilibre est celui que l'économie fixe quand le stock égale le besoin (même formule). Une seule définition de la disette. |
@@ -60,7 +61,7 @@ même après sauvegarde relue.
 ## Limites
 
 - Seuls les PNJ matérialisés près de la compagnie réagissent.
-- Une nouvelle expirée avant la fin de l'événement ne donne pas de fin : le PNJ qui la savait la garde, datée.
+- Un épisode sans nouvelle depuis 240 jours (bande jamais revue, convoi perdu de vue) n'est plus suivi ; au-delà de 200 épisodes ouverts, les plus anciens sont oubliés.
 - Une pénurie n'est signalée par l'économie qu'au premier jour puis tous les quatorze jours ; le réseau ne reconstitue pas
   les semaines passées après une longue absence (inchangé).
 - Limites du réseau : 120 nouvelles, 40 lieux par nouvelle, 4 étapes ; l'économie garde ses 500 derniers événements.

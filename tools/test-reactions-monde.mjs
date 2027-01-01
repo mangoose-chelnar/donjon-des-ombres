@@ -61,14 +61,14 @@ assert.ok(concerne({ domaine: 'vivres', sens: 'mauvais' }, ENJEUX.paysan) && !co
   assert.equal(recue.day, 0, 'sa date d’origine reste'); assert.ok(recue.hops >= 1 && /venus de/.test(recue.source), 'de seconde main, avec sa provenance');
   // La disette finit à Adelsdorf : la fin part de là, Casselbach ne le sait pas encore
   disette.shortageDays = 0; disette.foodCoverage = 1; tick(++d);
-  assert.ok(localNews(sim, 'a', d, places).some((f) => f.id === 'fin:eco:0:penurie:a'), 'la fin est constatée sur place');
+  assert.ok(localNews(sim, 'a', d, places).some((f) => f.id.startsWith('fin:disette:a:')), 'la fin est constatée sur place');
   assert.ok(!localNews(sim, 'c', d, places).some((f) => f.id.startsWith('fin:')), 'au loin, pas encore');
   // Un habitant de Casselbach qui a appris la pénurie la garde, datée, jusqu'à la nouvelle de la fin
   const S = {}; stateOf(S); const hab = { id: 'c:hab', name: 'Hans', title: 'Paysan', fonction: 'paysan', role: 'villager' }, m = getMemory(S.dialogues, hab, ctx(d)).m;
   m.knowledge.push({ ...recue, learned: d });
   assert.equal(availableFact(m, hab, ctx(d + 20, []), 'commerce')?.id, recue.id, 'sans nouvelle, l’ancienne information reste (l’absence de nouvelle n’est pas une fin)');
   const d0 = d; while (!localNews(sim, 'c', d, places).some((f) => f.id.startsWith('fin:')) && d < d0 + 8) tick(++d);
-  const fin = localNews(sim, 'c', d, places).find((f) => f.id === 'fin:eco:0:penurie:a'); assert.ok(fin && d > d0, 'la fin arrive à son tour, par la route');
+  const fin = localNews(sim, 'c', d, places).find((f) => f.id.startsWith('fin:disette:a:')); assert.ok(fin && d > d0, 'la fin arrive à son tour, par la route');
   m.knowledge.push({ ...fin, learned: d }); assert.equal(availableFact(m, hab, ctx(d, []), 'commerce')?.id, fin.id, 'la fin reçue clôt l’ancienne nouvelle');
   // 7. Aucune conséquence en double : le réseau des nouvelles ne touche ni stocks, ni convois, ni effectifs
   assert.equal(JSON.stringify({ ...sim, dialogueNews: undefined, day: 0, economie: { ...sim.economie, day: 0, settlements: sim.economie.settlements.map((t) => t.id === 'a' ? { ...t, shortageDays: 1, foodCoverage: .6 } : t) } }), avant, 'seul sim.dialogueNews change');
@@ -84,7 +84,50 @@ assert.ok(concerne({ domaine: 'vivres', sens: 'mauvais' }, ENJEUX.paysan) && !co
   advanceNews(sim, 0, P); sim.day = sim.economie.day = 1; sim.events.push({ jour: 1, secteur: 0, type: 'camp_detruit', id: 'camp1', faction: 'orques' }); sim.economie.events.push({ jour: 1, type: 'convoi_secouru', convoi: 'K1', localite: 'b', bien: 'grain' }); advanceNews(sim, 1, P);
   const R = sim.dialogueNews.records, camp = Object.values(R).find((r) => r.fact.ref?.evt === 'camp_detruit'), sec = Object.values(R).find((r) => r.fact.ref?.evt === 'convoi_secouru');
   assert.deepEqual(camp.fact.fins, ['evt:0:0:horde_formee:h1'], 'le camp détruit clôt la bande'); assert.deepEqual(sec.fact.fins, ['eco:0:convoi_bloque:K1'], 'le convoi dégagé clôt le blocage');
+  assert.deepEqual(sim.dialogueNews.suivis, {}, 'épisodes clos : plus rien à suivre');
   assert.ok(!/\d/.test(sec.fact.detail), 'pas de chiffre : la quantité reste dans l’économie');
+}
+
+// Régression : la fin part même quand la nouvelle du début a expiré du réseau (disette, route, convoi, bande),
+// atteint le PNJ éloigné qui savait le début, et survit à une sauvegarde relue en plein épisode
+{
+  const places = [{ id: 'a', name: 'Adelsdorf', pop: 1200 }, { id: 'b', name: 'Bergheim', pop: 1200 }, { id: 'c', name: 'Casselbach', pop: 1200 }, { id: 'd', name: 'Dornfeld', pop: 1200 }];
+  const mk = () => ({ day: 0, day0: 0, sectors: [{ id: 0, settlements: [{ nom: 'Adelsdorf' }] }], patrols: [], events: [{ jour: 0, secteur: 0, type: 'horde_formee', id: 'h9', origine: 'camp9', faction: 'orques' }],
+    economie: { day: 0, settlements: [{ id: 'a', shortageDays: 1, foodCoverage: .6 }, { id: 'b', shortageDays: 0, foodCoverage: 1 }, { id: 'c', shortageDays: 0, foodCoverage: 1 }], convoys: [{ status: 'route', path: [{ id: 'ab' }, { id: 'bc' }] }],
+      events: [{ jour: 0, type: 'penurie', localite: 'a' }, { jour: 0, type: 'route_modifiee', route: 'ad', fermeeJusqua: 40 }, { jour: 0, type: 'convoi_bloque', convoi: 'K2', route: 'bc' }],
+      edges: [{ id: 'ab', a: 'a', b: 'b', length: 20000, risk: 0, closedUntil: 0 }, { id: 'bc', a: 'b', b: 'c', length: 20000, risk: 0, closedUntil: 0 }, { id: 'ad', a: 'a', b: 'd', length: 20000, risk: 0, closedUntil: 40 }] } });
+  const P = places.map((p) => ({ ...p, sector: 0 }));
+  const run = (sim, d0, d1, f) => { for (let d = d0; d <= d1; d++) { sim.day = sim.economie.day = d; f?.(sim, d); advanceNews(sim, d, P); } };
+  const sim = mk(); run(sim, 0, 25);
+  const R = sim.dialogueNews.records;
+  assert.ok(!R['eco:0:penurie:a'] && !R['eco:0:route_fermee:ad'] && !R['eco:0:convoi_bloque:K2'] && !R['evt:0:0:horde_formee:h9'], 'les nouvelles du début ont expiré du réseau');
+  assert.deepEqual(Object.keys(sim.dialogueNews.suivis).sort(), ['bande:camp9', 'bande:h9', 'convoi:K2', 'disette:a', 'route:ad'], 'les épisodes ouverts restent suivis, par leurs identifiants');
+  assert.ok(JSON.stringify(sim.dialogueNews.suivis).length < 1500, 'le suivi reste léger (pas de copie des nouvelles)');
+  // Un habitant de Casselbach avait appris la disette au début ; il la garde
+  const S = {}; stateOf(S); const hab = { id: 'c:hab2', name: 'Otto', title: 'Paysan', fonction: 'paysan', role: 'villager' }, m = getMemory(S.dialogues, hab, ctx(3)).m;
+  m.knowledge.push({ id: 'eco:0:penurie:a', topic: 'commerce', day: 0, news: true, hops: 2, quality: .7, ttl: 10, source: 'des voyageurs, venus de Bergheim', detail: 'Le marché d’Adelsdorf manque de vivres.', short: 'On signale une pénurie à Adelsdorf.', learned: 3 });
+  assert.equal(availableFact(m, hab, ctx(25, []), 'commerce')?.id, 'eco:0:penurie:a', 'toujours connue, datée');
+  // Sauvegarde et rechargement en plein épisode
+  const copie = JSON.parse(JSON.stringify(sim));
+  const fin = (x, d) => { const e = x.economie; if (d === 26) { e.settlements[0].shortageDays = 0; e.settlements[0].foodCoverage = 1; e.events.push({ jour: 26, type: 'convoi_secouru', convoi: 'K2', localite: 'c', bien: 'grain' }); x.events.push({ jour: 26, secteur: 0, type: 'camp_detruit', id: 'camp9', faction: 'orques' }); } if (d === 40) e.edges[2].closedUntil = 0; };
+  run(sim, 26, 32, fin); run(copie, 26, 32, fin);
+  assert.equal(JSON.stringify(copie.dialogueNews), JSON.stringify(sim.dialogueNews), 'identique après rechargement');
+  const F = () => Object.values(sim.dialogueNews.records).map((r) => r.fact);
+  const dis = F().find((f) => f.id.startsWith('fin:disette:a:')), conv = F().find((f) => f.ref?.evt === 'convoi_secouru'), camp = F().find((f) => f.ref?.evt === 'camp_detruit');
+  assert.deepEqual(dis?.fins, ['eco:0:penurie:a'], 'la fin de la disette clôt la nouvelle expirée');
+  assert.deepEqual(conv?.fins, ['eco:0:convoi_bloque:K2'], 'le convoi dégagé longtemps après son blocage');
+  assert.deepEqual(camp?.fins, ['evt:0:0:horde_formee:h9'], 'le camp détruit longtemps après la bande');
+  // La fin de la disette arrive à Casselbach par la route et clôt ce que savait l'habitant
+  const at = sim.dialogueNews.records[dis.id].at.c; assert.ok(at && at.day > 26 && at.hops >= 1, 'la fin parvient au lieu éloigné, par la route');
+  const recue = localNews(sim, 'c', 32, places).find((f) => f.id === dis.id); m.knowledge.push({ ...recue, learned: 32 });
+  assert.equal(availableFact(m, hab, ctx(32, []), 'commerce')?.id, dis.id, 'la fin reçue clôt l’ancienne nouvelle');
+  assert.deepEqual(Object.keys(sim.dialogueNews.suivis), ['route:ad'], 'la route, encore fermée, reste suivie');
+  run(sim, 33, 44, fin); run(copie, 33, 44, fin);
+  assert.equal(JSON.stringify(copie.dialogueNews), JSON.stringify(sim.dialogueNews), 'identique après rechargement (route)');
+  assert.deepEqual(F().find((f) => f.id.startsWith('fin:route:ad:'))?.fins, ['eco:0:route_fermee:ad'], 'la route rouverte après une longue fermeture');
+  assert.deepEqual(sim.dialogueNews.suivis, {}, 'plus rien à suivre');
+  // Une partie antérieure au suivi : ce qui circule encore est repris
+  const vieux = mk(); run(vieux, 0, 1); delete vieux.dialogueNews.suivis; run(vieux, 2, 3); assert.ok(vieux.dialogueNews.suivis['disette:a'], 'reprise d’une sauvegarde sans suivi');
 }
 
 // 5. Une information incertaine garde son incertitude ; une crainte ne devient pas une certitude

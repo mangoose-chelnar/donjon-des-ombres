@@ -881,3 +881,10 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
   tempérament, la relation (B03) et le registre (B04) ; jamais un fait, au conditionnel sur une rumeur, rien ne change
   dans le monde. Accès : seulement après un fait que le PNJ connaît.
 - Test : `test-reactions-monde`. Détail : `docs/b05-reactions-monde.md`.
+
+### B05, correctif de revue : fins après expiration
+
+- Une fin d'événement ne dépend plus de la présence de la nouvelle initiale : les épisodes ouverts (disette, route fermée,
+  convoi, bande) sont suivis par leurs identifiants jusqu'à leur fin réelle (`suivis` dans `dialogueNews`), puis clos.
+- Tests : disette et route plus longues que leur nouvelle, convoi dégagé et camp détruit tardifs, PNJ éloigné, sauvegarde
+  relue en plein épisode, partie antérieure sans suivi.

@@ -31,12 +31,25 @@ export function economicFact(e,lieux,day0){
 }
 // La fin d'un événement est elle-même une nouvelle, partie du lieu où l'on constate la fin : elle voyage comme les
 // autres, et celui qu'elle n'a pas atteint garde ce qu'il savait, daté. `fins` : les nouvelles qu'elle clôt.
-function finDe(f,today,texte){return {id:'fin:'+f.id,topic:f.topic,day:today,news:true,hops:0,quality:.9,source:f.source,ttl:f.ttl,secret:f.secret??.08,urgency:.35,fins:[f.id],ref:{type:'fin',de:f.ref||null},...texte};}
+// Événements ouverts : ce qu'il faut pour annoncer leur fin, même si leurs nouvelles ont expiré du réseau. Une entrée par
+// épisode (clé tirée des identifiants existants : lieu en disette, tronçon fermé, convoi, bande) avec les identifiants des
+// nouvelles qui en ont parlé ; elle part quand la fin est annoncée, ou par l'âge. Pas de copie des nouvelles elles-mêmes.
+export const SUIVI_MAX=200, SUIVI_AGE=240;
+export function clesSuivi(f){const R=f.ref||{},k=[];
+ if(f.fin?.disette)k.push('disette:'+f.fin.disette);if(f.fin?.route)k.push('route:'+f.fin.route);
+ if(R.type==='economie'&&R.convoi&&['convoi_bloque','perte_convoi'].includes(R.evt))k.push('convoi:'+R.convoi);
+ if(R.type==='militaire'&&!['camp_detruit','camp_evacue'].includes(R.evt)){if(R.bande!=null)k.push('bande:'+R.bande);if(R.origine!=null)k.push('bande:'+R.origine);}
+ return k;}
+function suivre(s,f,today){for(const k of clesSuivi(f)){const e=s.suivis[k]??={ids:[],depuis:today,topic:f.topic,source:f.source,ttl:f.ttl,secret:f.secret??.08,ref:f.ref||null};if(!e.ids.includes(f.id))e.ids.push(f.id);e.vu=today;}}
+function finDe(k,e,today,texte){return {id:'fin:'+k+':'+today,topic:e.topic,day:today,news:true,hops:0,quality:.9,source:e.source,ttl:e.ttl,secret:e.secret,urgency:.35,fins:[...e.ids],ref:{type:'fin',de:e.ref},...texte};}
+// Ce qu'une fin clôt : l'épisode suivi (toutes ses nouvelles), que les nouvelles soient encore en circulation ou non
+function clore(s,k){const e=s.suivis[k];delete s.suivis[k];return e;}
 const count=o=>Object.keys(o).length;
 function insert(s,f,origins,today){
  if(!f||!origins.length||s.records[f.id]||f.day>today||f.day<today-2)return;
  const at=Object.fromEntries(origins.slice(0,6).map(id=>[id,{day:today,hops:0,quality:f.quality,via:null}]));
  s.records[f.id]={fact:f,at,transit:[]};
+ suivre(s,f,today);
 }
 // Un instantané journalier : les nouvelles partent après les arrivées du jour,
 // jamais de deux bonds instantanés ; une fermeture réelle retarde le porteur.
@@ -56,6 +69,7 @@ export function advanceNews(sim,day,places,extra=[]){
  if(!sim||!Number.isInteger(day))return null;
  let s=sim.dialogueNews;
  if(!s||s.v!==1||!s.records||!Number.isInteger(s.day))s=sim.dialogueNews={v:1,day:day-1,records:{},stats:{arrivals:0,sent:0}};
+ if(!s.suivis){s.suivis={};for(const r of Object.values(s.records))suivre(s,r.fact,s.day);} // partie antérieure : on reprend ce qui circule encore
  if(day<=s.day)return s;
  const nodes=new Map(places.map(p=>[p.id,p])),bySector=new Map(),edges=new Map(),adj=new Map();
  for(const p of places){if(!bySector.has(p.sector))bySector.set(p.sector,[]);bySector.get(p.sector).push(p);}
@@ -78,7 +92,7 @@ export function advanceNews(sim,day,places,extra=[]){
  for(const e of [...(sim.events||[])].sort((a,b)=>a.jour-b.jour)){
   const f=militaryFact(e,sim.sectors[e.secteur],day0);
   // Un camp détruit ou évacué clôt ce qu'on disait de la bande qui en venait
-  if(f&&['camp_detruit','camp_evacue'].includes(e.type)&&e.id!=null){const L=Object.values(s.records).filter(r=>r.fact.ref?.type==='militaire'&&r.fact.id!==f.id&&(r.fact.ref.bande===e.id||r.fact.ref.origine===e.id)&&!['camp_detruit','camp_evacue'].includes(r.fact.ref.evt)).map(r=>r.fact.id);if(L.length)f.fins=L;}
+  if(f&&['camp_detruit','camp_evacue'].includes(e.type)&&e.id!=null&&!s.records[f.id]){const x=clore(s,'bande:'+e.id);if(x){f.fins=[...x.ids];for(const id of x.ids)for(const [k,y] of Object.entries(s.suivis))if(y.ids.includes(id))delete s.suivis[k];}}
   insert(s,f,e.localite&&nodes.has(e.localite)?[e.localite]:(bySector.get(e.secteur)||[]).map(p=>p.id),today);
  }
  const eco=sim.economie,lieuxDe=e=>{const r=e.route&&edges.get(e.route);return {place:nodes.get(e.localite),route:r?[nodes.get(r.a),nodes.get(r.b)]:null};};
@@ -86,15 +100,18 @@ export function advanceNews(sim,day,places,extra=[]){
  for(const e of faits){
   const L=lieuxDe(e),f=economicFact(e,L,day0);if(!f)continue;
   // Un convoi dégagé ou arrivé clôt ce qu'on disait de lui (bloqué, pertes) ; une livraison ordinaire n'est pas racontée
-  if(['convoi_secouru','livraison'].includes(e.type)){f.fins=Object.values(s.records).filter(r=>r.fact.ref?.convoi===e.convoi&&['convoi_bloque','perte_convoi'].includes(r.fact.ref?.evt)).map(r=>r.fact.id);if(e.type==='livraison'&&!f.fins.length)continue;}
+  if(['convoi_secouru','livraison','convoi_pille'].includes(e.type)&&!s.records[f.id]){const x=clore(s,'convoi:'+e.convoi);if(e.type!=='convoi_pille')f.fins=x?[...x.ids]:[];if(e.type==='livraison'&&!f.fins.length)continue;} // un pillage clôt aussi le suivi du convoi (il n'arrivera pas)
   insert(s,f,L.place?[L.place.id]:L.route?L.route.filter(Boolean).map(p=>p.id):[],today);
  }
- // Fins constatées sur place : la disette est finie, la route est rouverte (état des gestionnaires, lu tel quel)
- for(const r of Object.values(s.records)){
-  const f=r.fact;if(!f.fin||r.fini!=null||s.records['fin:'+f.id])continue;
-  if(f.fin.disette){const t=eco?.settlements?.find(q=>q.id===f.fin.disette),p=nodes.get(f.fin.disette);if(!t||!p||enDisette(t))continue;r.fini=today;insert(s,finDe(f,today,{detail:'La disette est finie à '+p.name+' : le marché est de nouveau approvisionné.',short:'La disette est finie à '+p.name+'.'}),[p.id],today);}
-  else if(f.fin.route){const e=edges.get(f.fin.route);if(!e||closed(e))continue;const a=nodes.get(e.a),b=nodes.get(e.b);r.fini=today;insert(s,finDe(f,today,{detail:'La route entre '+a.name+' et '+b.name+' est rouverte.',short:'La route est rouverte.'}),[a.id,b.id],today);}
+ // Fins constatées sur place, pour chaque épisode suivi : la disette est finie, la route est rouverte (état des
+ // gestionnaires, lu tel quel). La fin part du lieu concerné, même si les nouvelles du début ont expiré.
+ for(const [k,e] of Object.entries(s.suivis)){
+  if(k.startsWith('disette:')){const id=k.slice(8),t=eco?.settlements?.find(q=>q.id===id),p=nodes.get(id);if(!t||!p||enDisette(t))continue;clore(s,k);insert(s,finDe(k,e,today,{detail:'La disette est finie à '+p.name+' : le marché est de nouveau approvisionné.',short:'La disette est finie à '+p.name+'.'}),[p.id],today);}
+  else if(k.startsWith('route:')){const r=edges.get(k.slice(6));if(!r||closed(r))continue;const a=nodes.get(r.a),b=nodes.get(r.b);clore(s,k);insert(s,finDe(k,e,today,{detail:'La route entre '+a.name+' et '+b.name+' est rouverte.',short:'La route est rouverte.'}),[a.id,b.id],today);}
  }
+ // Borne : les épisodes les plus anciens (bande jamais revue, convoi perdu de vue) finissent par être oubliés
+ const S=Object.entries(s.suivis).filter(([,e])=>today-(e.vu??e.depuis)<=SUIVI_AGE).sort((x,y)=>(y[1].vu??0)-(x[1].vu??0)).slice(0,SUIVI_MAX);s.suivis=Object.fromEntries(S);
+
  // Faits apportés par d'autres gestionnaires (actes de la compagnie…), partis de leur lieu d'origine
  for(const x of extra)if(x?.fact&&x.lieu&&nodes.has(x.lieu))insert(s,x.fact,[x.lieu],today);
  // Limite dure : les faits les plus récents et urgents sont conservés.
