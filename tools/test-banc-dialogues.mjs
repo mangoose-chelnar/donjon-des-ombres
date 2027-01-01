@@ -63,7 +63,7 @@ situation('secret', () => { // permissions et confiance : un secret ne se livre 
 situation('rumeurs et ouï-dire', () => { // un fait de seconde main ne devient jamais certain ; une déformation le dit
   const ou = { id: 'banc:oui', topic: 'securite', day: 10, detail: 'Des brigands campent au gué.', short: 'Des brigands campent au gué.', quality: .95, ttl: 5, source: 'un colporteur', hops: 2 };
   for (let k = 0; k < 20; k++) { const S = stateOf({}), p = pnj('Oui' + k, k % 2 ? 'Garde' : 'Aubergiste'); begin(S, p, jour); const r = answer(S, p, { ...jour, facts: [ou] }, 'securite');
-    assert.notEqual(r.action, 'franc'); if (r.action === 'rumeur') assert.match(r.text, /On m’a dit|pas certain/); if (r.action === 'deforme') assert.match(r.text, /confirmer/); }
+    assert.notEqual(r.action, 'franc'); if (r.action === 'rumeur') assert.match(r.text, /On m’a dit|pas certain|raconte|entendu|se dit|Paraît/, 'l’ouï-dire garde sa marque de doute, quelle que soit la voix'); if (r.action === 'deforme') assert.match(r.text, /confirmer/); }
 });
 
 situation('sujets des modules', () => { // chaque sujet enregistré par un module se joint par son intitulé et ses mots

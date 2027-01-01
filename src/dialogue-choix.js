@@ -1,5 +1,5 @@
 // Présentation seulement : ni lecture de fournisseurs, ni apprentissage, ni mutation.
-import { METIERS } from './metiers.js';
+import { METIERS, fonctionDe } from './metiers.js';
 import { topicsFor, profession, skillFor, relancesPossibles, RELANCES_FAIT } from './dialogues.js';
 
 export const MAX_CHOIX = 4;
@@ -86,7 +86,7 @@ function entries(npc,m,ctx) {
 }
 function validFact(f,day) {return f&&Number.isFinite(f.day)&&f.day<=day&&day-f.day<=f.ttl&&(f.secret??0)<=.35&&(f.quality??0)>=.55;}
 export function choixDialogue(npc,m={},ctx={},options={}) {
-  const all=entries(npc,m,ctx), role=profession(npc), ord=FONCTIONS[npc.fonction]||METIERS[npc.fonction]?.sujets||PRIORITES[role]||[], day=ctx.day??0;
+  const all=entries(npc,m,ctx), role=profession(npc), fn=fonctionDe(npc),ord=FONCTIONS[fn]||METIERS[fn]?.sujets||PRIORITES[role]||[] /* le métier réel, lu aussi dans le titre : ses sujets d'abord, les autres restent */, day=ctx.day??0;
   const limit=Math.max(0,Math.min(MAX_CHOIX,options.limit??MAX_CHOIX));
   const service=taskAvailable(npc,m,ctx);
   const known=(m.knowledge||[]).filter(f=>validFact(f,day));

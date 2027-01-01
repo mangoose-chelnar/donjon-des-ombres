@@ -1,3 +1,4 @@
+import { rangDe } from './social.js';
 import {signalLocalSousSol} from './guerre-souterraine.js';
 import {defenseLocale} from './defense-localites.js';
 import {siteRural} from './sites-ruraux.js';
@@ -113,7 +114,9 @@ export function makeDialogueContext(G,api,npc,requested=null){
  // de tout le Stirland pour une conversation. Les voyageurs éphémères sont exclus.
  const roster=here?(api.DB?.zones?.[zoneOf(here)]?.npcs||[]):[];
  const services={relais:!!here?.relay,port:!!here&&!!(api.DB||DB).province.ports?.some(p=>p.id===here.id)};
- const ctx={day,hour,placeId,placeName,shortage,roster,weather:api.weatherDialogue?.(),festival:f?.name,season,services};
+ // Qui parle pour la compagnie : le compagnon choisi ; son rang ne change que la formule d'adresse (dialogue-voix.js)
+ const ch=G.party?.[G.sel||0]||G.party?.[0],orateur=ch?{nom:ch.name,rang:rangDe(ch),femme:ch.sexe==='femme'}:null;
+ const ctx={day,hour,placeId,placeName,shortage,roster,weather:api.weatherDialogue?.(),festival:f?.name,season,services,orateur};
  const social=socialFacts(G.flags?.dialogues,npc,ctx);
  let orientation=[];
  if(here&&(!requested||requested==='orientation'||requested==='routes')){

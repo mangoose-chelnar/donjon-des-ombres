@@ -6,7 +6,9 @@ import { ageDuPeuple } from './apparence.js';
 import { recordAid, recordConversation } from './dialogue-social.js';
 import { decide } from './dialogue-reseau.js';
 import { TOPICS, profileOverrides, profileMatchers } from './dialogue-registre.js';
-import { relation, relationLue, retenir, reconnaissance, ajuster } from './memoire.js';
+import { relation, relationLue, retenir, reconnaissance, ajuster, dimensions } from './memoire.js';
+import { minusculeInitiale, identiteVoix, humeurDe, accueilVoix, cadreVoix, ignoranceVoix } from './dialogue-voix.js';
+export { minusculeInitiale }; // source unique : dialogue-voix.js
 export { TOPICS };
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -103,16 +105,16 @@ export function begin(state,npc,ctx){
  // Ce qu'il se rappelle de la compagnie (registre des relations), avant de noter la rencontre du jour
  const R=npc.id&&npc.role!=='traveller'?relation(state,npc,ctx.day):null,souv=R?reconnaissance(R,ctx.day,npc.id):null;
  if(R){R.vu=ctx.day;retenir(state,npc,'rencontre',{jour:ctx.day});}
- const g=accueil(npc,m);if(souv&&!/^Nous nous sommes/.test(souv))g.text=souv+' '+g.text.replace(/^Je vous reconnais\. /,'');else if(souv&&m.visits<=1)g.text=souv+' '+g.text;
+ const g=accueil(state,npc,m,ctx,R);if(souv&&!/^Nous nous sommes/.test(souv))g.text=souv+' '+g.text.replace(/^Je vous reconnais(, [^.]+)?\. /,'');else if(souv&&m.visits<=1)g.text=souv+' '+g.text;
  return {id,m,...g};
 }
-function accueil(npc,m){
+// La voix d'une personne (dialogue-voix.js) : son métier, son rang, son peuple, son tempérament et ce qu'elle retient de
+// la compagnie (B03). Un enfant garde ses mots à lui.
+export function voixDe(state,npc,m,day){const R=npc?.id?relationLue(state,npc.id):null;return {V:identiteVoix(npc,profession(npc),m),humeur:humeurDe(R,R?dimensions(R,day,npc.id):null),R};}
+function accueil(state,npc,m,ctx,R){
  if(npc.age==='enfant')return {text:m.visits>1?'Ah, c’est encore vous !':'Bonjour… Vous êtes qui, vous ?'};
- // Chaque peuple a sa manière d'accueillir un étranger.
- if(npc.race==='nain')return {text:m.visits>1?'Encore vous. Parlez, j’ai de l’ouvrage.':'Hm. Que me veut-on ?'};
- if(npc.race==='halfelin')return {text:m.visits>1?'Ah, vous revoilà ! Vous avez mangé, au moins ?':'Bien le bonjour ! Entrez, entrez… enfin, façon de parler. Que puis-je pour vous ?'};
- if(npc.race==='elfe')return {text:m.visits>1?'Nos chemins se croisent encore. Parlez.':'Vous cherchez quelque chose, voyageur ?'}; // un enfant ne reçoit pas comme un boutiquier
- return {text:m.visits>1?'Je vous reconnais. Que cherchez-vous aujourd’hui ?':'Bien le bonjour. Que puis-je pour vous ?'};
+ const {V,humeur}=voixDe(state,npc,m,ctx.day),revu=m.visits>1||!!R?.souvenirs.some(s=>s.jour<ctx.day);
+ return {text:accueilVoix(V,{revu,humeur,orateur:ctx.orateur,jour:ctx.day,visite:m.visits})};
 }
 function learn(m,f,ctx){
  const old=m.knowledge.find(k=>k.id===f.id);
@@ -187,7 +189,7 @@ export function answer(state,npc,ctx,input){
  const choices=topic==='orientation'?ctx.facts.filter(f=>f.topic===topic&&f.mapHint):[];
  const chosen=choices.length?choices[repeat%choices.length]:null;
  const fact=availableFact(m,npc,chosen?{...ctx,facts:[chosen],factChoice:chosen.id}:ctx,topic);
- if(!fact){m.dernier={topic,fact:null,action:'ignorance',day:ctx.day};return {topic,action:'ignorance',text:quote('Je n’en sais rien de sûr. '+(topic==='magie'?'Demandez plutôt à un érudit ou à un prêtre.':topic==='commerce'?'Voyez les marchands.':topic==='securite'?'La garde en saura peut-être davantage.':'Quelqu’un d’autre pourra peut-être vous renseigner.'))};}
+ if(!fact){m.dernier={topic,fact:null,action:'ignorance',day:ctx.day};return {topic,action:'ignorance',text:quote((npc.age==='enfant'?'Je n’en sais rien de sûr.':ignoranceVoix(identiteVoix(npc,profession(npc),m),topic+':'+ctx.day))+' '+(topic==='magie'?'Demandez plutôt à un érudit ou à un prêtre.':topic==='commerce'?'Voyez les marchands.':topic==='securite'?'La garde en saura peut-être davantage.':'Quelqu’un d’autre pourra peut-être vous renseigner.'))};}
  const trust=confiance(m);
  const fatigue=ctx.hour>=21||ctx.hour<6?.8:.25,age=Math.max(0,ctx.day-fact.day);
  const quality=clamp(fact.quality-age*.018);
@@ -205,13 +207,13 @@ export function answer(state,npc,ctx,input){
 // vienne d'une question ou d'une pression sociale (social.js). Les règles de certitude s'appliquent ici.
 // Première lettre en minuscule pour enchaîner une phrase (« On m’a dit que les… »), sauf devant un nom propre :
 // seuls les mots grammaticaux courants sont baissés (« Wolfsbach et Eitweg » garde sa majuscule).
-const MOTS_BAS=new Set('le la les l un une des du de d il ils elle elles on ce cet cette ces c aucun aucune tout tous toute toutes nous vous leur leurs son sa ses mon ma mes notre nos quelque quelques certains certaines plusieurs deux trois la plupart rien personne pas plus une voici voilà y en'.split(' '));
-export function minusculeInitiale(t){const m=String(t).match(/^([\p{L}]+)/u);return m&&MOTS_BAS.has(m[1].toLowerCase())?t.charAt(0).toLowerCase()+t.slice(1):t;}
 function dire(state,npc,ctx,m,fact,topic,action,quality){
  if(action==='franc'&&((fact.hops||0)>0||quality<.72))action='rumeur';
  if(action==='franc'&&npc.age==='adolescent'&&topic!=='orientation')action='rumeur'; // un apprenti répète ce qu'il a entendu
  const lower=minusculeInitiale(fact.short),relay=/^[aeiouéèêh]/i.test(lower)?'On m’a dit qu’':'On m’a dit que ';
- const phrase={franc:fact.detail,prudent:fact.short,rumeur:relay+lower+' Je n’en suis pas certain.',deforme:fact.distorted||'Certains en font toute une histoire. '+fact.short+' Ne me demandez pas de confirmer.',refus:'Je préfère ne pas en parler.'}[action];
+ const base={franc:fact.detail,prudent:fact.short,rumeur:relay+lower+' Je n’en suis pas certain.',deforme:fact.distorted||'Certains en font toute une histoire. '+fact.short+' Ne me demandez pas de confirmer.',refus:'Je préfère ne pas en parler.'}[action];
+ // La voix ne change que le cadre : le fait, sa certitude et sa source restent ceux du moteur
+ const vx=npc.age==='enfant'?null:voixDe(state,npc,m,ctx.day),phrase=(vx&&cadreVoix(vx.V,action,fact,{jour:ctx.day,n:m.asked?.[topic]||0,humeur:vx.humeur}))||base;
  if(action!=='refus'&&fact.news){
   recordConversation(state,npc,ctx,fact);
   const known=state.heard.findIndex(r=>r.id===fact.id&&r.from===npc.name);if(known>=0)state.heard.splice(known,1);state.heard.push({id:fact.id,from:npc.name,day:ctx.day,topic:fact.topic,text:phrase,action,source:action==='deforme'?null:fact.source,eventDay:fact.day,hops:fact.hops||0});

@@ -831,6 +831,12 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Nouveaux enjeux : réparer une parole rompue, avouer un mensonge, renégocier un délai, demander un service dû.
 - Relation en mots dans le panneau, jamais en chiffres. Ouï-dire chez les proches, le lendemain au plus tôt ; le confidentiel ne circule pas.
 - Aucun fait nouveau n'entre au contrat de faits : un mensonge reste une déclaration. Détail dans `docs/b03-memoire-relations.md`.
+
+## B04 : voix selon métier, peuple et rang
+- Registre des voix (`src/dialogue-voix.js`) : 13 profils, quelques particularités de métier, quatre peuples, tempérament et mémoire (B03).
+- Accueil, ouï-dire, prudence, refus et ignorance prennent la voix du PNJ ; le fait, son doute, ses négations et sa source restent ceux du moteur.
+- Le rang de l'orateur ne change que la formule d'adresse. Sujets du métier en tête des suggestions (métier lu aussi dans le titre).
+- Détail dans `docs/b04-voix-pnj.md`.
 ## Vie nocturne, second lot : guet, voyageurs au bivouac, matériel
 
 - Gardes : ce qu'ils disent faire suit leur quart réel (« vient prendre la relève », « dort, son quart fini », « fait sa

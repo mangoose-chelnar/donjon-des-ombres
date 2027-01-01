@@ -29,6 +29,7 @@ jobs:
       - run: npm run banc:dialogues
       - run: npm run test:competences-dialogue
       - run: npm run test:memoire-relations
+      - run: npm run test:voix-pnj
       - run: npm run test:dialogues-relances
       - run: npm run test:missions
       - run: npm run test:initiative

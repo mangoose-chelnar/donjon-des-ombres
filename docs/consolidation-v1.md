@@ -477,6 +477,7 @@ Fait : interactions sociales (`social.js`, `dialogue-influence.js`) sans registr
 **Cible.** Une source de connaissances alimentée par les autres systèmes ; les services
 restent des actions, mais ce qu'ils disent vient de la même source.
 
+Fait (B04) : une seule source des formules du moteur (`dialogue-voix.js` : accueil, cadres d'ouï-dire, refus, ignorance, adresse) ; les accueils par peuple en dur et le cadre d'ouï-dire unique sont remplacés ; voir `docs/b04-voix-pnj.md`.
 Fait (B03) : une seule mémoire des relations (`memoire.js`) par identifiant permanent ; affinité tenue là (copie de lecture dans la conversation), tirage « rancunier » partagé avec `pnj-initiative.js` ; promesses, mensonges et dettes restent dans `social.js` ; voir `docs/b03-memoire-relations.md`.
 Fait (B01) : `rumeurAuberge` lit les faits de la salle par le contrat commun ; un seul appel du moteur (`ui.js`) ; banc permanent `npm run banc:dialogues` ; voir `docs/b01-consolidation-dialogues.md`.
 
