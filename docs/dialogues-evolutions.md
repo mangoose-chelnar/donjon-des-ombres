@@ -864,3 +864,11 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Aucun impact dialogue : pack orques (A07) — nouveaux types d'une faction déjà nommée ; aucun fait nouveau pour les habitants.
 
 - Aucun impact dialogue : pack gobelins (A08) — nouveaux types de factions déjà nommées ; aucun fait nouveau pour les habitants.
+
+### B04, correctif de revue : formules situées
+
+- Les refus et accueils qui évoquent un lieu, une activité ou une situation ne sont dits que si le contexte du moteur le justifie
+  (`CONDITIONS` : travail, salle, secret). L’aubergiste ne dit « Ce qui se dit dans ma salle ne sort pas d’ici. » que pour une
+  confidence reçue chez lui, à son poste ; sinon, refus générique du registre.
+- Test : `test-voix-pnj` vérifie que toute formule située porte une condition, qu’aucune n’est permise sans contexte, et, par le
+  moteur (`answer`), qu’un aubergiste refusant un fait vu de ses yeux, ou hors de son auberge, ne parle pas de sa salle.

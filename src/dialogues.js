@@ -7,7 +7,7 @@ import { recordAid, recordConversation } from './dialogue-social.js';
 import { decide } from './dialogue-reseau.js';
 import { TOPICS, profileOverrides, profileMatchers } from './dialogue-registre.js';
 import { relation, relationLue, retenir, reconnaissance, ajuster, dimensions } from './memoire.js';
-import { minusculeInitiale, identiteVoix, humeurDe, accueilVoix, cadreVoix, ignoranceVoix } from './dialogue-voix.js';
+import { minusculeInitiale, identiteVoix, humeurDe, accueilVoix, cadreVoix, ignoranceVoix, auTravail } from './dialogue-voix.js';
 export { minusculeInitiale }; // source unique : dialogue-voix.js
 export { TOPICS };
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
@@ -114,7 +114,7 @@ export function voixDe(state,npc,m,day){const R=npc?.id?relationLue(state,npc.id
 function accueil(state,npc,m,ctx,R){
  if(npc.age==='enfant')return {text:m.visits>1?'Ah, c’est encore vous !':'Bonjour… Vous êtes qui, vous ?'};
  const {V,humeur}=voixDe(state,npc,m,ctx.day),revu=m.visits>1||!!R?.souvenirs.some(s=>s.jour<ctx.day);
- return {text:accueilVoix(V,{revu,humeur,orateur:ctx.orateur,jour:ctx.day,visite:m.visits})};
+ return {text:accueilVoix(V,{revu,humeur,orateur:ctx.orateur,jour:ctx.day,visite:m.visits,contexte:{auTravail:auTravail(npc)}})};
 }
 function learn(m,f,ctx){
  const old=m.knowledge.find(k=>k.id===f.id);
@@ -213,7 +213,7 @@ function dire(state,npc,ctx,m,fact,topic,action,quality){
  const lower=minusculeInitiale(fact.short),relay=/^[aeiouéèêh]/i.test(lower)?'On m’a dit qu’':'On m’a dit que ';
  const base={franc:fact.detail,prudent:fact.short,rumeur:relay+lower+' Je n’en suis pas certain.',deforme:fact.distorted||'Certains en font toute une histoire. '+fact.short+' Ne me demandez pas de confirmer.',refus:'Je préfère ne pas en parler.'}[action];
  // La voix ne change que le cadre : le fait, sa certitude et sa source restent ceux du moteur
- const vx=npc.age==='enfant'?null:voixDe(state,npc,m,ctx.day),phrase=(vx&&cadreVoix(vx.V,action,fact,{jour:ctx.day,n:m.asked?.[topic]||0,humeur:vx.humeur}))||base;
+ const vx=npc.age==='enfant'?null:voixDe(state,npc,m,ctx.day),phrase=(vx&&cadreVoix(vx.V,action,fact,{jour:ctx.day,n:m.asked?.[topic]||0,humeur:vx.humeur,contexte:{auTravail:auTravail(npc)}}))||base;
  if(action!=='refus'&&fact.news){
   recordConversation(state,npc,ctx,fact);
   const known=state.heard.findIndex(r=>r.id===fact.id&&r.from===npc.name);if(known>=0)state.heard.splice(known,1);state.heard.push({id:fact.id,from:npc.name,day:ctx.day,topic:fact.topic,text:phrase,action,source:action==='deforme'?null:fact.source,eventDay:fact.day,hops:fact.hops||0});

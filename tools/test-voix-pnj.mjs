@@ -1,7 +1,7 @@
 // B04 : voix des PNJ selon métier, peuple, rang, tempérament et mémoire. La voix ne change que la manière de dire :
 // le fait, sa certitude, ses négations, ses repères et sa source restent ceux du moteur (contrôle `sensGarde`).
 import assert from 'node:assert/strict';
-import { identiteVoix, cadreVoix, accueilVoix, adresse, humeurDe, VOIX, REGISTRE_PROFIL, PEUPLES_VOIX, PARTICULARITES, CADRES } from '../src/dialogue-voix.js';
+import { identiteVoix, cadreVoix, accueilVoix, adresse, humeurDe, VOIX, REGISTRE_PROFIL, PEUPLES_VOIX, PARTICULARITES, CADRES, texteDe, permise, auTravail } from '../src/dialogue-voix.js';
 import { stateOf, begin, getMemory, profession, answer } from '../src/dialogues.js';
 import { relationLue, retenir, ajuster, dimensions } from '../src/memoire.js';
 import { sensGarde } from '../src/parole-modele.js';
@@ -88,7 +88,38 @@ for (const n of [otto, bob, pid]) { const a = getMemory(D, n, ctx(30)).m, b = ge
 const vs = new Set([...Array(12).keys()].map((j) => cadreVoix(V(gens.noble), 'rumeur', fait, { jour: j })));
 assert.ok(vs.size >= 2 && [...vs].every((t) => CADRES.soutenu.rumeur.some((c) => t.startsWith(c.split('{')[0]))), 'le noble varie sans changer de registre');
 // Aucune formule n'ajoute une promesse, une menace ou une décision
-const toutes = [...Object.values(VOIX).flatMap((v) => [...v.inconnu, ...v.revu, ...v.refus]), ...Object.values(PARTICULARITES).flat(), ...Object.values(CADRES).flatMap((c) => Object.values(c).flat())];
+const formules = [...Object.values(VOIX).flatMap((v) => [...v.inconnu, ...v.revu, ...v.refus]), ...Object.values(PARTICULARITES).flat(), ...Object.values(PEUPLES_VOIX).flatMap((p) => p.accueil ? [...p.accueil.inconnu, ...p.accueil.revu] : [])];
+const toutes = [...formules.map(texteDe), ...Object.values(CADRES).flatMap((c) => Object.values(c).flat())];
+// Une formule qui évoque un lieu, une activité ou une situation porte une condition, et n'est dite que si le moteur l'établit
+const SITUE = /\b(salle|fer|forge|cuisine|ouvrage|ville|servir|sers|lame|maille|pièces?|remède|herbe|affaires|halte|rapport|approchez)\b/i;
+for (const x of formules) if (SITUE.test(texteDe(x))) assert.ok(typeof x !== 'string', 'formule située sans condition : ' + texteDe(x));
+for (const x of formules.filter((x) => typeof x !== 'string')) assert.ok(!permise(x, {}), 'sans contexte, pas de formule située : ' + x.t);
+// Un refus ne crée pas de contexte absent : l'aubergiste ne parle de « sa salle » que pour ce qui s'y est dit ; un notable
+// ne parle d'« affaires » que pour un fait confidentiel ; un forgeron loin de sa forge ne dit pas que « le fer n'attend pas »
+const aub = identiteVoix({ id: 'aub', fonction: 'aubergiste' }, 'aubergiste', m(.5)), dehors = { ...fait, hops: 0, source: 'observation locale' }, salle = { ...fait, hops: 2, source: 'voyageurs de passage' };
+const refus = (V, f, c = {}) => new Set([...Array(40).keys()].map((j) => cadreVoix(V, 'refus', f, { jour: j, contexte: c })));
+assert.ok(![...refus(aub, dehors, { auTravail: true })].some((t) => /salle/.test(t)), 'fait qui ne vient pas de la salle : refus générique');
+assert.ok(![...refus(aub, salle, { auTravail: false })].some((t) => /salle/.test(t)), 'aubergiste hors de son auberge : refus générique');
+assert.ok([...refus(aub, salle, { auTravail: true })].some((t) => /salle/.test(t)), 'confidence entendue dans sa salle : le refus du métier');
+const nob = identiteVoix({ id: 'nob', fonction: 'bourgmestre', foyer: { rang: 'noble' } }, 'notable', m(.5));
+assert.ok(![...refus(nob, { ...fait, secret: 0 })].some((t) => /affaires/.test(t))); assert.ok([...refus(nob, { ...fait, secret: .8 })].some((t) => /affaires/.test(t)));
+for (const t of refus(aub, salle, { auTravail: true })) assert.match(norm(t), /\b(pas|rien|jamais|non|point)\b/, 'un refus reste un refus');
+const forg = identiteVoix({ id: 'forg', fonction: 'forgeron' }, 'artisan', m(.5)), acc = (c) => new Set([...Array(40).keys()].map((j) => accueilVoix(forg, { jour: j, contexte: c })));
+assert.ok(![...acc({ auTravail: false })].some((t) => /fer|ouvrage/.test(t)), 'chez lui, le forgeron ne parle pas de sa forge'); assert.ok([...acc({ auTravail: true })].some((t) => /fer|ouvrage/.test(t)), 'à son poste, oui');
+assert.equal(auTravail({ doing: 'dort' }), false); assert.equal(auTravail({ doing: 'est rentré chez lui' }), false); assert.equal(auTravail({ doing: 'bat le fer à la forge' }), true); assert.equal(auTravail({}), false);
 for (const t of toutes) assert.doesNotMatch(t, /\b(je vous promets|promis|je jure|je vais vous|vous allez|vous paierez|ou sinon|je vous tuerai|c’est décidé|c'est certain|sans aucun doute|assurément)\b/i, t);
 
 console.log('Voix des PNJ (B04) : conformes.');
+
+// 8. Par le moteur : un aubergiste qui n'est pas à son poste, ou un fait qui ne vient pas de sa salle, n'a que le refus générique
+{
+  const secretFait = { ...fait, hops: 0, quality: .9, secret: .95, news: false, source: 'observation locale' }, vus = { hors: [], poste: [] };
+  for (let i = 0; i < 160; i++) for (const [cle, doing] of [['hors', 'est rentré chez lui'], ['poste', 'sert en salle']]) {
+    const S = {}; stateOf(S); const n = { id: 'aub' + i, name: 'Aub' + i, title: 'Aubergiste', fonction: 'aubergiste', role: 'villager', doing };
+    getMemory(S.dialogues, n, ctx(10)).m.knowledge.push({ ...secretFait, learned: 10, day: 10 });
+    const r = answer(S.dialogues, n, { ...ctx(10), facts: [{ ...secretFait, day: 10 }] }, 'securite'); if (r.action === 'refus') vus[cle].push(r.text);
+  }
+  assert.ok(vus.hors.length + vus.poste.length > 0, 'le moteur refuse parfois un fait très secret');
+  for (const t of [...vus.hors, ...vus.poste]) assert.doesNotMatch(t, /salle/, 'un fait vu de ses yeux n’est pas une confidence de la salle : ' + t);
+}
+console.log('refus : aucune formule située sans contexte du moteur');

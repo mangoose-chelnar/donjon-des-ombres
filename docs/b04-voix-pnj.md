@@ -36,6 +36,12 @@ et la retrouve après une sauvegarde relue. Ajouter un peuple : déclarer ses us
 - Le fait est repris tel quel (détail ou forme courte du moteur) ; la voix n'en change que le cadre.
 - Un ouï-dire garde une marque de doute et une réserve (« pas certain », « rien n'est sûr ») ; un fait sûr n'en reçoit pas.
 - Un refus reste négatif ; une ignorance reste une ignorance et renvoie vers qui sait, comme avant.
+- Une formule qui évoque un lieu, une activité ou une situation (« ma salle », « le fer n’attend pas », « les affaires ») porte une
+  condition `si` et n’est dite que si le moteur l’établit (`CONDITIONS` dans `dialogue-voix.js`) :
+  - `travail` : le PNJ est à son poste (son activité du moment, `npc.doing`, n’est ni le repos, ni le repas, ni l’office) ;
+  - `salle` : l’aubergiste est à son poste et tient le fait de seconde main, de ceux qui passent chez lui (voyageurs, relais, « ce qu’on raconte ») ;
+  - `secret` : le fait est confidentiel (secret ≥ 0,5).
+  Sinon la voix prend une formule neutre de son profil, ou le refus générique de son registre. Un refus ne crée donc pas de contexte absent.
 - Aucune formule n'ajoute un fait, une certitude, une promesse, une menace ou une décision (vérifié sur toutes les formules).
 - Le modèle de parole reçoit la phrase du moteur déjà dite dans la voix du PNJ, et reste sous `sensGarde`.
 
