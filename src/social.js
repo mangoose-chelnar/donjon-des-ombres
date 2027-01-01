@@ -6,7 +6,7 @@
 // réussite, réussite partielle, échec. Les suites durables (mensonge découvert, promesse tenue ou non, intimidation)
 // passent par la mémoire du PNJ, la réputation (politique) et le réseau des nouvelles. Rien n'est inventé : un acte
 // ne débloque qu'un fait que le PNJ sait, une somme dans ses moyens, une issue que le monde constate.
-import { progressionDe, effet } from './carrieres/jeu.js';
+import { progressionDe, effet, blessuresMax } from './carrieres/jeu.js';
 import { valeur, carriere } from './carrieres/moteur.js';
 import { caractere } from './pnj-initiative.js';
 import { confiance } from './dialogues.js';
@@ -58,18 +58,20 @@ export function detailChance(ch, acte, c, opts = {}) {
   const oppose = () => { const o = opposition(acte, T, K.role); if (o) add(o.lib, o.v); }; // la compétence que le PNJ oppose
   const parj = c.flags?.social?.parjures || 0, garde = K.role === 'garde', autor = garde || K.role === 'notable';
   ({
-    persuader: () => { add('confiance', conf * 25); add('réputation', rep * 30); oppose(); add('rang', dr * 5); },
+    persuader: () => { add('confiance', conf * 25); add('réputation', rep * 30); oppose(); add('étiquette : rang', dr * 5); },
     marchander: () => { add('confiance', conf * 10); oppose(); },
     rassurer: () => { add('confiance', conf * 20); add('crainte du PNJ', (1 - T.hardi) * 10); },
-    intimider: () => { oppose(); if (garde) add('c’est la garde', -20); add('rang', dr * 5); },
+    intimider: () => { oppose(); if (garde) add('c’est la garde', -20); add('étiquette : rang', dr * 5); },
     mentir: () => { oppose(); add('ce qu’il sait du sujet', -(c.skill?.(opts.sujet || 'rumeurs') ?? .5) * 15); },
     corrompre: () => { add('honnêteté du PNJ', (1 - T.honnete) * 40 - 20); add('somme offerte', Math.min(20, (opts.somme || 0) / 2)); },
     accuser: () => { add(opts.preuve ? 'preuve en main' : 'sans preuve', opts.preuve ? 25 : -25); add('réputation', rep * 20); },
     engager: () => { add('réputation', rep * 30); add('confiance', conf * 20); add('paroles trahies', -parj * 15); },
-    autorite: () => { add('rang', dr * 10); add('réputation', rep * 30); add(autor ? 'il a autorité' : 'sans autorité', autor ? 10 : -20); },
+    autorite: () => { add('étiquette : rang', dr * 10); add('réputation', rep * 30); add(autor ? 'il a autorité' : 'sans autorité', autor ? 10 : -20); },
     compromis: () => { add('confiance', conf * 20); add('réputation', rep * 20); },
   })[acte]?.();
-  if (ch.race && c.npc.race && !new RegExp(c.npc.race, 'i').test(ch.race) && c.npc.race !== 'humain') add('méfiance entre peuples', -5);
+  if (ch.race && c.npc.race && !new RegExp(c.npc.race, 'i').test(ch.race) && c.npc.race !== 'humain' && !opts.interprete) add('méfiance entre peuples', -5); // un compagnon de son peuple parle sa langue
+  { const Bm = blessuresMax(ch); if (Bm > 0 && (ch.hp ?? Bm) < Bm / 2) add('état physique : blessé', -10); } // mal en point, on convainc moins bien
+  if (opts.aide) add('aide de ' + opts.aide, 10); // un compagnon qualifié appuie l'orateur
   if (opts.repaire && acte === 'autorite') add('repaire localisé', 20); // la compagnie sait où la bande se terre
   if (opts.repris) add('déjà tenté', -10 * opts.repris);
   return { chance: Math.round(clamp(L.reduce((s, x) => s + x.v, 0), 5, 95)), mods: L };
@@ -78,8 +80,17 @@ export const chance = (ch, acte, c, opts = {}) => detailChance(ch, acte, c, opts
 // L'estimation montrée par défaut (le pourcentage reste en mode détaillé)
 export const estimation = (p) => (p <= 20 ? 'très difficile' : p <= 40 ? 'difficile' : p <= 60 ? 'possible' : p <= 80 ? 'favorable' : 'très favorable');
 // Qui parle le mieux pour cet acte ; et si le choix compte (écart d'au moins 10 points), on le propose au joueur
+// Assistance : un autre compagnon qualifié pour cet acte (talent relié ou savoir-faire) appuie l'orateur ; un seul compte
+export function aideDe(party, i, acte) {
+  const B = BASE[acte]; if (!B) return null;
+  const L = (party || []).filter((ch, k) => k !== i && ch && !ch.mort && (ch.hp ?? 1) > 0 && (effet(ch, B.ancrage) > 0 || savoirs(ch, acte).length > 0));
+  return L.sort((a, b) => val(b, B.stat) - val(a, B.stat))[0]?.name || null;
+}
+// Interprète : un compagnon du même peuple que le PNJ (nain, elfe, halfling) parle sa langue pour tous
+export const interpreteDe = (party, npc) => !!npc?.race && npc.race !== 'humain' && (party || []).some((ch) => ch && !ch.mort && ch.race && new RegExp(npc.race, 'i').test(ch.race));
 export function orateurs(party, acte, c, opts = {}) {
-  return (party || []).map((ch, i) => { if (!ch || (ch.hp ?? 1) <= 0) return null; const d = detailChance(ch, acte, c, { ...opts, arme: opts.arme?.(ch), armure: opts.armure?.(ch) }); return { i, nom: ch.name, chance: d.chance, mods: d.mods }; }).filter(Boolean).sort((a, b) => b.chance - a.chance);
+  const interprete = interpreteDe(party, c.npc);
+  return (party || []).map((ch, i) => { if (!ch || (ch.hp ?? 1) <= 0) return null; const d = detailChance(ch, acte, c, { ...opts, arme: opts.arme?.(ch), armure: opts.armure?.(ch), aide: aideDe(party, i, acte), interprete }); return { i, nom: ch.name, chance: d.chance, mods: d.mods }; }).filter(Boolean).sort((a, b) => b.chance - a.chance);
 }
 export const choixCompte = (L) => L.length > 1 && L[0].chance - L.at(-1).chance >= 10;
 

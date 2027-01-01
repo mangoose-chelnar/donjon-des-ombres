@@ -251,21 +251,22 @@ export function tasks(state,day){
 
 // Relances sur ce dont on vient de parler : la source, une précision, le lieu, ou quelqu'un d'autre à interroger.
 // Elles ne lisent que le fait déjà su (mémoire du personnage) et le voisinage réel : aucun fait de plus, aucun secret.
-export const RELANCES_FAIT={source:'Qui vous l’a dit ?',preciser:'Pouvez-vous préciser ?',lieu:'Où exactement ?',enqueter:'Qui d’autre pourrait savoir ?'};
+export const RELANCES_FAIT={source:'Qui vous l’a dit ?',preciser:'Pouvez-vous préciser ?',lieu:'Où exactement ?',enqueter:'Qui d’autre pourrait savoir ?',expert:'Question de connaisseur'};
 const cleRelance=d=>d.fact||('?'+d.topic+'@'+d.day); // une ignorance n'a pas de fait : on la repère par sujet et jour
-export function relancesPossibles(m,day){
+export function relancesPossibles(m,day,{expert=false}={}){
  const d=m?.dernier;if(!d||d.day!==day)return [];
  if(d.action==='ignorance')return (m.relances||{})[cleRelance(d)+':enqueter']!=null?[]:['enqueter']; // jour 0 compris
  const f=m.knowledge.find(k=>k.id===d.fact);if(!f||d.action==='refus')return [];
  const out=['source'];
  if(['prudent','rumeur','deforme'].includes(d.action)&&f.detail&&f.detail!==f.short)out.push('preciser');
  if((f.mapHint||f.lieu)&&d.action!=='deforme')out.push('lieu'); // une version déformée ne mène nulle part
+ if(expert&&['prudent','rumeur','deforme'].includes(d.action))out.push('expert'); // un connaisseur de la compagnie (savoir-faire) sait quoi demander
  out.push('enqueter');
  return out.filter(k=>(m.relances||{})[cleRelance(d)+':'+k]==null);
 }
-export function relance(state,npc,ctx,kind,contacts=[],{enqueteur=null}={}){
+export function relance(state,npc,ctx,kind,contacts=[],{enqueteur=null,specialiste=null}={}){
  const {m}=getMemory(state,npc,ctx),d=m.dernier;
- if(!d||d.day!==ctx.day||!relancesPossibles(m,ctx.day).includes(kind))return {action:'inconnu',text:quote('De quoi parlions-nous, déjà ?')};
+ if(!d||d.day!==ctx.day||!relancesPossibles(m,ctx.day,{expert:!!specialiste}).includes(kind))return {action:'inconnu',text:quote('De quoi parlions-nous, déjà ?')};
  const f=d.fact?m.knowledge.find(k=>k.id===d.fact):null,trust=confiance(m),age=f?Math.max(0,ctx.day-f.day):0;
  {m.relances??={};m.relances[cleRelance(d)+':'+kind]=ctx.day;const cles=Object.keys(m.relances);if(cles.length>24)delete m.relances[cles[0]];}
  const quand=age===0?'aujourd’hui':age===1?'hier':'il y a '+age+' jours';
@@ -276,6 +277,13 @@ export function relance(state,npc,ctx,kind,contacts=[],{enqueteur=null}={}){
   const qui=/ \(conversation\)$/.test(f.source)?'De '+f.source.replace(/ \(conversation\)$/,'')+', qui m’en a parlé':'D’où je le tiens ? '+f.source.charAt(0).toUpperCase()+f.source.slice(1);
   const t=c==='observé'?'Je l’ai vu de mes yeux, '+quand+'.':c==='erroné'?'Tout le monde le dit, voilà tout.':qui+', '+quand+'.'+(c==='rumeur'||c==='périmé'?' Ça a pu changer depuis.':'');
   return {topic:d.topic,action:c==='observé'?'franc':'prudent',text:quote(t),fact:{id:f.id,source:f.source,day:f.day,hops:f.hops||0,quality:f.quality}};
+ }
+ // Question de connaisseur : le PNJ dit ce qu'il sait vraiment (le fait tel qu'il l'a appris, avec sa certitude), et
+ // démêle une version déformée ; jamais un secret devant un inconnu, jamais plus que ce qu'il sait
+ if(kind==='expert'){
+  if((f.secret||0)>.5&&trust<.5)return {topic:d.topic,action:'refus',text:quote('Vous vous y connaissez, je vois. Mais ça ne regarde personne.'),specialiste};
+  const sur=(f.hops||0)===0&&f.quality>=.72,t=sur?f.detail:'D’après ce qu’on m’a dit : '+minusculeInitiale(f.detail)+' Je n’en suis pas certain.';
+  return {topic:d.topic,action:sur?'franc':'rumeur',text:quote((d.action==='deforme'?'Bon, je vous l’accorde, on exagère. ':'')+t),fact:{id:f.id,source:f.source,day:f.day,hops:f.hops||0,quality:f.quality},specialiste};
  }
  if(kind==='preciser'){
   if((f.secret||0)>.5&&trust<.5)return {topic:d.topic,action:'refus',text:quote('J’en ai déjà trop dit.')};

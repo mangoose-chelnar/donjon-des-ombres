@@ -816,3 +816,11 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Une expression-clé exacte prime sur le réseau de compréhension. Le sujet « métier » a reçu des expressions.
 - Un pack enregistré tard reçoit son prototype à la première question. Le modèle de parole se charge à la première conversation.
 - Banc permanent : `npm run banc:dialogues`. Détail dans `docs/b01-consolidation-dialogues.md`.
+
+## B02 : compétences et carrières dans les dialogues
+- Douze domaines sociaux raccordés aux actes et aux talents existants (Tromperie, Négociation, Interrogatoire et Étiquette s'ajoutent aux noms).
+- « Qui prend la parole ? » : chaque compagnon, avec l'estimation du moteur.
+- Assistance d'un compagnon qualifié : +10.
+- Interprète du peuple du PNJ, et orateur blessé : −10.
+- Relance « question de connaisseur » ouverte par les savoir-faire acquis (`SPECIALITES`) : le fait tel que le PNJ le sait, jamais un secret devant un inconnu.
+- Détail dans `docs/b02-competences-dialogue.md`.

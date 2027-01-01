@@ -27,6 +27,7 @@ jobs:
       - run: npm run test:comprendre
       - run: npm run test:parole-fidelite
       - run: npm run banc:dialogues
+      - run: npm run test:competences-dialogue
       - run: npm run test:dialogues-relances
       - run: npm run test:missions
       - run: npm run test:initiative

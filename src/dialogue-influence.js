@@ -2,7 +2,7 @@
 // Les enjeux sont ceux que le moteur connaît déjà : une offre de mission (prix, délai), un fait refusé, un recours à
 // l'autorité contre une bande, une accusation étayée par une étape de quête, un compromis entre commanditaires rivaux,
 // un faux compte rendu. Les effets passent par le gestionnaire des missions, la politique, la mémoire et l'économie.
-import { detailChance, orateurs, choixCompte, issue, reussi, etatSocial, noterMensonge, noterPromesse, bilanSocial, estimation, LIBELLES_SOCIAUX } from './social.js';
+import { detailChance, orateurs, aideDe, interpreteDe, choixCompte, issue, reussi, etatSocial, noterMensonge, noterPromesse, bilanSocial, estimation, LIBELLES_SOCIAUX } from './social.js';
 import { etatMissions, missionsActives, franchirEtape, etapeFaite, OUVERTES } from './missions.js';
 import { appliquer, mondeMissions } from './dialogue-missions.js';
 import { getMemory, profession, skillFor, revelerFait } from './dialogues.js';
@@ -62,7 +62,7 @@ export function choixSociaux(flags, npc, ctx, monde, party, { mission = null, or
     if (e.sur) return { ...base, id: e.acte + ':' + (e.cle || ''), label: e.acte === 'signaler' ? 'Signaler ' + e.court : 'Rembourser ' + e.montant + ' couronnes', orateur: 0, chance: 100, choix: false, mods: [] };
     const L = orateurs(party, e.acte, c, { ...equipement, repaire: !!(e.mission && offres(flags)[e.mission]?.repaire), preuve: e.preuve, somme: e.acte === 'corrompre' ? 15 : 0, repris: tente(S, npc, e, ctx.day).repris }), o = (orateur != null && L.find((x) => x.i === orateur)) || L[0];
     const lib = LIBELLES_RUSE[e.cible] && e.acte === 'mentir' ? LIBELLES_RUSE[e.cible] : LIBELLES_SOCIAUX[e.acte];
-    return { ...base, competence: nomCompetence(e.acte), label: lib + (o ? ' — ' + o.nom + (nomCompetence(e.acte) ? ', ' + nomCompetence(e.acte).toLowerCase() : '') + ' (' + (detail ? o.chance + ' %' : estimation(o.chance)) + ')' : ''), orateur: o?.i ?? 0, chance: o?.chance ?? 5, estimation: estimation(o?.chance ?? 5), choix: choixCompte(L),
+    return { ...base, competence: nomCompetence(e.acte), label: lib + (o ? ' — ' + o.nom + (nomCompetence(e.acte) ? ', ' + nomCompetence(e.acte).toLowerCase() : '') + ' (' + (detail ? o.chance + ' %' : estimation(o.chance)) + ')' : ''), orateur: o?.i ?? 0, chance: o?.chance ?? 5, estimation: estimation(o?.chance ?? 5), choix: choixCompte(L), parole: L.map((x) => ({ i: x.i, nom: x.nom, chance: x.chance, estimation: estimation(x.chance) })), // « Qui prend la parole ? »
       mods: (o?.mods || []).filter((x) => x.v).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)) };
   });
 }
@@ -80,7 +80,7 @@ export function jouer(flags, npc, ctx, monde, e, { party = [], d100 = Math.floor
     S.dettes[npc.id] = 0; appliquer(flags, [{ type: 'or', montant: -e.montant, id: 'soc:' + npc.id + ':rembourse:' + j }, { type: 'affinite', npc: npc.id, delta: .2, id: 'soc:' + npc.id + ':rembourse:' + j + ':a' }], jeu, ctx, npc);
     return { text: q('Bon. Le compte est soldé. Je ne l’oublierai pas, mais le compte est soldé.'), issue: 'reussite', chance: 100, orateur: ch?.name || 'vous' }; }
   const T = tente(S, npc, e, j); if (T.bloque) return { text: q('Nous en avons déjà parlé.'), issue: 'echec', chance: 0, orateur: ch?.name || 'vous', bloque: true };
-  const ch0 = detailChance(ch, e.acte, c, { ...equipement, repaire: !!(e.mission && offres(flags)[e.mission]?.repaire), arme: equipement.arme?.(ch), armure: equipement.armure?.(ch), preuve: e.preuve, somme: e.acte === 'corrompre' ? 15 : 0, repris: T.repris }).chance, I = issue(ch0, d100), ok = reussi(I), Dg = degre(ch0, d100);
+  const ch0 = detailChance(ch, e.acte, c, { ...equipement, aide: aideDe(party, party.indexOf(ch), e.acte), interprete: interpreteDe(party, c.npc), repaire: !!(e.mission && offres(flags)[e.mission]?.repaire), arme: equipement.arme?.(ch), armure: equipement.armure?.(ch), preuve: e.preuve, somme: e.acte === 'corrompre' ? 15 : 0, repris: T.repris }).chance, I = issue(ch0, d100), ok = reussi(I), Dg = degre(ch0, d100);
   noterTentative(S, npc, e, j, I); let fait = null;
   const eff = [], aff = (d, k) => eff.push({ type: 'affinite', npc: npc.id, delta: d, id: 'soc:' + npc.id + ':' + k + ':' + j }), rep = (d, raison, k, niveau = 'village', ref = ctx.placeId) => eff.push({ type: 'reputation', niveau, ref, delta: d, raison, id: 'soc-rep:' + npc.id + ':' + k + ':' + j });
   let text = '';

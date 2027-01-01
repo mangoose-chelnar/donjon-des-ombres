@@ -12,6 +12,7 @@ import { choisirInitiative, effetsInitiative } from './pnj-initiative.js';
 import { populationsState, demanderPatrouille } from './populations.js';
 import { choixSociaux, jouer as jouerSocial, suites as suitesSociales, detailMods, retenue } from './dialogue-influence.js';
 import { enqueteur } from './competences-terrain.js';
+import { specialisteDe } from './competences-sociales.js';
 import { decouvertes, reperesCarte } from './decouvertes.js';
 import { economieState } from './economie-province.js';
 import { RACES } from './carrieres/jeu.js';
@@ -78,9 +79,9 @@ const ACTIONS = {
   dialogueRelance: (v) => askRelance(v),
   dialogueMission: (v) => askMission(v),
   dialogueTiers: (v) => askTiers(v),
-  dialogueSocial: (v) => askSocial(v),
+  dialogueSocial: (v) => { const c=socialIci().find(x=>x.id===v);if(c?.parole?.length>1){dlg.menu='qui:'+v;render();}else askSocial(v); },
   dialogueDetail: () => { try{localStorage.setItem('ddo-social-detail',detailSocial()?'0':'1');}catch(e){} render(); },
-  dialogueOrateur: () => { const L=socialIci();const n=G.party.length;dlg.orateur=((dlg.orateur??L[0]?.orateur??0)+1)%n;render(); },
+  dialogueParole: (v) => { const [id,i]=String(v).split('|');dlg.orateur=+i;askSocial(id); }, // « Qui prend la parole ? » : le joueur choisit l'orateur
   dialogueMenu: (v) => {if(!dlg||panel!=='dialogue')return;dlg.menu=v;dlg.page=0;render();if(v==='keyword')$('dialogue-mot')?.focus();else $('dialogue-choix')?.querySelector('button')?.focus();},
   dialoguePage: (v) => {if(!dlg||panel!=='dialogue')return;dlg.page=Math.max(0,Number(v)||0);render();$('dialogue-choix')?.querySelector('button')?.focus();},
   mapMode: (v) => { mapMode = v; render(); },
@@ -341,7 +342,8 @@ async function direLibrement(question) {
 function askRelance(kind) {
   if(!dlg||panel!=='dialogue')return;
   interrompre();
-  dlg.response=dialogueRelance(dialogueState(G.flags),dlg.npc,dlg.context,kind,contactsOf(dlg.npc,dlg.context.roster||[]),{enqueteur:enqueteur(G.party)});
+  dlg.response=dialogueRelance(dialogueState(G.flags),dlg.npc,dlg.context,kind,contactsOf(dlg.npc,dlg.context.roster||[]),{enqueteur:enqueteur(G.party),specialiste:specialisteIci()});
+  if(dlg.response.specialiste)log(dlg.response.specialiste.nom+' ('+dlg.response.specialiste.specialite+') pose les bonnes questions.','info'); // savoir-faire de la compagnie
   if(dlg.response.enqueteur)log(dlg.response.enqueteur+' (commérage) insiste avec métier : un nom de plus.','info'); // savoir-faire d'enquête
   const noted=noterIndication(G.flags,dlg.response.mapHint,dlg.npc.name,Math.floor(G.time/1440));
   if(noted)log(dlg.npc.name+' vous indique '+noted.name+' — noté sur la carte.','good');
@@ -372,6 +374,7 @@ function askTiers(cle){
 // Lot 4 : convaincre, marchander, intimider… L'acte est choisi par le joueur, l'orateur aussi quand cela change quelque chose.
 const equipSocial={arme:ch=>DB.items[ch.equip?.weapon]||null,armure:ch=>DB.items[ch.equip?.armor]||null};
 const detailSocial=()=>{try{return localStorage.getItem('ddo-social-detail')==='1';}catch(e){return false;}}; // préférence d'affichage, hors sauvegarde
+const specialisteIci=()=>dlg?.memory?.dernier?.topic?specialisteDe(G.party,dlg.memory.dernier.topic):null; // le connaisseur de la compagnie pour le sujet en cours
 function socialIci(){return dlg&&!dlg.attente?choixSociaux(G.flags,dlg.npc,dlg.context,mondeIci(),G.party,{mission:dlg.mission,orateur:dlg.orateur,equipement:equipSocial,detail:detailSocial()}):[];}
 function askSocial(id){
   const e=socialIci().find(c=>c.id===id);if(!e){dlg.menu='main';render();return;}
@@ -432,7 +435,7 @@ function dialoguePanel() {
   const mis=dlg.mission&&!dlg.attente?choixMission(G.flags,dlg.mission,mode==='nego'?'nego':'main'):[];
   const tiers=!mis.length&&!dlg.attente&&mode==='main'?choixTiers(G.flags,dlg.npc,dlg.context,mondeIci(),G.gold):[];
   const misB=[...mis.map(c=>({...c,a:'dialogueMission'})),...tiers.map(c=>({...c,a:'dialogueTiers'}))].map(c=>`<button data-a="${c.a}" data-v="${esc(c.id)}">${esc(c.label)}</button>`).join('');
-  const suites=res&&!dlg.attente&&!mis.length&&!tiers.length?relancesProposees(dlg.memory,dlg.context.day??0,Math.min(2,MAX_CHOIX-actions.length-(task?1:0))):[];
+  const suites=res&&!dlg.attente&&!mis.length&&!tiers.length?relancesProposees(dlg.memory,dlg.context.day??0,Math.min(2,MAX_CHOIX-actions.length-(task?1:0)),specialisteIci()):[];
   const totalActions=actions.length+(task?1:0)+suites.length+mis.length+tiers.length;
   const model=choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:Math.max(0,MAX_CHOIX-totalActions),lastTopic:dlg.lastTopic,lastAction:res?.action,exclude:task?['aide']:[]});
   const group=model.groups.find(g=>mode==='g:'+g.id);
@@ -440,9 +443,13 @@ function dialoguePanel() {
   let choices='',footer='';
   const soc=mode==='social'||mode==='main'?socialIci():[];
   if(mode==='social'){
-    const choisi=soc.find(c=>c.choix);const nom=G.party[dlg.orateur??soc[0]?.orateur??0]?.name;
     const det=detailSocial();choices='<h3>Convaincre</h3><div class="dialogue-actions opts">'+soc.map(c=>`<button data-a="dialogueSocial" data-v="${esc(c.id)}">${esc(c.label)}${det&&c.mods?.length?'<br><small>'+esc(detailMods(c.mods))+'</small>':''}</button>`).join('')+'</div>';
-    footer=(choisi&&G.party.length>1?`<button data-a="dialogueOrateur">Orateur : ${esc(nom||'')}</button>`:'')+`<button data-a="dialogueDetail" aria-pressed="${det}">${det?'Estimation simple':'Détail des chances'}</button>`+'<button data-a="dialogueMenu" data-v="main">Retour</button>';
+    footer=`<button data-a="dialogueDetail" aria-pressed="${det}">${det?'Estimation simple':'Détail des chances'}</button>`+'<button data-a="dialogueMenu" data-v="main">Retour</button>';
+  }else if(mode.startsWith('qui:')){ // chaque compagnon, avec l'estimation du moteur (le pourcentage en mode détaillé)
+    const c=socialIci().find(x=>x.id===mode.slice(4)),det=detailSocial();
+    if(!c){dlg.menu='social';return dialoguePanel();}
+    choices='<h3>Qui prend la parole ?</h3><p>'+esc(c.label.split(' — ')[0])+'</p><div class="dialogue-actions opts">'+c.parole.map(p=>`<button data-a="dialogueParole" data-v="${esc(c.id+'|'+p.i)}">${esc(p.nom)} — ${esc(p.estimation.charAt(0).toUpperCase()+p.estimation.slice(1))}${det?' ('+p.chance+' %)':''}</button>`).join('')+'</div>';
+    footer=`<button data-a="dialogueDetail" aria-pressed="${det}">${det?'Estimation simple':'Chance indicative'}</button>`+'<button data-a="dialogueMenu" data-v="social">Retour</button>';
   }else if(mode==='nego'){
     choices='<h3>Négocier</h3><div class="dialogue-actions opts">'+misB+'</div>';
     footer='<button data-a="dialogueMenu" data-v="main">Retour</button>';

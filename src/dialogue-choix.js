@@ -135,9 +135,9 @@ export function pageDialogue(group,page=0) {
 }
 // Relances sur le fait dont on vient de parler (au plus deux, en tête des choix) : après une rumeur, on demande
 // d'abord une précision et la source ; après un fait franc, le lieu et la source ; après une ignorance, à qui s'adresser.
-const ORDRE_RELANCES={franc:['lieu','source','enqueter'],prudent:['preciser','source','lieu','enqueter'],rumeur:['preciser','source','lieu','enqueter'],deforme:['source','preciser','enqueter'],ignorance:['enqueter']};
-export function relancesProposees(m,day,max=2){
- const ok=relancesPossibles(m,day),ordre=ORDRE_RELANCES[m?.dernier?.action]||[];
- return ordre.filter(k=>ok.includes(k)).slice(0,max).map(id=>({id,label:RELANCES_FAIT[id]}));
+const ORDRE_RELANCES={franc:['lieu','source','enqueter'],prudent:['expert','preciser','source','lieu','enqueter'],rumeur:['expert','preciser','source','lieu','enqueter'],deforme:['expert','source','preciser','enqueter'],ignorance:['enqueter']};
+export function relancesProposees(m,day,max=2,specialiste=null){
+ const ok=relancesPossibles(m,day,{expert:!!specialiste}),ordre=ORDRE_RELANCES[m?.dernier?.action]||[];
+ return ordre.filter(k=>ok.includes(k)).slice(0,max).map(id=>({id,label:id==='expert'&&specialiste?specialiste.nom+' ('+specialiste.specialite+') : une question de connaisseur':RELANCES_FAIT[id]}));
 }
 

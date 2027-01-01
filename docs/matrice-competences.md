@@ -5,7 +5,7 @@ code ; une case vide veut dire qu'aucun module n'exploite encore la compétence.
 vérifie que ce fichier suit le code. Aucune compétence nouvelle n'est créée par les lots : on relie d'abord celles-ci.
 
 Bilan : 14 caractéristiques, 24 branches, 240 talents dont 42 reliés à un module,
-47 savoir-faire dont 29 reliés, 38 carrières.
+47 savoir-faire dont 41 reliés, 38 carrières.
 
 ## Usages par nature
 
@@ -92,14 +92,42 @@ sienne. Six degrés de réussite et d'échec : réussite exceptionnelle, bonne r
 
 | Compétence | Actes du moteur | Usage | Le PNJ oppose |
 | --- | --- | --- | --- |
-| Charme | persuader, rassurer, mentir, engager | convaincre, rassurer, mentir, donner sa parole | Intuition |
-| Marchandage | marchander, compromis | discuter un prix, une récompense, un accommodement | Évaluation |
-| Intimidation | intimider | faire pression, menacer | Calme |
+| Charme | persuader, rassurer, engager | sympathie, persuasion, parole donnée | Intuition |
+| Tromperie | mentir | mensonges et ruses (talents de tromperie, comédie, couverture) | Intuition |
+| Marchandage | marchander | prix, récompenses, contrats | Évaluation |
+| Négociation | compromis | compromis et résolution des conflits | — |
+| Intimidation | intimider | menaces, pression | Calme |
 | Corruption | corrompre | acheter une complaisance ou un silence | — |
 | Commandement | autorite | en appeler à l’autorité, obtenir des hommes | — |
-| Savoir | accuser | étayer une accusation par des preuves et des écrits | — |
+| Interrogatoire | accuser | confronter un témoignage, preuve à l’appui | — |
+| Savoir | — | questions de spécialiste (médecine, histoire, théologie…) : relance « En connaisseur » | — |
 | Commérage | — | trouver qui d’autre sait (relance « Qui d’autre pourrait savoir ? ») | — |
 | Intuition | — | sentir si un PNJ retient ce qu’il sait ou n’en sait rien | — |
+| Étiquette | — | le rang de l’orateur face à celui du PNJ (carrière), dans chaque acte | — |
+
+Assistance : un autre compagnon qualifié pour l'acte (talent relié ou savoir-faire) ajoute 10 points, un seul compte.
+Interprète : un compagnon du peuple du PNJ lève la méfiance entre peuples. Un orateur blessé (moins de la moitié de ses
+Blessures) perd 10 points.
+
+## Spécialités en conversation
+
+Un savoir-faire ou un talent acquis ouvre la relance « question de connaisseur » sur les sujets de la spécialité : le PNJ
+dit le fait tel qu'il le sait, sans secret devant un inconnu (`SPECIALITES`, `src/competences-sociales.js`).
+
+| Spécialité | Savoir-faire | Talents et ancrages | Sujets du dialogue |
+| --- | --- | --- | --- |
+| médecine | SOINS_BASE, DIAGNOSTIC_BASE | L-MED-01 | refugies, reconstruction |
+| histoire | LECTURE_BASE, ARCHIVES_BASE, RECHERCHE_BASE | histoire, archives, ruines | lieux, traditions, souterrains, localite |
+| théologie | FORMATION_RELIGIEUSE, COMMANDEMENT_CULTE | — | religion, traditions |
+| magie | FORMATION_ARCANIQUE, ALCHIMIE_BASE, REACTIFS_BASE | — | magie, souterrains |
+| commerce | COMMERCE_BASE, NEGOCIATION_BASE, GESTION_BASE | — | commerce, convois, production |
+| pistage | PISTAGE_BASE, CHASSE_BASE, BESTIAIRE_BASE | F-PIS-04 | nature, signalements |
+| survie | ORIENTATION_BASE, CAMP_BASE, RECOLTE_BASE | — | routes, relief, orientation, sites_ruraux |
+| artisanat | ATELIER_BASE, REPARATION_BASE, MATERIAUX_BASE | — | artisanat, production, reconstruction |
+| armes et métaux | MATERIAUX_BASE, ARMES_COURANTES, ENTRETIEN_ARC | — | artisanat, garnison |
+| choses militaires | PATROUILLE, COMMANDEMENT_UNITE, ORDRE_MARTIAL, FORMATION_MARTIALE, CONTRATS_MILITAIRES | — | garnison, tactiques, securite |
+| la rue | CONTACTS_BASE, CONTRATS_DISCRETS, ESCAMOTAGE_BASE, COMMÉRAGE_BASE | — | rumeurs, relations_locales, reputation_locale |
+| bêtes | DRESSAGE_BASE, SOINS_ANIMAUX_BASE, EQUITATION_BASE | — | montures |
 
 ## Savoir-faire permanents
 
@@ -107,53 +135,53 @@ Acquis en entrant dans une carrière et gardés ensuite (`knowHowIds`). Entre pa
 
 | Savoir-faire | Ce qu'il ouvre (catalogue) | Carrières qui le donnent | Usage | Nature |
 | --- | --- | --- | --- | --- |
-| ARMES_COURANTES | maniement de lames, masses et armes courantes. | G-MER, G-GLA, G-GAR, G-SER, G-CHE, G-MAI, G-CAP | — | — |
+| ARMES_COURANTES | maniement de lames, masses et armes courantes. | G-MER, G-GLA, G-GAR, G-SER, G-CHE, G-MAI, G-CAP | competences-sociales.js | passif |
 | ARMES_TIR | accès aux armes de tir compatibles et leur entretien ordinaire. | G-ARC, F-CHA, F-GIB, F-ECL | — | — |
 | ARMES_LEGERES | maniement des armes légères. | R-DUE, R-ASS | — | — |
-| CONTRATS_MILITAIRES | accès aux contrats militaires scriptés, selon réputation. | G-MER, G-CAP | conversation (actes sociaux) (engager +5) | action volontaire |
-| CONTRATS_DISCRETS | accès aux contrats de renseignement/escorte clandestine scriptés. | R-ASS | — | — |
+| CONTRATS_MILITAIRES | accès aux contrats militaires scriptés, selon réputation. | G-MER, G-CAP | competences-sociales.js conversation (actes sociaux) (engager +5) | action volontaire |
+| CONTRATS_DISCRETS | accès aux contrats de renseignement/escorte clandestine scriptés. | R-ASS | competences-sociales.js | passif |
 | ARENES | inscription aux arènes autorisées. | G-GLA | — | — |
-| PATROUILLE | missions de garde et de surveillance. | G-GAR, F-GIB, F-ECL | combat et jeu conversation (actes sociaux) (autorite +5, accuser +5) | action volontaire |
-| COMMANDEMENT_UNITE | accès aux ordres de base destinés aux alliés recrutés. | G-SER, G-CAP | combat et jeu conversation (actes sociaux) (intimider +5, autorite +5) | action volontaire |
-| EQUITATION_BASE | utilisation des montures ordinaires, sans bonus d'équitation. | G-CHE, F-ANI | combat et jeu | passif |
-| ORDRE_MARTIAL | accès aux interlocuteurs de l'ordre si affiliation confirmée. | G-CHE | conversation (actes sociaux) (autorite +10) | action volontaire |
-| FORMATION_MARTIALE | possibilité d'enseigner une manœuvre de base aux PNJ prévus. | G-MAI | — | — |
-| ENTRETIEN_ARC | entretien simple d'arcs et accessoires. | G-ARC | — | — |
-| CHASSE_BASE | action Chasser de niveau élémentaire. | F-CHA, F-GIB, F-TRA | competences-terrain.js | action volontaire |
+| PATROUILLE | missions de garde et de surveillance. | G-GAR, F-GIB, F-ECL | competences-sociales.js combat et jeu conversation (actes sociaux) (autorite +5, accuser +5) | action volontaire |
+| COMMANDEMENT_UNITE | accès aux ordres de base destinés aux alliés recrutés. | G-SER, G-CAP | competences-sociales.js combat et jeu conversation (actes sociaux) (intimider +5, autorite +5) | action volontaire |
+| EQUITATION_BASE | utilisation des montures ordinaires, sans bonus d'équitation. | G-CHE, F-ANI | competences-sociales.js combat et jeu | passif |
+| ORDRE_MARTIAL | accès aux interlocuteurs de l'ordre si affiliation confirmée. | G-CHE | competences-sociales.js conversation (actes sociaux) (autorite +10) | action volontaire |
+| FORMATION_MARTIALE | possibilité d'enseigner une manœuvre de base aux PNJ prévus. | G-MAI | competences-sociales.js | passif |
+| ENTRETIEN_ARC | entretien simple d'arcs et accessoires. | G-ARC | competences-sociales.js | passif |
+| CHASSE_BASE | action Chasser de niveau élémentaire. | F-CHA, F-GIB, F-TRA | competences-sociales.js competences-terrain.js | action volontaire |
 | DEPECAGE_BASE | collecte normale de ressources animales. | F-CHA | — | — |
 | PIEGES_BASE | accès aux pièges ludiques simples et recettes découvertes. | F-TRP, F-TRA | competences-terrain.js | bivouac |
-| RECOLTE_BASE | récolte ordinaire de plantes/matériaux. | F-TRP | competences-terrain.js | bivouac |
-| CAMP_BASE | installation de camp dans les zones autorisées. | F-VYG, F-GUI | competences-terrain.js | bivouac |
-| ORIENTATION_BASE | consultation de la carte et des repères ordinaires. | F-VYG, F-PIS, F-GUI | combat et jeu | passif |
-| PISTAGE_BASE | action Pister de niveau élémentaire. | F-PIS, F-ECL, F-GUI | competences-terrain.js | bivouac |
-| BESTIAIRE_BASE | consultation des entrées déjà découvertes du bestiaire. | F-TRA | — | — |
-| DRESSAGE_BASE | ordres simples d'animaux. | F-ANI | combat et jeu | passif |
-| SOINS_ANIMAUX_BASE | soin simple d'animal, test INT et consommable. | F-ANI | — | — |
-| ESCAMOTAGE_BASE | action fictive Escamoter de niveau élémentaire. | R-VOL | — | — |
+| RECOLTE_BASE | récolte ordinaire de plantes/matériaux. | F-TRP | competences-sociales.js competences-terrain.js | bivouac |
+| CAMP_BASE | installation de camp dans les zones autorisées. | F-VYG, F-GUI | competences-sociales.js competences-terrain.js | bivouac |
+| ORIENTATION_BASE | consultation de la carte et des repères ordinaires. | F-VYG, F-PIS, F-GUI | competences-sociales.js combat et jeu | passif |
+| PISTAGE_BASE | action Pister de niveau élémentaire. | F-PIS, F-ECL, F-GUI | competences-sociales.js competences-terrain.js | bivouac |
+| BESTIAIRE_BASE | consultation des entrées déjà découvertes du bestiaire. | F-TRA | competences-sociales.js | passif |
+| DRESSAGE_BASE | ordres simples d'animaux. | F-ANI | competences-sociales.js combat et jeu | passif |
+| SOINS_ANIMAUX_BASE | soin simple d'animal, test INT et consommable. | F-ANI | competences-sociales.js | passif |
+| ESCAMOTAGE_BASE | action fictive Escamoter de niveau élémentaire. | R-VOL | competences-sociales.js | passif |
 | SERRURES_BASE | action d'ouverture de serrure simple du jeu avec outil. | R-VOL | — | — |
 | COMEDIE_BASE | dialogues et activités de représentation. | R-CHA | conversation (actes sociaux) (mentir +10, rassurer +5) | action volontaire |
-| NEGOCIATION_BASE | dialogues ordinaires de négociation. | R-CHA, R-NEG | conversation (actes sociaux) (marchander +10, persuader +5, compromis +10) | action volontaire |
-| COMMERCE_BASE | accès aux transactions de marchands autorisés. | R-CNT, R-NEG | conversation (actes sociaux) (marchander +5) | action volontaire |
-| CONTACTS_BASE | un emplacement de contact de base (non cumulatif). | R-CNT, R-ESP, R-NEG | competences-terrain.js conversation (actes sociaux) (compromis +5) | action volontaire |
+| NEGOCIATION_BASE | dialogues ordinaires de négociation. | R-CHA, R-NEG | competences-sociales.js conversation (actes sociaux) (marchander +10, persuader +5, compromis +10) | action volontaire |
+| COMMERCE_BASE | accès aux transactions de marchands autorisés. | R-CNT, R-NEG | competences-sociales.js conversation (actes sociaux) (marchander +5) | action volontaire |
+| CONTACTS_BASE | un emplacement de contact de base (non cumulatif). | R-CNT, R-ESP, R-NEG | competences-sociales.js competences-terrain.js conversation (actes sociaux) (compromis +5) | action volontaire |
 | ENQUETE_BASE | action Examiner un indice scénarisé. | R-ENQ, R-ESP | competences-terrain.js conversation (actes sociaux) (accuser +10) | action volontaire |
-| COMMÉRAGE_BASE | accès aux rumeurs locales. | R-ENQ | competences-terrain.js conversation (actes sociaux) (rassurer +5) | action volontaire |
+| COMMÉRAGE_BASE | accès aux rumeurs locales. | R-ENQ | competences-sociales.js competences-terrain.js conversation (actes sociaux) (rassurer +5) | action volontaire |
 | DUELS | droit de solliciter un duel lorsqu'autorisé par le scénario. | R-DUE | conversation (actes sociaux) (intimider +5) | action volontaire |
 | COUVERTURE_BASE | accès aux déguisements autorisés, sans bonus. | R-ESP | conversation (actes sociaux) (mentir +5) | action volontaire |
-| LECTURE_BASE | lecture des documents courants. | L-SCR, L-MED, L-ALC, L-OCC, L-NOV, L-ARC, L-INT, L-MYS, L-SO1, L-SO2, L-SO4, L-OFF | competences-terrain.js conversation (actes sociaux) (accuser +5) | action volontaire |
+| LECTURE_BASE | lecture des documents courants. | L-SCR, L-MED, L-ALC, L-OCC, L-NOV, L-ARC, L-INT, L-MYS, L-SO1, L-SO2, L-SO4, L-OFF | competences-sociales.js competences-terrain.js conversation (actes sociaux) (accuser +5) | action volontaire |
 | ECRITURE_BASE | rédaction ordinaire de documents. | L-SCR | — | — |
-| ARCHIVES_BASE | consultation d'archives accessibles. | L-SCR, L-ARC | competences-terrain.js conversation (actes sociaux) (accuser +5) | action volontaire |
-| SOINS_BASE | premiers soins simples, avec kit et limite une fois/cible/scène. | L-MED | — | — |
-| DIAGNOSTIC_BASE | examen médical fictif de base. | L-MED | — | — |
-| ALCHIMIE_BASE | fabrication de préparations communes à partir des recettes connues. | L-ALC | — | — |
-| REACTIFS_BASE | identification de réactifs communs. | L-ALC | — | — |
-| ATELIER_BASE | utilisation d'établi. | L-ART, L-INT | competences-terrain.js | action volontaire |
-| REPARATION_BASE | réparation ordinaire avec matériaux. | L-ART | — | — |
-| MATERIAUX_BASE | reconnaissance de matériaux communs. | L-ART | competences-terrain.js | action volontaire |
-| FORMATION_ARCANIQUE | condition permanente d'accès aux talents magiques avancés. | L-OCC, L-MYS, L-SO1, L-SO2, L-SO4 | carrières (effets, magie) carrières (règles) competences-terrain.js | bivouac |
-| FORMATION_RELIGIEUSE | condition permanente d'accès aux prières avancées. | L-NOV, L-OFF | carrières (effets, magie) carrières (règles) competences-terrain.js conversation (actes sociaux) (rassurer +10, engager +5) | bivouac |
-| RECHERCHE_BASE | consultation et recherche documentaire simple. | L-ARC, L-MYS, L-SO2, L-SO4 | competences-terrain.js | action volontaire |
-| GESTION_BASE | accès aux actions d'intendance et comptabilité scriptées. | L-INT | conversation (actes sociaux) (marchander +5) | action volontaire |
-| COMMANDEMENT_CULTE | accès aux ordres et cérémonies d'une organisation alliée. | L-OFF | conversation (actes sociaux) (autorite +5) | action volontaire |
+| ARCHIVES_BASE | consultation d'archives accessibles. | L-SCR, L-ARC | competences-sociales.js competences-terrain.js conversation (actes sociaux) (accuser +5) | action volontaire |
+| SOINS_BASE | premiers soins simples, avec kit et limite une fois/cible/scène. | L-MED | competences-sociales.js | passif |
+| DIAGNOSTIC_BASE | examen médical fictif de base. | L-MED | competences-sociales.js | passif |
+| ALCHIMIE_BASE | fabrication de préparations communes à partir des recettes connues. | L-ALC | competences-sociales.js | passif |
+| REACTIFS_BASE | identification de réactifs communs. | L-ALC | competences-sociales.js | passif |
+| ATELIER_BASE | utilisation d'établi. | L-ART, L-INT | competences-sociales.js competences-terrain.js | action volontaire |
+| REPARATION_BASE | réparation ordinaire avec matériaux. | L-ART | competences-sociales.js | passif |
+| MATERIAUX_BASE | reconnaissance de matériaux communs. | L-ART | competences-sociales.js competences-terrain.js | action volontaire |
+| FORMATION_ARCANIQUE | condition permanente d'accès aux talents magiques avancés. | L-OCC, L-MYS, L-SO1, L-SO2, L-SO4 | carrières (effets, magie) carrières (règles) competences-sociales.js competences-terrain.js | bivouac |
+| FORMATION_RELIGIEUSE | condition permanente d'accès aux prières avancées. | L-NOV, L-OFF | carrières (effets, magie) carrières (règles) competences-sociales.js competences-terrain.js conversation (actes sociaux) (rassurer +10, engager +5) | bivouac |
+| RECHERCHE_BASE | consultation et recherche documentaire simple. | L-ARC, L-MYS, L-SO2, L-SO4 | competences-sociales.js competences-terrain.js | action volontaire |
+| GESTION_BASE | accès aux actions d'intendance et comptabilité scriptées. | L-INT | competences-sociales.js conversation (actes sociaux) (marchander +5) | action volontaire |
+| COMMANDEMENT_CULTE | accès aux ordres et cérémonies d'une organisation alliée. | L-OFF | competences-sociales.js conversation (actes sociaux) (autorite +5) | action volontaire |
 
 ## À relier par thème (lot suivant)
 
@@ -325,7 +353,7 @@ ouverte par la vocation F plutôt que par la classe, une tâche qui profite d'un
 | F-PIS-01 | Observation | P | +5 pp aux tests de perception. | perception +5 | competences-terrain.js, conversation (actes sociaux) | effet continu |
 | F-PIS-02 | Ouïe fine | P | Portée de détection sonore +15%. | — | — | — |
 | F-PIS-03 | Vue perçante | P | Portée de détection visuelle +15%. | vue +15 | competences-terrain.js | effet continu |
-| F-PIS-04 | Lecture des traces | U | Action Pister : test I, affiche direction et fraîcheur des indices accessibles. | — | competences-terrain.js, competences-usages.js | action volontaire |
+| F-PIS-04 | Lecture des traces | U | Action Pister : test I, affiche direction et fraîcheur des indices accessibles. | — | competences-sociales.js, competences-terrain.js, competences-usages.js | action volontaire |
 | F-PIS-05 | Recherche | P | +10 pp tests de recherche en extérieur. | recherche +10 | competences-terrain.js, conversation (actes sociaux) | action volontaire |
 | F-PIS-06 | Sens du danger | P | +10 pp détection d'embuscades et dangers naturels. | danger +10 | competences-terrain.js, combat et jeu | effet continu |
 | F-PIS-07 | Piste ancienne | P | Réduit de 15 pp le malus de piste ancienne. | — | — | — |
@@ -502,7 +530,7 @@ ouverte par la vocation F plutôt que par la classe, une tâche qui profite d'un
 
 | Id | Talent | Type | Effet prévu (catalogue) | Effet relié | Usage | Nature |
 | --- | --- | --- | --- | --- | --- | --- |
-| L-MED-01 | Premiers soins | U | Action Soigner : consomme un pansement du jeu, test DEX, +1 B ; une fois par cible/scène. | — | competences-usages.js, soins | action volontaire |
+| L-MED-01 | Premiers soins | U | Action Soigner : consomme un pansement du jeu, test DEX, +1 B ; une fois par cible/scène. | — | competences-sociales.js, competences-usages.js, soins | action volontaire |
 | L-MED-02 | Diagnostic | U | Action Examiner : test INT révèle les statuts médicaux du jeu. | — | — | — |
 | L-MED-03 | Traumatologie | P | +1 B aux premiers soins réussis. | — | soins | passif |
 | L-MED-04 | Pharmacologie | P | +10 pp à l'identification des médicaments fictifs. | — | — | — |

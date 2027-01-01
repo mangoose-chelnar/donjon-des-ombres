@@ -12,6 +12,7 @@
     "test:parole": "node tools/test-parole.mjs",
     "test:parole-fidelite": "node tools/test-parole-fidelite.mjs",
     "banc:dialogues": "node tools/test-banc-dialogues.mjs",
+    "test:competences-dialogue": "node tools/test-competences-dialogue.mjs",
     "test:comprendre": "node tools/test-comprendre.mjs",
     "test:dialogues-relances": "node tools/test-dialogues-relances.mjs",
     "test:missions": "node tools/test-missions.mjs",

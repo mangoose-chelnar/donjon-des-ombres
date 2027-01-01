@@ -111,6 +111,19 @@ sienne. Six degrés de réussite et d'échec : ${Object.values(CS.DEGRES).map((d
 | --- | --- | --- | --- |
 ${Object.values(CS.COMPETENCES_SOCIALES).map((c) => `| ${c.nom} | ${c.actes.join(', ') || '—'} | ${esc(c.usage)} | ${[...new Set(c.actes.map((a) => CS.OPPOSITIONS[a]?.nom).filter(Boolean))].join(', ') || '—'} |`).join('\n')}
 
+Assistance : un autre compagnon qualifié pour l'acte (talent relié ou savoir-faire) ajoute 10 points, un seul compte.
+Interprète : un compagnon du peuple du PNJ lève la méfiance entre peuples. Un orateur blessé (moins de la moitié de ses
+Blessures) perd 10 points.
+
+## Spécialités en conversation
+
+Un savoir-faire ou un talent acquis ouvre la relance « question de connaisseur » sur les sujets de la spécialité : le PNJ
+dit le fait tel qu'il le sait, sans secret devant un inconnu (\`SPECIALITES\`, \`src/competences-sociales.js\`).
+
+| Spécialité | Savoir-faire | Talents et ancrages | Sujets du dialogue |
+| --- | --- | --- | --- |
+${Object.values(CS.SPECIALITES).map((x) => `| ${x.nom} | ${(x.savoirs || []).join(', ') || '—'} | ${[...(x.talents || []), ...(x.ancrages || [])].join(', ') || '—'} | ${x.sujets.join(', ')} |`).join('\n')}
+
 ## Savoir-faire permanents
 
 Acquis en entrant dans une carrière et gardés ensuite (\`knowHowIds\`). Entre parenthèses, l'appoint aux actes sociaux.
