@@ -10,6 +10,9 @@ export { TOPICS };
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export function hash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return(h>>>0)/4294967296;}
+// Une expression-clé d'au moins deux mots, contenue telle quelle dans la question : le sujet est sûr (les mots-clés
+// passent alors devant le réseau de compréhension)
+export function expressionDe(input){const q=' '+norm(input)+' ';for(const [id,t] of Object.entries(TOPICS))for(const a of t.aliases||[]){const n=norm(a);if(n.includes(' ')&&q.includes(' '+n+' '))return id;}return null;}
 export function topicOf(input){
  const q=norm(input);if(Object.hasOwn(TOPICS,q))return q;if(!q)return null;
  let best=null,score=0;
@@ -79,7 +82,7 @@ export function getMemory(state,npc,ctx){
  }
  m.personality.hardiesse=hardiesse(npc);
  // Le même jour, rouvrir le dialogue ne crée pas indéfiniment de confiance.
- if(ctx.day>m.last){m.asked={};m.last=ctx.day;}
+ if(ctx.day>m.last){m.asked={};m.dits={};m.last=ctx.day;}
  m.knowledge=m.knowledge.filter(f=>f.learned<=ctx.day&&f.day<=ctx.day&&ctx.day-f.learned<=f.ttl&&ctx.day-f.day<=f.ttl);
  return {id,m};
 }
@@ -181,7 +184,11 @@ export function answer(state,npc,ctx,input){
  let action=decide(x,quality<.55?['rumeur','refus','deforme']:['franc','prudent','rumeur','refus','deforme']);
  // Les secrets et les témoignages de seconde main ne deviennent jamais certains.
  if((fact.secret||0)>.7&&trust<.5)action='refus';
- return dire(state,npc,ctx,m,fact,topic,action,quality);
+ // Répéter la question le même jour ne change pas la réponse (ni refus levé, ni fait déformé autrement) : le PNJ redit ce
+ // qu'il a dit, et le fait remarquer à partir de la troisième fois. Le sens reste ; seule la formulation peut varier.
+ const dit=(m.dits??={})[topic];if(dit?.id===fact.id&&dit.day===ctx.day)action=dit.action;else m.dits[topic]={id:fact.id,action,day:ctx.day};
+ const r=dire(state,npc,ctx,m,fact,topic,action,quality);
+ return repeat>=2&&dit?.id===fact.id?{...r,text:quote('Je vous l’ai déjà dit. '+r.text.replace(/^« | »$/g,'')),repete:true}:r;
 }
 // Dire un fait selon l'action choisie : la même phrase, le même journal (heard), la même provenance, que la réponse
 // vienne d'une question ou d'une pression sociale (social.js). Les règles de certitude s'appliquent ici.

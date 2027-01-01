@@ -10,7 +10,6 @@ import { faitsSurs } from './missions-modeles.js';
 import { actesConnus } from './politique.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-export const TYPES_INITIATIVE = ['avertissement', 'demande_aide', 'reconnaissance', 'menace', 'proposition_commerciale', 'mission'];
 export const DELAI_PNJ = 3; // jours avant qu'un même PNJ revienne vers la compagnie pour la même raison
 
 // Le caractère : traits stables (personnalité de la mémoire, hardiesse, métier) et objectifs du moment (situation réelle)

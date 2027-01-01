@@ -2,7 +2,7 @@
 // réponse que le moteur de dialogue a déjà décidée. Il ne reçoit que cette réponse et le profil visible du personnage,
 // jamais l'état du simulateur ni un fait refusé, et ne modifie rien dans la partie. Sans modèle (fichier absent, jeu en
 // fichier unique, navigateur sans worker), ou si la réplique est refusée par le contrôle, la réponse du moteur reste.
-import { profession, topicOf } from './dialogues.js';
+import { profession, topicOf, expressionDe } from './dialogues.js';
 import { TOPICS } from './dialogue-registre.js';
 import { lireComprehension, completerSujets, sujetCompris } from './comprendre.js';
 
@@ -73,8 +73,12 @@ export function intentionDe(modele, question) {
   if (a.p >= SEUIL_INTENTION) return { acte: INTENTIONS_SOCIALES[a.classe], p: a.p, par: 'reseau' };
   return c === a.classe && a.p >= 0.45 ? { acte: INTENTIONS_SOCIALES[c], p: a.p, par: 'reseau et mots' } : null;
 }
-export const intentionDeQuestion = (question) => intentionDe(comprehension, question);
-export const sujetDeQuestion = (question) => (comprehension ? sujetCompris(comprehension, question, new Set(Object.keys(TOPICS)), topicOf(question)) : null);
+export const intentionDeQuestion = (question) => intentionDe(aJour(), question);
+// Un pack enregistré après le chargement (province, module) reçoit son prototype à la première question : pas de réentraînement
+let nSujets = 0; const aJour = () => { const n = Object.keys(TOPICS).length; if (comprehension && n !== nSujets) { completerSujets(comprehension, TOPICS); nSujets = n; } return comprehension; };
+// Le sujet d'une question tapée : expression-clé exacte, sinon le réseau (sujets appris), sinon null (mots-clés du moteur)
+export const sujetPour = (modele, question) => expressionDe(question) ?? (modele ? sujetCompris(modele, question, new Set(Object.keys(TOPICS)), topicOf(question)) : null);
+export const sujetDeQuestion = (question) => sujetPour(aJour(), question);
 
 // Rend la réplique reformulée, ou null (pas de modèle, délai dépassé, réplique refusée, conversation interrompue)
 export function parler({ npc, memoire, ctx = {}, question, reponse }, { signal } = {}) {

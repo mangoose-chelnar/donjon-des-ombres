@@ -809,3 +809,10 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Voyageurs : la nuit, seuls contrebandiers, messagers et patrouilles ; ils disent pourquoi ils sont dehors. À la brune,
   les autres disent où ils dormiront, d'après ce que leur destination offre réellement (auberge, relais, temple).
 - Contrôle de contenu et d'accès : `test-nuit.mjs` N01, N02 et N09.
+
+## B01 : consolidation des dialogues
+- Rumeurs d'auberge et de nuit : elles lisent les faits de la salle (contrat commun), jamais l'état omniscient des voisins.
+- Une question reposée le même jour garde l'attitude et le fait de la première réponse. Dès la troisième fois : « Je vous l'ai déjà dit. »
+- Une expression-clé exacte prime sur le réseau de compréhension. Le sujet « métier » a reçu des expressions.
+- Un pack enregistré tard reçoit son prototype à la première question. Le modèle de parole se charge à la première conversation.
+- Banc permanent : `npm run banc:dialogues`. Détail dans `docs/b01-consolidation-dialogues.md`.

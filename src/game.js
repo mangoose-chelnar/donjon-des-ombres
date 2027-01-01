@@ -13,7 +13,7 @@ import {SITES_RURAUX,pnjRural,siteRural,decouvrirRural} from './sites-ruraux.js'
 import { horloge, anDe } from './foyers.js';
 import { detresse } from './foyers-economie.js';
 import { reparer, creerDynasties, creerRegistre, doter, relier, jourDuLieu, jourDeRoute, accueillirAttente, moisAgrege, mesures, verifier as verifierDynasties } from './dynasties.js';
-import { stateOf } from './dialogues.js';
+import { stateOf, minusculeInitiale } from './dialogues.js';
 import { regard } from './personnages.js';
 import { etatEtal } from './marches.js';
 import { nouvelId, enveloppe, ouvrir, choisirPartie, choisirProvince, provinceDe } from './sauvegarde.js';
@@ -27,7 +27,7 @@ import { creerBivouac, nuit as nuitBivouac, tirer, rangDe, RANGS, CARTES, tacheP
 import { fonctionsPubliques } from './metiers.js';
 import { appliquerDemographie } from './demographie-province.js';
 import { ecrirePartie, lirePartie, lireProvince, decouper } from './stockage.js';
-import { advanceProvinceNews } from './dialogue-province.js';
+import { advanceProvinceNews, makeDialogueContext } from './dialogue-province.js';
 // Cœur du jeu : état, compagnie, combat, monstres, zones, boucle principale, commandes.
 import * as THREE from '../vendor/three.module.min.js';
 import { DB } from './registry.js';
@@ -1302,9 +1302,14 @@ export function bivouacNuit(k) {
   G.ui.party?.(); save(true); return R;
 }
 // Ce qu'on apprend en payant à boire : l'état réel des localités voisines (pénurie, dégâts, convoi attendu), ou rien
-function rumeurAuberge(sid) { const e = economieState(), ici = settlement(sid), pres = ici ? api.province.nearest(ici, 6).map((n) => e?.settlements.find((t) => t.id === n.s.id)).filter(Boolean) : [];
-  const faim = pres.find((t) => t.shortageDays > 2), ruine = pres.find((t) => t.damage > 0.1), convoi = (e?.convoys || []).find((c) => c.to === sid), nom = (id) => e.settlements.find((t) => t.id === id)?.nom || 'la province';
-  return faim ? `« À ${faim.nom}, on manque de pain depuis ${faim.shortageDays} jours, à ce qu’on raconte. »` : ruine ? `« ${ruine.nom} a souffert ; on y rebâtit encore, m’a dit un charretier. »` : convoi ? `« On attend un convoi de ${nom(convoi.from)}, ces jours-ci. »` : '« Rien de neuf par ici, que je sache. Mais merci pour la chope. »'; }
+// Ce qu'on entend à l'auberge (tournée, nuit) : les faits que la salle connaît, par le même contrat que les conversations
+// (horizon, relais, qualité, secrets), jamais l'état omniscient des localités voisines
+const SUJETS_SALLE = ['securite', 'refugies', 'reconstruction', 'convois', 'commerce', 'rumeurs', 'garnison', 'nature'];
+function rumeurAuberge(sid) { const ici = sid ? settlement(sid) : null; if (!ici && sid) return '« Rien de neuf par ici, que je sache. Mais merci pour la chope. »';
+  const c = makeDialogueContext(G, api, { id: 'salle:' + (sid || G.zone?.id), name: 'la salle', title: 'Aubergiste', role: 'villager' }, null), rang = (f) => (f.news ? 2 : 0) + ((f.hops || 0) > 0 ? 1 : 0) + (f.urgency || 0.4) - SUJETS_SALLE.indexOf(f.topic) / 20;
+  const f = c.facts.filter((x) => SUJETS_SALLE.includes(x.topic) && !((x.secret || 0) > 0.5) && x.day <= c.day && c.day - x.day <= (x.ttl ?? 7)).sort((a, b) => rang(b) - rang(a))[0];
+  if (!f) return '« Rien de neuf par ici, que je sache. Mais merci pour la chope. »';
+  const dit = minusculeInitiale(f.short || f.detail); return (f.hops || 0) > 0 || f.quality < 0.72 ? `« On raconte ${/^[aeiouéèêh]/i.test(dit) ? 'qu’' : 'que '}${dit} »` : `« ${f.short || f.detail} Voilà ce qu’on dit ici. »`; }
 
 // --------------------------------------------------------------------------- Commandes
 const keys = new Set();

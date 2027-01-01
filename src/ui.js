@@ -1,7 +1,7 @@
 import {carteRurale,siteRural,TYPES_RURAUX} from './sites-ruraux.js';
 // Interface : HUD, panneaux (fiche, sac, sorts, dialogue, boutique, journal, carte, menu), écran titre.
 import { DB } from './registry.js';
-import { topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, relance as dialogueRelance, taskAction, tasks as dialogueTasks } from './dialogues.js';
+import { topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, relance as dialogueRelance, taskAction, tasks as dialogueTasks, getMemory as memoireDe, profession as professionDe, skillFor as competence } from './dialogues.js';
 import { contactsOf } from './dialogue-social.js';
 import { makeDialogueContext } from './dialogue-province.js';
 import { TOPICS } from './dialogue-registre.js';
@@ -9,7 +9,6 @@ import { chargerIA, chargerComprehension, sujetDeQuestion, intentionDeQuestion, 
 import { choixDialogue, pageDialogue, relancesProposees, MAX_CHOIX } from './dialogue-choix.js';
 import { solliciter, choixMission, acteMission, mondeMissions, offreOuverteDe, etatMissions, choixTiers, acteDeTiers, acteSpontane, appliquer as appliquerMission } from './dialogue-missions.js';
 import { choisirInitiative, effetsInitiative } from './pnj-initiative.js';
-import { getMemory as memoireDe, profession as professionDe, skillFor as competence } from './dialogues.js';
 import { populationsState, demanderPatrouille } from './populations.js';
 import { choixSociaux, jouer as jouerSocial, suites as suitesSociales, detailMods, retenue } from './dialogue-influence.js';
 import { enqueteur } from './competences-terrain.js';
@@ -46,7 +45,6 @@ export function initUI() {
   const tactique=document.createElement('button');tactique.dataset.a='tactical';tactique.textContent='Tactique (T)';$('buttons').append(tactique);
   const mini=$('minimap');mini.addEventListener('wheel',e=>{e.preventDefault();miniZoom=Math.max(.6,Math.min(3,miniZoom*(e.deltaY<0?1.25:.8)));minimap();},{passive:false});
   chargerComprehension(); // le réseau de compréhension (4 Mo) ; sans lui, la recherche par mots-clés
-  chargerIA().then(()=>{if(panel==='dialogue')render();}); // le modèle de parole se charge en arrière-plan ; sans lui, les mots-clés
   showTitle();
 }
 initUI.title = () => showTitle();
@@ -328,6 +326,7 @@ function dialogue(npc) {
     if(abord.suite==='mission'){const m=solliciter(G.flags,npc,ctx,mondeMissions({jour:ctx.day,sim:populationsState(),econ:economieState(),flags:G.flags}),{jeu:jeuMissions()});if(m?.mission){ouverture.text+=' '+m.text;mission=m.mission;}}
   }
   dlg={npc,node,response:ouverture,memory:session.m,context:ctx,menu:'main',page:0,lastTopic:null,attente:null,mission};panel=null;open('dialogue');
+  chargerIA().then(()=>{if(panel==='dialogue')render();}); // le modèle de parole (19 Mo, ~90 Mo en mémoire) ne se charge qu'à la première conversation ; d'ici là, et sans lui, le dialogue classique répond seul
 }
 const interrompre=()=>{dlg?.attente?.abort();if(dlg)dlg.attente=null;}; // une action du joueur l'emporte sur une réponse en cours
 // Question tapée au clavier : le moteur décide de la réponse, puis le modèle de parole du jeu la met en mots.

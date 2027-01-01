@@ -23,7 +23,7 @@ visée. **Travaux** = ce qu'il faut faire, du plus sûr au plus risqué. Les poi
 | Routes | Graphe de surface, chemins ruraux, réseau souterrain séparés | moyenne | 5 |
 | Bestiaire | Catalogue unique, mais listes de bandes ailleurs | faible | 5 |
 | Combat | Escarmouche dans `game.js`, formations dans `batailles.js` | forte | 6 |
-| Dialogues | Moteur commun, mais textes de service hors moteur | moyenne | au fil de l'eau |
+| Dialogues | Moteur commun unique (B01) ; textes d'étal encore hors moteur | faible | au fil de l'eau |
 
 ## 1. Assets
 
@@ -477,7 +477,9 @@ Fait : interactions sociales (`social.js`, `dialogue-influence.js`) sans registr
 **Cible.** Une source de connaissances alimentée par les autres systèmes ; les services
 restent des actions, mais ce qu'ils disent vient de la même source.
 
-**Travaux.** Faire lire `rumeurAuberge` et les nouvelles d'étal dans `dialogue-nouvelles.js`.
+Fait (B01) : `rumeurAuberge` lit les faits de la salle par le contrat commun ; un seul appel du moteur (`ui.js`) ; banc permanent `npm run banc:dialogues` ; voir `docs/b01-consolidation-dialogues.md`.
+
+**Travaux.** Faire passer les textes d'étal (`marches.js`) par le moteur.
 
 ## Ordre proposé
 

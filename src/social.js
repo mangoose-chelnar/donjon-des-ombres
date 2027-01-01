@@ -15,7 +15,6 @@ import { stableNumber } from './dialogue-horizon.js';
 import { nomCompetence, opposition, degre } from './competences-sociales.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-export const ACTES_SOCIAUX = ['persuader', 'marchander', 'intimider', 'mentir', 'corrompre', 'accuser', 'rassurer', 'engager'];
 export const LIBELLES_SOCIAUX = { persuader: 'Persuader', marchander: 'Marchander', intimider: 'Intimider', mentir: 'Mentir', corrompre: 'Glisser quelques pièces', accuser: 'Accuser, preuve à l’appui', rassurer: 'Rassurer', engager: 'Donner sa parole', autorite: 'En appeler à l’autorité', compromis: 'Proposer un compromis' };
 // Rang social d'un personnage de la compagnie, d'après sa carrière (pas de nouveau registre : les carrières existent)
 const RANG_CARRIERE = { 'G-CHE': 'notable', 'G-CAP': 'notable', 'L-OFF': 'notable', 'L-INT': 'notable', 'R-NEG': 'bourgeois', 'L-ARC': 'bourgeois', 'L-MED': 'bourgeois', 'L-SCR': 'bourgeois', 'G-SER': 'bourgeois', 'R-CHA': 'marginal', 'R-VOL': 'marginal', 'R-CNT': 'marginal', 'R-ASS': 'marginal' };
@@ -51,7 +50,6 @@ function apportDetail(ch, acte, { arme = null, armure = null } = {}) {
   if (B.force) { const f = Math.max(0, (ch.stats?.F ?? 30) - 30) / 2; if (f) out.push({ lib: 'carrure', v: Math.round(f) }); if (armure?.def) out.push({ lib: 'armure', v: armure.def * 5 }); if (arme) out.push({ lib: 'arme au clair', v: 5 }); }
   return out;
 }
-export const apport = (ch, acte, opts) => apportDetail(ch, acte, opts).reduce((s, x) => s + x.v, 0);
 // La chance de réussite (5 à 95) et ses modificateurs nommés. c : { npc, role, m, ctx, monde, flags }
 export function detailChance(ch, acte, c, opts = {}) {
   const K = caractere(c.npc, c.m, c), T = K.traits, conf = confiance(c.m), rangN = ORDRE_RANG.indexOf(RANG_PNJ[K.role] || 'peuple'), rangC = ORDRE_RANG.indexOf(rangDe(ch)), dr = rangC - rangN;

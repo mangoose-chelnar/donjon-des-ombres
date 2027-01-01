@@ -53,7 +53,6 @@ export function demasquer(texte, carte) {
 }
 
 // Le profil tel que le modèle le lit. profil : { metier, peuple, age, lien, titre }, déjà calculés par le jeu.
-export const LIEN = (m = {}) => ((m.affinity || 0) >= .25 ? 'ami' : (m.visits || 0) > 1 ? 'revu' : 'inconnu');
 export function invite(profil, action, masque, mode = 'libre') {
   return `<p>${profil.metier} ${profil.peuple || 'humain'} ${profil.age || 'adulte'} ${profil.lien || 'inconnu'} ${bas(profil.titre || 'habitant').slice(0, 40)}<t>${action}<m>${mode}<s>${masque.fait}<q>${masque.question}<r>`;
 }
