@@ -1405,3 +1405,22 @@ pas : bestiaire, extensions et sauvegardes ne voient aucune différence.
   minotaures au second niveau. **Reporté** : repaires construits, pierres des hardes, campements propres (A28).
 - **Cycle et météo en jeu.** Mesurés sur quatre familles (caprin, canidé, bovin, ailé) et deux temps (forte pluie,
   tempête), au temps réel du lieu trouvé dans le calendrier, sans temps imposé.
+
+- **Empreintes après les compléments.** Quatre fichiers renvoyés (`donjons.js`, `game.js`, `hommes-betes.js`,
+  `terrain.js`) : empreintes servies identiques au dépôt ; les 192 autres n'ont pas changé depuis la comparaison complète.
+
+## A13 — Pack démons : audit d'ouverture
+
+- **Modèles.** Trois, du Bestiaire des Landres v0.1 (CC0), sur le squelette commun de seize os (sans queue) :
+  faucheuse de velours (2,29 m), oracle des éclats (2,59 m), forgeron des cendres (2,65 m). Animations : repos, marche,
+  attaque, blessure ; ni mort, ni sort, ni tir.
+- **Bestiaire.** Trois créatures marquées `demon` : faucheuse (corps à corps), oracle (tir à 16 m), forgeron (chef,
+  26 Blessures). Ces noms et ces formes sont propres au projet.
+- **Ce que le jeu fait déjà d'un démon.** Faction tactique « demons » (`combat-ia.js`) ; infatigable (`fatigue.js`) ;
+  dégâts doublés ou triplés par les sorts sacrés (`game.js`) ; famille de magie « Pactes infernaux » annoncée comme
+  future (`magie-catalogue.js`) ; la faucheuse rôde dans les marais et tient le fond des sanctuaires occultes.
+- **Ce qui manque.** Aucune faction de démons dans la simulation des populations (ni groupes, ni territoire, ni
+  rythme) ; aucun habitat propre ; pas d'archétypes ni de hiérarchie ; pas d'instabilité ni de bannissement.
+- **Outils prêts.** `pack-modulaire.mjs` (morphologie, posture, pièces, animations ajoutées, matière luisante),
+  famille de paquets `demons` déjà séparée, météo surnaturelle disponible (`meteoA().magie`) pour y lier leur venue.
+- **En attente.** Le cahier des charges du lot (bestiaire, comportement, liens avec la magie et la météo surnaturelle).
