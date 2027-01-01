@@ -156,19 +156,6 @@ export function jouer(flags, npc, ctx, monde, e, { party = [], d100 = Math.floor
   appliquer(flags, eff, jeu, ctx, npc);
   return { text: q(text), issue: I, degre: Dg, degreLib: libelleDegre(Dg), competence: nomCompetence(e.acte), chance: ch0, orateur: qui, ...(fait ? { action: fait.action, fact: fait.fact, mapHint: fait.mapHint } : {}) };
 }
-// Une intention sociale tapée sans enjeu en cours : le moteur répond qu'il n'y a rien à obtenir (aucun jet, aucun fait).
-// Une menace gratuite laisse tout de même un froid.
-const SANS_ENJEU = {
-  persuader: 'Me convaincre de quoi ? Je ne vois pas où vous voulez en venir.', marchander: 'Marchander quoi ? Je ne vous ai rien proposé.',
-  intimider: 'Je ne vois pas ce que vous me voulez. Passez votre chemin.', mentir: 'Ah. Si vous le dites.', corrompre: 'Gardez votre argent : je n’ai rien à vous vendre.',
-  rassurer: 'Je ne suis pas inquiet, merci.', engager: 'Promettre quoi ? Nous n’avons rien convenu.', accuser: 'Accuser qui, et de quoi ? Sans affaire ni preuve, je n’écoute pas.',
-  autorite: 'Pour quoi faire ? Il n’y a rien que je puisse ordonner pour vous.',
-};
-export function sansEnjeu(flags, npc, ctx, acte, { jeu = {} } = {}) {
-  if (acte === 'intimider') appliquer(flags, [{ type: 'affinite', npc: npc.id, delta: -.1, id: 'soc:' + npc.id + ':menace-gratuite:' + ctx.day }], jeu, ctx, npc);
-  const rompu = etatSocial(flags).rompus?.[npc.id] === ctx.day; // la conversation a été rompue aujourd'hui
-  return { action: 'refus', text: q(rompu ? 'Je n’ai plus rien à vous dire aujourd’hui.' : SANS_ENJEU[acte] || 'Hm ?'), acte, degre: null, sansEnjeu: true };
-}
 // Les suites qui mûrissent : mensonges démentis, promesses tenues ou trahies (appelé à chaque conversation)
 export function suites(flags, monde, ctx, npc, jeu = {}) {
   const O = offres(flags), m2 = { ...monde, offre: (id) => O[id] };

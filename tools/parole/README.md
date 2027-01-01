@@ -56,8 +56,8 @@ aucune quasi-copie d'un exemple appris n'y figure.
 
 `node tools/parole/entrees-actes.mjs <lieux> <sortie.json> <graine>` produit de vraies réponses du moteur pour les
 actes ajoutés en V2 : relances, offres et négociations de missions, initiative des PNJ, sujet « politique », actes
-sociaux (persuader, marchander, intimider, mentir, corrompre, rassurer, s'engager…) avec leur compétence et leur degré,
-et intentions tapées sans enjeu. Le modèle V2 lit l'acte et le degré dans son étiquette (`etiquette`) ; il les exprime,
+sociaux (persuader, marchander, intimider, mentir, corrompre, rassurer, s'engager…) avec leur compétence et leur degré.
+Le modèle V2 lit l'acte et le degré dans son étiquette (`etiquette`) ; il les exprime,
 il ne les choisit pas.
 
 ## Banc d'essai indépendant

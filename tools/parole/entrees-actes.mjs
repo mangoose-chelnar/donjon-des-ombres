@@ -24,7 +24,7 @@ const Q = {
 // banc (5e argument) : lieux réservés et questions de l'audit (audit/questions-banc.json), jamais apprises
 const banc = process.argv[5] === 'banc', { lieuxPour } = await import('./reserve.mjs');
 if (banc) Object.assign(Q, JSON.parse((await import('node:fs')).readFileSync(new URL('./audit/questions-banc.json', import.meta.url), 'utf8')));
-const out = [], push = (npc, m, c, question, r, topic) => { if (r?.text) out.push({ npc: { name: npc.name, title: npc.title, role: npc.role, age: npc.age, race: npc.race, id: npc.id, fonction: npc.fonction, metier: npc.metier, job: npc.job }, memoire: { visits: m.visits, affinity: m.affinity }, ctx: { placeName: c.placeName, festival: c.festival }, question, reponse: { action: r.action || (r.issue === 'echec' ? 'refus' : 'franc'), text: r.text, ...(r.degre ? { acte: topic.replace(/^social_/, ''), degre: r.degre } : {}), ...(r.sansEnjeu ? { acte: r.acte, degre: 'sans_enjeu' } : {}) }, topic }); };
+const out = [], push = (npc, m, c, question, r, topic) => { if (r?.text) out.push({ npc: { name: npc.name, title: npc.title, role: npc.role, age: npc.age, race: npc.race, id: npc.id, fonction: npc.fonction, metier: npc.metier, job: npc.job }, memoire: { visits: m.visits, affinity: m.affinity }, ctx: { placeName: c.placeName, festival: c.festival }, question, reponse: { action: r.action || (r.issue === 'echec' ? 'refus' : 'franc'), text: r.text, ...(r.degre ? { acte: topic.replace(/^social_/, ''), degre: r.degre } : {}) }, topic }); };
 const P = HEROES.map((h) => structuredClone(h)), { etatMissions } = await i('src/missions.js');
 const L = lieuxPour(DB.province.list.filter((p) => !p.gate), banc);
 for (const p of L.sort(() => rnd() - .5).slice(0, +process.argv[2] || 60)) {
@@ -45,7 +45,6 @@ for (const p of L.sort(() => rnd() - .5).slice(0, +process.argv[2] || 60)) {
     // Actes sociaux : d'autres tirages sur une copie de la partie (chaque enjeu ne se tente qu'une fois), pour couvrir les
     // six degrés ; et des intentions tapées sans enjeu, auxquelles le moteur répond qu'il n'y a rien à obtenir.
     for (let k = 0; k < 2; k++) { const f2 = structuredClone(flags), L2 = So.choixSociaux(f2, npc, c, monde, P, { equipement }); if (!L2.length) break; const e2 = pick(L2), r2 = So.jouer(f2, npc, c, monde, e2, { party: P, d100: 1 + Math.floor(rnd() * 100), bourse: 60, equipement }); push(npc, m, c, pick(Q.social[e2.acte]), r2, 'social_' + e2.acte); }
-    if (rnd() < .25) { const a = pick(Object.keys(Q.social).filter((x) => x !== 'compromis')), r3 = So.sansEnjeu(structuredClone(flags), npc, c, a); push(npc, m, c, pick(Q.social[a]), r3, 'sansenjeu_' + a); }
     // Initiative
     const ini = initiativeDe(flags, npc, { npc, role: D.profession(npc), m, ctx: c, monde, skill: (t) => D.skillFor(npc, t), bourse: 80 });
     if (ini) push(npc, m, c, '(il vient vers vous)', { action: 'franc', text: '« ' + ini.text + ' »' }, 'initiative_' + ini.type);

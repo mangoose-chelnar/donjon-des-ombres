@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { HEROES, ITEMS } from '../src/data.js';
 import { solliciter, mondeMissions } from '../src/dialogue-missions.js';
 import { etatMissions } from '../src/missions.js';
-import { choixSociaux, jouer, sansEnjeu } from '../src/dialogue-influence.js';
+import { choixSociaux, jouer } from '../src/dialogue-influence.js';
 import { issue, etatSocial } from '../src/social.js';
 import { degre, DEGRES, COMPETENCES_SOCIALES, competenceDeActe, opposition } from '../src/competences-sociales.js';
 import { getMemory, stateOf, begin } from '../src/dialogues.js';
@@ -48,13 +48,15 @@ const rep0 = etatPolitique(flags).actes?.length || 0, r2 = jouer(flags, brandt, 
 assert.equal(r2.degre, 'catastrophe'); assert.match(r2.text, /conversation est terminée/);
 assert.equal(choixSociaux(flags, brandt, ctx(), M(), P, { equipement }).length, 0, 'plus d’acte social aujourd’hui');
 assert.ok((etatPolitique(flags).actes?.length || 0) > rep0, 'scandale inscrit à la réputation');
-assert.match(sansEnjeu(flags, brandt, ctx(), 'engager').text, /plus rien à vous dire/, 'une phrase tapée après la rupture');
 assert.ok(choixSociaux(flags, brandt, ctx(11), M(11), P, { equipement }).length >= 0 && etatSocial(flags).rompus[brandt.id] === 10, 'rupture datée, levée le lendemain');
 
-// 5. Intention tapée sans enjeu : aucun jet, le moteur répond qu'il n'y a rien à obtenir ; une menace gratuite refroidit
-neuf(); begin(flags.dialogues, greta, ctx()); const a0 = mem(greta).affinity;
-const se = sansEnjeu(flags, greta, ctx(), 'intimider'); assert.equal(se.action, 'refus'); assert.ok(se.sansEnjeu && !se.degre); assert.ok(mem(greta).affinity < a0);
-assert.equal(sansEnjeu(flags, greta, ctx(), 'persuader').action, 'refus');
+// 5. Intention nette seulement : réseau très sûr, ou réseau et indice sûr d'accord ; sinon aucun acte (dialogue classique)
+const faux = (classe, p) => ({ classer: () => [{ classe, p }, { classe: 'quotidien', p: .1 }] });
+assert.equal(intentionDe(faux('persuader', .8), 'Allons, soyez raisonnable.')?.acte, 'persuader');
+assert.equal(intentionDe(faux('persuader', .6), 'Écoutez-moi.'), null, 'réseau hésitant, aucun indice : pas de jet');
+assert.equal(intentionDe(faux('engager', .5), 'Je vous le jure.')?.acte, 'engager', 'réseau et indice d’accord');
+assert.equal(intentionDe(faux('accuser', .5), 'Je vous le jure.'), null, 'réseau et indice en désaccord : pas de jet');
+assert.equal(intentionDe(faux('securite', .9), 'Je vous le jure, la route est sûre ?'), null, 'un sujet reconnu l’emporte');
 
 // 6. Intentions : réseau, puis indices sûrs si le réseau ne reconnaît rien d'autre ; chaque intention mène à un acte du moteur
 for (const a of Object.values(INTENTIONS_SOCIALES)) assert.ok(competenceDeActe(a), a);
@@ -66,7 +68,7 @@ assert.equal(intentionDe(null, 'On risque quelque chose sur la route ?'), null, 
   let fp = 0; for (const f of ['comprehension.json', 'comprehension-2.json']) for (const [q, a] of JSON.parse(readFileSync(new URL('./parole/audit/' + f, import.meta.url), 'utf8'))) if (a != null && !INTENTIONS_SOCIALES[a] && intentionDe(Mc, q)) fp++;
   assert.ok(fp <= 2, 'questions ordinaires prises pour des actes : ' + fp);
   let ok = 0, n = 0; for (const [q, a] of JSON.parse(readFileSync(new URL('./parole/audit/intentions-sociales-2.json', import.meta.url), 'utf8'))) { n++; if (intentionDe(Mc, q)?.acte === INTENTIONS_SOCIALES[a]) ok++; }
-  assert.ok(ok / n >= 0.5, 'intentions sociales reconnues : ' + ok + '/' + n); }
+  assert.ok(ok / n >= 0.35, 'intentions sociales reconnues : ' + ok + '/' + n); } // volontairement prudent : le reste suit le dialogue classique
 
 // 7. Contrôle du sens : polarité, certitude, repères, ajouts ; en cas de doute, la phrase du moteur
 const R = (text, action = 'franc') => ({ text: '« ' + text + ' »', action });
@@ -96,4 +98,4 @@ assert.equal(delaiPour(undefined), 9000); assert.equal(delaiPour(5), 3000); asse
   const t0 = Date.now(); while (!recus.some((m) => m.id === 2) && Date.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 20));
   assert.ok(recus.some((m) => m.id === 2), 'la demande suivante est servie'); assert.ok(!recus.some((m) => m.id === 1), 'la demande annulée ne répond pas'); }
 
-console.log('Parole fidèle : six degrés, compétences nommées et oppositions, rupture et scandale, intention sans enjeu, intentions tapées, contrôle du sens, étiquette V2, délai adapté, annulation réelle OK.');
+console.log('Parole fidèle : six degrés, compétences nommées et oppositions, rupture et scandale, intention nette seulement, intentions tapées, contrôle du sens, étiquette V2, délai adapté, annulation réelle OK.');

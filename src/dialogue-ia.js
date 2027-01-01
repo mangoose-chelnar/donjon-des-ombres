@@ -49,7 +49,7 @@ export function chargerComprehension(url) {
 // Intention sociale d'une phrase tapée (convaincre, mentir, menacer…) : le réseau la reconnaît, le moteur la résout avec
 // les compétences de la compagnie. Sous le seuil, la phrase reste une question ordinaire.
 export const INTENTIONS_SOCIALES = { persuader: 'persuader', mentir: 'mentir', corrompre: 'corrompre', rassurer: 'rassurer', engager: 'engager', accuser: 'accuser', autorite: 'autorite', menace: 'intimider', negociation: 'marchander' };
-export const SEUIL_INTENTION = 0.6;
+export const SEUIL_INTENTION = 0.75;
 // Repli par mots : des indices sûrs (jurer, preuve, pièces contre un silence…), retenus seulement si le réseau ne reconnaît
 // pas nettement autre chose (la classe doit figurer dans ses trois premiers choix, ou le réseau hésiter).
 const sansAccent = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -64,12 +64,14 @@ const INDICES = [
   ['mentir', /\b(de la part d\w*|envoyes? par|mandat\w*|au nom du|ordre signe|nous attend\w*|m.attend\w*|autorisation du|permission du)\b/],
 ];
 export function intentionParMots(question) { const n = sansAccent(question); for (const [c, re] of INDICES) if (re.test(n)) return c; return null; }
+// La saisie libre reste un complément : un acte social ne part que si l'intention est nette — le réseau très sûr de
+// lui, ou le réseau et un indice sûr d'accord. Au moindre doute, la phrase reste une question ordinaire (aucun jet).
 export function intentionDe(modele, question) {
-  const L = modele ? modele.classer(question) : [], [a] = L;
-  if (a && a.p >= SEUIL_INTENTION && INTENTIONS_SOCIALES[a.classe]) return { acte: INTENTIONS_SOCIALES[a.classe], p: a.p, par: 'reseau' };
-  if (a && a.p >= SEUIL_INTENTION) return null; // le réseau reconnaît nettement un sujet ou une autre intention
-  const c = intentionParMots(question); if (!c) return null;
-  return !modele || a.p < 0.45 || L.slice(0, 3).some((x) => x.classe === c) ? { acte: INTENTIONS_SOCIALES[c], p: a?.p ?? 0, par: 'mots' } : null;
+  const L = modele ? modele.classer(question) : [], [a] = L, c = intentionParMots(question);
+  if (!modele) return c ? { acte: INTENTIONS_SOCIALES[c], p: 0, par: 'mots' } : null; // jeu sans réseau : les indices sûrs seuls
+  if (!a || !INTENTIONS_SOCIALES[a.classe]) return null;
+  if (a.p >= SEUIL_INTENTION) return { acte: INTENTIONS_SOCIALES[a.classe], p: a.p, par: 'reseau' };
+  return c === a.classe && a.p >= 0.45 ? { acte: INTENTIONS_SOCIALES[c], p: a.p, par: 'reseau et mots' } : null;
 }
 export const intentionDeQuestion = (question) => intentionDe(comprehension, question);
 export const sujetDeQuestion = (question) => (comprehension ? sujetCompris(comprehension, question, new Set(Object.keys(TOPICS)), topicOf(question)) : null);

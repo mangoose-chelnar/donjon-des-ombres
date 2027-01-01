@@ -34,5 +34,7 @@ reste fautive. Priorité à la fidélité. Reproduire : voir `../README.md` (ban
 `INIT=<modele-v1.pt> LR=3e-4 python tools/parole/entrainer.py …` après `preparer.mjs … <jetons.json de la V1>`.
 
 Compréhension (réseau livré, `comprendre.bin` V2) : sujets 103/142 (V1 : 102/142) ; intentions du jeu 12/13 (V1 : 10/13) ;
-intentions sociales sur un jeu écrit à part (`intentions-sociales-2.json`) 20/35 (V1 : 0/35, les classes n'existaient
-pas) ; aucune question ordinaire prise pour un acte social (0/148).
+intentions sociales sur un jeu écrit à part (`intentions-sociales-2.json`) : 20/35 reconnues par le réseau, dont 14/35
+assez nettes pour jouer un acte avec la règle du jeu (réseau sûr à 75 %, ou réseau et indice d'accord ; V1 : 0/35, les
+classes n'existaient pas) ; aucune question ordinaire prise pour un acte social (0/148). Le reste suit le dialogue
+classique, sans jet : c'est voulu.

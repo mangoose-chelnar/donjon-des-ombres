@@ -11,7 +11,7 @@ import { solliciter, choixMission, acteMission, mondeMissions, offreOuverteDe, e
 import { choisirInitiative, effetsInitiative } from './pnj-initiative.js';
 import { getMemory as memoireDe, profession as professionDe, skillFor as competence } from './dialogues.js';
 import { populationsState, demanderPatrouille } from './populations.js';
-import { choixSociaux, jouer as jouerSocial, suites as suitesSociales, detailMods, retenue, sansEnjeu } from './dialogue-influence.js';
+import { choixSociaux, jouer as jouerSocial, suites as suitesSociales, detailMods, retenue } from './dialogue-influence.js';
 import { enqueteur } from './competences-terrain.js';
 import { decouvertes, reperesCarte } from './decouvertes.js';
 import { economieState } from './economie-province.js';
@@ -390,17 +390,19 @@ function askMission(acte){
   if(!choixMission(G.flags,dlg.mission).length)dlg.mission=null;
   render();$('dialogue-reponse')?.focus({preventScroll:true});
 }
-// Phrase tapée qui est un acte social (convaincre, mentir, menacer…) : le moteur le joue sur l'enjeu en cours avec la
-// compétence de la compagnie, ou répond qu'il n'y a rien à obtenir ; le modèle de parole ne fait que le redire.
+// Phrase tapée qui est nettement un acte social (convaincre, marchander, menacer…) : le moteur le joue avec la
+// compétence de la compagnie, s'il y a un enjeu et un seul possible (ou celui de la mission en cours). Sinon, aucun jet :
+// la phrase suit le dialogue classique (rend false). Le modèle de parole ne fait que redire la réponse du moteur.
 function direSocial(acte,question){
-  const L=socialIci().filter(c=>c.acte===acte),e=L.find(c=>dlg.mission&&c.mission===dlg.mission)||L[0];
-  if(e)askSocial(e.id);else{dlg.response={topic:'social',...sansEnjeu(G.flags,dlg.npc,dlg.context,acte,{jeu:jeuMissions()})};dlg.menu='main';render();}
-  if(iaDisponible()){dlg.menu='keyword';direLibrement(question);}
+  const L=socialIci().filter(c=>c.acte===acte),e=L.find(c=>dlg.mission&&c.mission===dlg.mission)||(L.length===1?L[0]:null);
+  if(!e)return false;
+  askSocial(e.id);if(iaDisponible()){dlg.menu='keyword';direLibrement(question);}
+  return true;
 }
 function askDialogue(topic,libre=false) {
   if(!dlg||panel!=='dialogue')return;
   interrompre();
-  const intention=libre?intentionDeQuestion(topic):null;if(intention){direSocial(intention.acte,topic);return;}
+  const intention=libre?intentionDeQuestion(topic):null;if(intention&&direSocial(intention.acte,topic))return;
   const cible=libre?(sujetDeQuestion(topic)??topic):topic; // une question tapée : le sujet compris par le réseau, sinon les mots-clés
   if(topicOf(cible)==='aide'){ // une mission réelle passe avant le petit service ; sinon, la réponse ordinaire
     const ctxM=makeDialogueContext(G,api,dlg.npc,null);dlg.context={...dlg.context,facts:ctxM.facts};
