@@ -1,0 +1,130 @@
+[
+[
+"Faites-nous confiance, c'est pour le bien du village.",
+"persuader"
+],
+[
+"Vous gagneriez à nous écouter.",
+"persuader"
+],
+[
+"Un homme raisonnable accepterait.",
+"persuader"
+],
+[
+"Admettez que c'est la meilleure solution.",
+"persuader"
+],
+[
+"Le bailli nous a mandatés.",
+"mentir"
+],
+[
+"Nous sommes des envoyés du baron.",
+"mentir"
+],
+[
+"Les pillards sont morts, on s'en est occupés.",
+"mentir"
+],
+[
+"Je suis un officier de la garde.",
+"mentir"
+],
+[
+"Une pièce d'or vous aiderait à parler ?",
+"corrompre"
+],
+[
+"Je peux vous dédommager pour ce service.",
+"corrompre"
+],
+[
+"Voilà dix couronnes, oubliez-nous.",
+"corrompre"
+],
+[
+"Prenez cette bourse et taisez-vous.",
+"corrompre"
+],
+[
+"Ne craignez rien, on ne vous fera pas de mal.",
+"rassurer"
+],
+[
+"Votre secret est bien gardé avec nous.",
+"rassurer"
+],
+[
+"Calmez-vous, vous êtes protégé.",
+"rassurer"
+],
+[
+"Tout ira bien, je vous le dis.",
+"rassurer"
+],
+[
+"Je vous jure qu'on sera de retour.",
+"engager"
+],
+[
+"Parole d'honneur, vous aurez votre dû.",
+"engager"
+],
+[
+"Nous nous y engageons.",
+"engager"
+],
+[
+"Promis, je ne vous laisserai pas tomber.",
+"engager"
+],
+[
+"Cet aubergiste cache le butin des brigands.",
+"accuser"
+],
+[
+"J'ai des preuves contre lui.",
+"accuser"
+],
+[
+"Il est complice, regardez ces papiers.",
+"accuser"
+],
+[
+"Arrêtez-le, c'est un voleur.",
+"accuser"
+],
+[
+"Il faut envoyer la milice.",
+"autorite"
+],
+[
+"Sergent, donnez l'ordre d'attaquer le camp.",
+"autorite"
+],
+[
+"Votre garde doit intervenir.",
+"autorite"
+],
+[
+"Prévenez les autorités.",
+"autorite"
+],
+[
+"Baissez le prix et on signe.",
+"negociation"
+],
+[
+"C'est trop cher pour nous.",
+"negociation"
+],
+[
+"Tu vas parler, sinon gare à toi.",
+"menace"
+],
+[
+"Dis-moi tout ou je te casse les dents.",
+"menace"
+]
+]

@@ -720,6 +720,19 @@ Sauvegardes : `flags.social` (mensonges, promesses, parjures, dettes) et `memoir
 optionnels ; les anciennes parties se relisent sans migration. Corpus : `tools/parole/entrees-actes.mjs` y ajoute les actes
 sociaux joués par la compagnie du jeu (`corpus-v2/`), sans réentraîner. Test : `npm run test:social`.
 
+## Parole V2 : fidélité au moteur
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Compétences sociales | Les actes se lisent sous un nom de compétence (Charme, Marchandage, Intimidation, Corruption, Commandement, Savoir ; Commérage pour « Qui d’autre ? », Intuition pour la retenue) ; le PNJ oppose Calme, Intuition ou Évaluation selon son caractère et son métier | `src/competences-sociales.js` ; rien de nouveau n'est acheté ni stocké : caractéristique acquise, talents et savoir-faire existants |
+| Degrés | Six nuances, de la réussite exceptionnelle (une faveur de plus) à l'échec catastrophique (conversation rompue pour la journée, scandale si l'on a menacé, acheté ou trompé la garde ou un notable) | Les quatre issues du lot 4 en restent la lecture courte, aux mêmes seuils |
+| Phrases tapées | « Votre prix est trop haut », « Je vous le jure », « Une bourse pour votre silence »… : l'intention est reconnue et le moteur joue l'acte sur l'enjeu en cours ; sans enjeu, il répond qu'il n'y a rien à obtenir | Réseau de compréhension réentraîné avec neuf intentions sociales, et indices sûrs en repli ; le modèle de parole ne fait que redire |
+| Répliques | Contrôle du sens : noms, nombres et métier redits, négations, ouï-dire, repères de lieu, de temps et de météo gardés, aucune phrase ni presque aucun mot ajouté, aucun mot tiré contre l'avis du modèle ; sinon, la phrase du moteur | Banc indépendant : 1,1 % de répliques fausses affichées, contre 19,5 % au départ (`tools/parole/audit/README.md`) |
+| Rumeurs | Un nom de lieu en tête d'un fait rapporté garde sa majuscule (« On m’a dit que Wolfsbach… ») | `minusculeInitiale` (`src/dialogues.js`) |
+
+Le modèle de parole livré reste la V1 : réentraîné puis affiné sur le corpus V2 (actes sociaux et degrés), il reformulait
+davantage mais une réplique acceptée sur trois restait fautive. Tests : `npm run test:parole-fidelite`, `npm run test:social`.
+
 ## Compétences et aventure V1
 
 | Système | Enrichissement | Sources et limites |

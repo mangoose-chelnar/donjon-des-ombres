@@ -12,6 +12,7 @@ import { caractere } from './pnj-initiative.js';
 import { confiance } from './dialogues.js';
 import { reputationConnue, entite } from './politique.js';
 import { stableNumber } from './dialogue-horizon.js';
+import { nomCompetence, opposition, degre } from './competences-sociales.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const ACTES_SOCIAUX = ['persuader', 'marchander', 'intimider', 'mentir', 'corrompre', 'accuser', 'rassurer', 'engager'];
@@ -44,7 +45,7 @@ const NOMS = { SOC: 'Sociabilité', CD: 'Commandement', INT: 'Intelligence', FM:
 // La part d'un personnage : ce qu'il apporte à cet acte (sans le PNJ), détaillée
 function apportDetail(ch, acte, { arme = null, armure = null } = {}) {
   const B = BASE[acte]; if (!B || !ch) return [];
-  const st = B.aussi ? Math.round((val(ch, B.stat) * 2 + val(ch, B.aussi)) / 3) : val(ch, B.stat), out = [{ lib: NOMS[B.stat] + (B.aussi ? ' et ' + NOMS[B.aussi].toLowerCase() : ''), v: st }];
+  const st = B.aussi ? Math.round((val(ch, B.stat) * 2 + val(ch, B.aussi)) / 3) : val(ch, B.stat), out = [{ lib: (nomCompetence(acte) ? nomCompetence(acte) + ' : ' : '') + NOMS[B.stat].toLowerCase() + (B.aussi ? ' et ' + NOMS[B.aussi].toLowerCase() : ''), v: st }];
   const t = effet(ch, B.ancrage); if (t) out.push({ lib: 'talents (' + B.ancrage + ')', v: t });
   out.push(...savoirs(ch, acte));
   if (B.force) { const f = Math.max(0, (ch.stats?.F ?? 30) - 30) / 2; if (f) out.push({ lib: 'carrure', v: Math.round(f) }); if (armure?.def) out.push({ lib: 'armure', v: armure.def * 5 }); if (arme) out.push({ lib: 'arme au clair', v: 5 }); }
@@ -56,13 +57,14 @@ export function detailChance(ch, acte, c, opts = {}) {
   const K = caractere(c.npc, c.m, c), T = K.traits, conf = confiance(c.m), rangN = ORDRE_RANG.indexOf(RANG_PNJ[K.role] || 'peuple'), rangC = ORDRE_RANG.indexOf(rangDe(ch)), dr = rangC - rangN;
   const rep = reputationConnue(c.flags?.politique || { actes: [] }, { jour: c.ctx.day, lieu: c.ctx.placeId, nouvelles: c.monde?.nouvelles ?? null, horizonKm: 10 }, entite('village', c.ctx.placeId)).valeur;
   const L = [...apportDetail(ch, acte, opts), { lib: 'difficulté ordinaire', v: 10 }], add = (lib, v) => { v = Math.round(v); if (v) L.push({ lib, v }); };
+  const oppose = () => { const o = opposition(acte, T, K.role); if (o) add(o.lib, o.v); }; // la compétence que le PNJ oppose
   const parj = c.flags?.social?.parjures || 0, garde = K.role === 'garde', autor = garde || K.role === 'notable';
   ({
-    persuader: () => { add('confiance', conf * 25); add('réputation', rep * 30); add('prudence du PNJ', -T.prudent * 15); add('rang', dr * 5); },
-    marchander: () => { add('confiance', conf * 10); add('âpreté du PNJ', -T.ambitieux * 20); },
+    persuader: () => { add('confiance', conf * 25); add('réputation', rep * 30); oppose(); add('rang', dr * 5); },
+    marchander: () => { add('confiance', conf * 10); oppose(); },
     rassurer: () => { add('confiance', conf * 20); add('crainte du PNJ', (1 - T.hardi) * 10); },
-    intimider: () => { add('hardiesse du PNJ', -T.hardi * 35); if (garde) add('c’est la garde', -20); add('rang', dr * 5); },
-    mentir: () => { add('prudence du PNJ', -T.prudent * 20); add('ce qu’il sait du sujet', -(c.skill?.(opts.sujet || 'rumeurs') ?? .5) * 15); },
+    intimider: () => { oppose(); if (garde) add('c’est la garde', -10); add('rang', dr * 5); },
+    mentir: () => { oppose(); add('ce qu’il sait du sujet', -(c.skill?.(opts.sujet || 'rumeurs') ?? .5) * 15); },
     corrompre: () => { add('honnêteté du PNJ', (1 - T.honnete) * 40 - 20); add('somme offerte', Math.min(20, (opts.somme || 0) / 2)); },
     accuser: () => { add(opts.preuve ? 'preuve en main' : 'sans preuve', opts.preuve ? 25 : -25); add('réputation', rep * 20); },
     engager: () => { add('réputation', rep * 30); add('confiance', conf * 20); add('paroles trahies', -parj * 15); },
@@ -86,9 +88,10 @@ export const choixCompte = (L) => L.length > 1 && L[0].chance - L.at(-1).chance 
 // Le jet : nette (marge ≥ 20), réussite, partielle (raté de 10 au plus), échec
 export function issue(chanceV, d100) { return d100 <= chanceV - 20 ? 'nette' : d100 <= chanceV ? 'reussite' : d100 <= chanceV + 10 ? 'partielle' : 'echec'; }
 export const reussi = (i) => i === 'nette' || i === 'reussite';
+export { degre }; // six degrés, dont ces quatre issues sont la lecture courte (competences-sociales.js)
 
 // --- Suites durables : mensonges, promesses, intimidations (état de la compagnie, borné) ---
-export function etatSocial(flags) { if (!flags.social || flags.social.v !== 1) flags.social = { v: 1, mensonges: [], promesses: [], parjures: 0 }; const S = flags.social; S.dettes ??= {}; S.menaces ??= {}; S.tentes ??= {}; return S; }
+export function etatSocial(flags) { if (!flags.social || flags.social.v !== 1) flags.social = { v: 1, mensonges: [], promesses: [], parjures: 0 }; const S = flags.social; S.dettes ??= {}; S.menaces ??= {}; S.tentes ??= {}; S.rompus ??= {}; return S; }
 // Borne : seules les affaires réglées sont oubliées (les plus anciennes d'abord) ; une promesse en cours, un mensonge non
 // démenti et pas encore couvert, une dette restent tant qu'ils ne sont pas réglés, quelle que soit la mémoire des PNJ.
 const MAX_REGLES = 40, regle = { mensonges: (x) => !!x.decouvert || !!x.couvert, promesses: (x) => x.etat !== 'en_cours' };

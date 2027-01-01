@@ -10,6 +10,7 @@ import { etatPolitique, inscrire, entite } from './politique.js';
 import { decouvertes, signaler } from './decouvertes.js';
 import { progressionDe, effet } from './carrieres/jeu.js';
 import { valeur } from './carrieres/moteur.js';
+import { degre, libelleDegre, nomCompetence } from './competences-sociales.js';
 
 const q = (s) => '« ' + s + ' »';
 const AUTORITES = ['garde', 'notable'];
@@ -55,12 +56,13 @@ export function enjeux(flags, npc, ctx, monde, { mission = null } = {}) {
 // Les choix à montrer : l'acte, le meilleur orateur et sa chance ; l'orateur choisi par le joueur s'il y en a un
 export function choixSociaux(flags, npc, ctx, monde, party, { mission = null, orateur = null, equipement = {}, detail = false } = {}) {
   const c = contexte(flags, npc, ctx, monde), S = etatSocial(flags);
+  if (S.rompus?.[npc.id] === ctx.day) return []; // rupture : plus d'acte social avec lui aujourd'hui
   return enjeux(flags, npc, ctx, monde, { mission }).map((e) => {
     const base = { ...e, id: e.acte + ':' + (e.mission || e.fait || '') };
     if (e.sur) return { ...base, id: e.acte + ':' + (e.cle || ''), label: e.acte === 'signaler' ? 'Signaler ' + e.court : 'Rembourser ' + e.montant + ' couronnes', orateur: 0, chance: 100, choix: false, mods: [] };
     const L = orateurs(party, e.acte, c, { ...equipement, repaire: !!(e.mission && offres(flags)[e.mission]?.repaire), preuve: e.preuve, somme: e.acte === 'corrompre' ? 15 : 0, repris: tente(S, npc, e, ctx.day).repris }), o = (orateur != null && L.find((x) => x.i === orateur)) || L[0];
     const lib = LIBELLES_RUSE[e.cible] && e.acte === 'mentir' ? LIBELLES_RUSE[e.cible] : LIBELLES_SOCIAUX[e.acte];
-    return { ...base, label: lib + (o ? ' — ' + o.nom + ' (' + (detail ? o.chance + ' %' : estimation(o.chance)) + ')' : ''), orateur: o?.i ?? 0, chance: o?.chance ?? 5, estimation: estimation(o?.chance ?? 5), choix: choixCompte(L),
+    return { ...base, competence: nomCompetence(e.acte), label: lib + (o ? ' — ' + o.nom + (nomCompetence(e.acte) ? ', ' + nomCompetence(e.acte).toLowerCase() : '') + ' (' + (detail ? o.chance + ' %' : estimation(o.chance)) + ')' : ''), orateur: o?.i ?? 0, chance: o?.chance ?? 5, estimation: estimation(o?.chance ?? 5), choix: choixCompte(L),
       mods: (o?.mods || []).filter((x) => x.v).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)) };
   });
 }
@@ -78,7 +80,7 @@ export function jouer(flags, npc, ctx, monde, e, { party = [], d100 = Math.floor
     S.dettes[npc.id] = 0; appliquer(flags, [{ type: 'or', montant: -e.montant, id: 'soc:' + npc.id + ':rembourse:' + j }, { type: 'affinite', npc: npc.id, delta: .2, id: 'soc:' + npc.id + ':rembourse:' + j + ':a' }], jeu, ctx, npc);
     return { text: q('Bon. Le compte est soldé. Je ne l’oublierai pas, mais le compte est soldé.'), issue: 'reussite', chance: 100, orateur: ch?.name || 'vous' }; }
   const T = tente(S, npc, e, j); if (T.bloque) return { text: q('Nous en avons déjà parlé.'), issue: 'echec', chance: 0, orateur: ch?.name || 'vous', bloque: true };
-  const ch0 = detailChance(ch, e.acte, c, { ...equipement, repaire: !!(e.mission && offres(flags)[e.mission]?.repaire), arme: equipement.arme?.(ch), armure: equipement.armure?.(ch), preuve: e.preuve, somme: e.acte === 'corrompre' ? 15 : 0, repris: T.repris }).chance, I = issue(ch0, d100), ok = reussi(I);
+  const ch0 = detailChance(ch, e.acte, c, { ...equipement, repaire: !!(e.mission && offres(flags)[e.mission]?.repaire), arme: equipement.arme?.(ch), armure: equipement.armure?.(ch), preuve: e.preuve, somme: e.acte === 'corrompre' ? 15 : 0, repris: T.repris }).chance, I = issue(ch0, d100), ok = reussi(I), Dg = degre(ch0, d100);
   noterTentative(S, npc, e, j, I); let fait = null;
   const eff = [], aff = (d, k) => eff.push({ type: 'affinite', npc: npc.id, delta: d, id: 'soc:' + npc.id + ':' + k + ':' + j }), rep = (d, raison, k, niveau = 'village', ref = ctx.placeId) => eff.push({ type: 'reputation', niveau, ref, delta: d, raison, id: 'soc-rep:' + npc.id + ':' + k + ':' + j });
   let text = '';
@@ -145,8 +147,27 @@ export function jouer(flags, npc, ctx, monde, e, { party = [], d100 = Math.floor
     else { aff(-.35, 'faux'); text = 'Vraiment ? On m’a dit tout autre chose. Revenez quand ce sera vrai.'; }
   }
   else text = 'Hm ?';
+  // Les degrés extrêmes : une faveur de plus sur une réussite exceptionnelle (actes amicaux) ; un échec catastrophique
+  // rompt la conversation pour la journée, et fait scandale si l'on a menacé, acheté ou trompé la garde ou un notable.
+  if (Dg === 'exceptionnelle' && ['persuader', 'marchander', 'rassurer', 'engager', 'compromis'].includes(e.acte)) { aff(.05, 'faveur'); text += ' Revenez me voir quand vous voudrez.'; }
+  if (Dg === 'catastrophe') { for (const k in S.rompus) if (S.rompus[k] < j) delete S.rompus[k]; S.rompus[npc.id] = j; aff(-.1, 'rupture');
+    if (AUTORITES.includes(c.role) && ['intimider', 'corrompre', 'mentir'].includes(e.acte)) rep(-.05, 'a fait scandale chez ' + nom, 'scandale');
+    text += ' Cette conversation est terminée.'; }
   appliquer(flags, eff, jeu, ctx, npc);
-  return { text: q(text), issue: I, chance: ch0, orateur: qui, ...(fait ? { action: fait.action, fact: fait.fact, mapHint: fait.mapHint } : {}) };
+  return { text: q(text), issue: I, degre: Dg, degreLib: libelleDegre(Dg), competence: nomCompetence(e.acte), chance: ch0, orateur: qui, ...(fait ? { action: fait.action, fact: fait.fact, mapHint: fait.mapHint } : {}) };
+}
+// Une intention sociale tapée sans enjeu en cours : le moteur répond qu'il n'y a rien à obtenir (aucun jet, aucun fait).
+// Une menace gratuite laisse tout de même un froid.
+const SANS_ENJEU = {
+  persuader: 'Me convaincre de quoi ? Je ne vois pas où vous voulez en venir.', marchander: 'Marchander quoi ? Je ne vous ai rien proposé.',
+  intimider: 'Je ne vois pas ce que vous me voulez. Passez votre chemin.', mentir: 'Ah. Si vous le dites.', corrompre: 'Gardez votre argent : je n’ai rien à vous vendre.',
+  rassurer: 'Je ne suis pas inquiet, merci.', engager: 'Promettre quoi ? Nous n’avons rien convenu.', accuser: 'Accuser qui, et de quoi ? Sans affaire ni preuve, je n’écoute pas.',
+  autorite: 'Pour quoi faire ? Il n’y a rien que je puisse ordonner pour vous.',
+};
+export function sansEnjeu(flags, npc, ctx, acte, { jeu = {} } = {}) {
+  if (acte === 'intimider') appliquer(flags, [{ type: 'affinite', npc: npc.id, delta: -.1, id: 'soc:' + npc.id + ':menace-gratuite:' + ctx.day }], jeu, ctx, npc);
+  const rompu = etatSocial(flags).rompus?.[npc.id] === ctx.day; // la conversation a été rompue aujourd'hui
+  return { action: 'refus', text: q(rompu ? 'Je n’ai plus rien à vous dire aujourd’hui.' : SANS_ENJEU[acte] || 'Hm ?'), acte, degre: null, sansEnjeu: true };
 }
 // Les suites qui mûrissent : mensonges démentis, promesses tenues ou trahies (appelé à chaque conversation)
 export function suites(flags, monde, ctx, npc, jeu = {}) {
@@ -162,5 +183,5 @@ export function retenue(flags, npc, ctx, party) {
   if (!retient && !ignore) return null;
   const b = (party || []).filter((ch) => ch && !ch.mort).map((ch) => ({ ch, v: valeur(progressionDe(ch), 'I') / 2 + effet(ch, 'perception') + effet(ch, 'recherche') / 2 })).sort((a, b) => b.v - a.v)[0];
   if (!b || b.v < 20) return null; // il faut un œil exercé (Observation, Recherche) ou une vive Initiative
-  return { retient, qui: b.ch.name, texte: retient ? b.ch.name + ' le sent : il en sait plus qu’il ne le dit.' : b.ch.name + ' le croit : il n’en sait vraiment rien.' };
+  return { retient, qui: b.ch.name, texte: retient ? b.ch.name + ' (intuition) le sent : il en sait plus qu’il ne le dit.' : b.ch.name + ' (intuition) le croit : il n’en sait vraiment rien.' };
 }

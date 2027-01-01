@@ -11,9 +11,11 @@ const F=['gobelins','orques','brigands','hommes_betes','morts_vivants','hommes_r
 for(let k=0;k<260;k++)sim.events.push({jour:sim.day-Math.floor(rnd()*8),type:pick(T),secteur:Math.floor(rnd()*sim.sectors.length),faction:pick(F),id:'ent'+k});
 for(const t of economieState().settlements)if(rnd()<.3){t.foodCoverage=.4+rnd()*.4;t.shortageDays=1+Math.floor(rnd()*9);}else if(rnd()<.15)t.damage=.1+rnd()*.3;
 advanceProvinceNews();
-const Q=JSON.parse((await import('node:fs')).readFileSync(new URL('./questions.json',import.meta.url),'utf8'));
+// banc (5e argument) : lieux réservés à l'évaluation et questions écrites à la main pour l'audit, jamais apprises
+const banc=process.argv[5]==='banc',{lieuxPour}=await import('./reserve.mjs'),fs=await import('node:fs');
+const Q=banc?(()=>{const q={};for(const f of ['comprehension.json','comprehension-2.json'])for(const [t,s] of JSON.parse(fs.readFileSync(new URL('./audit/'+f,import.meta.url),'utf8')))for(const k of String(s).split(','))(q[k==='null'?'_libre':k]??=[]).push(t);return q;})():JSON.parse(fs.readFileSync(new URL('./questions.json',import.meta.url),'utf8'));
 const SAISONS=['printemps','été','automne','hiver'],METEO=['pluie','ciel couvert','beau temps','brouillard','vent froid','neige'],FETES=[null,null,null,{name:'la fête de Sigmar'},{name:'la nuit des Mystères'},{name:'le jour de Taal'}];
-const out=[],L=DB.province.list.filter(p=>!p.gate);
+const out=[],L=lieuxPour(DB.province.list.filter(p=>!p.gate),banc);
 for(const p of L.sort(()=>rnd()-.5).slice(0,+process.argv[2]||220)){
  let N;try{resolveZone(zoneOf(p));N=(DB.zones[zoneOf(p)]?.npcs||[]).filter(n=>n.name);}catch(e){continue;}
  const flags={},st=D.stateOf(flags),day=Math.floor(rnd()*6);

@@ -1,0 +1,72 @@
+{
+ "v1_controle_v1": {
+  "situations": 267,
+  "acceptees": 102,
+  "copies": 8,
+  "reformulees": 94,
+  "replis": 165,
+  "nomsEtNombresGardes": 48,
+  "negationGardee": 87.3,
+  "latence_ms": {
+   "mediane": 2136,
+   "p90": 3118
+  },
+  "chargement_ms": 51
+ },
+ "v1_controle_v2_premier": {
+  "situations": 267,
+  "acceptees": 61,
+  "copies": 8,
+  "reformulees": 53,
+  "replis": 206,
+  "nomsEtNombresGardes": 68.9,
+  "negationGardee": 100,
+  "latence_ms": {
+   "mediane": 2153,
+   "p90": 2954
+  },
+  "chargement_ms": 55
+ },
+ "v2_entraine_de_zero": {
+  "situations": 267,
+  "acceptees": 124,
+  "copies": 34,
+  "reformulees": 90,
+  "replis": 143,
+  "nomsEtNombresGardes": 75,
+  "negationGardee": 100,
+  "latence_ms": {
+   "mediane": 1843,
+   "p90": 2796
+  },
+  "chargement_ms": 59
+ },
+ "v1_controle_final": {
+  "situations": 267,
+  "acceptees": 50,
+  "copies": 8,
+  "reformulees": 42,
+  "replis": 217,
+  "nomsEtNombresGardes": 70,
+  "negationGardee": 100,
+  "latence_ms": {
+   "mediane": 2154,
+   "p90": 3047
+  },
+  "chargement_ms": 50
+ },
+ "v2_affine_controle_final": {
+  "situations": 267,
+  "acceptees": 88,
+  "copies": 19,
+  "reformulees": 69,
+  "replis": 179,
+  "nomsEtNombresGardes": 79.5,
+  "negationGardee": 100,
+  "latence_ms": {
+   "mediane": 2072,
+   "p90": 3109
+  },
+  "chargement_ms": 55
+ }
+}

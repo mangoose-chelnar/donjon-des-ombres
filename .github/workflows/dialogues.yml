@@ -25,6 +25,7 @@ jobs:
       - run: npm run test:dialogues-province
       - run: npm run test:parole
       - run: npm run test:comprendre
+      - run: npm run test:parole-fidelite
       - run: npm run test:dialogues-relances
       - run: npm run test:missions
       - run: npm run test:initiative

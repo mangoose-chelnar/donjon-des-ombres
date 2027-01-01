@@ -84,6 +84,23 @@ acquise (`valeur` : profil de départ et gains achetés), jamais le potentiel du
 | FM | Force mentale | `FM` | magie (sorts du jeu), conversation (actes sociaux) | — |
 | SOC | Sociabilité | — | conversation (actes sociaux) | — |
 
+## Compétences sociales (noms de jeu)
+
+Les noms sous lesquels le joueur lit ses chances (`src/competences-sociales.js`). Aucune n'est stockée ni achetée :
+chacune regroupe la caractéristique acquise, les talents de l'ancrage et les savoir-faire ci-dessus. Le PNJ oppose la
+sienne. Six degrés de réussite et d'échec : réussite exceptionnelle, bonne réussite, réussite de justesse, échec de justesse, échec, échec catastrophique.
+
+| Compétence | Actes du moteur | Usage | Le PNJ oppose |
+| --- | --- | --- | --- |
+| Charme | persuader, rassurer, mentir, engager | convaincre, rassurer, mentir, donner sa parole | Intuition |
+| Marchandage | marchander, compromis | discuter un prix, une récompense, un accommodement | Évaluation |
+| Intimidation | intimider | faire pression, menacer | Calme |
+| Corruption | corrompre | acheter une complaisance ou un silence | — |
+| Commandement | autorite | en appeler à l’autorité, obtenir des hommes | — |
+| Savoir | accuser | étayer une accusation par des preuves et des écrits | — |
+| Commérage | — | trouver qui d’autre sait (relance « Qui d’autre pourrait savoir ? ») | — |
+| Intuition | — | sentir si un PNJ retient ce qu’il sait ou n’en sait rien | — |
+
 ## Savoir-faire permanents
 
 Acquis en entrant dans une carrière et gardés ensuite (`knowHowIds`). Entre parenthèses, l'appoint aux actes sociaux.

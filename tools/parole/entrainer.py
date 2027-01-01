@@ -55,13 +55,19 @@ def lots(seqs, n_jetons, melange=True):
 def main():
     src, dst = sys.argv[1], sys.argv[2]; minutes = float(sys.argv[3]) if len(sys.argv) > 3 else 60
     random.seed(1); torch.manual_seed(1); torch.set_num_threads(int(sys.argv[4]) if len(sys.argv) > 4 else 4)
-    D = json.load(open(src)); seqs = [(q['s'], q['t'], q['mode']) for q in D['seqs'] if len(q['s']) + len(q['t']) <= CONFIG['ctx']]
-    random.shuffle(seqs); nv = max(200, len(seqs) // 25)
-    val = [(s, t) for s, t, m in seqs[:nv]]; train = [(s, t) for s, t, m in seqs[nv:]]
+    D = json.load(open(src)); seqs = [(q['s'], q['t'], q['mode'], q.get('g', str(i))) for i, q in enumerate(D['seqs']) if len(q['s']) + len(q['t']) <= CONFIG['ctx']]
+    # Validation par groupes entiers (même réponse du moteur, noms et nombres effacés) : pas de quasi-doublon des deux côtés
+    groupes = sorted(set(g for *_, g in seqs)); random.shuffle(groupes); tenus = set(groupes[:max(1, len(groupes) // 25)])
+    val = [(s, t) for s, t, m, g in seqs if g in tenus]; reste = [(s, t, m) for s, t, m, g in seqs if g not in tenus]
+    train = [(s, t) for s, t, m in reste]
     # Les reformulations du professeur sont plus rares que les copies : elles comptent double
-    train += [(s, t) for s, t, m in seqs[nv:] if m == 'libre']
-    M = Parole(len(D['vocab']), **CONFIG); print('paramètres', sum(p.numel() for p in M.parameters()), 'exemples', len(train), 'validation', len(val), flush=True)
-    opt = torch.optim.AdamW(M.parameters(), lr=1e-3, betas=(0.9, 0.98), weight_decay=0.05)
+    train += [(s, t) for s, t, m in reste if m == 'libre']
+    M = Parole(len(D['vocab']), **CONFIG)
+    # Affinage : INIT=<modele.pt> reprend un modèle au même vocabulaire (preparer.mjs … <jetons.json du modèle>), LR plus bas
+    import os
+    if os.environ.get('INIT'): M.load_state_dict(torch.load(os.environ['INIT'], map_location='cpu')['etat'])
+    LR = float(os.environ.get('LR', 1e-3)); print('paramètres', sum(p.numel() for p in M.parameters()), 'exemples', len(train), 'validation', len(val), flush=True)
+    opt = torch.optim.AdamW(M.parameters(), lr=LR, betas=(0.9, 0.98), weight_decay=0.05)
     fin, t0, pas, meilleur = time.time() + minutes * 60, time.time(), 0, 9e9
     total = None
     def evaluer():
@@ -74,7 +80,7 @@ def main():
         epoque += 1
         for x, y in lots(train, 3072):
             avance = min(1, (time.time() - t0) / (minutes * 60))
-            for g in opt.param_groups: g['lr'] = 1e-3 * min(1, (pas + 1) / 150) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * avance)))
+            for g in opt.param_groups: g['lr'] = LR * min(1, (pas + 1) / 150) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * avance)))
             loss = F.cross_entropy(M(x).flatten(0, 1), y.flatten(), ignore_index=-100)
             opt.zero_grad(); loss.backward(); torch.nn.utils.clip_grad_norm_(M.parameters(), 1.0); opt.step(); pas += 1
             if pas % 50 == 0: print(f'pas {pas} époque {epoque} perte {loss.item():.3f} {time.time() - t0:.0f}s', flush=True)

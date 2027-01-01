@@ -185,10 +185,14 @@ export function answer(state,npc,ctx,input){
 }
 // Dire un fait selon l'action choisie : la même phrase, le même journal (heard), la même provenance, que la réponse
 // vienne d'une question ou d'une pression sociale (social.js). Les règles de certitude s'appliquent ici.
+// Première lettre en minuscule pour enchaîner une phrase (« On m’a dit que les… »), sauf devant un nom propre :
+// seuls les mots grammaticaux courants sont baissés (« Wolfsbach et Eitweg » garde sa majuscule).
+const MOTS_BAS=new Set('le la les l un une des du de d il ils elle elles on ce cet cette ces c aucun aucune tout tous toute toutes nous vous leur leurs son sa ses mon ma mes notre nos quelque quelques certains certaines plusieurs deux trois la plupart rien personne pas plus une voici voilà y en'.split(' '));
+export function minusculeInitiale(t){const m=String(t).match(/^([\p{L}]+)/u);return m&&MOTS_BAS.has(m[1].toLowerCase())?t.charAt(0).toLowerCase()+t.slice(1):t;}
 function dire(state,npc,ctx,m,fact,topic,action,quality){
  if(action==='franc'&&((fact.hops||0)>0||quality<.72))action='rumeur';
  if(action==='franc'&&npc.age==='adolescent'&&topic!=='orientation')action='rumeur'; // un apprenti répète ce qu'il a entendu
- const lower=fact.short.charAt(0).toLowerCase()+fact.short.slice(1),relay=/^[aeiouéèêh]/i.test(lower)?'On m’a dit qu’':'On m’a dit que ';
+ const lower=minusculeInitiale(fact.short),relay=/^[aeiouéèêh]/i.test(lower)?'On m’a dit qu’':'On m’a dit que ';
  const phrase={franc:fact.detail,prudent:fact.short,rumeur:relay+lower+' Je n’en suis pas certain.',deforme:fact.distorted||'Certains en font toute une histoire. '+fact.short+' Ne me demandez pas de confirmer.',refus:'Je préfère ne pas en parler.'}[action];
  if(action!=='refus'&&fact.news){
   recordConversation(state,npc,ctx,fact);

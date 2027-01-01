@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 const racine = new URL('..', import.meta.url).pathname;
-const U = await import('../src/competences-usages.js'), C = await import('../src/carrieres/catalogue.js'), J = await import('../src/carrieres/jeu.js'), S = await import('../src/social.js');
+const CS = await import('../src/competences-sociales.js'), U = await import('../src/competences-usages.js'), C = await import('../src/carrieres/catalogue.js'), J = await import('../src/carrieres/jeu.js'), S = await import('../src/social.js');
 
 const fichiers = []; (function lister(d) { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) lister(p); else if (/\.js$/.test(f)) fichiers.push(p); } })(join(racine, 'src'));
 (function lister(d) { try { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) lister(p); else if (/\.js$/.test(f)) fichiers.push(p); } } catch { /* pas de contenu */ } })(join(racine, 'content'));
@@ -100,6 +100,16 @@ acquise (\`valeur\` : profil de départ et gains achetés), jamais le potentiel 
 | Id | Caractéristique | Fiche du jeu | Modules qui l'utilisent | Nature |
 | --- | --- | --- | --- | --- |
 ${lignesStats.join('\n')}
+
+## Compétences sociales (noms de jeu)
+
+Les noms sous lesquels le joueur lit ses chances (\`src/competences-sociales.js\`). Aucune n'est stockée ni achetée :
+chacune regroupe la caractéristique acquise, les talents de l'ancrage et les savoir-faire ci-dessus. Le PNJ oppose la
+sienne. Six degrés de réussite et d'échec : ${Object.values(CS.DEGRES).map((d) => d.lib).join(', ')}.
+
+| Compétence | Actes du moteur | Usage | Le PNJ oppose |
+| --- | --- | --- | --- |
+${Object.values(CS.COMPETENCES_SOCIALES).map((c) => `| ${c.nom} | ${c.actes.join(', ') || '—'} | ${esc(c.usage)} | ${[...new Set(c.actes.map((a) => CS.OPPOSITIONS[a]?.nom).filter(Boolean))].join(', ') || '—'} |`).join('\n')}
 
 ## Savoir-faire permanents
 

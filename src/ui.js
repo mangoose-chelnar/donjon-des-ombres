@@ -5,13 +5,13 @@ import { topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as di
 import { contactsOf } from './dialogue-social.js';
 import { makeDialogueContext } from './dialogue-province.js';
 import { TOPICS } from './dialogue-registre.js';
-import { chargerIA, chargerComprehension, sujetDeQuestion, iaDisponible, parler } from './dialogue-ia.js';
+import { chargerIA, chargerComprehension, sujetDeQuestion, intentionDeQuestion, iaDisponible, parler } from './dialogue-ia.js';
 import { choixDialogue, pageDialogue, relancesProposees, MAX_CHOIX } from './dialogue-choix.js';
 import { solliciter, choixMission, acteMission, mondeMissions, offreOuverteDe, etatMissions, choixTiers, acteDeTiers, acteSpontane, appliquer as appliquerMission } from './dialogue-missions.js';
 import { choisirInitiative, effetsInitiative } from './pnj-initiative.js';
 import { getMemory as memoireDe, profession as professionDe, skillFor as competence } from './dialogues.js';
 import { populationsState, demanderPatrouille } from './populations.js';
-import { choixSociaux, jouer as jouerSocial, suites as suitesSociales, detailMods, retenue } from './dialogue-influence.js';
+import { choixSociaux, jouer as jouerSocial, suites as suitesSociales, detailMods, retenue, sansEnjeu } from './dialogue-influence.js';
 import { enqueteur } from './competences-terrain.js';
 import { decouvertes, reperesCarte } from './decouvertes.js';
 import { economieState } from './economie-province.js';
@@ -341,7 +341,7 @@ function askRelance(kind) {
   if(!dlg||panel!=='dialogue')return;
   interrompre();
   dlg.response=dialogueRelance(dialogueState(G.flags),dlg.npc,dlg.context,kind,contactsOf(dlg.npc,dlg.context.roster||[]),{enqueteur:enqueteur(G.party)});
-  if(dlg.response.enqueteur)log(dlg.response.enqueteur+' insiste avec métier : un nom de plus.','info'); // savoir-faire d'enquête
+  if(dlg.response.enqueteur)log(dlg.response.enqueteur+' (commérage) insiste avec métier : un nom de plus.','info'); // savoir-faire d'enquête
   const noted=noterIndication(G.flags,dlg.response.mapHint,dlg.npc.name,Math.floor(G.time/1440));
   if(noted)log(dlg.npc.name+' vous indique '+noted.name+' — noté sur la carte.','good');
   dlg.menu='main';dlg.page=0;render();$('dialogue-reponse')?.focus({preventScroll:true});
@@ -375,8 +375,8 @@ function socialIci(){return dlg&&!dlg.attente?choixSociaux(G.flags,dlg.npc,dlg.c
 function askSocial(id){
   const e=socialIci().find(c=>c.id===id);if(!e){dlg.menu='main';render();return;}
   const r=jouerSocial(G.flags,dlg.npc,dlg.context,mondeIci(),e,{party:G.party,jeu:jeuMissions(),bourse:G.gold,equipement:equipSocial});
-  dlg.response={topic:'social',action:r.action||(r.issue==='echec'?'refus':'franc'),text:r.text,fact:r.fact||null,mapHint:r.mapHint||null}; // un fait obtenu garde sa provenance
-  if(!r.bloque&&r.chance<100)log(r.orateur+' : '+({nette:'franc succès',reussite:'réussite',partielle:'demi-succès',echec:'échec'})[r.issue]+(detailSocial()?' ('+r.chance+' %)':'')+'.',r.issue==='echec'?'bad':'info');
+  dlg.response={topic:'social',action:r.action||(r.issue==='echec'?'refus':'franc'),text:r.text,fact:r.fact||null,mapHint:r.mapHint||null,acte:e.acte,degre:r.degre||null}; // un fait obtenu garde sa provenance
+  if(!r.bloque&&r.chance<100)log(r.orateur+(r.competence?' ('+r.competence.toLowerCase()+')':'')+' : '+(r.degreLib||({nette:'franc succès',reussite:'réussite',partielle:'demi-succès',echec:'échec'})[r.issue])+(detailSocial()?' ('+r.chance+' %)':'')+'.',r.issue==='echec'?'bad':'info');
   dlg.menu='main';dlg.orateur=null;render();
 }
 function askMission(acte){
@@ -390,9 +390,17 @@ function askMission(acte){
   if(!choixMission(G.flags,dlg.mission).length)dlg.mission=null;
   render();$('dialogue-reponse')?.focus({preventScroll:true});
 }
+// Phrase tapée qui est un acte social (convaincre, mentir, menacer…) : le moteur le joue sur l'enjeu en cours avec la
+// compétence de la compagnie, ou répond qu'il n'y a rien à obtenir ; le modèle de parole ne fait que le redire.
+function direSocial(acte,question){
+  const L=socialIci().filter(c=>c.acte===acte),e=L.find(c=>dlg.mission&&c.mission===dlg.mission)||L[0];
+  if(e)askSocial(e.id);else{dlg.response={topic:'social',...sansEnjeu(G.flags,dlg.npc,dlg.context,acte,{jeu:jeuMissions()})};dlg.menu='main';render();}
+  if(iaDisponible()){dlg.menu='keyword';direLibrement(question);}
+}
 function askDialogue(topic,libre=false) {
   if(!dlg||panel!=='dialogue')return;
   interrompre();
+  const intention=libre?intentionDeQuestion(topic):null;if(intention){direSocial(intention.acte,topic);return;}
   const cible=libre?(sujetDeQuestion(topic)??topic):topic; // une question tapée : le sujet compris par le réseau, sinon les mots-clés
   if(topicOf(cible)==='aide'){ // une mission réelle passe avant le petit service ; sinon, la réponse ordinaire
     const ctxM=makeDialogueContext(G,api,dlg.npc,null);dlg.context={...dlg.context,facts:ctxM.facts};
