@@ -68,7 +68,7 @@ export const COMBAT_FATIGUE = {
   cout: { melee: REGLES_FATIGUE.souffle.combat, tir: 1.2, sort: 2, monstre: 3.5 }, charge: { leger: 1, charge: 1.3, surcharge: 1.7 } /* on se bat mal avec son barda */,
   usure: { coups: 10, endurance: 1 } /* tous les dix coups, un point d'endurance : un long combat fatigue pour la journée */,
   repos: 4 /* souffle rendu par seconde à un ennemi qui ne frappe pas */,
-  infatigables: /squelette|zombie|goule|spectre|revenant|fantome|demon|golem|esprit/,
+  infatigables: /squelette|zombie|spectre|revenant|fantome|demon|golem|esprit/, /* la goule est une nécrophage vivante : elle s'essouffle */
 };
 export const essouffle = (fat) => fat.s < COMBAT_FATIGUE.essouffle;
 // Un coup porté, un trait tiré, un sort lancé. charge : 'leger' | 'charge' | 'surcharge' (charge.js). Rend l'état après le coup.

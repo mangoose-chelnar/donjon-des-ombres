@@ -1,6 +1,7 @@
 import { artOrque } from './orques.js';
 import { artGobelin } from './gobelins.js';
 import { artGrand } from './grands.js';
+import { artMortVivant } from './morts-vivants-modeles.js';
 import { ARCANA } from './magie-catalogue.js';
 // Données du jeu : classes, objets, sorts, bestiaire, héros de départ.
 
@@ -92,14 +93,14 @@ for (const [id, s] of Object.entries(SPELLS)) if (s.cercle >= 1) ITEMS['grimoire
 // art : paramètres passés à art.js
 export const MONSTERS = {
   // --- Créatures en modèles 3D animés (packs KayKit, CC0) ---
-  squelette: { name: 'Squelette', hp: 16, dmg: [2, 6], acc: 65, def: 5, armor: 0, speed: 3.6, xp: 16, gold: [0, 5], h: 1.75, aggro: 22, undead: true, art: { kind: 'model', model: 'skeleton_minion', attach: { handslotr: 'skeleton_blade' } } },
-  squelette_garde: { name: 'Garde des tertres', hp: 28, dmg: [3, 8], acc: 68, def: 8, armor: 2, speed: 3.4, xp: 30, gold: [2, 10], h: 1.9, aggro: 22, undead: true, art: { kind: 'model', model: 'skeleton_warrior', attach: { handslotr: 'skeleton_blade', handslotl: 'skeleton_shield_large_a' } } },
-  squelette_archer: { name: 'Arbalétrier squelette', hp: 14, dmg: [3, 7], acc: 60, def: 8, armor: 0, speed: 3.6, xp: 24, gold: [1, 8], h: 1.8, aggro: 30, ranged: 16, undead: true, art: { kind: 'model', model: 'skeleton_rogue', attach: { handslotr: 'skeleton_crossbow' }, clips: { attack: '2H_Ranged_Shoot' } } },
-  squelette_mage: { name: 'Acolyte décharné', hp: 18, dmg: [4, 9], acc: 70, def: 8, armor: 0, speed: 3.4, xp: 36, gold: [4, 14], h: 1.85, aggro: 30, ranged: 18, undead: true, art: { kind: 'model', model: 'skeleton_mage', attach: { handslotr: 'skeleton_staff' }, clips: { attack: 'Spellcast_Shoot' }, glow: '#402060' } },
+  squelette: { name: 'Squelette', hp: 16, dmg: [2, 6], acc: 65, def: 5, armor: 0, speed: 3.6, xp: 16, gold: [0, 5], h: 1.75, aggro: 22, undead: true, art: artMortVivant('squelette_guerrier') },
+  squelette_garde: { name: 'Garde des tertres', hp: 28, dmg: [3, 8], acc: 68, def: 8, armor: 2, speed: 3.4, xp: 30, gold: [2, 10], h: 1.9, aggro: 22, undead: true, art: artMortVivant('squelette_garde') },
+  squelette_archer: { name: 'Arbalétrier squelette', hp: 14, dmg: [3, 7], acc: 60, def: 8, armor: 0, speed: 3.6, xp: 24, gold: [1, 8], h: 1.8, aggro: 30, ranged: 16, undead: true, art: artMortVivant('squelette_arbaletrier') },
+  squelette_mage: { name: 'Acolyte décharné', hp: 18, dmg: [4, 9], acc: 70, def: 8, armor: 0, speed: 3.4, xp: 36, gold: [4, 14], h: 1.85, aggro: 30, ranged: 18, undead: true, art: artMortVivant('squelette_acolyte') },
   brigand: { name: 'Brigand', hp: 16, dmg: [2, 6], acc: 66, def: 14, armor: 0, speed: 4.6, xp: 14, gold: [3, 10], h: 1.8, aggro: 24, art: { kind: 'model', model: 'brigand_routier', clips: { idle: 'idle', walk: 'walk', run: 'run', attack: 'attack', hit: 'hit' } } }, /* modèles du pack Brigands V1 : les armes font partie du modèle */
   brigand_tireur: { name: 'Brigand arbalétrier', hp: 12, dmg: [2, 7], acc: 60, def: 12, armor: 0, speed: 4.2, xp: 16, gold: [3, 10], h: 1.8, aggro: 30, ranged: 16, art: { kind: 'model', model: 'brigand_arbaletrier', clips: { idle: 'idle', walk: 'walk', run: 'run', attack: 'attack', hit: 'hit' } } },
   pillard: { name: 'Pillard', hp: 30, dmg: [4, 10], acc: 70, def: 8, armor: 1, speed: 4.4, xp: 32, gold: [5, 16], h: 2.0, aggro: 24, art: { kind: 'model', model: 'brigand_pillard', clips: { idle: 'idle', walk: 'walk', run: 'run', attack: 'attack', hit: 'hit' } } },
-  roi_revenant: { name: 'Seigneur des tertres', hp: 170, B: 24, E: 5, dmg: [8, 17], acc: 76, def: 5, armor: 3, speed: 3.8, xp: 320, gold: [80, 140], h: 3.1, aggro: 30, boss: true, undead: true, loot: 'hache_runique', art: { kind: 'model', model: 'skeleton_warrior', attach: { handslotr: 'skeleton_axe', handslotl: 'skeleton_shield_large_a' }, tint: '#7a9a8a', glow: '#103a20', clips: { attack: '2H_Melee_Attack_Chop' } } },
+  roi_revenant: { name: 'Seigneur des tertres', hp: 170, B: 24, E: 5, dmg: [8, 17], acc: 76, def: 5, armor: 3, speed: 3.8, xp: 320, gold: [80, 140], h: 3.1, aggro: 30, boss: true, undead: true, loot: 'hache_runique', art: artMortVivant('garde_cryptes') },
   // --- Créatures en sprites dessinés (disponibles pour les extensions) ---
   // Faune sauvage (24 mammifères, CC0). prey : l'animal fuit au lieu d'attaquer ; meat : rations de gibier ; group : taille de la harde
   loup: { name: 'Loup', hp: 16, dmg: [3, 7], acc: 66, def: 12, armor: 0, speed: 6.4, xp: 14, gold: [0, 0], h: 1.0, aggro: 24, group: 3, art: { kind: 'model', model: 'an_loup', clips: { idle: 'repos', walk: 'marche', run: 'course', attack: 'attaque', hit: 'blessure', death: 'mort' } } },
@@ -172,7 +173,17 @@ export const MONSTERS = {
   skaven: { name: 'Guerrier des clans', hp: 22, dmg: [3, 8], acc: 72, def: 15, armor: 1, speed: 5.4, xp: 26, gold: [3, 12], h: 1.7, aggro: 24, art: { kind: 'model', model: 'ratier_des_cryptes', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   skaven_frondeur: { name: 'Frondeur skaven', hp: 14, dmg: [3, 7], acc: 62, def: 15, armor: 0, speed: 5.0, xp: 24, gold: [3, 10], h: 1.6, aggro: 30, ranged: 15, art: { kind: 'model', model: 'ratier_des_cryptes', tint: '#a8c890', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   // Bestiaire des Landres (CC0) : créatures du marais et démons
-  goule: { name: 'Goule du bourbier', hp: 42, dmg: [5, 11], acc: 66, def: 6, armor: 1, speed: 3.6, xp: 44, gold: [0, 8], h: 2.0, aggro: 22, art: { kind: 'model', model: 'goule_du_bourbier', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
+  goule: { name: 'Goule du bourbier', hp: 42, dmg: [5, 11], acc: 66, def: 6, armor: 1, speed: 3.6, xp: 44, gold: [0, 8], h: 2.0, aggro: 22, art: artMortVivant('goule_charnier') },
+  /* pack morts-vivants (A10) ; règle du jeu : 30 Blessures et Force 8 au plus. La goule et le nécromancien sont vivants. */
+  goule_cryptes: { name: 'Goule des cryptes', hp: 34, dmg: [4, 10], acc: 68, def: 10, armor: 0, speed: 4.4, xp: 40, gold: [0, 6], h: 1.8, aggro: 26, art: artMortVivant('goule_cryptes') },
+  zombie: { name: 'Zombie', hp: 24, dmg: [3, 7], acc: 55, def: 0, armor: 0, speed: 2.6, xp: 16, gold: [0, 4], h: 1.8, aggro: 16, undead: true, art: artMortVivant('zombie_pillard') },
+  zombie_noye: { name: 'Zombie des marais', hp: 22, dmg: [3, 7], acc: 55, def: 0, armor: 0, speed: 2.6, xp: 16, gold: [0, 4], h: 1.7, aggro: 16, undead: true, art: artMortVivant('zombie_eclaireuse') },
+  zombie_soldat: { name: 'Soldat relevé', hp: 28, dmg: [3, 8], acc: 58, def: 2, armor: 1, speed: 2.8, xp: 20, gold: [0, 6], h: 1.82, aggro: 16, undead: true, art: artMortVivant('zombie_routier') },
+  garde_cryptes: { name: 'Garde des cryptes', hp: 60, dmg: [6, 13], acc: 72, def: 8, armor: 3, speed: 3.4, xp: 80, gold: [6, 24], h: 1.95, aggro: 22, undead: true, art: artMortVivant('garde_cryptes') },
+  spectre: { name: 'Spectre des cairns', hp: 34, dmg: [5, 10], acc: 74, def: 16, armor: 0, speed: 4.6, xp: 90, gold: [0, 0], h: 1.9, aggro: 30, undead: true, art: artMortVivant('spectre_cairns') },
+  necromancien: { name: 'Nécromancien', hp: 30, dmg: [5, 11], acc: 72, def: 8, armor: 0, speed: 3.8, xp: 110, gold: [20, 60], h: 1.78, aggro: 32, ranged: 18, art: artMortVivant('necromancien') },
+  vampire: { name: 'Seigneur vampire', hp: 150, B: 26, F: 7, E: 5, dmg: [9, 18], acc: 80, def: 12, armor: 2, speed: 5.0, xp: 400, gold: [100, 220], h: 1.95, aggro: 34, boss: true, undead: true, art: artMortVivant('vampire') },
+  loup_funeste: { name: 'Loup funeste', hp: 22, dmg: [4, 9], acc: 68, def: 12, armor: 0, speed: 6.6, xp: 24, gold: [0, 0], h: 1.1, aggro: 30, group: 3, undead: true, art: { kind: 'model', model: 'an_loup', tint: '#2a2a32', clips: { idle: 'repos', walk: 'marche', run: 'course', attack: 'attaque', hit: 'blessure', death: 'mort' } } },
   faucheuse: { name: 'Faucheuse de velours', hp: 34, dmg: [6, 13], acc: 76, def: 16, armor: 1, speed: 5.6, xp: 60, gold: [0, 0], h: 2.1, aggro: 28, demon: true, art: { kind: 'model', model: 'faucheuse_de_velours', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   oracle: { name: 'Oracle des éclats', hp: 28, dmg: [5, 12], acc: 70, def: 14, armor: 0, speed: 4.4, xp: 64, gold: [0, 0], h: 2.2, aggro: 32, ranged: 16, demon: true, art: { kind: 'model', model: 'oracle_des_eclats', glow: '#4060ff', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   forgeron: { name: 'Forgeron des cendres', hp: 190, B: 26, dmg: [10, 20], acc: 78, def: 6, armor: 4, speed: 3.8, xp: 380, gold: [60, 120], h: 3.0, aggro: 30, boss: true, demon: true, art: { kind: 'model', model: 'forgeron_des_cendres', glow: '#ff5010', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },

@@ -1143,3 +1143,45 @@ placée dans le monde.
 
 - Règles de combat respectées : le bestiaire interdit plus de 30 Blessures et plus de 8 en Force (`test-combat-regles`) ; les géants sont à 28 et 30 Blessures, Force 8.
 - Correction d'inventaire : le dépôt contient déjà un homme-rat, un homme-bête, une goule et trois démons (Bestiaire des Landres v0.1, CC0) ; le tableau de suivi disait « aucun modèle » pour A11 à A13 et a été rectifié.
+
+
+## Pack morts-vivants (A10), d'après le cahier des charges « Les morts-vivants de Sylvanie »
+
+**Audit de l'existant.** Quatre squelettes KayKit (texturés, proportions de figurine, œil lumineux) et leurs armes ;
+une goule du Bestiaire des Landres ; un « Seigneur des tertres » monté sur le même squelette de figurine ; le loup de
+la faune. Aucun zombie, spectre, garde, nécromancien ni vampire. Les corps humains du pack Brigands ont le même
+squelette de seize os que les peaux-vertes.
+**Fait — modèles.** `tools/generer-morts-vivants.mjs`, sur les outils communs (matériaux d'origine traduits vers la
+palette commune ; couleurs translucides). Treize modèles, aucun redessiné :
+- quatre **squelettes** — guerrier, garde des tertres, arbalétrier, acolyte : des corps d'homme décharnés (membres et
+  torse amincis par la morphologie), teint d'os, orbites noires ; ils remplacent au bestiaire les squelettes de figurine ;
+- trois **zombies** (livide, verdâtre, terreux), deux **goules** (blême, charogne), **garde des cryptes**, **spectre des
+  cairns** (translucide), **nécromancien** (bâton à crâne, sort), **seigneur vampire** (cape) ;
+- le **loup funeste** reprend le loup de la faune, teinté ; le Seigneur des tertres prend le corps du garde des cryptes.
+Mort pour tous, cri pour les goules, le garde, le spectre et le vampire, sort pour le nécromancien et l'acolyte.
+**Fait — données** (`src/morts-vivants.js`, pur) : les huit archétypes du cahier des charges avec rôle, habitats, cycle
+d'activité par tranches de trois heures, profil de combat, sens, hiérarchie. Le jeu en lit le **cycle** : un mort-vivant
+en dormance remarque à moitié moins loin, en pleine activité 15 % plus loin (le garde veille toujours). La goule et le
+nécromancien sont vivants : ils s'essoufflent au combat, les autres non.
+**Bestiaire.** Zombie, zombie des marais, soldat relevé, goule des cryptes, garde des cryptes, spectre, nécromancien,
+seigneur vampire (dans les limites de 30 Blessures et Force 8), loup funeste. Les bandes de morts-vivants les
+emploient ; une bande d'au moins dix têtes marche derrière un nécromancien pris sur son effectif.
+**Vérifié en jeu.** Les onze créatures côte à côte ; à 12 m un zombie reste inerte à midi et attaque à minuit ; le
+nécromancien frappe à 13 m ; le vampire vient au contact et meurt avec son animation ; squelettes et Seigneur des
+tertres affichés avec leurs nouveaux corps.
+**Du cahier des charges, non fait ici, et où cela ira.**
+| Demande | Lot |
+| --- | --- |
+| Habitats : cimetière, crypte, champ de bataille, forêt maudite, sanctuaire, château | A28 (cryptes), A30, A31 |
+| Tactiques par créature (submersion, formation, embuscade, encerclement…), fuite | A39 |
+| Perception par sens (ouïe, odorat, sens magique) | A41 ; les valeurs sont enregistrées |
+| Effondrement des troupes à la mort du commandant | A38, A39 ; la hiérarchie est enregistrée |
+| Événements (levée des morts, chasse nocturne, siège, crypte profanée, meute) | B15 à B22 |
+| Simulation à trois niveaux | existante (détail près du joueur, agrégat ailleurs) : rien d'ajouté |
+| 16 archétypes, 48 variantes, 120 animations, effets visuels et sonores | hors de ce lot : 8 archétypes, 13 modèles, 3 animations ajoutées ; banshee, chevaliers, chauve-souris géante et autres non faits ; sons : A65 |
+**Limites.** Zombies, garde, spectre, nécromancien et vampire sont des corps de brigands recolorés : ils gardent les
+armes et l'allure de leur modèle d'origine (le nécromancien porte encore une arbalète à la ceinture, la cape du vampire
+est sommaire). L'extension d'exemple « Route de Swartzhafen » remplace la goule par sa propre goule. Les fichiers des
+squelettes KayKit restent au dépôt : la documentation des extensions les cite en exemple. Pas de niveau de détail
+réduit ; non vu sur carte graphique ; force des nouvelles créatures non équilibrée (A66).
+Aucun impact dialogue : créatures d'une faction déjà nommée ; aucun fait nouveau pour les habitants.

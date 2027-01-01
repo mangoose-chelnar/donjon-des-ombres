@@ -792,3 +792,5 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Aucun impact dialogue : pack gobelins (A08) — nouveaux types de factions déjà nommées ; aucun fait nouveau pour les habitants.
 
 - Aucun impact dialogue : pack trolls, ogres et géants (A09) — créatures nouvelles sans fait associé ; aucune n'est encore placée dans le monde hors des bandes d'orques.
+
+- Aucun impact dialogue : pack morts-vivants (A10) — créatures d'une faction déjà nommée ; aucun fait nouveau pour les habitants.

@@ -53,6 +53,7 @@ import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse, plan
 import { vegSeason, dateOf } from './calendar.js';
 import { soldat, HAUTEUR } from './soldats.js';
 import { updateConvois, retirerConvois, convoiVisible, bilanConvoisVisibles, feuDeCamp, eteindreFeu } from './convois.js';
+import { porteeMortVivant } from './morts-vivants.js';
 import { suivreConvois, noeudConvoi, marchandDuConvoi } from './convois-joueur.js';
 import { economieEtapes, economieReport, economieState, offreRation, acheterRation, GOODS } from './economie-province.js';
 import { initPopulations, resetPopulations, populationsState, provinceLisible, tousLesCamps, sectorAt, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
@@ -240,8 +241,8 @@ function loadPop() { try { return localStorage.getItem(POP_KEY) || popMem; } cat
 // Hordes et détachements en marche : quand un groupe mobile passe à portée de vue, ses membres paraissent et le suivent.
 // Hostiles : des monstres, tirés de l'effectif du groupe (chacun tué en est retiré). Empire : des soldats qui
 // marchent en colonne. Hors de portée, ils sont retirés sans être tués : le groupe continue sa route dans le simulateur.
-const BAND = { orques: ['orque', 'orque_pillard', 'orque_archer', 'orque_eclaireur', 'orque_brute', 'orque', 'orque_archer', 'troll', 'orque_chaman', 'ogre', 'orque', 'troll_marais'], /* ogres et second troll : seulement dans les très grosses bandes */ /* une bande d'au moins dix têtes marche derrière un chef de guerre (MENEUR) */ gobelins: ['gobelin', 'gobelin_archer', 'snotling', 'gobelin_pillard', 'gobelin_eclaireur', 'hobgobelin', 'snotling_eclaireur', 'gobelin_chaman', 'hobgobelin_archer'], brigands: ['brigand', 'brigand_tireur', 'pillard'], hommes_betes: ['ungor'], morts_vivants: ['squelette', 'squelette_archer', 'squelette', 'goule'] };
-const MENEUR = { orques: 'orque_chef' }; /* pris sur l'effectif de la bande, comme les autres */
+const BAND = { orques: ['orque', 'orque_pillard', 'orque_archer', 'orque_eclaireur', 'orque_brute', 'orque', 'orque_archer', 'troll', 'orque_chaman', 'ogre', 'orque', 'troll_marais'], /* ogres et second troll : seulement dans les très grosses bandes */ /* une bande d'au moins dix têtes marche derrière un chef de guerre (MENEUR) */ gobelins: ['gobelin', 'gobelin_archer', 'snotling', 'gobelin_pillard', 'gobelin_eclaireur', 'hobgobelin', 'snotling_eclaireur', 'gobelin_chaman', 'hobgobelin_archer'], brigands: ['brigand', 'brigand_tireur', 'pillard'], hommes_betes: ['ungor'], morts_vivants: ['squelette', 'zombie', 'squelette_archer', 'zombie_soldat', 'squelette', 'goule', 'zombie_noye', 'garde_cryptes', 'loup_funeste', 'zombie'] }; /* une grosse bande marche derrière un nécromancien (MENEUR) */
+const MENEUR = { orques: 'orque_chef', morts_vivants: 'necromancien' }; /* pris sur l'effectif de la bande, comme les autres */
 const ETAT = { formation: 'se rassemble', marche: 'est en marche', migration: 'cherche un nouveau territoire', repli: 'se replie', raid: 'est en maraude', bivouac: 'bivouaque', regroupement: 'se regroupe' };
 const NOM = { orques: 'orques', gobelins: 'gobelins', brigands: 'brigands', hommes_betes: 'hommes-bêtes', morts_vivants: 'morts-vivants', empire: "l'Empire" };
 let grpTick = 0; const GROUPS = new Map();
@@ -1140,7 +1141,7 @@ function updateMonsters(dt, t, light) {
       if (m.wt <= 0) { const r = camp ? (m.role === 'chef' || m.role === 'guetteur' ? 1.2 : m.role === 'eclaireuse' ? 14 : 4) : 8; m.wt = 2 + Math.random() * 4; m.wx = m.hx + (Math.random() - 0.5) * r; m.wz = m.hz + (Math.random() - 0.5) * r; }
       const wd = Math.hypot(m.wx - m.x, m.wz - m.z);
       if (wd > 0.5) { const pas = m.alerteCamp ? 0.8 : 0.3; move(m, (m.wx - m.x) / wd * m.def.speed * pas * dt, (m.wz - m.z) / wd * m.def.speed * pas * dt); moving = true; }
-      if (d < m.def.aggro * (m.alerteCamp ? REGLES_CAMP.vigilance : 1) * (m.wild ? activiteEspece(m.type, hourOf()).portee : 1) && /* une bête au gîte remarque moins ; en chasse, davantage */ (m.mission!=='defendre'||Math.hypot(tp.x-m.hx,tp.z-m.hz)<38) && los(m.x, m.z, tp.x, tp.z)) {
+      if (d < m.def.aggro * (m.alerteCamp ? REGLES_CAMP.vigilance : 1) * (m.wild ? activiteEspece(m.type, hourOf()).portee : 1) * porteeMortVivant(m.type, hourOf()) && /* les morts dorment le jour et chassent la nuit : cycle de chaque archétype */ /* une bête au gîte remarque moins ; en chasse, davantage */ (m.mission!=='defendre'||Math.hypot(tp.x-m.hx,tp.z-m.hz)<38) && los(m.x, m.z, tp.x, tp.z)) {
         m.state = 'chase';
         for (const o of G.monsters) if (o.state === 'idle' && !o.def.prey && allies(m,o) && Math.hypot(o.x - m.x, o.z - m.z) < 12) o.state = 'chase';
         if (m.role) { let n = 0; for (const o of G.monsters) if (o.state === 'idle' && !o.dying && entendAlerte(m, o)) { o.alerteCamp = 40; n++; } if (n && !m.aCrie) { m.aCrie = true; log(`Un ${ROLES_BRIGANDS[m.role].nom} donne l'alerte : le camp s'agite.`, 'bad'); } } /* celui qui a vu appelle ; ceux qui entendent se regroupent, sans savoir où vous êtes */

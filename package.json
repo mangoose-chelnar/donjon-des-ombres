@@ -93,7 +93,9 @@
     "test:pack-gobelins": "node tools/test-pack-gobelins.mjs",
     "generer:gobelins": "node tools/generer-gobelins.mjs",
     "test:pack-grands": "node tools/test-pack-grands.mjs",
-    "generer:grands": "node tools/generer-grands.mjs"
+    "generer:grands": "node tools/generer-grands.mjs",
+    "test:pack-morts-vivants": "node tools/test-pack-morts-vivants.mjs",
+    "generer:morts-vivants": "node tools/generer-morts-vivants.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",
