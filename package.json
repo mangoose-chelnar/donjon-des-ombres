@@ -87,7 +87,9 @@
     "test:transport": "node tools/test-transport.mjs",
     "test:nuit": "node tools/test-nuit.mjs",
     "test:convois-joueur": "node tools/test-convois-joueur.mjs",
-    "test:fatigue-combat": "node tools/test-fatigue-combat.mjs"
+    "test:fatigue-combat": "node tools/test-fatigue-combat.mjs",
+    "test:pack-orques": "node tools/test-pack-orques.mjs",
+    "generer:orques": "node tools/generer-orques.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

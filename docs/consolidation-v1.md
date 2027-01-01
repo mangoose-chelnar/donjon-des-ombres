@@ -1061,3 +1061,31 @@ le plus lourd. Arrivée au menu : 25 secondes.
 `RANGS`, `PALETTE`, `FAMILLES`, `ETATS`, `BASE`, `ACTIONS`). Ce sont des homonymes relevés par recherche ; je n'ai pas
 vérifié un à un s'ils recopient la même donnée. La fonction de hachage est recopiée dans treize modules purs.
 **Non fait.** Contrôle un à un des homonymes ; essai du repli quand le stockage est plein ; mesure sur carte graphique.
+
+
+## Pack orques (A07)
+
+**Audit de l'existant.** Trois orques (guerrier, pillard, éclaireur) de l'Atelier modulaire des Peaux-Vertes v0.1 (CC0),
+déjà au dépôt : un squelette de seize os, cinq animations (idle, walk, attack, block, hit), environ 2 900 triangles, des
+modules nommés par emplacement (corps, trois têtes, trois armures, deux casques, deux boucliers, trois armes, deux
+paquetages). Vert vif, œil jaune. Ni archer, ni chef, ni chaman, ni animation de mort. Aucune archive ni générateur.
+**Fait.** `tools/generer-orques.mjs` (sans dépendance) relit ces trois fichiers — conservés intacts dans
+`assets/packs/orques-source/` — et recompose sept modèles : guerrier, pillard, éclaireur, **archer**, **brute**,
+**chaman**, **chef de guerre**. Rien n'est redessiné de ce qui existait ; dix pièces nouvelles en volumes à facettes (arc,
+carquois, bâton à crâne, coiffe, collier d'os, cimier, cape de fourrure, couperet, étendard, épaulières à pointes), liées
+au même squelette. Palette assombrie (quatre teintes de peau : olive, cendre, brune, noire ; fer noirci, rouille, os
+terne, œil braise éteint), aucune texture, aucune émission. Animations ajoutées : mort (tous), tir (archer), sort
+(chaman), cri (guerrier, pillard, brute, chaman, chef).
+- `src/orques.js` est écrit par le générateur ; `data.js` l'importe (`artOrque`) : ni nom de modèle ni taille recopiés.
+- `models.js` : un modèle peut déclarer la taille de son corps (`art.taille`) ; l'échelle ne dépend plus de la lance ou
+  de l'étendard (l'éclaireur était rapetissé de 25 % par sa lance).
+- Bestiaire : archer (tir à 22 m), brute, chaman (trait à 18 m), chef de guerre. Les bandes et les camps d'orques les
+  emploient ; une bande d'au moins dix têtes marche derrière un chef, pris sur son effectif.
+- Archive : `assets/packs/Pack_Orques_V1.zip` (modèles, sources d'origine, fiche, générateur, licence).
+**Vérifié en jeu.** Les sept modèles côte à côte, à l'échelle voulue (corps de 1,98 à 2,40 m) ; archer et chaman
+attaquent à 15 m ; le chef meurt en tombant sur le dos. Rendus de contrôle des poses de tir, de sort et de cri.
+**Limites.** Sept compositions fixes, pas de tirage aléatoire des modules en jeu ; pas de niveau de détail réduit ;
+l'arc porté bas pointe vers l'arrière ; les mains ne se referment pas sur les hampes ; le chaman lance le trait commun
+des tireurs (pas de sort propre : A43) ; la liste des bandes existe en double (`game.js` et `terrain.js`), les deux ont
+été complétées ; non vu sur carte graphique.
+Aucun impact dialogue : nouveaux types d'une faction que les habitants nomment déjà « orques » ; aucun fait nouveau.

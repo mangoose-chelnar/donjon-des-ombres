@@ -1,3 +1,4 @@
+import { artOrque } from './orques.js';
 import { ARCANA } from './magie-catalogue.js';
 // Données du jeu : classes, objets, sorts, bestiaire, héros de départ.
 
@@ -143,9 +144,14 @@ export const MONSTERS = {
   hobgobelin: { name: 'Hobgobelin', hp: 20, dmg: [3, 8], acc: 68, def: 12, armor: 1, speed: 4.8, xp: 24, gold: [3, 12], h: 1.75, aggro: 26, art: { kind: 'model', model: 'pv_hobgobelin_guerrier', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   hobgobelin_pillard: { name: 'Pillard hobgobelin', hp: 23, dmg: [4, 9], acc: 70, def: 12, armor: 1, speed: 4.8, xp: 28, gold: [5, 16], h: 1.75, aggro: 26, art: { kind: 'model', model: 'pv_hobgobelin_pillard', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   hobgobelin_eclaireur: { name: 'Éclaireur hobgobelin', hp: 16, dmg: [3, 8], acc: 66, def: 14, armor: 0, speed: 5.0, xp: 26, gold: [3, 12], h: 1.75, aggro: 32, ranged: 17, art: { kind: 'model', model: 'pv_hobgobelin_eclaireur', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  orque: { name: 'Orque', hp: 38, dmg: [5, 12], acc: 70, def: 6, armor: 2, speed: 4.4, xp: 46, gold: [5, 18], h: 2.05, aggro: 26, art: { kind: 'model', model: 'pv_orque_guerrier', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  orque_pillard: { name: 'Pillard orque', hp: 44, dmg: [6, 13], acc: 72, def: 6, armor: 2, speed: 4.4, xp: 54, gold: [8, 24], h: 2.05, aggro: 26, art: { kind: 'model', model: 'pv_orque_pillard', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  orque_eclaireur: { name: 'Éclaireur orque', hp: 30, dmg: [4, 11], acc: 66, def: 8, armor: 1, speed: 4.6, xp: 44, gold: [5, 16], h: 2.05, aggro: 32, ranged: 16, art: { kind: 'model', model: 'pv_orque_eclaireur', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
+  orque: { name: 'Orque', hp: 38, dmg: [5, 12], acc: 70, def: 6, armor: 2, speed: 4.4, xp: 46, gold: [5, 18], h: 2.05, aggro: 26, art: artOrque('guerrier') },
+  orque_pillard: { name: 'Pillard orque', hp: 44, dmg: [6, 13], acc: 72, def: 6, armor: 2, speed: 4.4, xp: 54, gold: [8, 24], h: 2.05, aggro: 26, art: artOrque('pillard') },
+  orque_eclaireur: { name: 'Éclaireur orque', hp: 30, dmg: [4, 11], acc: 66, def: 8, armor: 1, speed: 4.6, xp: 44, gold: [5, 16], h: 1.98, aggro: 32, ranged: 16, art: artOrque('eclaireur') },
+  /* pack orques (A07) : archer, brute, chaman, chef de guerre */
+  orque_archer: { name: 'Archer orque', hp: 28, dmg: [4, 10], acc: 64, def: 8, armor: 1, speed: 4.4, xp: 46, gold: [5, 16], h: 2.0, aggro: 34, ranged: 22, art: artOrque('archer') },
+  orque_brute: { name: 'Brute orque', hp: 58, dmg: [8, 16], acc: 68, def: 4, armor: 3, speed: 4.0, xp: 78, gold: [8, 26], h: 2.2, aggro: 24, art: artOrque('brute') },
+  orque_chaman: { name: 'Chaman orque', hp: 30, dmg: [5, 11], acc: 70, def: 8, armor: 0, speed: 4.0, xp: 70, gold: [10, 30], h: 2.0, aggro: 32, ranged: 18, art: artOrque('chaman') },
+  orque_chef: { name: 'Chef de guerre orque', hp: 95, dmg: [9, 18], acc: 76, def: 6, armor: 3, speed: 4.2, xp: 170, gold: [30, 80], h: 2.4, aggro: 30, art: artOrque('chef') },
   troll: { name: 'Troll', hp: 120, B: 25, E: 6, dmg: [9, 18], acc: 66, def: 2, armor: 2, speed: 3.6, xp: 190, gold: [10, 40], h: 3.1, aggro: 24, art: { kind: 'model', model: 'pv_troll_guerrier', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   troll_pillard: { name: 'Troll des cols', hp: 140, B: 27, E: 6, dmg: [10, 20], acc: 68, def: 2, armor: 3, speed: 3.6, xp: 220, gold: [15, 50], h: 3.2, aggro: 24, art: { kind: 'model', model: 'pv_troll_pillard', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   ungor: { name: 'Homme-bête', hp: 30, dmg: [4, 10], acc: 70, def: 10, armor: 1, speed: 4.8, xp: 34, gold: [4, 14], h: 2.0, aggro: 26, art: { kind: 'model', model: 'cornu_des_landres', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },

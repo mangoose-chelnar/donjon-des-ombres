@@ -1,0 +1,357 @@
+{
+ "nom": "Pack orques",
+ "version": "1.0",
+ "lot": "A07",
+ "licence": "CC0 1.0",
+ "origine": "Atelier modulaire des Peaux-Vertes v0.1 (CC0) pour le squelette, le corps et les modules repris ; pièces « mod__neuf__ », palettes et animations shoot, cast, roar, death : ce dépôt (CC0)",
+ "squelette": {
+  "os": 16,
+  "noms": [
+   "head",
+   "hand.L",
+   "forearm.L",
+   "upper_arm.L",
+   "hand.R",
+   "forearm.R",
+   "upper_arm.R",
+   "spine",
+   "foot.L",
+   "shin.L",
+   "thigh.L",
+   "foot.R",
+   "shin.R",
+   "thigh.R",
+   "pelvis",
+   "root"
+  ]
+ },
+ "emplacements": [
+  "body",
+  "head",
+  "helmet",
+  "armor",
+  "shield",
+  "weapon",
+  "gear",
+  "neuf"
+ ],
+ "palettes": {
+  "base": {
+   "iron": [
+    0.045,
+    0.048,
+    0.05
+   ],
+   "edge": [
+    0.16,
+    0.15,
+    0.13
+   ],
+   "leather": [
+    0.045,
+    0.028,
+    0.018
+   ],
+   "cloth": [
+    0.07,
+    0.03,
+    0.022
+   ],
+   "mouth": [
+    0.025,
+    0.008,
+    0.008
+   ],
+   "eye": [
+    0.32,
+    0.07,
+    0.02
+   ],
+   "bone": [
+    0.36,
+    0.31,
+    0.21
+   ],
+   "hair": [
+    0.012,
+    0.012,
+    0.012
+   ],
+   "wood": [
+    0.085,
+    0.05,
+    0.028
+   ],
+   "rouille": [
+    0.12,
+    0.04,
+    0.018
+   ],
+   "sang": [
+    0.16,
+    0.012,
+    0.01
+   ],
+   "fourrure": [
+    0.05,
+    0.038,
+    0.028
+   ],
+   "corde": [
+    0.2,
+    0.16,
+    0.1
+   ]
+  },
+  "peaux": {
+   "olive": {
+    "skin": [
+     0.04,
+     0.056,
+     0.03
+    ],
+    "skin_dark": [
+     0.017,
+     0.026,
+     0.014
+    ]
+   },
+   "cendre": {
+    "skin": [
+     0.06,
+     0.068,
+     0.055
+    ],
+    "skin_dark": [
+     0.026,
+     0.03,
+     0.025
+    ]
+   },
+   "brune": {
+    "skin": [
+     0.075,
+     0.062,
+     0.03
+    ],
+    "skin_dark": [
+     0.034,
+     0.026,
+     0.014
+    ]
+   },
+   "noire": {
+    "skin": [
+     0.028,
+     0.038,
+     0.026
+    ],
+    "skin_dark": [
+     0.012,
+     0.016,
+     0.012
+    ]
+   }
+  }
+ },
+ "modeles": [
+  {
+   "id": "pv_orque_guerrier",
+   "nom": "Guerrier orque",
+   "role": "mêlée, bouclier",
+   "peau": "olive",
+   "echelle": 1,
+   "hauteur": 2.17,
+   "taille": 2.17,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__fer",
+    "mod__head__brut",
+    "mod__helmet__casque",
+    "mod__shield__rond",
+    "mod__weapon__hache"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2896,
+   "octets": 502644
+  },
+  {
+   "id": "pv_orque_pillard",
+   "nom": "Pillard orque",
+   "role": "mêlée, pavois",
+   "peau": "brune",
+   "echelle": 1,
+   "hauteur": 2.11,
+   "taille": 2.11,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__os",
+    "mod__gear__trophees",
+    "mod__head__crocs",
+    "mod__shield__planche",
+    "mod__weapon__massue"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2892,
+   "octets": 485572
+  },
+  {
+   "id": "pv_orque_eclaireur",
+   "nom": "Éclaireur orque",
+   "role": "lance, reconnaissance",
+   "peau": "cendre",
+   "echelle": 0.96,
+   "hauteur": 2.64,
+   "taille": 2.11,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__cuir",
+    "mod__gear__sac",
+    "mod__head__cicatrice",
+    "mod__helmet__capuche",
+    "mod__weapon__lance"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "death"
+   ],
+   "triangles": 2904,
+   "octets": 489288
+  },
+  {
+   "id": "pv_orque_archer",
+   "nom": "Archer orque",
+   "role": "tir",
+   "peau": "cendre",
+   "echelle": 0.97,
+   "hauteur": 2.13,
+   "taille": 2.13,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__cuir",
+    "mod__head__cicatrice",
+    "mod__helmet__capuche",
+    "mod__neuf__arc",
+    "mod__neuf__carquois"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "shoot",
+    "death"
+   ],
+   "triangles": 2900,
+   "octets": 501600
+  },
+  {
+   "id": "pv_orque_brute",
+   "nom": "Brute orque",
+   "role": "mêlée lourde, sans bouclier",
+   "peau": "noire",
+   "echelle": 1.08,
+   "hauteur": 2.34,
+   "taille": 2.34,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__os",
+    "mod__head__crocs",
+    "mod__weapon__massue",
+    "mod__helmet__casque",
+    "mod__neuf__pointes"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2960,
+   "octets": 503172
+  },
+  {
+   "id": "pv_orque_chaman",
+   "nom": "Chaman orque",
+   "role": "sorts",
+   "peau": "cendre",
+   "echelle": 0.98,
+   "hauteur": 2.67,
+   "taille": 2.13,
+   "modules": [
+    "mod__body__base",
+    "mod__gear__trophees",
+    "mod__head__cicatrice",
+    "mod__neuf__baton",
+    "mod__neuf__coiffe",
+    "mod__neuf__collier"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "cast",
+    "roar",
+    "death"
+   ],
+   "triangles": 2748,
+   "octets": 479640
+  },
+  {
+   "id": "pv_orque_chef",
+   "nom": "Chef de guerre orque",
+   "role": "meneur, arme à deux mains",
+   "peau": "noire",
+   "echelle": 1.16,
+   "hauteur": 3.66,
+   "taille": 2.44,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__fer",
+    "mod__head__crocs",
+    "mod__gear__trophees",
+    "mod__neuf__couperet",
+    "mod__neuf__cimier",
+    "mod__neuf__cape",
+    "mod__neuf__banniere"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2904,
+   "octets": 508180
+  }
+ ]
+}
