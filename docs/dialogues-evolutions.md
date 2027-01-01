@@ -872,3 +872,12 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
   confidence reçue chez lui, à son poste ; sinon, refus générique du registre.
 - Test : `test-voix-pnj` vérifie que toute formule située porte une condition, qu’aucune n’est permise sans contexte, et, par le
   moteur (`answer`), qu’un aubergiste refusant un fait vu de ses yeux, ou hors de son auberge, ne parle pas de sa salle.
+
+## B05 : réactions aux événements du monde (0.0.75)
+
+- Réseau des nouvelles : événements économiques déjà enregistrés (pertes, blocages, pillages, convois dégagés, routes
+  fermées) et fins d'événements (`fin:<id>`) qui voyagent comme les autres ; patrouilles réelles vues sur place.
+- Réactions (`dialogue-reactions.js`) : une phrase d'attitude selon l'enjeu du profil et les objectifs existants, le
+  tempérament, la relation (B03) et le registre (B04) ; jamais un fait, au conditionnel sur une rumeur, rien ne change
+  dans le monde. Accès : seulement après un fait que le PNJ connaît.
+- Test : `test-reactions-monde`. Détail : `docs/b05-reactions-monde.md`.

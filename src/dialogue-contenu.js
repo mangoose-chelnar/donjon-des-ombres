@@ -30,7 +30,7 @@ registerDialoguePack({id:'economie',description:'Marchés, productions, artisana
   {id:'matieres',topics:['artisanat'],read:c=>{
    const t=c.market;if(!t?.stock||!t.prix)return [];
    const goods=['bois','minerai','outils'].filter(k=>Number.isFinite(t.stock[k])&&Number.isFinite(t.prix[k]));
-   return goods.length?[f('artisanat','stocks:'+c.day,'Chez les marchands : '+goods.map(k=>noun[k]+' — '+Math.floor(t.stock[k])+' lots à '+t.prix[k].toFixed(1)+' co').join(' ; ')+'.','Les stocks de bois, de minerai et d’outils varient.',{ttl:2,source:'étals et ateliers'})]:[];
+   return goods.length?[f('artisanat','stocks:'+c.day,'Chez les marchands : '+goods.map(k=>noun[k]+' — '+Math.floor(t.stock[k])+' lots à '+t.prix[k].toFixed(1)+' co').join(' ; ')+'.','Les stocks de bois, de minerai et d’outils varient.',{ttl:2,source:'étals et ateliers',ref:{type:'etals',prix:Object.fromEntries(goods.map(k=>[k,+t.prix[k].toFixed(2)]))}})]:[];
   }},
   {id:'livraisons',topics:['convois'],news:true,read:c=>{
    if(!c.here||!c.economy)return [];

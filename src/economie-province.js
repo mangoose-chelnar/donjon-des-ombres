@@ -6,7 +6,7 @@ import { gamePop, stateOf, STATES, voieDe } from './province.js';
 import { aleasDeRoute } from './transport.js';
 import { biomeAt } from './terrain.js';
 import { YEAR, START_DOY } from './calendar.js';
-import { createEconomy, dayBegin, dayLocal, tradeBegin, tradeSome, applyRaid, repair, record, validate, rationOffer, sellRation, GOODS } from './economie.js';
+import { createEconomy, dayBegin, dayLocal, tradeBegin, tradeSome, applyRaid, repair, record, validate, rationOffer, sellRation, GOODS, enDisette } from './economie.js';
 import { sectorAt, populationsState } from './populations.js';
 
 export function construireEconomie(options={}) {
@@ -87,7 +87,7 @@ export function acheterRation(id,prix){const e=economieState();return e?sellRati
 export function verifierEconomie(){const e=economieState();return e?validate(e):[]}
 export { GOODS };
 // Pour les missions et la politique : lectures pures de l'économie (aucune écriture), et une seule écriture convenue
-export const enPenurie=(e,id)=>{const t=e?.settlements?.find(q=>q.id===id);return t?t.shortageDays>0||t.foodCoverage<.85:null};
+export const enPenurie=(e,id)=>{const t=e?.settlements?.find(q=>q.id===id);return t?enDisette(t):null};
 // Le voisin le plus proche (à moins de `km`) qui a du grain de reste quand celui-ci en manque
 export function voisinAbondant(e,id,km=25){
  const t=e?.settlements?.find(q=>q.id===id);if(!t||!enPenurie(e,id))return null; // coordonnées de l’économie en mètres

@@ -12,7 +12,13 @@ function transform(s,t,k,out,qty,ratio){let q=take(s,t,k,qty,'transforme');add(s
 function season(d,year=360){return Math.floor(((d-1)%year)/(year/4))}
 function demand(t,k){return ({grain:t.moulin*1.1+t.pop*.002,farine:t.four*1.1,pain:t.pop*.024,viande:t.pop*.007,bois:t.pop*.003+t.forge*.08,minerai:t.forge*.55,outils:t.pop*.0008+t.champs*.005})[k]}
 function target(t,k){return Math.max(2,demand(t,k)*({grain:75,farine:12,pain:4,viande:5,bois:24,minerai:24,outils:30}[k]))}
-function price(t,k){let ratio=(t.stock[k]+.2)/(target(t,k)+.2);return GOODS[k].base*clamp(1.13/Math.sqrt(Math.max(.12,ratio)),.45,3.8)}
+const facteurPrix=ratio=>clamp(1.13/Math.sqrt(Math.max(.12,ratio)),.45,3.8);
+function price(t,k){let ratio=(t.stock[k]+.2)/(target(t,k)+.2);return GOODS[k].base*facteurPrix(ratio)}
+// Prix d'équilibre d'un bien : celui que l'économie fixe quand le stock d'un lieu égale son besoin (même formule que price).
+// Lu par les dialogues pour dire « cher » ou « bon marché » ; n'entre dans aucun calcul de l'économie.
+export const prixEquilibre=k=>GOODS[k]?GOODS[k].base*facteurPrix(1):null;
+// Disette d'un lieu, telle que les dialogues et la politique la lisent (une seule définition)
+export const enDisette=t=>!!t&&(t.shortageDays>0||t.foodCoverage<.85);
 export function createEconomy(region,net,options={}){
  let s={version:1,nom:region.nom,day:0,rng:(options.seed??812)>>>0,settlements:[],nodes:net.noeuds.map(n=>({id:n.id,x:n.position[0],z:n.position[2],settlement:n.agglomeration??null})),edges:net.troncons.map(e=>({id:e.id,a:e.de,b:e.vers,length:Math.max(1,e.longueur_m),grade:e.grade,points:e.points.map(p=>[p[0],p[2]]),risk:0,manualRisk:0,closedUntil:0})),convoys:[],nextId:0,history:[],events:[],counters:{},ledger:Object.fromEntries(KEYS.map(k=>[k,{initial:0,produit:0,consomme:0,transforme:0,perdu:0}])),transportFees:0,externalMoney:0,initialMoney:0,settings:{speed:options.speed??12000,capacity:options.capacity??160,maxConvoys:options.maxConvoys??45,trade:options.trade!==false},worldWidth:region.width*region.cell_m,worldHeight:region.height*region.cell_m,yearDays:options.yearDays??360,seasonOffset:options.seasonOffset??0,historyLimit:options.historyLimit??1100};
  for(const a of region.settlements){let node=s.nodes.find(n=>n.settlement===a.id);if(!node)throw Error('Localité sans noeud: '+a.id);let field=0,forest=0,rock=0,total=0;

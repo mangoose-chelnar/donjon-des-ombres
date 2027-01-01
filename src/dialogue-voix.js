@@ -60,7 +60,7 @@ export const PARTICULARITES = {
 // Ce qui dépend du registre : cadres des réponses (le fait est repris tel quel), ignorance, refus générique. Un ouï-dire
 // garde toujours sa marque de doute et sa réserve (« pas certain », « rien n'est sûr ») : le contrôle `sensGarde` les compte.
 export const CADRES = {
-  soutenu: { rumeur: ['Il se dit {f} Rien n’est certain.', 'On raconte {f} Rien n’est sûr.'], prudent: ['{F}', 'Je puis vous dire ceci : {f}'], ignorance: ['Je ne sais rien de sûr à ce propos.'], refus: ['Je préfère ne pas m’étendre sur ce sujet.'] },
+  soutenu: { rumeur: ['Il se dit {f} Rien n’est certain.', 'On raconte {f} Rien n’est sûr.'], prudent: ['{F}', 'Je puis vous dire ceci : {F}'], ignorance: ['Je ne sais rien de sûr à ce propos.'], refus: ['Je préfère ne pas m’étendre sur ce sujet.'] },
   courant: { rumeur: ['On m’a dit {f} Je n’en suis pas certain.', '{Fs}, à ce qu’on raconte. Je n’en suis pas sûr.'], prudent: ['{F}'], ignorance: ['Je n’en sais rien de sûr.'], refus: ['Je préfère ne pas en parler.'] },
   familier: { rumeur: ['J’ai entendu dire {f} J’en mettrais pas ma main au feu.', 'Paraît {f} Mais j’y étais pas.'], prudent: ['{F}', '{F} C’est ce que je sais.'], ignorance: ['J’en sais rien de sûr, moi.', 'Je n’en sais rien de sûr.'], refus: ['Ça, je préfère pas en parler.'] },
 };

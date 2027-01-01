@@ -8,7 +8,8 @@ import { economieState } from './economie-province.js';
 import { lieuxProches } from './lieux-remarquables.js';
 import { nearest, stateOf, zoneOf } from './province.js';
 import { DB } from './registry.js';
-import { advanceNews, localNews } from './dialogue-nouvelles.js';
+import { advanceNews, localNews, EVENT, FACTION } from './dialogue-nouvelles.js';
+import { enDisette } from './economie.js';
 import { socialFacts, seedLocalConversations } from './dialogue-social.js';
 import { mentalMap, orientationFacts, horizon } from './dialogue-horizon.js';
 import { contextePolitique } from './politique-sources.js';
@@ -18,16 +19,7 @@ import { boatLines } from './province.js';
 import { stateOf as dialogueState, skillFor, profession } from './dialogues.js';
 import { collectDialogueFacts } from './dialogue-registre.js';
 import './dialogue-contenu.js';
-const FACTION={hommes_rats:'hommes-rats',orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
-const EVENT={
- raid_reussi:'un raid a ravagé les environs',
- raid_repousse:'une attaque a été repoussée',
- horde_formee:'une bande armée s’est rassemblée',
- mobilisation_empire:'un détachement impérial a été levé',
- affrontement:'un affrontement a eu lieu',
- camp_detruit:'un campement hostile a été détruit',
- escarmouche:'une patrouille a connu une escarmouche'
-};
+// Les tables des événements militaires n'ont qu'une source : dialogue-nouvelles.js
 export function roadRelayDistances(sectors,start){
  const dist=new Map([[start,0]]),queue=[start];
  for(let i=0;i<queue.length;i++){
@@ -46,7 +38,7 @@ export function eventFacts(state,sector,day){
   const place=state.sectors[e.secteur]?.settlements?.[0]?.nom,target=e.localite&&state.sectors[e.secteur]?.settlements?.find(t=>t.id===e.localite)?.nom;
   const location=siteRural(e.rural)?' au site '+siteRural(e.rural).name:target?' à '+target:place?' près de '+place:' dans les terres sauvages';
   const f=FACTION[e.faction],descr=EVENT[e.type]+location;
-  out.push({id:'evt:'+e.jour+':'+e.secteur+':'+e.type+':'+(e.id||e.faction||''),topic:'securite',day:(state.day0??(day-state.day))+e.jour,news:true,hops,quality:Math.max(.35,.98-.19*hops),source:hops?'relais routiers':'nouvelles du canton',ttl:18,secret:e.type==='mobilisation_empire'?.38:.12,urgency:e.type==='raid_reussi'?.9:.55,ref:{type:'evenement',evt:e.type,faction:e.faction||null,secteur:e.secteur,spot:e.id||null,localite:e.localite||null,jour:e.jour}, // pour les gestionnaires (missions) : jamais dit tel quel
+  out.push({id:'evt:'+e.jour+':'+e.secteur+':'+e.type+':'+(e.id||e.faction||''),topic:'securite',ref:{type:'militaire',evt:e.type,bande:e.id??null,origine:e.origine??null},day:(state.day0??(day-state.day))+e.jour,news:true,hops,quality:Math.max(.35,.98-.19*hops),source:hops?'relais routiers':'nouvelles du canton',ttl:18,secret:e.type==='mobilisation_empire'?.38:.12,urgency:e.type==='raid_reussi'?.9:.55,ref:{type:'evenement',evt:e.type,faction:e.faction||null,secteur:e.secteur,spot:e.id||null,localite:e.localite||null,jour:e.jour}, // pour les gestionnaires (missions) : jamais dit tel quel
    
    detail:descr.charAt(0).toUpperCase()+descr.slice(1)+(f?' ; il est question de '+f:'')+'.',
    short:descr.charAt(0).toUpperCase()+descr.slice(1)+'.',distorted:'Certains disent que tout le canton serait en danger. '+descr.charAt(0).toUpperCase()+descr.slice(1)+'.'});
@@ -78,7 +70,7 @@ export function makeDialogueContext(G,api,npc,requested=null){
  let sector=null,sim=populationsState(),sites=[],threat=null;
  const facts=[],add=(topic,id,detail,short,opts={})=>facts.push({id:topic+':'+placeId+':'+id,topic,day,detail,short:short||detail,quality:.94,ttl:7,source:'observation locale',hops:0,...opts});
  const economy=economieState(),market=here&&economy?.settlements?.find(t=>t.id===here.id);
- const shortage=!!market&&(market.shortageDays>0||market.foodCoverage<.85);
+ const shortage=enDisette(market);
  if(market){
   const price=market.prix?.pain,coverage=market.foodCoverage;
   if(Number.isFinite(price)&&Number.isFinite(coverage))add('commerce','marché:'+day,
@@ -93,6 +85,11 @@ export function makeDialogueContext(G,api,npc,requested=null){
   const signal=signalLocalSousSol(s?.guerreSouterraine,here.id);if(signal)add('securite','sous-sol:'+signal.last,'Le guet a signalé de l’activité inquiétante près d’un débouché souterrain.','Le guet surveille un passage ancien.',{news:true,ttl:3,source:'signalement du guet',quality:.72,urgency:.7});
   const defense=defenseLocale(s,here.id,h);const msg={pillee:'Le bourg a subi un pillage récent.',repoussee:'La garde a repoussé un raid ici.',alerte:'Le guet a donné l’alerte.'}[defense.etat];if(msg)add('securite','defense:'+defense.etat+':'+defense.dernier,msg,msg,{news:true,urgency:.85,ttl:2,source:'observation locale',temoin:true,ref:{type:'defense',etat:defense.etat,localite:here.id,secteur:h?.id??null,faction:defense.faction||null,spot:defense.auteur||null,jour:defense.dernier??null}});
   if(th?.faction&&th.level>.25)add('securite','menace:'+day,'Des signes de présence de '+(FACTION[th.faction]||'bandes armées')+' ont été relevés dans le canton.','La garde signale des mouvements inquiétants.',{quality:.7,source:'signalements locaux',news:true,urgency:th.level,ttl:4});
+  // Les patrouilles réelles (populations.js) qui partent d'ici ou y viennent : ce qu'on voit passer, rien de plus
+  for(const pt of (s?.patrols||[]).filter(q=>q.etat!=='rentree'&&(q.de===here.name||q.vers===here.name)).slice(0,2)){
+   const ici=pt.de===here.name,t=pt.etat==='retour'?(ici?'La patrouille partie d’ici vers '+pt.vers+' est sur le chemin du retour.':'La patrouille venue de '+pt.de+' est repartie.'):ici?'Une patrouille est partie d’ici vers '+pt.vers+'.':'Une patrouille partie de '+pt.de+' fait route vers ici.';
+   add('securite','patrouille:'+pt.id+':'+pt.etat,t,ici?'Une patrouille est partie d’ici.':'Une patrouille fait route vers ici.',{quality:.9,ttl:2,ref:{type:'patrouille',etat:pt.etat}});
+  }
   // Pas de téléportation par distance : seuls les courriers arrivés sont visibles.
   if(s?.dialogueNews)facts.push(...localNews(s,here.id,day,api.DB?.province?.list||DB.province.list));
   if(s&&h){

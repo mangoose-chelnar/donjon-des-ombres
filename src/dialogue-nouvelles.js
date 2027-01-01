@@ -1,20 +1,37 @@
 import {siteRural} from './sites-ruraux.js';
+import {GOODS,enDisette} from './economie.js';
 // Courrier et bouche-à-oreille provinciaux. Etat sérialisable dans la province.
 // Les porteurs sont abstraits : ils empruntent les vrais tronçons, pas des PNJ visibles.
-const FACTION={hommes_rats:'hommes-rats',orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
-const EVENT={raid_reussi:'un raid a ravagé les environs',raid_repousse:'une attaque a été repoussée',horde_formee:'une bande armée s’est rassemblée',mobilisation_empire:'un détachement impérial a été levé',affrontement:'un affrontement a eu lieu',camp_detruit:'un campement hostile a été détruit',escarmouche:'une patrouille a connu une escarmouche',camp_evacue:'un campement hostile a été évacué'};
+export const FACTION={hommes_rats:'hommes-rats',orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
+// La seule table des événements militaires racontés (dialogue-province.js la lit aussi)
+export const EVENT={raid_reussi:'un raid a ravagé les environs',raid_repousse:'une attaque a été repoussée',horde_formee:'une bande armée s’est rassemblée',mobilisation_empire:'un détachement impérial a été levé',affrontement:'un affrontement a eu lieu',camp_detruit:'un campement hostile a été détruit',escarmouche:'une patrouille a connu une escarmouche',camp_evacue:'un campement hostile a été évacué'};
 const LIMIT=120, MAX_PLACES=40, MAX_HOPS=4, SPEED=22000;
 const upper=s=>s[0].toUpperCase()+s.slice(1);
 export function militaryFact(e,sector,day0){
  if(!EVENT[e.type])return null;
  const target=e.localite&&sector?.settlements?.find(t=>t.id===e.localite)?.nom,place=sector?.settlements?.[0]?.nom;
  const rural=siteRural(e.rural),text=upper(EVENT[e.type])+(rural?' au site '+rural.name:target?' à '+target:place?' dans le canton de '+place:' dans les terres sauvages');
- return {id:'evt:'+e.jour+':'+e.secteur+':'+e.type+':'+(e.id||e.faction||''),topic:'securite',day:day0+e.jour,news:true,hops:0,quality:.94,source:'signalement du canton',ttl:18,secret:e.type==='mobilisation_empire'?.38:.12,urgency:e.type==='raid_reussi'?.9:.55,detail:text+(FACTION[e.faction]?' ; il est question de '+FACTION[e.faction]:'')+'.',short:text+'.',distorted:'Certains disent que tout le canton serait en danger. '+text+'.'};
+ return {id:'evt:'+e.jour+':'+e.secteur+':'+e.type+':'+(e.id||e.faction||''),topic:'securite',day:day0+e.jour,news:true,hops:0,quality:.94,source:'signalement du canton',ref:{type:'militaire',evt:e.type,bande:e.id??null,origine:e.origine??null},ttl:18,secret:e.type==='mobilisation_empire'?.38:.12,urgency:e.type==='raid_reussi'?.9:.55,detail:text+(FACTION[e.faction]?' ; il est question de '+FACTION[e.faction]:'')+'.',short:text+'.',distorted:'Certains disent que tout le canton serait en danger. '+text+'.'};
 }
-function economicFact(e,place,day0){
- if(e.type!=='penurie'||!place)return null;
- return {id:'eco:'+e.jour+':'+e.type+':'+e.localite,topic:'commerce',day:day0+e.jour,news:true,hops:0,quality:.9,source:'nouvelles du marché',ttl:10,secret:.08,urgency:.68,detail:'Le marché de '+place.name+' manque de vivres.',short:'On signale une pénurie à '+place.name+'.'};
+// Événements de l'économie racontés : ceux qu'elle enregistre déjà (economie.js, transport.js), rien d'autre.
+// Pas de chiffre : la quantité reste dans l'économie. Les départs et livraisons ordinaires ne font pas une nouvelle.
+const bienDe=k=>{const n=(GOODS[k]?.nom||k||'marchandises').toLowerCase();return (/^[aeiouéh]/.test(n)?'d’':'de ')+n;};
+export const ECONOMIE_RACONTEE=['penurie','perte_convoi','convoi_bloque','convoi_pille','convoi_secouru','livraison','route_modifiee'];
+export function economicFact(e,lieux,day0){
+ const place=lieux.place,ab=lieux.route?' sur la route entre '+lieux.route[0].name+' et '+lieux.route[1].name:'',vers=place?' en route vers '+place.name:'',base={day:day0+e.jour,news:true,hops:0,quality:.9,ttl:10,secret:.08};
+ const R=(x)=>({...base,ref:{type:'economie',evt:e.type,localite:e.localite??null,convoi:e.convoi??null,route:e.route??null},...x});
+ if(e.type==='penurie'&&place)return R({id:'eco:'+e.jour+':'+e.type+':'+e.localite,topic:'commerce',source:'nouvelles du marché',urgency:.68,detail:'Le marché de '+place.name+' manque de vivres.',short:'On signale une pénurie à '+place.name+'.',fin:{disette:e.localite}});
+ if(e.type==='perte_convoi'&&lieux.route)return R({id:'eco:'+e.jour+':'+e.type+':'+e.convoi,topic:'convois',source:'convoyeurs',urgency:.6,detail:'Un convoi '+bienDe(e.bien)+' a perdu une partie de sa cargaison'+ab+'.',short:'Un convoi a subi des pertes en chemin.'});
+ if(e.type==='convoi_bloque'&&lieux.route)return R({id:'eco:'+e.jour+':'+e.type+':'+e.convoi,topic:'convois',source:'convoyeurs',urgency:.5,ttl:6,detail:'Un convoi est bloqué'+ab+'.',short:'Un convoi est bloqué en chemin.'});
+ if(e.type==='convoi_pille'&&place)return R({id:'eco:'+e.jour+':'+e.type+':'+e.convoi,topic:'convois',source:'convoyeurs rentrés à pied',urgency:.8,detail:'Un convoi '+bienDe(e.bien)+vers+' a été pillé.',short:'Un convoi a été pillé en chemin.'});
+ if(e.type==='convoi_secouru'&&place)return R({id:'eco:'+e.jour+':'+e.type+':'+e.convoi,topic:'convois',source:'voyageurs',urgency:.45,ttl:6,detail:'Un convoi '+bienDe(e.bien)+' attaqué'+vers+' a été dégagé.',short:'Un convoi attaqué a été dégagé.'});
+ if(e.type==='livraison'&&place)return R({id:'eco:'+e.jour+':'+e.type+':'+e.convoi,topic:'convois',source:'nouvelles du marché',urgency:.3,ttl:5,detail:'Le convoi '+bienDe(e.bien)+' attendu à '+place.name+' est finalement arrivé.',short:'Un convoi attendu est arrivé.'});
+ if(e.type==='route_modifiee'&&lieux.route&&e.fermeeJusqua>e.jour)return R({id:'eco:'+e.jour+':route_fermee:'+e.route,topic:'routes',source:'relais routiers',urgency:.6,detail:'La route entre '+lieux.route[0].name+' et '+lieux.route[1].name+' est fermée.',short:'Une route des environs est fermée.',fin:{route:e.route}});
+ return null;
 }
+// La fin d'un événement est elle-même une nouvelle, partie du lieu où l'on constate la fin : elle voyage comme les
+// autres, et celui qu'elle n'a pas atteint garde ce qu'il savait, daté. `fins` : les nouvelles qu'elle clôt.
+function finDe(f,today,texte){return {id:'fin:'+f.id,topic:f.topic,day:today,news:true,hops:0,quality:.9,source:f.source,ttl:f.ttl,secret:f.secret??.08,urgency:.35,fins:[f.id],ref:{type:'fin',de:f.ref||null},...texte};}
 const count=o=>Object.keys(o).length;
 function insert(s,f,origins,today){
  if(!f||!origins.length||s.records[f.id]||f.day>today||f.day<today-2)return;
@@ -60,10 +77,24 @@ export function advanceNews(sim,day,places,extra=[]){
  for(const [id,r] of Object.entries(s.records))if(today-r.fact.day>r.fact.ttl)delete s.records[id];
  for(const e of [...(sim.events||[])].sort((a,b)=>a.jour-b.jour)){
   const f=militaryFact(e,sim.sectors[e.secteur],day0);
+  // Un camp détruit ou évacué clôt ce qu'on disait de la bande qui en venait
+  if(f&&['camp_detruit','camp_evacue'].includes(e.type)&&e.id!=null){const L=Object.values(s.records).filter(r=>r.fact.ref?.type==='militaire'&&r.fact.id!==f.id&&(r.fact.ref.bande===e.id||r.fact.ref.origine===e.id)&&!['camp_detruit','camp_evacue'].includes(r.fact.ref.evt)).map(r=>r.fact.id);if(L.length)f.fins=L;}
   insert(s,f,e.localite&&nodes.has(e.localite)?[e.localite]:(bySector.get(e.secteur)||[]).map(p=>p.id),today);
  }
- const shortages=(sim.economie?.events||[]).filter(e=>e.type==='penurie'&&day0+e.jour>=today-2).slice(-20);
- for(const e of shortages)insert(s,economicFact(e,nodes.get(e.localite),day0),nodes.has(e.localite)?[e.localite]:[],today);
+ const eco=sim.economie,lieuxDe=e=>{const r=e.route&&edges.get(e.route);return {place:nodes.get(e.localite),route:r?[nodes.get(r.a),nodes.get(r.b)]:null};};
+ const faits=(eco?.events||[]).filter(e=>ECONOMIE_RACONTEE.includes(e.type)&&day0+e.jour>=today-2).slice(-40);
+ for(const e of faits){
+  const L=lieuxDe(e),f=economicFact(e,L,day0);if(!f)continue;
+  // Un convoi dégagé ou arrivé clôt ce qu'on disait de lui (bloqué, pertes) ; une livraison ordinaire n'est pas racontée
+  if(['convoi_secouru','livraison'].includes(e.type)){f.fins=Object.values(s.records).filter(r=>r.fact.ref?.convoi===e.convoi&&['convoi_bloque','perte_convoi'].includes(r.fact.ref?.evt)).map(r=>r.fact.id);if(e.type==='livraison'&&!f.fins.length)continue;}
+  insert(s,f,L.place?[L.place.id]:L.route?L.route.filter(Boolean).map(p=>p.id):[],today);
+ }
+ // Fins constatées sur place : la disette est finie, la route est rouverte (état des gestionnaires, lu tel quel)
+ for(const r of Object.values(s.records)){
+  const f=r.fact;if(!f.fin||r.fini!=null||s.records['fin:'+f.id])continue;
+  if(f.fin.disette){const t=eco?.settlements?.find(q=>q.id===f.fin.disette),p=nodes.get(f.fin.disette);if(!t||!p||enDisette(t))continue;r.fini=today;insert(s,finDe(f,today,{detail:'La disette est finie à '+p.name+' : le marché est de nouveau approvisionné.',short:'La disette est finie à '+p.name+'.'}),[p.id],today);}
+  else if(f.fin.route){const e=edges.get(f.fin.route);if(!e||closed(e))continue;const a=nodes.get(e.a),b=nodes.get(e.b);r.fini=today;insert(s,finDe(f,today,{detail:'La route entre '+a.name+' et '+b.name+' est rouverte.',short:'La route est rouverte.'}),[a.id,b.id],today);}
+ }
  // Faits apportés par d'autres gestionnaires (actes de la compagnie…), partis de leur lieu d'origine
  for(const x of extra)if(x?.fact&&x.lieu&&nodes.has(x.lieu))insert(s,x.fact,[x.lieu],today);
  // Limite dure : les faits les plus récents et urgents sont conservés.

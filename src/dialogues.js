@@ -7,6 +7,7 @@ import { recordAid, recordConversation } from './dialogue-social.js';
 import { decide } from './dialogue-reseau.js';
 import { TOPICS, profileOverrides, profileMatchers } from './dialogue-registre.js';
 import { relation, relationLue, retenir, reconnaissance, ajuster, dimensions } from './memoire.js';
+import { reactionDe } from './dialogue-reactions.js';
 import { minusculeInitiale, identiteVoix, humeurDe, accueilVoix, cadreVoix, ignoranceVoix, auTravail } from './dialogue-voix.js';
 export { minusculeInitiale }; // source unique : dialogue-voix.js
 export { TOPICS };
@@ -131,7 +132,9 @@ export function availableFact(m,npc,ctx,topic){
   if(score<.28||(!f.socialRelay&&hash(m.name+'|'+f.id) > clamp(score+.25-(f.hops||0)*.20)))continue;
   learn(m,{...f,quality},ctx);
  }
- return m.knowledge.filter(f=>(!ctx.factChoice||f.id===ctx.factChoice)&&(topic==='rumeurs'?f.news:f.topic===topic)).sort((a,b)=>b.day-a.day||b.quality-a.quality)[0]||null;
+ // Une fin d'événement reçue clôt ce qu'on savait (B05) ; sans elle, la dernière nouvelle reste, avec sa date
+ const finis=new Set(m.knowledge.flatMap(k=>k.fins||[]));
+ return m.knowledge.filter(f=>!finis.has(f.id)&&(!ctx.factChoice||f.id===ctx.factChoice)&&(topic==='rumeurs'?f.news:f.topic===topic)).sort((a,b)=>b.day-a.day||b.quality-a.quality)[0]||null;
 }
 const quote=s=>'« '+s+' »';
 // Degré de certitude d'un fait pour celui qui le sait : jamais l'état du monde, seulement ce qu'il en a reçu.
@@ -221,7 +224,9 @@ function dire(state,npc,ctx,m,fact,topic,action,quality){
  }
  m.dernier={topic,fact:fact.id,action,day:ctx.day}; // ce dont on vient de parler, pour les relances
  const hint=fact.mapHint;const mapHint=hint&&['franc','prudent','rumeur'].includes(action)?{...hint,level:action==='franc'?hint.level:Math.min(2,hint.level),radius:action==='franc'?hint.radius:Math.max(1500,hint.radius)}:null;
- return {topic,action,mapHint,text:quote(phrase),fact:action==='refus'?null:{id:fact.id,source:fact.source,day:fact.day,hops:fact.hops||0,quality}};
+ // B05 : une réaction d'attitude, à part du texte (le modèle de parole ne la reformule pas ; elle n'est pas un fait)
+ const reaction=vx?reactionDe({npc,m,fact,action,ctx,V:vx.V,humeur:vx.humeur}):null;
+ return {topic,action,mapHint,text:quote(phrase),...(reaction?{reaction}:{}),fact:action==='refus'?null:{id:fact.id,source:fact.source,day:fact.day,hops:fact.hops||0,quality}};
 }
 // Un fait obtenu en insistant (persuader, rassurer, corrompre, intimider, mentir) : seul un fait que le PNJ sait encore,
 // dit au plus franchement selon l'issue ; un secret (secret > .7) ne sort en entier que sur une réussite nette, et ce qu'on

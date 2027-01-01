@@ -39,5 +39,6 @@ Non audité depuis cette session (lots livrés par une autre session sur la mêm
 | B01 | Consolidation des dialogues | FAIT (en revue) | PR 12 | `banc:dialogues`, suites de dialogue | Textes d'étal et guérisseurs hors moteur ; pas de sujet « loger pour la nuit ». |
 | B02 | Compétences et carrières dans les dialogues | FAIT (en revue) | PR 13 | `test:competences-dialogue`, `test-social` | Règles d'assistance, de blessures et d'interprète validées le 01/01/2027. |
 | B03 | Mémoire, engagements et relations (0.0.73) | VALIDÉ (PR ouverte) | PR 14 | `test:memoire-relations` (B03.11), `test-social`, `test-missions` | Hébergement et aide matérielle non proposés (pas de stock réel à lire) ; voir `docs/b03-memoire-relations.md`. |
-| B04 | Dialogues selon métier, peuple et rang (0.0.74) | FAIT (en revue) | PR 15 | `test:voix-pnj`, `banc:dialogues` | Héros sans sexe enregistré (adresse au masculin) ; voir `docs/b04-voix-pnj.md`. |
-| B05 | — | À FAIRE | | | Après validation de B04. |
+| B04 | Dialogues selon métier, peuple et rang (0.0.74) | VALIDÉ (PR ouverte) | PR 15 | `test:voix-pnj`, `banc:dialogues` | Héros sans sexe enregistré (adresse au masculin) ; voir `docs/b04-voix-pnj.md`. |
+| B05 | Réactions aux événements du monde (0.0.75) | FAIT (en revue) | PR 16 | `test:reactions-monde`, `banc:dialogues` | Décisions politiques non simulées (dépendance documentée) ; voir `docs/b05-reactions-monde.md`. |
+| B06 | — | À FAIRE | | | Après validation de B05. |

@@ -15,6 +15,7 @@
     "test:competences-dialogue": "node tools/test-competences-dialogue.mjs",
     "test:memoire-relations": "node tools/test-memoire-relations.mjs",
     "test:voix-pnj": "node tools/test-voix-pnj.mjs",
+    "test:reactions-monde": "node tools/test-reactions-monde.mjs",
     "test:comprendre": "node tools/test-comprendre.mjs",
     "test:dialogues-relances": "node tools/test-dialogues-relances.mjs",
     "test:missions": "node tools/test-missions.mjs",
