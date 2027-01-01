@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { HEROES } from '../src/data.js';
 import { progressionDe } from '../src/carrieres/jeu.js';
-import { lectureLieu, lectureTraces, rayonDecouverte, RAYON_DECOUVERTE, facteurDetection, allegementMarche, profilBivouac, enqueteur, direction, reperer } from '../src/competences-terrain.js';
+import { lectureLieu, lectureTraces, rayonDecouverte, RAYON_DECOUVERTE, facteurDetection, allegementMarche, profilBivouac, enqueteur, direction, reperer, effectif } from '../src/competences-terrain.js';
 import { noterDecouverte, decouvertes, signaler, faitsSignales, reperesCarte } from '../src/decouvertes.js';
 import { collectDialogueFacts } from '../src/dialogue-registre.js';
 import { deckDe, nuit, creerBivouac } from '../src/bivouac.js';
@@ -38,6 +38,10 @@ assert.ok(E.every((r) => r.issue === 'echec' && !r.texte));
 assert.equal(lectureLieu(forestiers, X(10, { de: de(5) }), deja).length, 0, 'pas deux fois le même jour');
 assert.ok(lectureLieu(forestiers, X(11, { de: de(5) }), deja).some((r) => r.id === 'traces'), 'le lendemain, on retente');
 assert.ok(lectureLieu(lettres, X(10, { de: de(5) }), {}).some((r) => r.id === 'age'));
+{ // les traces réussies se relisent un autre jour (les groupes bougent), l'âge réussi ne se relit pas ; l'effectif suit le groupe réel
+  const ok = Object.fromEntries(B.map((r) => [r.id, { issue: r.issue, jour: 10 }])), T = lectureLieu(forestiers, X(12, { de: de(5) }), ok);
+  assert.ok(T.some((r) => r.id === 'traces' && !r.premiere) && !T.some((r) => r.id === 'age'), 'traces relues, sans nouvelle expérience');
+  assert.equal(effectif(2), 'quelques-uns'); assert.equal(effectif(10), 'une dizaine'); assert.equal(effectif(40), 'plusieurs dizaines'); assert.equal(effectif(0), ''); }
 
 // 4. Passage secondaire : seulement pour qui sait s'infiltrer ou grimper, et après avoir trouvé le dessous
 const R = lectureLieu([perso(0, { talents: ['R-FUR-05'] })], X(10, { de: de(5) }));

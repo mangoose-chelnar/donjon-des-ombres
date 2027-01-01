@@ -465,6 +465,8 @@ export const TIERS = ['sentier', 'chemin', 'route', 'grande', 'chaussee'];
 const tierOf = (e) => e.tier || (e.cls === 'grande' ? 'grande' : e.cls === 'route' ? 'route' : 'chemin');
 const widthOf = (e) => ({ sentier: 1.5, chemin: 2.4, route: 3.4, grande: 4.6, chaussee: 5.4 })[tierOf(e)];
 // Revêtement d'un tronçon : pavé pour les chaussées, platelage sur pilotis pour les petits chemins du marais, terre sinon (avec ornières sur les routes)
+// La voie d'un tronçon du réseau, pour qui doit juger si un véhicule y passe : palier, largeur, revêtement, état
+export const voieDe = (e) => ({ tier: tierOf(e), w: widthOf(e), surf: tierOf(e) === 'chaussee' ? 'pave' : 'terre', state: stateOf(e) });
 const surfOf = (e, gx, gz) => { const t = tierOf(e), marsh = biomeName(gx, gz) === 'marsh'; const st = stateOf(e), hv = rngOf('creux:' + e.a.id + e.b.id)(), sunk = !marsh && (t === 'chemin' || t === 'route' || t === 'sentier') && hv < 0.38 ? 1 + hv * 3.4 : 0; // chemin creux : une voie sur trois, hors marais, encaissée de 1 à 2,3 m
   const bench = biomeAt(gx, gz).mount > 0.05; // en montagne la chaussée est taillée dans le versant (pas de chemin creux)
   return { bench, sunk: bench ? 0 : sunk, surf: t === 'chaussee' ? 'pave' : marsh && (t === 'sentier' || t === 'chemin') ? 'pilotis' : 'terre', ruts: t === 'route' || t === 'grande' || st === 'dégradée' || st === 'boueuse', rank: TIERS.indexOf(t), state: st }; };
