@@ -46,3 +46,13 @@ Voir `docs/anomalies.md`. ANO-001 (chantier B) : la page refuse `assets/ia/compr
 |---|---|---|---|---|
 | Météo locale — socle commun (`src/weather.js`) et A01, A02, A03 | V1 livrée | `test-meteo` (13) ; suite complète ; essais en jeu : cycle d'une journée, temps lu ailleurs dans le monde, montée en altitude, temps imposés, bivouac, sauvegarde et rechargement à l'identique ; tour des lieux, donjon, ancienne sauvegarde | Brouillard de plaine sous le tableau en automne ; enneigement estimé, non accumulé ; aucun effet encore sur voyageurs, convois et bandes hors du joueur | A35 (combat), A67 (rendu), B05 (PNJ), transport, agriculture, faune, hordes : interfaces prêtes (`effetsMeteo`, `SENSIBILITES`, `risquesDuLieu`) |
 | Paquets de modèles par famille | Fait | Chargement sans fichiers .glb : 22 créatures de toutes les familles avec leur modèle | — | — |
+
+## Contrôle de la page
+
+- **Fichiers servis** : 193, le compte attendu après la scission des paquets (anciens `pack-creatures*.json` retirés).
+- **Rendu 3D dans la visionneuse : non validé.** Deux essais avec l'outil de contrôle : le premier (A10) a affiché le
+  menu et la création du personnage sans aller jusqu'au monde ; le second (après la météo) n'a pas obtenu de contexte
+  WebGL dans le navigateur de l'outil. C'est une limite de l'outil, pas un constat sur la page ; seul un essai sur un
+  vrai navigateur peut valider ce point. Contrôle de remplacement, qui ne le remplace pas : le dépôt servi sans fichiers
+  `.glb`, comme sur la page, charge les 22 créatures essayées de toutes les familles depuis les paquets, sans erreur.
+
