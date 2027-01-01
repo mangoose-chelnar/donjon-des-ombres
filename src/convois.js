@@ -1,5 +1,6 @@
 // CC0 — chariot, attelage et représentation des convois économiques existants.
 // Aucun stock ni personnage économique n'est créé par le rendu.
+import { marcheA } from './nuit.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { DB } from './registry.js';
 import { roadPoints } from './province.js';
@@ -107,7 +108,7 @@ function createVisible(z,p,actorFactory){
   const it={kind:'convoi',convoi:p.id,x:0,z:0,r:5,label:'Parler au marchand',hidden:true};z.interactables.push(it);
   return {cart,actors,it,info:p,last:null,phase:0,walking:null,loadBand:Math.ceil(p.qty/38)};
 }
-function removeVisible(z,g){
+function removeVisible(z,g){if(g.feu){z.group.remove(g.feu);g.feu.children[0].geometry.dispose();g.feu.children[0].material.dispose();g.feu=null}
   z.group.remove(g.cart.root);g.cart.dispose();
   for(const a of g.actors){z.group.remove(a.actor.obj);if(a.actor.isModel)a.actor.obj.traverse(o=>{if(o.isMesh&&o.material&&!Array.isArray(o.material))o.material.dispose()})}
   const i=z.interactables.indexOf(g.it);if(i>=0)z.interactables.splice(i,1);
@@ -128,13 +129,16 @@ export function updateConvois(z,{time,pos,dt,light,economy=economieState(),pop=p
   const convoys=new Map(economy.convoys.map(c=>[c.id,c]));
   for(const [id,g] of view.groups){
     const c=convoys.get(id),p=c&&project(economy,c,f,ctx);if(!p){removeVisible(z,g);view.groups.delete(id);continue}
-    const x=p.gx-z.place.gx,zz=p.gz-z.place.gz,d=Math.hypot(x-pos.x,zz-pos.z);
+    const halte=!p.moving&&!p.arrived&&!p.blocked&&!marcheA(time/60,'marchands'),ecart=halte?5.5:0; /* la nuit, le convoi quitte la chaussée et campe au bord : il repartira d'ici à l'aube */
+    const x=p.gx-z.place.gx+p.dz*ecart,zz=p.gz-z.place.gz-p.dx*ecart,d=Math.hypot(x-pos.x,zz-pos.z);
     if(d>520){removeVisible(z,g);view.groups.delete(id);continue}
     // Projection et animation utilisent le même état : aucune simulation parallèle.
     if(g.loadBand!==Math.ceil(p.qty/38)){z.group.remove(g.cart.root);g.cart.dispose();g.cart=creerAttelage(p.good,p.qty);z.group.add(g.cart.root);g.loadBand=Math.ceil(p.qty/38)}
     let travel=g.last?Math.hypot(x-g.last.x,zz-g.last.z):0;if(travel>20)travel=0;
+    if(halte&&!g.feu){const f=new THREE.Group(),b=new THREE.Mesh(new THREE.ConeGeometry(.28,.7,6),new THREE.MeshBasicMaterial({color:0xff8a30})),l=new THREE.PointLight(0xff9040,14,16,1.4);b.position.y=.35;l.position.y=1;f.add(b,l);g.feu=f;z.group.add(f)}else if(!halte&&g.feu){z.group.remove(g.feu);g.feu.children[0].geometry.dispose();g.feu.children[0].material.dispose();g.feu=null}
+    if(g.feu)g.feu.position.set(x+p.dx*3.2,z.heightAt(x+p.dx*3.2,zz+p.dz*3.2),zz+p.dz*3.2);
     const walking=p.moving&&travel>.0001;g.phase+=travel*4;g.cart.root.position.set(x,z.heightAt(x,zz),zz);const slope=Math.atan2(z.heightAt(x+p.dx*2,zz+p.dz*2)-z.heightAt(x-p.dx*2,zz-p.dz*2),4);g.cart.root.rotation.set(-Math.max(-.25,Math.min(.25,slope)),p.yaw,0,"YXZ");g.cart.animate(travel,g.phase,walking,dt,light);
     for(const a of g.actors){const ax=x+p.dz*a.side+p.dx*a.offset,az=zz-p.dx*a.side+p.dz*a.offset;a.actor.obj.position.set(ax,z.heightAt(ax,az),az);a.actor.face(p.yaw);if(g.walking!==walking)a.actor.pose(walking?'walk':'idle');if(d<160)a.actor.update(dt,light,false)}
-    g.walking=walking;g.last={x,z:zz};g.info=p;g.it.x=x+p.dz*1.55+p.dx;g.it.z=zz-p.dx*1.55+p.dz;g.it.hidden=false;g.it.label='Parler au marchand ('+GOODS[p.good].nom.toLowerCase()+')';
+    g.walking=walking;g.last={x,z:zz};g.info=p;g.it.x=x+p.dz*1.55+p.dx;g.it.z=zz-p.dx*1.55+p.dz;g.it.hidden=false;g.it.label='Parler au marchand ('+GOODS[p.good].nom.toLowerCase()+(halte?', au bivouac':'')+')';p.halte=halte;
   }
 }

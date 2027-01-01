@@ -40,6 +40,7 @@ export const REPOS = {
   bivouac: { nom: 'bivouac', endurance: 60, plafond: 88, souffle: 100 },
   campement: { nom: 'campement aménagé', endurance: 75, plafond: 95, souffle: 100 },
   grange: { nom: 'étable ou grange', endurance: 65, plafond: 90, souffle: 100 },
+  salle_commune: { nom: 'salle commune, dortoir', endurance: 78, plafond: 95, souffle: 100 }, /* un banc, du bruit : on dort, sans plus */
   auberge: { nom: 'auberge', endurance: 90, plafond: 100, souffle: 100 },
   chambre: { nom: 'chambre confortable', endurance: 100, plafond: 100, souffle: 100 },
   diligence: { nom: 'diligence', endurance: 4, plafond: 70, souffle: 100, parHeure: true },

@@ -762,3 +762,14 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Voyageurs : la nuit, seuls contrebandiers, messagers et patrouilles ; ils disent pourquoi ils sont dehors. À la brune,
   les autres disent où ils dormiront, d'après ce que leur destination offre réellement (auberge, relais, temple).
 - Contrôle de contenu et d'accès : `test-nuit.mjs` N01, N02 et N09.
+
+## Vie nocturne, second lot : guet, voyageurs au bivouac, matériel
+
+- Gardes : ce qu'ils disent faire suit leur quart réel (« vient prendre la relève », « dort, son quart fini », « fait sa
+  ronde de nuit ») ; c'est leur propre activité, connue d'eux seuls, sans secret.
+- Voyageurs : « bivouaque au bord du chemin, et repartira à l'aube vers … » ou « la nuit l'a surpris » — leur propre
+  situation, d'après ce que leur destination offre réellement.
+- Convois : l'invite dit « au bivouac » quand le convoi campe.
+- Aucun impact dialogue : matériel de bivouac (objets de boutique, décrits par leur fiche), rythmes des factions (placement
+  des groupes entre deux pas, sans fait nouveau), fenêtres et lanternes (décor).
+- Contrôle : `test-nuit.mjs` N12 et N14.

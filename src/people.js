@@ -3,7 +3,7 @@
 // office et repos le Festag), le temps qu'il fait (sous la pluie, ceux du dehors restent à l'abri) et les
 // événements (la nuit et sous alerte, chacun rentre et le guet tient les portes). Les trajets suivent les rues.
 // Seuls les habitants proches de la compagnie marchent vraiment ; les autres sont replacés d'un coup.
-import { estNuit, estBrune, voyageDeNuit, raisonDehors, hebergementCherche, gensDeNuit, METIERS_DE_NUIT } from './nuit.js';
+import { estNuit, estBrune, voyageDeNuit, raisonDehors, hebergementCherche, gensDeNuit, METIERS_DE_NUIT, serviceDuGuet } from './nuit.js';
 import { equiperVoyageur } from './montures-rendu.js';
 import { passageVehicule } from './montures.js';
 import { seasonOf, dateOf, doy, doyOf, YEAR, WEEK } from './calendar.js';
@@ -197,12 +197,12 @@ function activiteMetier(n, ctx, P) {
   }
   if (F && F.kind === 'foire' && !guard && h >= 8 && h < 19 && u(21 + Math.floor(h / 3)) < (kind === 'marche' ? 1 : 0.6)) return { at: 'plaza', label: kind === 'marche' ? 'tient son étal à la foire' : kind === 'champs' ? 'vend ses bêtes à la foire' : 'court la foire' };
   if (h < w0 - 0.7 || h >= 21.6) { // la nuit
-    if (guard) return u(1) < 0.5 ? { at: 'gate', label: 'monte la garde à la porte' } : { at: 'plaza', label: 'fait sa ronde de nuit' };
-    if (h >= 21.6 && h < 23.3 && u(2) < 0.12) return { at: 'tavern', inside: true, label: "s'attarde à l'auberge" };
+    if (guard) return guet(n, hour, ctx, true);
+    if (h >= 21.6 && h < 23.3 && u(2) < (P?.taverne ?? 0.12) * 1.5) return { at: 'tavern', inside: true, label: "s'attarde à l'auberge" }; /* l'auberge est le seul endroit animé : ceux qui y vont d'ordinaire y restent tard */
     return { at: 'home', inside: true, label: 'dort' };
   }
   if (h < w0) return { at: 'home', label: 'se prépare devant sa porte' };
-  if (guard) return wd === 2 && h < 13 ? { at: 'plaza', label: 'surveille le marché' } : u(3 + Math.floor(h / 3)) < 0.6 ? { at: 'gate', label: 'garde la porte' } : { at: 'plaza', label: 'fait sa ronde' };
+  if (guard) { const g = guet(n, hour, ctx, false); return g.service && wd === 2 && h < 13 && g.at !== 'gate' ? { at: 'plaza', label: 'surveille le marché' } : g; }
   if (wd === 7) { // Festag : office le matin, repos ensuite
     if (h >= 7.5 && h < 10) return { at: 'temple', label: "à l'office du Festag" };
     if (h < 18) return bad || u(4) < 0.3 ? { at: 'home', inside: true, label: `se repose chez ${lui}` } : u(4) < 0.65 ? { at: 'plaza', label: 'flâne sur la place' } : { at: 'tavern', inside: u(5) < 0.6, label: "boit à l'auberge" };
@@ -291,8 +291,17 @@ function spotOf(n, at, z, geste = 'repos', jour = 0, poste = null) {
 }
 
 // À appeler à chaque image. ctx : { time, season, weather, alert, pos (compagnie), dt, light }
+// Le guet : trois quarts (nuit.js : serviceDuGuet). Hors de son quart, le garde dort ; à l'heure de la relève, celui qui
+// monte va prendre son poste à la porte et celui qui descend rentre. La ronde passe par la place, la porte, le puits et
+// l'auberge, un quart d'heure à chaque endroit. Sous alerte, tout le monde est à son poste.
+function guet(n, hour, ctx, nuit) { const S = serviceDuGuet({ cle: n.id, rang: n.guetRang ?? 0, effectif: n.guetN ?? 1, heure: hour }); if (ctx.alert) return { at: 'gate', label: 'tient la porte, en alerte', service: true };
+  if (S.releve === 'monte') return { at: 'gate', label: 'vient prendre la relève', service: true }; if (S.releve === 'descend') return { at: 'gate', label: 'passe les consignes à la relève', service: true };
+  if (!S.service) return hour >= 19 && hour < 21.5 && hsh(n.id, 71) < 0.4 ? { at: 'tavern', inside: true, label: 'boit sa solde, son quart fini' } : { at: 'home', inside: true, label: hour >= 21.5 || hour < 6 ? 'dort, son quart fini' : 'se repose, hors de son quart' };
+  if (S.poste === 'ronde') { const ou = ['plaza', 'gate', 'well', 'tavern'][Math.floor(ctx.time / 15 + hsh(n.id, 72) * 4) % 4]; return { at: ou, label: nuit ? 'fait sa ronde de nuit, lanterne à la main' : 'fait sa ronde', service: true }; }
+  return S.poste === 'porte' ? { at: 'gate', label: nuit ? 'monte la garde à la porte' : 'garde la porte', service: true } : { at: 'gate', label: 'veille au corps de garde', service: true }; }
 export function updatePeople(z, ctx) {
   if (z.indoor || !z.npcs?.length) return;
+  if (!z.guetFait) { z.guetFait = true; const Gs = z.npcs.filter((n) => (JOBS[n.job || n.title] || '') === 'garde'); Gs.forEach((n, i) => { n.guetRang = i; n.guetN = Gs.length; }); } /* l'effectif du guet est celui des gardes du lieu */
   if (!z.people) { // préparation du lieu
     const cfg = z.cfg, B = cfg.buildings || [];
     z.people = { graph: graphOf(cfg), cursor: 0, last: ctx.time, taverns: B.filter((b) => b.use === 'tavern'), stables: B.filter((b) => b.use === 'stable' && !b.dep), temples: B.filter((b) => b.kind === 'temple'), well: B.find((b) => b.kind === 'well') || null,
@@ -384,6 +393,7 @@ export function updateTravellers(z, ctx) {
       if (app) { n.face = app.portrait; n.fonction = k.fonction; n.title = METIERS[k.fonction].nom[fem ? 1 : 0] === k.title || fem ? METIERS[k.fonction].nom[fem ? 1 : 0] : k.title; if (race !== 'humain') { n.race = race; n.title = `${n.title} ${peupleDe(race).nom[fem ? 1 : 0]}`; } }
       n.actor = createActor(app ? { kind: 'perso', spec: app } : k.art(tint), app ? (fem ? 1.69 : 1.76) * peupleDe(n.race).taille : 1.85, 'npc:' + n.id); n.actor.activite?.(k.geste || 'repos');
       { const eq = equiperVoyageur(n.actor, k.fonction, app ? (fem ? 1.69 : 1.76) * peupleDe(n.race).taille : 1.85, n.id, { w: s.w, tier: s.e?.tier || (s.e?.cls === 'grande' ? 'grande' : s.e?.cls === 'route' ? 'route' : 'chemin'), surf: s.surf, state: s.state }, passageVehicule); n.actor = eq.acteur; n.vitesse = eq.vitesse; n.allure = eq.allure || 'walk'; if (eq.vehicule) { n.side = 0; n.vehicule = eq.vehicule; } } /* messagers, éclaireurs et patrouilleurs vont à cheval, le marchand à dos de mule, le charretier et le postillon mènent leur attelage — si la voie le permet */
+      n.gite = hebergementCherche({ fonction: k.fonction, lieu: { auberge: (to.pop || 0) >= 250, relais: !!to.relay, temple: (to.pop || 0) >= 400, ferme: true } }); n.versNom = to.name; n.jour = n.doing.split(' ; ')[0]; /* où il dormira ce soir, d'après ce que sa destination offre */
       n.sprite = n.actor.obj; n.actor.pose(n.allure); z.group.add(n.actor.obj);
       n.it = { kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 3.6, label: `Parler à ${n.name} (${n.title.toLowerCase()} de passage)` };
       z.npcs.push(n); z.interactables.push(n.it); T.list.push(n);
@@ -391,9 +401,11 @@ export function updateTravellers(z, ctx) {
   }
   for (const n of [...T.list]) {
     const s = n.segs[n.i], tx = n.dir > 0 ? s.bx : s.ax, tz = n.dir > 0 ? s.bz : s.az, l = Math.hypot(tx - n.x, tz - n.z), d = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z), talk = d < 4.5;
-    n.actor.distance?.(d); if (!talk) { const step = (n.vitesse || 1.9) * ctx.dt; if (l <= step) { n.x = tx; n.z = tz; n.i += n.dir; } else { n.x += (tx - n.x) / l * step; n.z += (tz - n.z) / l * step; } }
-    if (talk !== n.stopped) { n.stopped = talk; n.actor.pose(talk ? 'idle' : n.allure || 'walk'); }
-    const gone = n.i < 0 || n.i >= n.segs.length || d > 330 || (quiet && !n.nuit && d > 120); /* à la nuit tombée les voyageurs du jour ont gagné leur gîte ; ceux de la nuit ont leurs raisons */
+    /* la nuit : celui qui n'a ni auberge ni grange campe au bord du chemin et repart à l'aube vers la même destination ; les autres pressent le pas vers leur gîte */
+    if (!n.nuit) { const camp = nuit && !ctx.alert && (n.gite === 'bivouac' || n.gite === 'abri'); if (camp !== !!n.camp) { n.camp = camp; if (camp) { n.side0 = n.side; n.side = (n.side0 >= 0 ? 1 : -1) * 5.5; n.actor.pose('idle'); n.actor.activite?.('repos'); n.doing = `${n.jour} ; bivouaque au bord du chemin, et repartira à l'aube vers ${n.versNom}`; } else { n.side = n.side0; n.actor.pose(n.allure || 'walk'); n.doing = n.jour; } } else if (nuit && !camp && !n.presse) { n.presse = true; n.doing = `${n.jour} ; la nuit l'a surpris : il presse le pas vers son gîte`; } else if (!nuit && n.presse) { n.presse = false; n.doing = n.jour; } }
+    n.actor.distance?.(d); if (!talk && !n.camp) { const step = (n.vitesse || 1.9) * ctx.dt; if (l <= step) { n.x = tx; n.z = tz; n.i += n.dir; } else { n.x += (tx - n.x) / l * step; n.z += (tz - n.z) / l * step; } }
+    if (talk !== n.stopped) { n.stopped = talk; n.actor.pose(talk || n.camp ? 'idle' : n.allure || 'walk'); }
+    const gone = n.i < 0 || n.i >= n.segs.length || d > 330 || (quiet && !n.nuit && !n.camp && d > 120); /* à la nuit tombée les voyageurs du jour ont gagné leur gîte ; ceux de la nuit ont leurs raisons */
     if (gone) { z.group.remove(n.actor.obj); T.list.splice(T.list.indexOf(n), 1); z.npcs.splice(z.npcs.indexOf(n), 1); z.interactables.splice(z.interactables.indexOf(n.it), 1); continue; }
     const ox = -(tz - n.z) / (l || 1) * n.side, oz = (tx - n.x) / (l || 1) * n.side;
     n.actor.obj.position.set(n.x + ox, z.heightAt(n.x + ox, n.z + oz), n.z + oz); n.it.x = n.x + ox; n.it.z = n.z + oz;

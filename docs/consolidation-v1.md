@@ -866,3 +866,42 @@ d'établissement dédié ni d'éclairage nouveau ; auberges pas plus animées qu
 pas encore ; caserne, caravane et terrain de campement sans lieu en jeu ; repos nocturne des caravanes, patrouilles,
 hordes et brigands ; relèves du guet ; choix manuel des horaires de garde (répartition automatique seulement) ; nuits
 d'essai en forêt et en montagne (testé : ville, campagne sous la pluie, route).
+
+
+## Vie nocturne, hébergement et bivouac V2 — second lot (A01 à A03 de la feuille de route)
+
+**Gardes.** Répartition automatique (inchangée) ou horaires réglés à la main : durée de chacun, heure par heure, et
+ordre des tours ; on peut prendre deux tours. Les heures sans veilleur comptent pour zéro dans la vigilance.
+**Matériel** (une seule table, `MATERIEL_BIVOUAC` ; la boutique la lit) : tente (40 co, 8 kg : la pluie ne compte plus,
+le camp est à l'abri), couvertures (16 co : le froid et le gel ne comptent plus), amadou et bois sec (6 co : du feu
+partout), lanterne (10 co : pas de malus de nuit noire), fil à clochettes (12 co : vigilance +0,12, même sans veilleur).
+Chacun pèse dans la charge. Trois cartes de bivouac s'ouvrent à qui possède tente, couvertures ou clochettes.
+**Mesuré en jeu** (compagnie épuisée à 8 d'endurance, une nuit) :
+| Hébergement | Endurance au matin |
+| --- | --- |
+| Chambre d'auberge | 100 |
+| Relais | 98 |
+| Salle commune, temple | 86 |
+| Grange | 73 |
+| Bivouac, collines, temps clair | 83 |
+| … sous la pluie | 58 — avec tente : 83 |
+| … en hiver | 60 — avec couvertures : 83 |
+| … sous l'orage | 56 — avec tente : 83 |
+| Forêt claire, pluie | 83 (les arbres abritent) |
+| Marais, pluie | 49 — avec tente et bois sec : 79 |
+La salle commune et le temple ont maintenant leur propre repos (`REPOS.salle_commune`), inférieur à l'auberge.
+**Rythmes** (`RYTHMES`) : Empire, marchands, compagnies marchent de jour ; brigands de la fin d'après-midi à 2 h ; orques
+le soir ; gobelins, hommes-bêtes, hommes-rats et morts-vivants la nuit. La simulation reste au pas du jour : ces heures
+placent seulement un groupe entre deux pas, si bien qu'il est au même endroit au coucher et au lever. Défaut corrigé au
+passage : le pas était étalé sur les 24 heures suivant l'instant du calcul, d'où des groupes en marche à minuit.
+Bêtes sauvages : loups, sangliers, lynx, araignées actifs la nuit, ours et cerfs le jour (portée de détection ×1,2 en
+chasse, ×0,55 au gîte). Bêtes de la compagnie : la mule se remet plus vite (×1,15), le bœuf plus lentement (×0,8).
+**Voyageurs.** Celui qui n'a ni auberge ni grange campe au bord du chemin et repart à l'aube vers la même destination ;
+les autres pressent le pas vers leur gîte. Les convois marchands quittent la chaussée et allument un feu.
+**Guet.** Trois quarts de huit heures pris sur les gardes du lieu (aucun garde créé) ; hors de son quart on dort ;
+relèves à 6 h, 14 h et 22 h ; un homme à la porte à toute heure, les autres en ronde (place, porte, puits, auberge).
+Avant ce lot les gardes ne dormaient jamais. À Wurtbad (8 gardes) : 3 de service à midi, 2 à 2 h, 5 à la relève de 22 h.
+**Ambiance.** Fenêtres allumées le soir par famille (couche-tôt jusqu'à 20 h 30, maisons jusqu'à 21 h 30, auberge jusqu'à
+2 h, corps de garde toute la nuit) ; lanterne à la porte des auberges, donjons et temples (25 à Wurtbad), une seule vraie
+source de lumière à la fois (la plus proche). Les habitués de l'auberge s'y attardent davantage.
+**Limites.** Voir `docs/feuille-de-route.md`, lignes A01 à A03.

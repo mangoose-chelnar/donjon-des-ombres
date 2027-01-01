@@ -31,7 +31,7 @@ const sentinelle = (cle, fonction) => ({ kind: 'perso', spec: apparenceMetier(cl
 const figurant = (cle, fonction, acteur, plus = {}) => normaliser({ id: cle, name: METIERS[fonction]?.nom[plus.sexe === 'femme' ? 1 : 0] || fonction, title: METIERS[fonction]?.nom[plus.sexe === 'femme' ? 1 : 0] || fonction, fonction, sexe: plus.sexe || 'homme', figurant: true, art: { kind: 'perso', spec: acteur?.spec || null }, ...plus });
 import { ROLES, settlement, localRoads, roadExits, roadKm, crossroadsNear } from './province.js';
 import { createStreamer, FLORA_ALL, ROCK_MODELS, HYDRO_MODELS } from './terrain.js';
-import { buildBuilding } from './buildings.js';
+import { buildBuilding, lanterneDeRue } from './buildings.js';
 import { etatLocalite, sortDuBatiment, tirage, etatSiteRural } from './consequences.js';
 import { soldat } from './soldats.js';
 
@@ -209,6 +209,7 @@ function buildOutdoor(id, cfg, flags) {
   }
 
   // Conséquences visibles de la simulation (raids, pénuries, voisins sinistrés) : voir consequences.js
+  let lanternes = null; /* lanternes de rue du lieu : la plus proche du joueur éclaire vraiment (game.js) */
   const etat = cfg.settlement ? etatLocalite(cfg.settlement) : null, conseq = { brulees: 0, chantiers: 0 }, conseqActors = [], depDoors = [], Mchar = materiauCalcine() /* le même calciné que pour les sites isolés (construction.js) */;
   // Bâtiments
   const M = {
@@ -267,6 +268,8 @@ function buildOutdoor(id, cfg, flags) {
       const n0 = group.children.length, sort = sortDuBatiment(etat, b);
       const built = buildBuilding({ group, tex, y: y0, arch: cfg.arch }, sort === 'delabre' || sort === 'abandonne' ? { ...b, etat: sort } : b);
       for (const q of built.boxes) { const c = Math.cos(q.rot), s = Math.sin(q.rot), bas = Math.min(...[[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => heightAt(q.x + c * u * q.hw + s * v * q.hd, q.z - s * u * q.hw + c * v * q.hd))); if (y0 - bas > 0.05) { const m = box(M.stone, q.hw * 2 - 0.2, y0 - bas + 0.5, q.hd * 2 - 0.2, q.x, (y0 + bas - 0.5) / 2 - 0.02, q.z); m.rotation.y = q.rot; } } /* soubassement de pierre : le bâtiment ne flotte pas quand le terrain baisse sous lui */ // forme, murs, toit, fenêtres, enseigne : voir buildings.js ; une maison délabrée ou abandonnée garde sa forme, sa porte et son intérieur
+      if ((b.use === 'tavern' || b.kind === 'keep' || b.kind === 'temple') && sort !== 'brule' && sort !== 'abandonne' && built.out && built.door) { /* une lanterne à la porte des lieux où l'on veille : auberge, donjon, temple */
+        const dx = built.out.x - built.door.x, dz = built.out.z - built.door.z, L = Math.hypot(dx, dz) || 1, x = built.door.x + dx / L * 0.5 - dz / L * 1.5, z = built.door.z + dz / L * 0.5 + dx / L * 1.5, l = lanterneDeRue(); l.position.set(x, heightAt(x, z), z); l.rotation.y = Math.atan2(dz / L, -dx / L); group.add(l); (lanternes ||= []).push({ x, z, fort: b.use === 'tavern' }); }
       if (b.use === 'stable' && !b.dep && sort !== 'brule' && hasModel('mt_mule')) { /* écurie ou relais : des bêtes à l'attache devant la porte, une charrette dételée — pris au tirage du lieu, rien de simulé */
         const dansBati = (x, z) => aabbs.some((q) => x > q.x0 - 0.6 && x < q.x1 + 0.6 && z > q.z0 - 0.6 && z < q.z1 + 0.6), u = (k) => tirage(id, `ecurie${k}:${Math.round(b.x)},${Math.round(b.z)}`), dx = built.out.x - built.door.x, dz = built.out.z - built.door.z, L = Math.hypot(dx, dz) || 1, nx = dx / L, nz = dz / L, n = 1 + Math.floor(u(0) * 2.6);
         for (let k = 0; k < n; k++) { const t = ['cheval_voyage', 'mule', 'cheval_trait', 'ane', 'poney', 'cheval_selle'][Math.floor(u(k + 1) * 6)], cote = (k % 2 ? 1 : -1) * (2.6 + Math.floor(k / 2) * 1.9), x = built.out.x + nx * 1.6 - nz * cote, z = built.out.z + nz * 1.6 + nx * cote; if (dansBati(x, z)) continue; const a = beteALAttache(t, u(k + 7) < 0.5 ? ['bride'] : ['bride', 'couverture'], id + ':e' + k, u(k + 4) < 0.4 ? 'graze' : 'rest'); if (!a) continue; a.obj.position.set(x, heightAt(x, z), z); a.obj.rotation.y = Math.atan2(-nx, -nz) + (u(k + 9) - 0.5) * 0.5; group.add(a.obj); conseqActors.push(a); }
@@ -705,7 +708,7 @@ function buildOutdoor(id, cfg, flags) {
   if (place && hasModel('mt_chariot')) { const vus = new Set(); let n = 0; for (const s of localRoads(place, 2500)) { if (n >= 3) break; if (!['boueuse', 'abandonnée'].includes(s.state) || vus.has(s.e)) continue; const mx = (s.ax + s.bx) / 2, mz = (s.az + s.bz) / 2, L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1; if (Math.hypot(mx, mz) < 220 || tirage(id, 'epave:' + Math.round(mx) + ',' + Math.round(mz)) > 0.3) continue; vus.add(s.e);
       const nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L, x = mx + nx * (s.w / 2 + 1.3), z = mz + nz * (s.w / 2 + 1.3), p = prop(s.w >= 2.6 ? 'mt_chariot' : 'mt_charrette'); if (!p) continue; const g = new THREE.Group(); g.add(p); g.position.set(x, heightAt(x, z) - 0.12, z); g.rotation.set(0.08, Math.atan2(s.bx - s.ax, s.bz - s.az) + 0.5, s.state === 'boueuse' ? 0.16 : 0.34); group.add(g); n++;
       interactables.push({ kind: 'epave', x, z, r: 3.6, etat: s.state, label: s.state === 'boueuse' ? 'Examiner le chariot embourbé' : 'Examiner le chariot abandonné' }); } }
-  return { group, indoor: false, architectureLOD, ateliers, conseq: etat ? { etat, ...conseq } : null, etals, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
+  return { group, indoor: false, lanternes, architectureLOD, ateliers, conseq: etat ? { etat, ...conseq } : null, etals, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); else if(pos)architectureLOD.update(pos.x,pos.z); } };
 }
 
