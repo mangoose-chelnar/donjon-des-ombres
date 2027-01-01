@@ -129,7 +129,7 @@ export function updateConvois(z,{time,pos,dt,light,economy=economieState(),pop=p
   const convoys=new Map(economy.convoys.map(c=>[c.id,c]));
   for(const [id,g] of view.groups){
     const c=convoys.get(id),p=c&&project(economy,c,f,ctx);if(!p){removeVisible(z,g);view.groups.delete(id);continue}
-    const halte=!p.moving&&!p.arrived&&!p.blocked&&!marcheA(time/60,'marchands'),ecart=halte?5.5:0; /* la nuit, le convoi quitte la chaussée et campe au bord : il repartira d'ici à l'aube */
+    const halte=!p.moving&&!p.arrived&&!p.blocked&&!marcheA(time/60,'marchands'),ecart=halte?5.5:1.2; /* en marche, le convoi tient sa droite : deux convois qui se croisent ne se traversent pas */ /* la nuit, le convoi quitte la chaussée et campe au bord : il repartira d'ici à l'aube */
     const x=p.gx-z.place.gx+p.dz*ecart,zz=p.gz-z.place.gz-p.dx*ecart,d=Math.hypot(x-pos.x,zz-pos.z);
     if(d>520){removeVisible(z,g);view.groups.delete(id);continue}
     // Projection et animation utilisent le même état : aucune simulation parallèle.

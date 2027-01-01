@@ -905,3 +905,22 @@ Avant ce lot les gardes ne dormaient jamais. À Wurtbad (8 gardes) : 3 de servic
 2 h, corps de garde toute la nuit) ; lanterne à la porte des auberges, donjons et temples (25 à Wurtbad), une seule vraie
 source de lumière à la fois (la plus proche). Les habitués de l'auberge s'y attardent davantage.
 **Limites.** Voir `docs/feuille-de-route.md`, lignes A01 à A03.
+
+
+## Routes : haltes du soir, groupes, attelages, poteaux (retours de jeu)
+
+- **Halte du soir.** Dès la brune (18 h 30), chaque voyageur gagne la halte la plus proche — ferme ou auberge de route à
+  moins de 380 m, sinon le bourg à moins de 650 m, en rebroussant chemin s'il est derrière lui. Le piéton entre ; l'attelage
+  dételle devant la porte. On ne campe au bord du chemin que s'il n'y a aucune halte à portée.
+- **Groupes.** Pèlerins (1 à 3), paysans, colporteurs et vagabonds (1 ou 2), patrouilles par deux : les compagnons
+  suivent leur chef, s'arrêtent et repartent avec lui.
+- **Attelages.** Seul le conducteur se tourne vers qui lui parle ; la charrette et le cheval gardent leur cap (une boucle
+  générale faisait pivoter tout personnage sans foyer vers le joueur). Chacun tient sa droite ; sur une voie de moins de
+  5,2 m, l'un des deux se range sur le bas-côté et laisse passer. Les convois marchands tiennent aussi leur droite.
+- **Poteaux.** Un seul poteau ou panneau là où deux tombaient au même endroit (deux voies sortant ensemble, deux
+  carrefours ramenés à la même fourche, bornes de deux routes confondues). Mesuré sur 14 localités : 45 doublons avant,
+  0 après (187 → 139 panneaux).
+- **Vérifié en jeu** : groupes, demi-tour vers le bourg, charrette immobile et conducteur tourné, poteaux. **Non vérifié
+  en jeu** : le croisement de deux attelages (aucun croisement ne s'est produit pendant l'essai) ; l'arrivée à une ferme de
+  route (l'essai était près d'un bourg).
+- Aucun impact dialogue : ce que dit un voyageur de sa halte est sa propre situation, déjà couverte par le lot nuit.

@@ -1646,7 +1646,7 @@ export function frame(now) {
     montrerMontures(dt, light);
     updatePeople(G.zone, { time: G.time, season: wn?.season, weather: wn?.type, alert: alertAt(G.zone.place?.id), fest: festNow(), pos: G.pos, yaw: G.yaw, all: tactical.active, dt, light }); // les habitants vaquent à leurs occupations
     for (const n of G.zone.npcs) {
-      if (n.home) continue; // (géré ci-dessus)
+      if (n.home || n.role === 'traveller' || n.role === 'nightfolk') continue; // (gérés ci-dessus, ou par leur propre boucle : un voyageur en charrette ne pivote pas vers le joueur)
       if (Math.hypot(n.x - G.pos.x, n.z - G.pos.z) < 9) n.actor.face(Math.atan2(G.pos.x - n.x, G.pos.z - n.z));
       n.actor.update(dt, light, false);
     }

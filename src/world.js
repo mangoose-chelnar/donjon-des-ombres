@@ -377,10 +377,12 @@ function buildOutdoor(id, cfg, flags) {
     if (!best) return null;
     for (const sg of [1, -1]) { const px = best.x + best.nx * sg * (best.w / 2 + 1.1), pz = best.z + best.nz * sg * (best.w / 2 + 1.1); if (!near.some((s) => dSeg(px, pz, s) < s.w / 2 + 0.5)) return [px, pz]; } // sur l'accotement, pas sur une chaussée
     return null; };
+  { const vus = []; for (let i = roadSigns.length - 1; i >= 0; i--) { const q = roadSigns[i]; if (vus.some((v) => Math.hypot(v.x - q.x, v.z - q.z) < 4)) roadSigns.splice(i, 1); else vus.push(q); } } /* deux voies qui sortent au même endroit : un seul poteau */
+  const poteaux = roadSigns.map((q) => [q.x, q.z]);
   if (place) for (const x of crossroadsNear(place, 1800)) {
     if (Math.hypot(x.x, x.z) < (cfg.built || 60) + 25) continue;
     const fk = forkNear(x.x, x.z); if (!fk) continue;
-    const px = fk[0], pz = fk[1], y = heightAt(px, pz);
+    const px = fk[0], pz = fk[1], y = heightAt(px, pz); if (poteaux.some((q) => Math.hypot(q[0] - px, q[1] - pz) < 14)) continue; poteaux.push([px, pz]); /* deux carrefours voisins ramenés à la même fourche : un seul poteau */
     box(M.timber, 0.22, 3.0, 0.22, px, y + 1.5, pz); addCircle(px, pz, 0.4);
     x.to.slice(0, 4).forEach((t, k) => { const bd = box(M.timber, 1.5, 0.32, 0.1, px + Math.cos(k * 1.3) * 0.5, y + 2.75 - k * 0.42, pz + Math.sin(k * 1.3) * 0.5); bd.rotation.y = -k * 1.3; });
     interactables.push({ kind: 'sign', text: 'Carrefour — ' + x.to.slice(0, 5).map((t) => `${t.name} ${t.km < 10 ? t.km.toFixed(1).replace('.', ',') : Math.round(t.km)} km`).join(' · '), x: px, z: pz, r: 3.4, label: 'Lire le poteau du carrefour' });
@@ -392,6 +394,7 @@ function buildOutdoor(id, cfg, flags) {
       let d = Math.hypot(fromA ? list[0].ax : list[0].bx, fromA ? list[0].az : list[0].bz), next = Math.ceil(d / 500) * 500;
       for (const s of list) { const p = fromA ? [s.ax, s.az] : [s.bx, s.bz], q = fromA ? [s.bx, s.bz] : [s.ax, s.az], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
         while (next <= d + len && next <= 1500) { const t = (next - d) / len, x = p[0] + (q[0] - p[0]) * t - (q[1] - p[1]) / len * (s.w / 2 + 0.9), z = p[1] + (q[1] - p[1]) * t + (q[0] - p[0]) / len * (s.w / 2 + 0.9), y = heightAt(x, z);
+          if (poteaux.some((q) => Math.hypot(q[0] - x, q[1] - z) < 8)) { next += 500; continue; } poteaux.push([x, z]); /* deux routes confondues sur ce tronçon : une seule borne, et pas au pied d'un poteau */
           box(M.stone, 0.42, 1.0, 0.3, x, y + 0.5, z); addCircle(x, z, 0.35);
           interactables.push({ kind: 'sign', text: `${cfg.name} ${(next / 1000).toFixed(1).replace('.', ',')} km · ${other.name} ${Math.max(0, total - next / 1000).toFixed(1).replace('.', ',')} km`, x, z, r: 2.6, label: 'Lire la borne' }); next += 500; }
         d += len; } } }
