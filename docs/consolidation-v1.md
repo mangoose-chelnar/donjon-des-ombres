@@ -1089,3 +1089,29 @@ l'arc porté bas pointe vers l'arrière ; les mains ne se referment pas sur les 
 des tireurs (pas de sort propre : A43) ; la liste des bandes existe en double (`game.js` et `terrain.js`), les deux ont
 été complétées ; non vu sur carte graphique.
 Aucun impact dialogue : nouveaux types d'une faction que les habitants nomment déjà « orques » ; aucun fait nouveau.
+
+
+## Pack gobelins (A08)
+
+**Audit de l'existant.** Neuf modèles de l'Atelier modulaire des Peaux-Vertes v0.1 (CC0) : gobelin, hobgobelin et
+snotling, chacun en guerrier, pillard et éclaireur. Trois squelettes de seize os aux mêmes noms que celui des orques,
+les mêmes modules, les cinq mêmes animations. Ni archer ni chaman ; l'« éclaireur gobelin » du bestiaire tirait à
+distance avec un modèle à lance ; pas d'animation de mort.
+**Consolidation.** Le générateur des orques a été scindé : `tools/pack-modulaire.mjs` porte les outils communs (lecture
+et écriture de GLB, pièces nouvelles, animations, composition) ; `generer-orques.mjs` et `generer-gobelins.mjs` ne
+contiennent plus que leurs compositions et leurs palettes. Les pièces nouvelles ne sont dessinées qu'une fois, à la
+taille de l'orque, et réduites autour de leur point d'attache (gobelin ×0,66, hobgobelin ×0,88, snotling ×0,46). Le chef
+orque ressort identique à l'octet ; seule la cicatrice des têtes balafrées a maintenant sa couleur.
+**Fait.** Douze modèles : gobelins guerrier, pillard, éclaireur, **archer**, **chaman** ; hobgobelins guerrier, pillard,
+éclaireur, **archer** ; snotlings guerrier, pillard, éclaireur. Cinq teintes de peau ternes (vase, ocre, cendre,
+blafarde, suie). Mort pour tous, tir pour les archers, sort pour le chaman, cri pour les combattants. Sources d'origine
+conservées intactes dans `assets/packs/gobelins-source/`. `src/gobelins.js` est écrit par le générateur.
+- Bestiaire : l'archer gobelin a maintenant son arc (tir à 18 m) ; nouveaux : éclaireur gobelin (lance, au contact),
+  chaman gobelin (trait à 16 m), archer hobgobelin (20 m), snotling fureteur. Bandes et camps les emploient.
+- Archive : `assets/packs/Pack_Gobelins_V1.zip` ; celle des orques a été refaite avec les outils communs.
+**Vérifié en jeu.** Les douze côte à côte à côté d'un orque, aux tailles voulues (0,85 m, 1,35 m, 1,75 m de corps) ;
+les deux archers et le chaman attaquent à 14 m ; l'éclaireur vient au contact ; la mort se joue. Rendus des poses.
+**Limites.** Mêmes que le pack orques : compositions fixes, pas de niveau de détail réduit, pas de sort propre au chaman
+(A43), non vu sur carte graphique. L'éclaireur hobgobelin garde son attaque à distance d'avant (javelot, modèle à
+lance). Les donjons et les réseaux souterrains n'emploient pas encore les nouveaux types.
+Aucun impact dialogue : nouveaux types de factions déjà nommées ; aucun fait nouveau.

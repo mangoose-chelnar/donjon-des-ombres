@@ -37,6 +37,11 @@
  ],
  "palettes": {
   "base": {
+   "scar": [
+    0.1,
+    0.04,
+    0.035
+   ],
    "iron": [
     0.045,
     0.048,
@@ -209,7 +214,7 @@
     "death"
    ],
    "triangles": 2892,
-   "octets": 485572
+   "octets": 485576
   },
   {
    "id": "pv_orque_eclaireur",
@@ -264,7 +269,7 @@
     "death"
    ],
    "triangles": 2900,
-   "octets": 501600
+   "octets": 501604
   },
   {
    "id": "pv_orque_brute",
@@ -292,7 +297,7 @@
     "death"
    ],
    "triangles": 2960,
-   "octets": 503172
+   "octets": 503176
   },
   {
    "id": "pv_orque_chaman",
@@ -321,7 +326,7 @@
     "death"
    ],
    "triangles": 2748,
-   "octets": 479640
+   "octets": 479644
   },
   {
    "id": "pv_orque_chef",

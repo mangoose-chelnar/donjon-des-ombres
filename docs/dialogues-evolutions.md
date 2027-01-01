@@ -788,3 +788,5 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Aucun impact dialogue : fin de A02 et A03 — camps visibles, reprise des voyageurs, salle d'auberge peuplée des habitants existants (mêmes identités et mêmes dialogues), logis des gens de la nuit. Aucun fait nouveau.
 
 - Aucun impact dialogue : pack orques (A07) — nouveaux types d'une faction déjà nommée ; aucun fait nouveau pour les habitants.
+
+- Aucun impact dialogue : pack gobelins (A08) — nouveaux types de factions déjà nommées ; aucun fait nouveau pour les habitants.

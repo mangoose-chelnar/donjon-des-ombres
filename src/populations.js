@@ -78,7 +78,7 @@ export function herdFactor(gx, gz, sp) {
   const q = sectorAt(gx, gz); if (!q) return 1; const b = base.get(q.id + ':' + sp); if (!b) return 1 / (1 + 0.3 * localPressure(gx, gz, sp)); // espèce non suivie ici : l'écologie décide, moins la chasse locale
   let pop = 0; for (const p of S.spots) if (p.kind === 'faune' && p.sector === q.id && p.species === sp) pop += p.pop; return Math.min(1.3, pop / b) / (1 + 0.3 * localPressure(gx, gz, sp)); // (trois prises dans le même bois : moitié moins de rencontres)
 }
-const FACTION_OF = { orque: 'orques', orque_pillard: 'orques', orque_eclaireur: 'orques', orque_archer: 'orques', orque_brute: 'orques', orque_chaman: 'orques', orque_chef: 'orques', troll: 'orques', troll_pillard: 'orques', gobelin: 'gobelins', gobelin_pillard: 'gobelins', gobelin_archer: 'gobelins', snotling: 'gobelins', snotling_pillard: 'gobelins', hobgobelin: 'gobelins', hobgobelin_pillard: 'gobelins', hobgobelin_eclaireur: 'gobelins',
+const FACTION_OF = { orque: 'orques', orque_pillard: 'orques', orque_eclaireur: 'orques', orque_archer: 'orques', orque_brute: 'orques', orque_chaman: 'orques', orque_chef: 'orques', troll: 'orques', troll_pillard: 'orques', gobelin: 'gobelins', gobelin_pillard: 'gobelins', gobelin_archer: 'gobelins', gobelin_eclaireur: 'gobelins', gobelin_chaman: 'gobelins', hobgobelin_archer: 'gobelins', snotling_eclaireur: 'gobelins', snotling: 'gobelins', snotling_pillard: 'gobelins', hobgobelin: 'gobelins', hobgobelin_pillard: 'gobelins', hobgobelin_eclaireur: 'gobelins',
   brigand: 'brigands', brigand_tireur: 'brigands', pillard: 'brigands', ungor: 'hommes_betes', squelette: 'morts_vivants', squelette_archer: 'morts_vivants', goule: 'morts_vivants' };
 export const factionOf = (type) => FACTION_OF[type] || null;
 

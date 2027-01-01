@@ -1,4 +1,5 @@
 import { artOrque } from './orques.js';
+import { artGobelin } from './gobelins.js';
 import { ARCANA } from './magie-catalogue.js';
 // Données du jeu : classes, objets, sorts, bestiaire, héros de départ.
 
@@ -136,14 +137,19 @@ export const MONSTERS = {
   porcelet: { name: 'Porcelet', hp: 6, dmg: [0, 0], acc: 0, def: 12, armor: 0, speed: 4.0, xp: 1, gold: [0, 0], h: 0.45, aggro: 0, prey: true, flee: 4, meat: 1, domestic: true, young: true, art: { kind: 'beast', body: 'cochon', fur: '#e8b8b8', belly: '#f0c8c8' } },
   veau: { name: 'Veau', hp: 10, dmg: [0, 0], acc: 0, def: 12, armor: 0, speed: 4.5, xp: 2, gold: [0, 0], h: 0.8, aggro: 0, prey: true, flee: 7, meat: 2, domestic: true, young: true, art: { kind: 'beast', body: 'vache', fur: '#a07050', belly: '#f0e8d8' } },
   // Peaux-vertes (atelier modulaire, CC0) : trois tenues par famille (guerrier, pillard, éclaireur)
-  snotling: { name: 'Snotling', hp: 5, dmg: [1, 3], acc: 55, def: 20, armor: 0, speed: 5.2, xp: 5, gold: [0, 2], h: 0.85, aggro: 20, art: { kind: 'model', model: 'pv_snotling_guerrier', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  snotling_pillard: { name: 'Snotling chapardeur', hp: 6, dmg: [1, 4], acc: 58, def: 20, armor: 0, speed: 5.4, xp: 6, gold: [1, 4], h: 0.85, aggro: 20, art: { kind: 'model', model: 'pv_snotling_pillard', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  gobelin: { name: 'Gobelin', hp: 12, dmg: [2, 5], acc: 65, def: 10, armor: 0, speed: 4.4, xp: 14, gold: [2, 8], h: 1.35, aggro: 24, art: { kind: 'model', model: 'pv_gobelin_guerrier', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  gobelin_pillard: { name: 'Pillard gobelin', hp: 14, dmg: [2, 6], acc: 66, def: 10, armor: 1, speed: 4.4, xp: 17, gold: [4, 12], h: 1.35, aggro: 24, art: { kind: 'model', model: 'pv_gobelin_pillard', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  gobelin_archer: { name: 'Éclaireur gobelin', hp: 9, dmg: [2, 6], acc: 60, def: 10, armor: 0, speed: 4.0, xp: 16, gold: [2, 9], h: 1.35, aggro: 30, ranged: 16, art: { kind: 'model', model: 'pv_gobelin_eclaireur', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  hobgobelin: { name: 'Hobgobelin', hp: 20, dmg: [3, 8], acc: 68, def: 12, armor: 1, speed: 4.8, xp: 24, gold: [3, 12], h: 1.75, aggro: 26, art: { kind: 'model', model: 'pv_hobgobelin_guerrier', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  hobgobelin_pillard: { name: 'Pillard hobgobelin', hp: 23, dmg: [4, 9], acc: 70, def: 12, armor: 1, speed: 4.8, xp: 28, gold: [5, 16], h: 1.75, aggro: 26, art: { kind: 'model', model: 'pv_hobgobelin_pillard', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  hobgobelin_eclaireur: { name: 'Éclaireur hobgobelin', hp: 16, dmg: [3, 8], acc: 66, def: 14, armor: 0, speed: 5.0, xp: 26, gold: [3, 12], h: 1.75, aggro: 32, ranged: 17, art: { kind: 'model', model: 'pv_hobgobelin_eclaireur', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
+  snotling: { name: 'Snotling', hp: 5, dmg: [1, 3], acc: 55, def: 20, armor: 0, speed: 5.2, xp: 5, gold: [0, 2], h: 0.85, aggro: 20, art: artGobelin('snotling_guerrier') },
+  snotling_pillard: { name: 'Snotling chapardeur', hp: 6, dmg: [1, 4], acc: 58, def: 20, armor: 0, speed: 5.4, xp: 6, gold: [1, 4], h: 0.85, aggro: 20, art: artGobelin('snotling_pillard') },
+  gobelin: { name: 'Gobelin', hp: 12, dmg: [2, 5], acc: 65, def: 10, armor: 0, speed: 4.4, xp: 14, gold: [2, 8], h: 1.35, aggro: 24, art: artGobelin('gobelin_guerrier') },
+  gobelin_pillard: { name: 'Pillard gobelin', hp: 14, dmg: [2, 6], acc: 66, def: 10, armor: 1, speed: 4.4, xp: 17, gold: [4, 12], h: 1.35, aggro: 24, art: artGobelin('gobelin_pillard') },
+  gobelin_archer: { name: 'Archer gobelin', hp: 9, dmg: [2, 6], acc: 60, def: 10, armor: 0, speed: 4.0, xp: 16, gold: [2, 9], h: 1.35, aggro: 30, ranged: 18, art: artGobelin('gobelin_archer') },
+  hobgobelin: { name: 'Hobgobelin', hp: 20, dmg: [3, 8], acc: 68, def: 12, armor: 1, speed: 4.8, xp: 24, gold: [3, 12], h: 1.75, aggro: 26, art: artGobelin('hobgobelin_guerrier') },
+  hobgobelin_pillard: { name: 'Pillard hobgobelin', hp: 23, dmg: [4, 9], acc: 70, def: 12, armor: 1, speed: 4.8, xp: 28, gold: [5, 16], h: 1.75, aggro: 26, art: artGobelin('hobgobelin_pillard') },
+  hobgobelin_eclaireur: { name: 'Éclaireur hobgobelin', hp: 16, dmg: [3, 8], acc: 66, def: 14, armor: 0, speed: 5.0, xp: 26, gold: [3, 12], h: 1.75, aggro: 32, ranged: 17, art: artGobelin('hobgobelin_eclaireur') },
+  /* pack gobelins (A08) : éclaireur et chaman gobelins, archer hobgobelin, snotling fureteur */
+  gobelin_eclaireur: { name: 'Éclaireur gobelin', hp: 10, dmg: [2, 6], acc: 64, def: 12, armor: 0, speed: 4.8, xp: 15, gold: [2, 9], h: 1.35, aggro: 32, art: artGobelin('gobelin_eclaireur') },
+  gobelin_chaman: { name: 'Chaman gobelin', hp: 11, dmg: [3, 7], acc: 66, def: 10, armor: 0, speed: 4.0, xp: 30, gold: [5, 16], h: 1.4, aggro: 30, ranged: 16, art: artGobelin('gobelin_chaman') },
+  hobgobelin_archer: { name: 'Archer hobgobelin', hp: 17, dmg: [3, 8], acc: 66, def: 12, armor: 0, speed: 4.6, xp: 28, gold: [4, 14], h: 1.75, aggro: 32, ranged: 20, art: artGobelin('hobgobelin_archer') },
+  snotling_eclaireur: { name: 'Snotling fureteur', hp: 5, dmg: [1, 3], acc: 56, def: 22, armor: 0, speed: 5.6, xp: 6, gold: [0, 3], h: 0.85, aggro: 26, art: artGobelin('snotling_eclaireur') },
   orque: { name: 'Orque', hp: 38, dmg: [5, 12], acc: 70, def: 6, armor: 2, speed: 4.4, xp: 46, gold: [5, 18], h: 2.05, aggro: 26, art: artOrque('guerrier') },
   orque_pillard: { name: 'Pillard orque', hp: 44, dmg: [6, 13], acc: 72, def: 6, armor: 2, speed: 4.4, xp: 54, gold: [8, 24], h: 2.05, aggro: 26, art: artOrque('pillard') },
   orque_eclaireur: { name: 'Éclaireur orque', hp: 30, dmg: [4, 11], acc: 66, def: 8, armor: 1, speed: 4.6, xp: 44, gold: [5, 16], h: 1.98, aggro: 32, ranged: 16, art: artOrque('eclaireur') },
