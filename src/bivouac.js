@@ -38,6 +38,10 @@ export const CARTES = {
   passes_marais: { nom: 'Passes du marais', texte: 'Appris d’un tourbier : où poser le pied, où ne pas le poser.', effet: { voyage: { terrains: { marais: 0.3 } } }, source: 'decouverte' },
   raquettes: { nom: 'Trace dans la neige', texte: 'Appris d’un charbonnier des hauts : on ouvre la trace à tour de rôle.', effet: { voyage: { terrains: { neige: 0.3 } } }, source: 'decouverte' },
   onguent: { nom: 'Onguent des marcheurs', texte: 'Recette d’un colporteur : pieds graissés, courroies refaites. La nuit repose davantage.', effet: { recuperation: 10 }, source: 'decouverte' },
+  /* matériel de bivouac (nuit.js : MATERIEL_BIVOUAC) : chacun ouvre une carte à qui le possède */
+  camp_dresse: { nom: 'Camp dressé', texte: 'Tentes tendues, rigoles creusées : on dort comme sous un toit.', effet: { recuperation: 8 }, source: 'objet', objet: 'tente' },
+  veillee_chaude: { nom: 'Veillée sous la laine', texte: 'Roulés dans les couvertures, au plus près des braises.', effet: { recuperation: 5, repos: 1 }, source: 'objet', objet: 'couvertures' },
+  fil_tendu: { nom: 'Fil tendu', texte: 'Les clochettes posées avec soin, loin du feu : nul n’approche sans bruit.', effet: { garde: 1, discret: 0.75 }, source: 'objet', objet: 'clochettes' },
   bat: { nom: 'Bâts et courroies', texte: 'Avec de bonnes sangles, la charge se porte mieux.', effet: { voyage: { charge: 0.25 } }, source: 'objet', objet: 'sangles' },
   pansage: { nom: 'Bêtes bouchonnées', texte: 'On étrille, on vérifie les fers et les sangles. Demain, la route pèse moins à tout le monde.', effet: { voyage: { endurance: 0.1 }, recuperation: 6 }, source: 'objet', objet: 'monture' },
   bat_equilibre: { nom: 'Bâts équilibrés', texte: 'La charge est refaite bête par bête : elles portent davantage.', effet: { voyage: { charge: 0.2 } }, source: 'objet', objet: 'bete_de_bat' },

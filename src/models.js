@@ -152,7 +152,7 @@ function modelActor(art, h) {
   const src = cache[low(art.model)];
   const body = cloneSkinned(src.scene);
   const obj = new THREE.Group();
-  obj.add(body); body.scale.setScalar(h / src.height);
+  obj.add(body); body.scale.setScalar(h / (art.taille || src.height)); /* taille : hauteur du corps du modèle, quand une lance ou un étendard dépasse (pack orques) */
   const mats = [], tint = art.tint ? new THREE.Color(art.tint) : null;
   const pnj = /^pn_/.test(low(art.model));
   const dress = (o) => {

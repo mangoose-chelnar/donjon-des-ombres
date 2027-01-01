@@ -816,3 +816,30 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Une expression-clé exacte prime sur le réseau de compréhension. Le sujet « métier » a reçu des expressions.
 - Un pack enregistré tard reçoit son prototype à la première question. Le modèle de parole se charge à la première conversation.
 - Banc permanent : `npm run banc:dialogues`. Détail dans `docs/b01-consolidation-dialogues.md`.
+## Vie nocturne, second lot : guet, voyageurs au bivouac, matériel
+
+- Gardes : ce qu'ils disent faire suit leur quart réel (« vient prendre la relève », « dort, son quart fini », « fait sa
+  ronde de nuit ») ; c'est leur propre activité, connue d'eux seuls, sans secret.
+- Voyageurs : « bivouaque au bord du chemin, et repartira à l'aube vers … » ou « la nuit l'a surpris » — leur propre
+  situation, d'après ce que leur destination offre réellement.
+- Convois : l'invite dit « au bivouac » quand le convoi campe.
+- Aucun impact dialogue : matériel de bivouac (objets de boutique, décrits par leur fiche), rythmes des factions (placement
+  des groupes entre deux pas, sans fait nouveau), fenêtres et lanternes (décor).
+- Contrôle : `test-nuit.mjs` N12 et N14.
+
+## Convois : attaqués, pillés, dégagés ; marchand de convoi
+
+- Marchand d'un convoi (rôle `convoyeur`) : dit son chargement réel, son origine, sa destination, son escorte et son
+  état (en route, au bivouac, immobilisé après une attaque). Il ne sait rien d'autre que le dialogue ordinaire.
+- Fournisseur `convois_frappes` : à la destination seulement — un convoi attendu a été pillé (connu le lendemain, quatre
+  jours), ou un convoi attaqué a été dégagé. On ne dit pas par qui : cela relève de la réputation, pas d'un fait public.
+- Fournisseur `embourbes` : distingue désormais les convois embourbés des convois attaqués.
+- Contrôle de contenu et d'accès : `test-convois-joueur.mjs` C08.
+
+- Aucun impact dialogue : fatigue en combat (A05) — règle de combat sur le souffle et l'endurance existants, sans fait nouveau.
+
+- Aucun impact dialogue : fin de A02 et A03 — camps visibles, reprise des voyageurs, salle d'auberge peuplée des habitants existants (mêmes identités et mêmes dialogues), logis des gens de la nuit. Aucun fait nouveau.
+
+- Aucun impact dialogue : pack orques (A07) — nouveaux types d'une faction déjà nommée ; aucun fait nouveau pour les habitants.
+
+- Aucun impact dialogue : pack gobelins (A08) — nouveaux types de factions déjà nommées ; aucun fait nouveau pour les habitants.
