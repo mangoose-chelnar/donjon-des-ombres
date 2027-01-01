@@ -12,3 +12,4 @@ src/strategie/poids-candidat.js
 src/strategie/poids-precedent.js
 assets/models/pack-pnj.json
 rapports/
+assets/models/pack-creatures.json
