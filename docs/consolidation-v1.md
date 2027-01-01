@@ -1115,3 +1115,31 @@ les deux archers et le chaman attaquent à 14 m ; l'éclaireur vient au contact 
 (A43), non vu sur carte graphique. L'éclaireur hobgobelin garde son attaque à distance d'avant (javelot, modèle à
 lance). Les donjons et les réseaux souterrains n'emploient pas encore les nouveaux types.
 Aucun impact dialogue : nouveaux types de factions déjà nommées ; aucun fait nouveau.
+
+
+## Pack trolls, ogres et géants (A09)
+
+**Audit de l'existant.** Trois trolls de l'Atelier modulaire des Peaux-Vertes v0.1 (CC0) : même squelette de seize os et
+mêmes modules que les autres peaux-vertes, cinq animations, pas de mort. Aucun ogre, aucun géant, ni au dépôt ni dans
+les archives ; le « rat-ogre » du bestiaire est une autre créature.
+**Fait.** `tools/generer-grands.mjs`, sur les outils communs. Sept modèles : troll de pierre, troll des cols, troll des
+marais ; **ogre**, **ogre boucher** ; **géant des collines**, **géant borgne**.
+- Ogres et géants sont tirés du corps du troll par une option nouvelle des outils communs, la **morphologie** : on change
+  la pose de repos de quelques os (échelle, décalage) sans toucher aux liaisons, et le corps se déforme avec eux —
+  torse et ventre élargis, tête réduite pour l'ogre ; jambes allongées, bassin relevé, tête réduite pour le géant. Leurs
+  animations ne gardent que les rotations (les autres canaux étaient constants dans les sources : vérifié).
+- Carnations : trolls gris, bruns ou vaseux ; ogres et géants de chair terne (jamais verts). Cri et mort pour tous.
+- La taille inscrite est mesurée sur le corps réellement posé (chaque sommet est placé avec le squelette modifié).
+- Bestiaire : troll des marais, ogre, ogre boucher, géant des collines (4,40 m), géant borgne (4,70 m). Les très grosses
+  bandes d'orques comptent un ogre ; les camps d'orques aussi.
+- Archive : `assets/packs/Pack_Trolls_Ogres_Geants_V1.zip`. Orques et gobelins ressortent inchangés des outils communs.
+**Vérifié en jeu.** Les sept côte à côte à côté d'un orque, aux tailles voulues ; un ogre et un géant viennent au contact
+et frappent ; le géant meurt avec son animation.
+**Limites.** Ogres et géants gardent les traits du troll (crocs, oreilles pointues) : ce sont des corps dérivés, pas des
+modèles redessinés. Les géants ne sont placés nulle part dans le monde pour l'instant (repaires et quêtes : A30, A44) ;
+leur force n'a pas été équilibrée contre une compagnie (A66). Pas de niveau de détail réduit ; non vu sur carte graphique.
+Aucun impact dialogue : créatures nouvelles sans fait associé ; les habitants n'en savent rien tant qu'aucune n'est
+placée dans le monde.
+
+- Règles de combat respectées : le bestiaire interdit plus de 30 Blessures et plus de 8 en Force (`test-combat-regles`) ; les géants sont à 28 et 30 Blessures, Force 8.
+- Correction d'inventaire : le dépôt contient déjà un homme-rat, un homme-bête, une goule et trois démons (Bestiaire des Landres v0.1, CC0) ; le tableau de suivi disait « aucun modèle » pour A11 à A13 et a été rectifié.

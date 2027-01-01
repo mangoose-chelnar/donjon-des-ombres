@@ -91,7 +91,9 @@
     "test:pack-orques": "node tools/test-pack-orques.mjs",
     "generer:orques": "node tools/generer-orques.mjs",
     "test:pack-gobelins": "node tools/test-pack-gobelins.mjs",
-    "generer:gobelins": "node tools/generer-gobelins.mjs"
+    "generer:gobelins": "node tools/generer-gobelins.mjs",
+    "test:pack-grands": "node tools/test-pack-grands.mjs",
+    "generer:grands": "node tools/generer-grands.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",

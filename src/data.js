@@ -1,5 +1,6 @@
 import { artOrque } from './orques.js';
 import { artGobelin } from './gobelins.js';
+import { artGrand } from './grands.js';
 import { ARCANA } from './magie-catalogue.js';
 // Données du jeu : classes, objets, sorts, bestiaire, héros de départ.
 
@@ -158,8 +159,14 @@ export const MONSTERS = {
   orque_brute: { name: 'Brute orque', hp: 58, dmg: [8, 16], acc: 68, def: 4, armor: 3, speed: 4.0, xp: 78, gold: [8, 26], h: 2.2, aggro: 24, art: artOrque('brute') },
   orque_chaman: { name: 'Chaman orque', hp: 30, dmg: [5, 11], acc: 70, def: 8, armor: 0, speed: 4.0, xp: 70, gold: [10, 30], h: 2.0, aggro: 32, ranged: 18, art: artOrque('chaman') },
   orque_chef: { name: 'Chef de guerre orque', hp: 95, dmg: [9, 18], acc: 76, def: 6, armor: 3, speed: 4.2, xp: 170, gold: [30, 80], h: 2.4, aggro: 30, art: artOrque('chef') },
-  troll: { name: 'Troll', hp: 120, B: 25, E: 6, dmg: [9, 18], acc: 66, def: 2, armor: 2, speed: 3.6, xp: 190, gold: [10, 40], h: 3.1, aggro: 24, art: { kind: 'model', model: 'pv_troll_guerrier', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  troll_pillard: { name: 'Troll des cols', hp: 140, B: 27, E: 6, dmg: [10, 20], acc: 68, def: 2, armor: 3, speed: 3.6, xp: 220, gold: [15, 50], h: 3.2, aggro: 24, art: { kind: 'model', model: 'pv_troll_pillard', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
+  troll: { name: 'Troll', hp: 120, B: 25, E: 6, dmg: [9, 18], acc: 66, def: 2, armor: 2, speed: 3.6, xp: 190, gold: [10, 40], h: 3.1, aggro: 24, art: artGrand('troll_guerrier') },
+  troll_pillard: { name: 'Troll des cols', hp: 140, B: 27, E: 6, dmg: [10, 20], acc: 68, def: 2, armor: 3, speed: 3.6, xp: 220, gold: [15, 50], h: 3.2, aggro: 24, art: artGrand('troll_pillard') },
+  /* pack trolls, ogres et géants (A09) ; règle du jeu : aucun monstre au-delà de 30 Blessures ni de 8 en Force */
+  troll_marais: { name: 'Troll des marais', hp: 105, B: 23, E: 6, dmg: [8, 17], acc: 66, def: 3, armor: 1, speed: 3.8, xp: 180, gold: [8, 34], h: 3.0, aggro: 26, art: artGrand('troll_eclaireur') },
+  ogre: { name: 'Ogre', hp: 105, B: 22, E: 5, dmg: [9, 17], acc: 68, def: 3, armor: 2, speed: 3.9, xp: 170, gold: [20, 60], h: 2.75, aggro: 26, art: artGrand('ogre_brute') },
+  ogre_boucher: { name: 'Ogre boucher', hp: 125, B: 24, E: 5, dmg: [10, 20], acc: 70, def: 3, armor: 2, speed: 3.8, xp: 210, gold: [25, 70], h: 2.85, aggro: 26, art: artGrand('ogre_boucher') },
+  geant: { name: 'Géant des collines', hp: 260, B: 28, F: 8, E: 7, dmg: [14, 28], acc: 64, def: 0, armor: 2, speed: 3.4, xp: 520, gold: [40, 120], h: 4.4, aggro: 34, art: artGrand('geant_collines') },
+  geant_borgne: { name: 'Géant borgne', hp: 300, B: 30, F: 8, E: 7, dmg: [15, 30], acc: 60, def: 0, armor: 3, speed: 3.3, xp: 600, gold: [50, 150], h: 4.7, aggro: 30, art: artGrand('geant_borgne') },
   ungor: { name: 'Homme-bête', hp: 30, dmg: [4, 10], acc: 70, def: 10, armor: 1, speed: 4.8, xp: 34, gold: [4, 14], h: 2.0, aggro: 26, art: { kind: 'model', model: 'cornu_des_landres', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   squelette_sprite: { name: 'Squelette', hp: 18, dmg: [3, 7], acc: 65, def: 5, armor: 1, speed: 3.4, xp: 20, gold: [0, 6], h: 1.8, aggro: 20, undead: true, art: { kind: 'humanoid', skin: '#d8d2bc', body: '#bdb69e', legs: '#bdb69e', weapon: 'sword', eyes: '#40e0ff', bones: true, shield: '#5a3a2a' } },
   skaven: { name: 'Guerrier des clans', hp: 22, dmg: [3, 8], acc: 72, def: 15, armor: 1, speed: 5.4, xp: 26, gold: [3, 12], h: 1.7, aggro: 24, art: { kind: 'model', model: 'ratier_des_cryptes', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
