@@ -68,6 +68,24 @@ registerMissionModel({
   obsolete: (o, monde) => monde.penurie?.(o.commanditaire.lieu) === false, // un convoi est arrivé entre-temps
 });
 
+// 2 bis. Un convoi exposé : le marchand qui le mène (ou un marchand du lieu qui l'attend) paie pour qu'on l'escorte.
+// Le convoi est celui de l'économie ; la mission s'achève quand il est livré avec la compagnie à ses côtés.
+registerMissionModel({
+  id: 'escorte_convoi', nom: 'Escorter un convoi', approches: ['combat', 'diplomatie'], commanditaires: ['marchand', 'aubergiste', 'notable', 'artisan'],
+  depuis(c) {
+    const cv = c.npc?.convoi ? c.monde.convoiEnRoute?.(c.npc.convoi) : c.monde.convoiExpose?.(c.ctx.placeId); if (!cv || cv.risque < .15) return null; // route sûre : personne ne paie des épées pour rien
+    return {
+      cle: cv.id, urgence: cv.risque >= .5 ? .8 : .6, base: cv.prime, jours: cv.etapes + 3,
+      raison: 'Un convoi de ' + cv.bienNom + ' va de ' + cv.deNom + ' à ' + cv.versNom + ' par une route peu sûre.',
+      texte: (cv.attaque ? 'On nous a déjà attaqués une fois.' : 'La route n’est pas sûre.') + ' Menez ce convoi de ' + cv.bienNom + ' jusqu’à ' + cv.versNom + ' : restez auprès des chariots jusqu’à l’arrivée.',
+      objectif: { type: 'convoi', convoi: cv.id, lieu: cv.vers, lieuNom: cv.versNom },
+      consequences: { succes: [{ type: 'reputation', niveau: 'village', ref: cv.vers, delta: .08, raison: 'a escorté un convoi jusqu’à bon port' }], echec: [{ type: 'reputation', niveau: 'village', ref: cv.de, delta: -.05, raison: 'a abandonné un convoi qu’il devait escorter' }] },
+    };
+  },
+  resolu: (o, monde) => { const s = monde.convoi?.(o.objectif.convoi), vu = monde.escorte?.(o.objectif.convoi); return o.statut === 'acceptee' && !!s?.livre && vu != null && s.jour - vu <= 1; }, // livré, et la compagnie était là la veille ou le jour même
+  obsolete: (o, monde) => { const s = monde.convoi?.(o.objectif.convoi); if (!s || s.enRoute) return false; const vu = monde.escorte?.(o.objectif.convoi); return !(o.statut === 'acceptee' && s.livre && vu != null && s.jour - vu <= 1); }, // arrivé sans la compagnie, pillé, ou perdu de vue
+});
+
 // 3. Le butin volé : le marchand ou l'aubergiste pillé veut récupérer ses biens, quitte à traiter. Quête à étapes,
 // information incomplète (il ne sait pas où est le butin), deux résolutions (reprendre par la force, ou racheter
 // par un receleur) et un rival possible : la garde, qui ne veut pas qu'on traite avec des brigands.

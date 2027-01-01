@@ -3,7 +3,8 @@
 // office et repos le Festag), le temps qu'il fait (sous la pluie, ceux du dehors restent à l'abri) et les
 // événements (la nuit et sous alerte, chacun rentre et le guet tient les portes). Les trajets suivent les rues.
 // Seuls les habitants proches de la compagnie marchent vraiment ; les autres sont replacés d'un coup.
-import { estNuit, estBrune, voyageDeNuit, raisonDehors, hebergementCherche, gensDeNuit, METIERS_DE_NUIT } from './nuit.js';
+import { lanterneDeRue } from './buildings.js';
+import { NUIT, estNuit, estBrune, voyageDeNuit, raisonDehors, hebergementCherche, gensDeNuit, METIERS_DE_NUIT, serviceDuGuet } from './nuit.js';
 import { equiperVoyageur } from './montures-rendu.js';
 import { passageVehicule } from './montures.js';
 import { seasonOf, dateOf, doy, doyOf, YEAR, WEEK } from './calendar.js';
@@ -197,12 +198,12 @@ function activiteMetier(n, ctx, P) {
   }
   if (F && F.kind === 'foire' && !guard && h >= 8 && h < 19 && u(21 + Math.floor(h / 3)) < (kind === 'marche' ? 1 : 0.6)) return { at: 'plaza', label: kind === 'marche' ? 'tient son étal à la foire' : kind === 'champs' ? 'vend ses bêtes à la foire' : 'court la foire' };
   if (h < w0 - 0.7 || h >= 21.6) { // la nuit
-    if (guard) return u(1) < 0.5 ? { at: 'gate', label: 'monte la garde à la porte' } : { at: 'plaza', label: 'fait sa ronde de nuit' };
-    if (h >= 21.6 && h < 23.3 && u(2) < 0.12) return { at: 'tavern', inside: true, label: "s'attarde à l'auberge" };
+    if (guard) return guet(n, hour, ctx, true);
+    if (h >= 21.6 && h < 23.3 && u(2) < (P?.taverne ?? 0.12) * 1.5) return { at: 'tavern', inside: true, label: "s'attarde à l'auberge" }; /* l'auberge est le seul endroit animé : ceux qui y vont d'ordinaire y restent tard */
     return { at: 'home', inside: true, label: 'dort' };
   }
   if (h < w0) return { at: 'home', label: 'se prépare devant sa porte' };
-  if (guard) return wd === 2 && h < 13 ? { at: 'plaza', label: 'surveille le marché' } : u(3 + Math.floor(h / 3)) < 0.6 ? { at: 'gate', label: 'garde la porte' } : { at: 'plaza', label: 'fait sa ronde' };
+  if (guard) { const g = guet(n, hour, ctx, false); return g.service && wd === 2 && h < 13 && g.at !== 'gate' ? { at: 'plaza', label: 'surveille le marché' } : g; }
   if (wd === 7) { // Festag : office le matin, repos ensuite
     if (h >= 7.5 && h < 10) return { at: 'temple', label: "à l'office du Festag" };
     if (h < 18) return bad || u(4) < 0.3 ? { at: 'home', inside: true, label: `se repose chez ${lui}` } : u(4) < 0.65 ? { at: 'plaza', label: 'flâne sur la place' } : { at: 'tavern', inside: u(5) < 0.6, label: "boit à l'auberge" };
@@ -291,8 +292,17 @@ function spotOf(n, at, z, geste = 'repos', jour = 0, poste = null) {
 }
 
 // À appeler à chaque image. ctx : { time, season, weather, alert, pos (compagnie), dt, light }
+// Le guet : trois quarts (nuit.js : serviceDuGuet). Hors de son quart, le garde dort ; à l'heure de la relève, celui qui
+// monte va prendre son poste à la porte et celui qui descend rentre. La ronde passe par la place, la porte, le puits et
+// l'auberge, un quart d'heure à chaque endroit. Sous alerte, tout le monde est à son poste.
+function guet(n, hour, ctx, nuit) { const S = serviceDuGuet({ cle: n.id, rang: n.guetRang ?? 0, effectif: n.guetN ?? 1, heure: hour }); if (ctx.alert) return { at: 'gate', label: 'tient la porte, en alerte', service: true };
+  if (S.releve === 'monte') return { at: 'gate', label: 'vient prendre la relève', service: true }; if (S.releve === 'descend') return { at: 'gate', label: 'passe les consignes à la relève', service: true };
+  if (!S.service) return hour >= 19 && hour < 21.5 && hsh(n.id, 71) < 0.4 ? { at: 'tavern', inside: true, label: 'boit sa solde, son quart fini' } : { at: 'home', inside: true, label: hour >= 21.5 || hour < 6 ? 'dort, son quart fini' : 'se repose, hors de son quart' };
+  if (S.poste === 'ronde') { const ou = ['plaza', 'gate', 'well', 'tavern'][Math.floor(ctx.time / 15 + hsh(n.id, 72) * 4) % 4]; return { at: ou, label: nuit ? 'fait sa ronde de nuit, lanterne à la main' : 'fait sa ronde', service: true }; }
+  return S.poste === 'porte' ? { at: 'gate', label: nuit ? 'monte la garde à la porte' : 'garde la porte', service: true } : { at: 'gate', label: 'veille au corps de garde', service: true }; }
 export function updatePeople(z, ctx) {
   if (z.indoor || !z.npcs?.length) return;
+  if (!z.guetFait) { z.guetFait = true; const Gs = z.npcs.filter((n) => (JOBS[n.job || n.title] || '') === 'garde'); Gs.forEach((n, i) => { n.guetRang = i; n.guetN = Gs.length; }); } /* l'effectif du guet est celui des gardes du lieu */
   if (!z.people) { // préparation du lieu
     const cfg = z.cfg, B = cfg.buildings || [];
     z.people = { graph: graphOf(cfg), cursor: 0, last: ctx.time, taverns: B.filter((b) => b.use === 'tavern'), stables: B.filter((b) => b.use === 'stable' && !b.dep), temples: B.filter((b) => b.kind === 'temple'), well: B.find((b) => b.kind === 'well') || null,
@@ -356,16 +366,40 @@ const WAYFARERS = [
 ];
 const FEMMES = ['Berta', 'Dietlinde', 'Frida', 'Hedwig', 'Jutta', 'Lene', 'Notburga', 'Petra'];
 const NAMES = ['Anselm', 'Berta', 'Conrad', 'Dietlinde', 'Emmerich', 'Frida', 'Gunther', 'Hedwig', 'Ignaz', 'Jutta', 'Karl', 'Lene', 'Matthias', 'Notburga', 'Oswin', 'Petra'];
+// Un prénom du pays, toujours le même pour une même clé (convois-joueur.js : le marchand d'un convoi)
+export function prenomStable(cle) { const name = NAMES[Math.floor(hsh(String(cle), 41) * NAMES.length)]; return { name, fem: FEMMES.includes(name) }; }
 // Gens de la nuit : ceux qu'une ville fait vivre après la tombée du jour (nuit.js : gensDeNuit, selon sa taille et l'heure).
 // Détaillés seulement là où se trouve le joueur ; ils disparaissent au matin. Le veilleur fait sa ronde, les autres se
 // tiennent près de la place et de l'auberge.
-export function updateGensDeNuit(z, ctx) { if (z.indoor || !z.place?.pop || !z.cfg?.plaza) return; const N = (z.gensDeNuit ||= new Map()), hour = (ctx.time / 60) % 24, L = ctx.alert ? [] : gensDeNuit({ id: z.place.id, pop: z.place.pop }, hour), ids = new Set(L.map((g) => g.id)), pz = z.cfg.plaza;
-  for (const [id, n] of N) if (!ids.has(id)) { z.group.remove(n.actor.obj); N.delete(id); const i = z.npcs.indexOf(n); if (i >= 0) z.npcs.splice(i, 1); const j = z.interactables.indexOf(n.it); if (j >= 0) z.interactables.splice(j, 1); }
-  for (const g of L) { let n = N.get(g.id); if (!n) { const u = (k) => hsh(g.id, k), a0 = u(3) * 6.2832, r = (pz.r || 10) * (g.lieu === 'rues' ? 1.5 : g.lieu === 'quartier bourgeois' ? 1.9 : g.lieu === 'établissement' ? 1.7 : 0.75) + 3, x = pz.x + Math.cos(a0) * r, zz = pz.z + Math.sin(a0) * r; if (z.solidAt?.(x, zz)) continue;
-      const M = METIERS[g.fonction], prenom = (g.femme ? FEMMES : NAMES.filter((q) => !FEMMES.includes(q)))[Math.floor(u(5) * (g.femme ? FEMMES.length : NAMES.length - FEMMES.length))], app = apparenceMetier(g.id, g.fonction, { sexe: g.femme ? 'femme' : 'homme', ans: Math.round(M.age[0] + u(6) * (M.age[1] - M.age[0])) }); if (!app) continue;
-      n = { id: g.id, name: prenom, title: M.nom[g.femme ? 1 : 0], role: 'nightfolk', fonction: g.fonction, race: 'humain', face: app.portrait, x, z: zz, a0, r, doing: METIERS_DE_NUIT[g.fonction].lieu, nuit: true }; n.actor = createActor({ kind: 'perso', spec: app }, g.femme ? 1.69 : 1.76, 'npc:' + g.id); n.actor.activite?.(M.geste || 'repos'); n.sprite = n.actor.obj; z.group.add(n.actor.obj);
-      n.it = { kind: 'npc', npc: n.id, x, z: zz, r: 3.4, label: `Parler à ${n.name} (${n.title.toLowerCase()})` }; z.npcs.push(n); z.interactables.push(n.it); N.set(g.id, n); }
-    const d = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z); if (g.fonction === 'veilleur' && d > 4.5) { const a = n.a0 + ctx.time * 0.012, x = pz.x + Math.cos(a) * n.r, zz = pz.z + Math.sin(a) * n.r; if (!z.solidAt?.(x, zz)) { n.actor.face(Math.atan2(x - n.x, zz - n.z)); n.x = x; n.z = zz; if (n.pose !== 'walk') { n.pose = 'walk'; n.actor.pose('walk'); } } } else if (n.pose !== 'idle') { n.pose = 'idle'; n.actor.pose('idle'); if (d <= 4.5) n.actor.face(Math.atan2(ctx.pos.x - n.x, ctx.pos.z - n.z)); }
+// Une personne de la nuit : toujours la même pour un même lieu et un même métier (dehors comme dans la salle de l'auberge)
+export function creerGenDeNuit(g, x, zz) { const u = (k) => hsh(g.id, k), M = METIERS[g.fonction], prenom = (g.femme ? FEMMES : NAMES.filter((q) => !FEMMES.includes(q)))[Math.floor(u(5) * (g.femme ? FEMMES.length : NAMES.length - FEMMES.length))], app = apparenceMetier(g.id, g.fonction, { sexe: g.femme ? 'femme' : 'homme', ans: Math.round(M.age[0] + u(6) * (M.age[1] - M.age[0])) }); if (!app) return null;
+  const n = { id: g.id, name: prenom, title: M.nom[g.femme ? 1 : 0], role: 'nightfolk', fonction: g.fonction, race: 'humain', face: app.portrait, x, z: zz, doing: METIERS_DE_NUIT[g.fonction].lieu, nuit: true }; n.actor = createActor({ kind: 'perso', spec: app }, g.femme ? 1.69 : 1.76, 'npc:' + g.id); n.actor.activite?.(M.geste || 'repos'); n.sprite = n.actor.obj; n.it = { kind: 'npc', npc: n.id, x, z: zz, r: 3.4, label: `Parler à ${n.name} (${n.title.toLowerCase()})` }; return n; }
+// Ceux qui sont dans la salle de l'auberge à cette heure : les habitants que leur emploi du temps y met (« trinque »,
+// « s'attarde », « boit sa solde »…) et les gens de la nuit dont c'est la place. Ce sont les mêmes personnes que dehors.
+export function clientsDeLaSalle(habitants, lieu, ctx, max = 10) { const hour = (ctx.time / 60) % 24, out = []; for (const n of habitants) { if (out.length >= max) break; if (n.role === 'traveller' || n.role === 'nightfolk' || !n.name) continue; let a = null; try { a = activity(n, ctx); } catch { a = null; } if (a?.at === 'tavern' && a.inside) out.push({ n, doing: a.label }); }
+  const nuit = ctx.alert ? [] : gensDeNuit(lieu, hour).filter((g) => METIERS_DE_NUIT[g.fonction].lieu === 'auberge' && g.fonction !== 'videur'); return { habitants: out, nuit }; } /* le videur est à la porte, dehors : jamais deux fois */
+// Les lieux de la nuit d'un bourg, choisis une fois parmi ses maisons réelles : l'établissement (une maison proche de la
+// place, dans les villes qui en ont un) et le logis de chacun. Rien n'est construit : une lanterne et une enseigne.
+function lieuxDeNuit(z) { if (z.nuitLieux) return z.nuitLieux; const B = z.cfg.buildings || [], pz = z.cfg.plaza, maisons = B.filter((b) => b.kind === 'house' && (b.use || 'house') === 'house' && !b.etat && !b.dep), devant = (b, d = 2.2) => { const fx = b.rot != null ? Math.sin(b.rot) : { e: 1, w: -1 }[b.door] || 0, fz = b.rot != null ? Math.cos(b.rot) : { s: 1, n: -1 }[b.door] || 0, dd = (b.rot != null ? b.d : fx ? b.w : b.d) / 2; return { x: b.x + fx * (dd + d), z: b.z + fz * (dd + d), fx, fz }; };
+  const proches = maisons.map((b) => [b, Math.hypot(b.x - pz.x, b.z - pz.z)]).filter((q) => q[1] > (pz.r || 10) + 8 && q[1] < 140).sort((a, b) => a[1] - b[1]), etab = z.place.pop >= METIERS_DE_NUIT.tenancier_plaisir.taille && proches.length ? proches[Math.floor(hsh(z.place.id, 81) * Math.min(6, proches.length))][0] : null, L = (z.nuitLieux = { maisons, devant, etab, taverne: B.find((b) => b.use === 'tavern') || null });
+  if (etab) { const p = devant(etab, 0.6), l = lanterneDeRue(), x = p.x - p.fz * 1.4, zz = p.z + p.fx * 1.4; l.position.set(x, z.heightAt(x, zz), zz); l.rotation.y = Math.atan2(p.fz, -p.fx); z.group.add(l); (z.lanternes ||= []).push({ x, z: zz }); z.interactables.push({ kind: 'sign', text: 'Une lanterne, des volets clos, de la musique étouffée. Maison de plaisir : on n’y entre pas sans être connu.', x: p.x, z: p.z, r: 2.6, label: 'Regarder la maison à la lanterne' }); }
+  return L; }
+// Gens de la nuit : ceux qu'une ville fait vivre après la tombée du jour (nuit.js : gensDeNuit, selon sa taille et l'heure).
+// Détaillés seulement là où se trouve le joueur. Chacun a son logis (une maison du bourg) : il en sort à son heure,
+// gagne son poste par les rues, et y rentre quand sa nuit est finie. Le veilleur tourne : place, porte, puits, auberge.
+export function updateGensDeNuit(z, ctx) { if (z.indoor || !z.place?.pop || !z.cfg?.plaza || !z.people?.graph) return; const N = (z.gensDeNuit ||= new Map()), hour = (ctx.time / 60) % 24, K = lieuxDeNuit(z), pz = z.cfg.plaza;
+  const L = ctx.alert ? [] : gensDeNuit({ id: z.place.id, pop: z.place.pop }, hour).filter((g) => METIERS_DE_NUIT[g.fonction].lieu !== 'auberge' || g.fonction === 'videur'), ids = new Set(L.map((g) => g.id)); /* musiciens et joueurs sont dans la salle (game.js : peuplerSalle) ; le videur se tient à la porte */
+  const retirer = (n) => { z.group.remove(n.actor.obj); N.delete(n.id); const i = z.npcs.indexOf(n); if (i >= 0) z.npcs.splice(i, 1); const j = z.interactables.indexOf(n.it); if (j >= 0) z.interactables.splice(j, 1); };
+  const poste = (g, n) => { const u = (k) => hsh(g.id, k), t = K.taverne && K.devant(K.taverne, 2.4), e = K.etab && K.devant(K.etab, 1.6), anneau = (f) => { const a = u(3) * 6.2832, r = (pz.r || 10) * f + 3; return { x: pz.x + Math.cos(a) * r, z: pz.z + Math.sin(a) * r }; };
+    if (g.fonction === 'veilleur') { const tour = ['plaza', 'gate', 'well', 'tavern'][Math.floor(ctx.time / 15 + u(72) * 4) % 4]; return spotOf({ ...n, home: n.logis || { x: pz.x, z: pz.z } }, tour, z, 'garde', Math.floor(ctx.time / 1440)); }
+    if (g.fonction === 'videur' && t) return { x: t.x + t.fz * 1.6, z: t.z - t.fx * 1.6 }; if (g.fonction === 'compagnie') return t ? { x: t.x - t.fz * (2.5 + u(4) * 3), z: t.z + t.fx * (2.5 + u(4) * 3) } : anneau(0.75); if ((g.fonction === 'tenancier_plaisir' || g.fonction === 'portier') && e) return g.fonction === 'portier' ? { x: e.x + e.fz * 1.1, z: e.z - e.fx * 1.1 } : { x: e.x - e.fz * 1.1, z: e.z + e.fx * 1.1 }; return anneau(g.fonction === 'courtisan' ? 1.6 : 1.2); };
+  for (const g of L) { let n = N.get(g.id); if (!n) { const logis = g.fonction === 'tenancier_plaisir' && K.etab ? K.etab : K.maisons.length ? K.maisons[Math.floor(hsh(g.id, 83) * K.maisons.length)] : null, d0 = logis ? K.devant(logis, 1.2) : { x: pz.x, z: pz.z }; n = creerGenDeNuit(g, d0.x, d0.z); if (!n) continue; n.logis = logis; n.g = g; z.group.add(n.actor.obj); z.npcs.push(n); z.interactables.push(n.it); N.set(g.id, n); n.cleBut = null; }
+    n.rentre = false; const cle = g.fonction === 'veilleur' ? Math.floor(ctx.time / 15) : 0; if (n.cleBut !== cle) { n.cleBut = cle; const but = poste(g, n); if (but && !z.solidAt?.(but.x, but.z)) { n.path = route(z.people.graph, n.x, n.z, but.x, but.z); n.actor.pose('walk'); } } }
+  for (const n of [...N.values()]) { if (!ids.has(n.id) && !n.rentre) { n.rentre = true; const d0 = n.logis ? K.devant(n.logis, 1.2) : null; if (!d0) { retirer(n); continue; } n.path = route(z.people.graph, n.x, n.z, d0.x, d0.z); n.actor.pose('walk'); n.doing = 'rentre se coucher, sa nuit finie'; } /* sa nuit finie, il rentre chez lui par les rues */
+    const d = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z), parle = d < 4.5 && !n.rentre;
+    if (n.path && !parle) { let step = 1.7 * ctx.dt * (d > 150 ? 3 : 1); while (step > 0 && n.path.length) { const [tx, tz] = n.path[0], l = Math.hypot(tx - n.x, tz - n.z); if (l <= step) { n.x = tx; n.z = tz; step -= l; n.path.shift(); } else { n.x += (tx - n.x) / l * step; n.z += (tz - n.z) / l * step; n.actor.face(Math.atan2(tx - n.x, tz - n.z)); step = 0; } } if (!n.path.length) { n.path = null; n.actor.pose('idle'); if (n.rentre) { retirer(n); continue; } } }
+    else if (parle) n.actor.face(Math.atan2(ctx.pos.x - n.x, ctx.pos.z - n.z));
+    if (parle !== n.arret) { n.arret = parle; n.actor.pose(parle || !n.path ? 'idle' : 'walk'); }
     n.actor.obj.position.set(n.x, z.heightAt(n.x, n.z), n.z); n.it.x = n.x; n.it.z = n.z; if (d < 110) n.actor.update(ctx.dt, ctx.light, false); } }
 export function updateTravellers(z, ctx) {
   if (z.indoor || !z.roadSegs?.length) return;
@@ -379,25 +413,52 @@ export function updateTravellers(z, ctx) {
     if (s) {
       const segs = z.roadSegs.filter((q) => q.e === s.e), i = segs.indexOf(s), dir = Math.random() < 0.5 ? 1 : -1, from = dir > 0 ? s.e.a : s.e.b, to = dir > 0 ? s.e.b : s.e.a;
       const brune = hour >= 18.5 || hour < 6.5, kinds = WAYFARERS.filter((k) => k.min <= s.rank && (!ctx.simulatedTrade || k.title !== 'Marchand') && (nuit ? voyageDeNuit(k.fonction) : !k.nuit || brune)), k = kinds[Math.floor(Math.random() * kinds.length)] || WAYFARERS.find((q) => q.fonction === 'contrebandier'), tint = ['#a08a60', '#8a9a80', '#b09080', '#7c6a58'][T.n % 4];
+      /* on voyage rarement seul : pèlerins, paysans et colporteurs vont à deux ou trois, les patrouilles par deux */
+      const nb = nuit ? (k.fonction === 'patrouilleur' ? 2 : 1) : { pelerin: 1 + Math.floor(Math.random() * 3), fermier: 1 + Math.floor(Math.random() * 2), colporteur: 1 + Math.floor(Math.random() * 1.6), patrouilleur: 2, vagabond: 1 + Math.floor(Math.random() * 1.5) }[k.fonction] || 1; let chef = null;
+      for (let c = 0; c < nb; c++) {
       const n = { id: `${z.id}:route${T.n++}`, name: NAMES[Math.floor(Math.random() * NAMES.length)], title: k.title, role: 'traveller', travelFrom: from.id, travelTo: to.id, doing: k.does(from.name, to.name, ctx.produce(from)) + (nuit ? ` ; de nuit, parce qu'il ${raisonDehors({ fonction: k.fonction, heure: hour })?.dit || 'le faut'}` : estBrune(hour) ? ` ; le jour baisse : ${{ chambre: 'une chambre l’attend à l’auberge', salle_commune: 'il dormira dans la salle commune', relais: 'il s’arrêtera au relais', temple: 'le temple lui ouvrira sa porte', grange: 'il demandera la grange d’une ferme', abri: 'il connaît un abri', bivouac: 'il campera à l’écart du chemin' }[hebergementCherche({ fonction: k.fonction, lieu: { auberge: (to.pop || 0) >= 250, relais: !!to.relay, temple: (to.pop || 0) >= 400, ferme: true } })]}` : ''), nuit, state: s.state, x: dir > 0 ? s.ax : s.bx, z: dir > 0 ? s.az : s.bz, segs, i, dir, side: (Math.random() - 0.5) * s.w * 0.5 };
       const fem = FEMMES.includes(n.name), u = Math.random(), race = ['patrouilleur', 'eclaireur', 'messager'].includes(k.fonction) ? 'humain' : u < 0.08 ? 'halfelin' : u < 0.12 ? 'nain' : u < 0.14 ? 'elfe' : 'humain', app = apparenceMetier(n.id + n.name, k.fonction, { sexe: fem ? 'femme' : 'homme', race, pluie: ['pluie', 'orage'].includes(ctx.weather), froid: (ctx.season || seasonOf(ctx.time)) === 'hiver' || ctx.weather === 'neige' }); /* chacun a l'allure de sa fonction, est de son peuple, et s'habille pour le temps qu'il fait */
       if (app) { n.face = app.portrait; n.fonction = k.fonction; n.title = METIERS[k.fonction].nom[fem ? 1 : 0] === k.title || fem ? METIERS[k.fonction].nom[fem ? 1 : 0] : k.title; if (race !== 'humain') { n.race = race; n.title = `${n.title} ${peupleDe(race).nom[fem ? 1 : 0]}`; } }
       n.actor = createActor(app ? { kind: 'perso', spec: app } : k.art(tint), app ? (fem ? 1.69 : 1.76) * peupleDe(n.race).taille : 1.85, 'npc:' + n.id); n.actor.activite?.(k.geste || 'repos');
       { const eq = equiperVoyageur(n.actor, k.fonction, app ? (fem ? 1.69 : 1.76) * peupleDe(n.race).taille : 1.85, n.id, { w: s.w, tier: s.e?.tier || (s.e?.cls === 'grande' ? 'grande' : s.e?.cls === 'route' ? 'route' : 'chemin'), surf: s.surf, state: s.state }, passageVehicule); n.actor = eq.acteur; n.vitesse = eq.vitesse; n.allure = eq.allure || 'walk'; if (eq.vehicule) { n.side = 0; n.vehicule = eq.vehicule; } } /* messagers, éclaireurs et patrouilleurs vont à cheval, le marchand à dos de mule, le charretier et le postillon mènent leur attelage — si la voie le permet */
+      n.gite = hebergementCherche({ fonction: k.fonction, lieu: { auberge: (to.pop || 0) >= 250, relais: !!to.relay, temple: (to.pop || 0) >= 400, ferme: true } }); n.versNom = to.name; n.jour = n.doing.split(' ; ')[0]; /* où il dormira ce soir, d'après ce que sa destination offre */
       n.sprite = n.actor.obj; n.actor.pose(n.allure); z.group.add(n.actor.obj);
       n.it = { kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 3.6, label: `Parler à ${n.name} (${n.title.toLowerCase()} de passage)` };
       z.npcs.push(n); z.interactables.push(n.it); T.list.push(n);
+      if (n.vehicule) n.side = Math.max(0.3, Math.min(1.2, s.w / 2 - 1.3)); /* un attelage tient sa droite */
+      if (chef) { n.suit = chef; n.ecart = n.actor.monte ? 3.4 : 1.7 * c; n.side = chef.side + (c % 2 ? 0.8 : -0.8); n.jour = `fait route avec ${chef.name}, vers ${to.name}`; n.doing = n.jour; n.gite = chef.gite; } else chef = n; if (n.vehicule) break; }
     }
   }
+  /* au matin, ceux qui ont dormi à la halte ou au bourg en ressortent, chacun à son heure, et reprennent leur route */
+  if (T.heberges?.length && !nuit && hour >= NUIT.fin && hour < 10 && !ctx.alert) for (const n of [...T.heberges]) { if (hour < n.depart) continue; T.heberges.splice(T.heberges.indexOf(n), 1); if (n.i < 0 || n.i >= n.segs.length) continue; if (n.cible && !n.cible.bourg) { n.x = n.cible.x; n.z = n.cible.z; } if (n.demiTour) { n.dir = -n.dir; n.demiTour = false; }
+    n.arrive = false; n.soir = false; n.cible = null; n.presse = false; n.horsRoute = false; n.camp = false; n.gare = false; n.stopped = false; n.doing = `${n.jour} ; a dormi à la halte et reprend sa route`; n.actor.pose(n.allure || 'walk'); z.group.add(n.actor.obj); z.npcs.push(n); z.interactables.push(n.it); T.list.push(n); }
+  if (T.heberges?.length && hour >= 10 && hour < NUIT.brune) T.heberges.length = 0; /* ceux qu'on n'a pas vus repartir sont loin */
   for (const n of [...T.list]) {
     const s = n.segs[n.i], tx = n.dir > 0 ? s.bx : s.ax, tz = n.dir > 0 ? s.bz : s.az, l = Math.hypot(tx - n.x, tz - n.z), d = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z), talk = d < 4.5;
-    n.actor.distance?.(d); if (!talk) { const step = (n.vitesse || 1.9) * ctx.dt; if (l <= step) { n.x = tx; n.z = tz; n.i += n.dir; } else { n.x += (tx - n.x) / l * step; n.z += (tz - n.z) / l * step; } }
-    if (talk !== n.stopped) { n.stopped = talk; n.actor.pose(talk ? 'idle' : n.allure || 'walk'); }
-    const gone = n.i < 0 || n.i >= n.segs.length || d > 330 || (quiet && !n.nuit && d > 120); /* à la nuit tombée les voyageurs du jour ont gagné leur gîte ; ceux de la nuit ont leurs raisons */
-    if (gone) { z.group.remove(n.actor.obj); T.list.splice(T.list.indexOf(n), 1); z.npcs.splice(z.npcs.indexOf(n), 1); z.interactables.splice(z.interactables.indexOf(n.it), 1); continue; }
-    const ox = -(tz - n.z) / (l || 1) * n.side, oz = (tx - n.x) / (l || 1) * n.side;
+    /* le soir : on gagne la halte la plus proche (ferme, auberge de route, bourg) un peu avant la nuit ; on ne campe au bord du chemin que s'il n'y en a pas à portée. Un groupe fait comme son chef. À l'aube on repart vers la même destination. */
+    if (!n.nuit) { const chefN = n.suit && T.list.includes(n.suit) ? n.suit : null, soir = hour >= NUIT.brune || hour < NUIT.fin;
+      if (soir && !n.soir) { n.soir = true; if (chefN) n.cible = chefN.cible; else { let best = null, bd = 380; for (const it of z.interactables) { if (!(it.zone && String(it.zone).startsWith('rural-interior:'))) continue; const dd = Math.hypot(it.x - n.x, it.z - n.z); if (dd < bd) { bd = dd; best = { x: it.x, z: it.z, nom: 'la halte' }; } } if (!best && z.place?.pop && Math.hypot(n.x, n.z) < 650) best = { x: 0, z: 0, nom: z.place.name || 'le bourg', bourg: true }; n.cible = best; } if (n.cible) n.doing = `${n.jour} ; le jour baisse : ${n.vehicule ? 'il mène son attelage à' : 'il gagne'} ${n.cible.nom} pour la nuit`; }
+      if (!soir && n.soir) { n.soir = false; n.cible = null; n.presse = false; if (n.camp) { n.camp = false; n.side = n.side0 ?? n.side; n.actor.pose(n.allure || 'walk'); } n.doing = n.jour; }
+      if (nuit && n.cible && !n.presse && !n.camp) { n.presse = true; n.doing = `${n.jour} ; la nuit l'a surpris : il presse le pas vers ${n.cible.nom}`; }
+      const camp = !!n.camp || (nuit && !ctx.alert && !n.cible); if (camp && !n.camp) { n.camp = true; n.side0 = n.side; if (!n.gare) n.side = (n.side0 >= 0 ? 1 : -1) * (5.5 + (n.ecart || 0) * 0.6); n.actor.pose('idle'); n.actor.activite?.('repos'); n.doing = `${n.jour} ; aucune halte à portée : bivouaque au bord du chemin, et repartira à l'aube vers ${n.versNom || 'sa destination'}`; } }
+    /* deux attelages qui se croisent : sur une voie large chacun garde sa droite ; sur une voie étroite, celui qui en a la place se range sur le bas-côté et laisse passer */
+    if (n.vehicule && !n.camp) { const autre = T.list.find((o) => o !== n && o.vehicule && o.dir !== n.dir && o.segs[0]?.e === n.segs[0]?.e && Math.hypot(o.x - n.x, o.z - n.z) < 22) || [...(z.economicConvoys?.groups.values() || [])].map((g) => g.last && { x: g.last.x, z: g.last.z, convoi: true }).find((o) => o && Math.hypot(o.x - n.x, o.z - n.z) < 22), large = s.w >= 5.2, base = Math.max(0.3, Math.min(1.2, s.w / 2 - 1.3)), cibleCote = autre ? (large ? Math.min(s.w / 2 - 1.1, 1.6) : s.w / 2 + 1.1) : base; n.side += (cibleCote - n.side) * Math.min(1, ctx.dt * 1.5); n.range = !!autre && !large && (autre.convoi || n.id < autre.id); /* sur voie étroite, un seul s'arrête : l'autre passe */ }
+    n.actor.distance?.(d); let cap = l > 0.05 ? Math.atan2(tx - n.x, tz - n.z) : n.cap ?? 0; n.cap = cap; /* arrêté sur un point du tracé, on garde son cap */ const suitDePres = n.suit && T.list.includes(n.suit) && !n.suit.camp && Math.hypot(n.suit.x - n.x, n.suit.z - n.z) < (n.ecart || 1.7);
+    if (!talk && !n.camp && !n.range && !suitDePres) { const step = (n.vitesse || 1.9) * (n.soir && n.cible ? 1.15 : 1) * ctx.dt, C = n.cible, dc = C ? Math.hypot(C.x - n.x, C.z - n.z) : 0;
+      if (C?.bourg && dc < (z.cfg.built || 60) + 6) n.arrive = true; /* entré dans le bourg : il y dort */
+      else if (C?.bourg && !n.demiTour && Math.hypot(tx, tz) > dc + 0.5) { n.demiTour = true; n.dir = -n.dir; } /* le bourg est derrière lui : il rebrousse chemin plutôt que de marcher dans la nuit */
+      else if (C && !C.bourg && dc < (n.vehicule ? 9 : 2.2)) { if (n.vehicule) { n.camp = true; n.gare = true; n.side0 = n.side; n.actor.pose('idle'); n.doing = `${n.jour} ; a dételé devant la halte pour la nuit`; } else n.arrive = true; } /* arrivé : le piéton entre, l'attelage reste devant la porte */
+      else if (C && !C.bourg && Math.hypot(C.x - tx, C.z - tz) > dc - 0.5) { n.x += (C.x - n.x) / dc * step; n.z += (C.z - n.z) / dc * step; n.horsRoute = true; cap = Math.atan2(C.x - n.x, C.z - n.z); n.cap = cap; } /* la route ne rapproche plus : on coupe vers la porte */
+      else if (l <= step) { n.x = tx; n.z = tz; n.i += n.dir; } else { n.x += (tx - n.x) / l * step; n.z += (tz - n.z) / l * step; } }
+    const arret = talk || n.camp || n.range || suitDePres; if (arret !== n.stopped) { n.stopped = arret; n.actor.pose(arret ? 'idle' : n.allure || 'walk'); }
+    const gone = n.arrive || n.i < 0 || n.i >= n.segs.length || d > 330 || (quiet && !n.nuit && !n.camp && !n.cible && d > 120); /* à la nuit tombée les voyageurs du jour ont gagné leur gîte ; ceux de la nuit ont leurs raisons */
+    if (gone) { z.group.remove(n.actor.obj); T.list.splice(T.list.indexOf(n), 1); z.npcs.splice(z.npcs.indexOf(n), 1); z.interactables.splice(z.interactables.indexOf(n.it), 1);
+      if (n.arrive && (T.heberges ||= []).length < 12) { n.depart = NUIT.fin + 0.3 + hsh(n.id, 77) * 1.4; T.heberges.push(n); } /* il dort à la halte : on le reverra en sortir demain matin, vers la même destination */
+      continue; }
+    const cote = n.horsRoute ? 0 : n.side, ox = -(tz - n.z) / (l || 1) * cote, oz = (tx - n.x) / (l || 1) * cote;
     n.actor.obj.position.set(n.x + ox, z.heightAt(n.x + ox, n.z + oz), n.z + oz); n.it.x = n.x + ox; n.it.z = n.z + oz;
-    n.actor.face(talk ? Math.atan2(ctx.pos.x - n.x, ctx.pos.z - n.z) : Math.atan2(tx - n.x, tz - n.z));
+    /* on se tourne vers qui vous parle — mais une charrette ou un cheval ne pivote pas sur place : seul le conducteur tourne la tête et le buste */
+    if (n.actor.cavalier) { n.actor.face(cap); const rel = talk ? Math.atan2(Math.sin(Math.atan2(ctx.pos.x - n.x, ctx.pos.z - n.z) - cap), Math.cos(Math.atan2(ctx.pos.x - n.x, ctx.pos.z - n.z) - cap)) : 0; n.actor.cavalier.obj.rotation.y = Math.max(-1.3, Math.min(1.3, rel)); } else n.actor.face(talk ? Math.atan2(ctx.pos.x - n.x, ctx.pos.z - n.z) : cap);
     if (d < 120) n.actor.update(ctx.dt, ctx.light, false);
   }
 }
