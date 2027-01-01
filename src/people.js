@@ -365,6 +365,8 @@ const WAYFARERS = [
 ];
 const FEMMES = ['Berta', 'Dietlinde', 'Frida', 'Hedwig', 'Jutta', 'Lene', 'Notburga', 'Petra'];
 const NAMES = ['Anselm', 'Berta', 'Conrad', 'Dietlinde', 'Emmerich', 'Frida', 'Gunther', 'Hedwig', 'Ignaz', 'Jutta', 'Karl', 'Lene', 'Matthias', 'Notburga', 'Oswin', 'Petra'];
+// Un prénom du pays, toujours le même pour une même clé (convois-joueur.js : le marchand d'un convoi)
+export function prenomStable(cle) { const name = NAMES[Math.floor(hsh(String(cle), 41) * NAMES.length)]; return { name, fem: FEMMES.includes(name) }; }
 // Gens de la nuit : ceux qu'une ville fait vivre après la tombée du jour (nuit.js : gensDeNuit, selon sa taille et l'heure).
 // Détaillés seulement là où se trouve le joueur ; ils disparaissent au matin. Le veilleur fait sa ronde, les autres se
 // tiennent près de la place et de l'auberge.

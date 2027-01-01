@@ -976,3 +976,25 @@ souffle 70, brigand 78.
 souffle » ; les déplacements en vue tactique ne coûtent pas de souffle ; l'essoufflement complet (25) n'a pas été atteint
 en jeu pendant l'essai (il l'est dans les tests de règles : 25 à 35 coups).
 Aucun impact dialogue : règle de combat, sans fait nouveau pour les habitants.
+
+
+## Audit des sauvegardes, des performances et des doublons (A06) — périmètre : lots A01 à A05
+
+**Sauvegardes.** Partie avec tout l'état nouveau (gardes réglées à la main, tente et clochettes, fatigue de combat avec
+compte de coups, convoi attaqué et escorté, registre des escortes) : sauvegardée puis relue en surface — tout est
+retrouvé à l'identique, bilan de l'économie juste. Sauvegarde et relecture sous terre (tumulus), puis seconde relecture
+et retour en surface : économie identique (jour, convois, départs, stocks), fatigue conservée, bivouac permis sous terre.
+Ancienne sauvegarde v3 : conforme.
+- Constat sans défaut : le pas quotidien de l'économie s'étale sur plusieurs images ; une sauvegarde faite avant sa fin
+  contient un jour incomplet que la relecture termine aussitôt. L'état obtenu est le même que sans relecture (mesuré :
+  63 convois, 217 départs, même stock de grain dans les deux cas). Rien n'est produit ni expédié deux fois.
+**Performances** (rendu logiciel, Wurtbad, même point de vue) : 6,7 images par seconde de jour, 7,3 de nuit avec 9 gens
+de la nuit et 25 lanternes ; référence avant ces lots : 6,8. Pas de recul mesurable. Non mesuré sur une vraie carte
+graphique.
+**Doublons.** Corrigé : la liste de prénoms des marchands de convoi recopiait celle des habitants (`prenomStable` de
+`people.js` la remplace). Restant, volontaire : la petite fonction de hachage est recopiée dans treize modules purs pour
+qu'ils restent sans dépendance. Contrôlé : une seule table pour le matériel de bivouac (la boutique la lit), pour les
+hébergements (repos lus dans `fatigue.js`), pour les rythmes, pour les règles des convois ; les gardes du guet, les
+escortes et les marchandises ne sont comptés qu'une fois.
+**Non audité ici** : les modules antérieurs à ces lots, la taille des sauvegardes en longue partie (49 ko au jour 3),
+les temps de chargement.

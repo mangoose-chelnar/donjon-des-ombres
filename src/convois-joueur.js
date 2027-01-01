@@ -6,10 +6,10 @@ import { populationsState } from './populations.js';
 import { attaquerConvoi, secourirConvoi, pillerConvoi, escorterConvoi, REGLES_CONVOI, sortDuConvoi } from './transport.js';
 import { etatMissions, proposer, accepter, rendreCompte, avancer, missionsActives } from './missions.js';
 import { mondeMissions, appliquer } from './dialogue-missions.js';
+import { prenomStable } from './people.js'; /* les prénoms du pays : une seule liste */
 
 const PILLARDS = /brigand|pillard|gobelin|orque|hobgobelin|homme_bete|skaven|squelette|zombie|goule/; /* ceux qui s'en prennent à un convoi ; les bêtes ne pillent pas */
 const hsh = (s, k = 0) => { let h = 2166136261 ^ k; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
-const PRENOMS = ['Albrecht', 'Konrad', 'Dieter', 'Manfred', 'Ruprecht', 'Gerta', 'Hilde', 'Ottilie', 'Wenzel', 'Jost'];
 const jourDe = (G) => Math.floor(G.time / 1440);
 const jeuDe = (api) => ({ or: (n) => api.gold(n), econ: economieState(), lieuXZ: (id) => { const t = economieState()?.settlements?.find((q) => q.id === id); return t ? { x: t.x / 1000, z: t.z / 1000 } : null; } });
 const mondeDe = (G) => mondeMissions({ jour: jourDe(G), sim: populationsState(), econ: economieState(), flags: G.flags });
@@ -17,7 +17,7 @@ const ctxDe = (G, lieu) => ({ day: jourDe(G), placeId: lieu?.id || null, placeNa
 const nomLieu = (id) => economieState()?.settlements?.find((t) => t.id === id)?.nom || id;
 const prixA = (c) => economieState()?.settlements?.find((t) => t.id === c.to)?.prix?.[c.good] ?? GOODS[c.good].base;
 // Le marchand qui mène ce convoi : toujours le même pour un même convoi
-export function marchandDuConvoi(id, it) { const fem = hsh(id, 3) < 0.25; return { id: 'cv:' + id, name: PRENOMS[Math.floor(hsh(id, 1) * PRENOMS.length)], title: fem ? 'Marchande' : 'Marchand', role: 'convoyeur', fonction: 'marchand', convoi: id, x: it.x, z: it.z, aisance: 2 }; }
+export function marchandDuConvoi(id, it) { const { name, fem } = prenomStable(id); return { id: 'cv:' + id, name, title: fem ? 'Marchande' : 'Marchand', role: 'convoyeur', fonction: 'marchand', convoi: id, x: it.x, z: it.z, aisance: 2 }; }
 
 // Chaque seconde : ce qui arrive aux convois en vue. z : la zone ; rend rien (journal et effets appliqués).
 let horloge = 0;
