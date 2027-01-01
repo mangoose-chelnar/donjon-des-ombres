@@ -5,7 +5,7 @@ code ; une case vide veut dire qu'aucun module n'exploite encore la compétence.
 vérifie que ce fichier suit le code. Aucune compétence nouvelle n'est créée par les lots : on relie d'abord celles-ci.
 
 Bilan : 14 caractéristiques, 24 branches, 240 talents dont 23 reliés à un module,
-47 savoir-faire dont 18 reliés, 38 carrières.
+47 savoir-faire dont 21 reliés, 38 carrières.
 
 ## Caractéristiques
 
@@ -43,8 +43,8 @@ Acquis en entrant dans une carrière et gardés ensuite (`knowHowIds`). Entre pa
 | CONTRATS_DISCRETS | accès aux contrats de renseignement/escorte clandestine scriptés. | R-ASS | — |
 | ARENES | inscription aux arènes autorisées. | G-GLA | — |
 | PATROUILLE | missions de garde et de surveillance. | G-GAR, F-GIB, F-ECL | conversation (actes sociaux) (autorite +5, accuser +5) |
-| COMMANDEMENT_UNITE | accès aux ordres de base destinés aux alliés recrutés. | G-SER, G-CAP | conversation (actes sociaux) (intimider +5, autorite +5) |
-| EQUITATION_BASE | utilisation des montures ordinaires, sans bonus d'équitation. | G-CHE, F-ANI | — |
+| COMMANDEMENT_UNITE | accès aux ordres de base destinés aux alliés recrutés. | G-SER, G-CAP | combat et jeu conversation (actes sociaux) (intimider +5, autorite +5) |
+| EQUITATION_BASE | utilisation des montures ordinaires, sans bonus d'équitation. | G-CHE, F-ANI | combat et jeu |
 | ORDRE_MARTIAL | accès aux interlocuteurs de l'ordre si affiliation confirmée. | G-CHE | conversation (actes sociaux) (autorite +10) |
 | FORMATION_MARTIALE | possibilité d'enseigner une manœuvre de base aux PNJ prévus. | G-MAI | — |
 | ENTRETIEN_ARC | entretien simple d'arcs et accessoires. | G-ARC | — |
@@ -53,10 +53,10 @@ Acquis en entrant dans une carrière et gardés ensuite (`knowHowIds`). Entre pa
 | PIEGES_BASE | accès aux pièges ludiques simples et recettes découvertes. | F-TRP, F-TRA | — |
 | RECOLTE_BASE | récolte ordinaire de plantes/matériaux. | F-TRP | — |
 | CAMP_BASE | installation de camp dans les zones autorisées. | F-VYG, F-GUI | — |
-| ORIENTATION_BASE | consultation de la carte et des repères ordinaires. | F-VYG, F-PIS, F-GUI | — |
+| ORIENTATION_BASE | consultation de la carte et des repères ordinaires. | F-VYG, F-PIS, F-GUI | combat et jeu |
 | PISTAGE_BASE | action Pister de niveau élémentaire. | F-PIS, F-ECL, F-GUI | — |
 | BESTIAIRE_BASE | consultation des entrées déjà découvertes du bestiaire. | F-TRA | — |
-| DRESSAGE_BASE | ordres simples d'animaux. | F-ANI | — |
+| DRESSAGE_BASE | ordres simples d'animaux. | F-ANI | combat et jeu |
 | SOINS_ANIMAUX_BASE | soin simple d'animal, test INT et consommable. | F-ANI | — |
 | ESCAMOTAGE_BASE | action fictive Escamoter de niveau élémentaire. | R-VOL | — |
 | SERRURES_BASE | action d'ouverture de serrure simple du jeu avec outil. | R-VOL | — |
