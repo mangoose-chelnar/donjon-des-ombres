@@ -59,5 +59,12 @@ export const porteeHommeBete = (type, heure, w, effets) => { const v = activiteH
 export const sangFroid = (type) => { const a = archetypeHommeBete(type); return a ? +(1 - a.combat.moral / 100).toFixed(2) : null; };
 export const sensDominant = (type) => { const a = archetypeHommeBete(type); return a ? Object.entries(a.sens).sort((x, y) => y[1] - x[1])[0][0] : null; };
 // Composition d'une harde et son meneur : seule source, lue par le jeu (bandes proches) et par le terrain (rôdeurs, camps)
-export const HARDE_TYPE = ['gor', 'ungor', 'ungor_pillard', 'gor', 'ungor', 'chien_chaos', 'bestigor', 'gor', 'centigor', 'ungor_pillard', 'tuskgor', 'chaman_hardes', 'minotaure', 'harpie'];
-export const MENEUR_HARDE = 'wargor', GRAND_MENEUR = 'seigneur_betes';
+/* Une bande montre au plus douze membres, pris dans l'ordre : les derniers rangs (chaman, tuskgor, razorgor) ne paraissent que dans les grandes hardes. */
+export const HARDE_TYPE = ['gor', 'ungor', 'ungor_pillard', 'gor', 'ungor', 'chien_chaos', 'bestigor', 'gor', 'centigor', 'chaman_hardes', 'tuskgor', 'razorgor', 'minotaure', 'harpie'];
+export const MENEUR_HARDE = 'wargor', GRAND_MENEUR = 'seigneur_betes', GRANDE_HARDE = 30; /* à partir de trente têtes, c'est un seigneur des bêtes qui mène */
+export const meneurDeHarde = (effectif) => (effectif >= GRANDE_HARDE ? GRAND_MENEUR : effectif >= 10 ? MENEUR_HARDE : null);
+// Monstres errants : un seul, rarement, là où les hommes-bêtes tiennent le pays. th : menace du secteur ({ faction, level }) ;
+// milieu : 'forest', 'hills'… ; a, b : deux tirages entre 0 et 1 propres au lieu. Fréquence : ERRANTS.chance × niveau de menace par
+// parcelle de 96 m (soit, dans un secteur tenu à moitié, un monstre pour deux cents parcelles environ), rien ailleurs.
+export const ERRANTS = { chance: 0.01, foret: [['razorgor', 6], ['ghorgon', 1]], hauteurs: [['razorgor', 3], ['cygor', 2]] };
+export function monstreErrant(th, milieu, a, b) { if (!th || th.faction !== 'hommes_betes' || !(th.level > 0.1) || a >= ERRANTS.chance * th.level) return null; const L = milieu === 'forest' ? ERRANTS.foret : milieu === 'hills' ? ERRANTS.hauteurs : null; if (!L) return null; let r = b * L.reduce((s, x) => s + x[1], 0); for (const [t, p] of L) { if ((r -= p) < 0) return t; } return L[0][0]; }

@@ -27,7 +27,7 @@ export const DONJONS = {
   galeries_naines: {nom:'Galeries de pierre ouvragée',trace:'galeries',taille:[38,24],civil:true,look:{wall:['stone',2,0xa4a09a],floor:['flag',1,0x777b80],ceil:['stone',2,0x615e59]},wallH:4.2,ambient:.18,monstres:[],decor:['pillar','t_barrel','t_crate_large','rubble_half']},
   forteresse: { nom:'Forteresse souterraine déchue', trace:'forteresse', taille:[37,27], look:{wall:['stone',2,0xa5a29b],floor:['flag',1,0x848582],ceil:['stone',1,0x625e56]},wallH:5.4,ambient:.08,torch:0xe9a64a,monstres:[['gobelin',4,1],['gobelin_archer',3,1],['hobgobelin',2,2],['troll',1,2]],chef:'troll_pillard',decor:[] },
   caverne: { nom: 'Caverne', trace: 'grotte', taille: [32, 24], look: { wall: ['rock', 1, 0x8c8478], floor: ['rock', 2, 0x7c7468], ceil: ['rock', 1, 0x5c564e] }, wallH: 5.2, ambient: 0.06,
-    monstres: [['rat_sauvage', 4, 1], ['loup', 3, 1], ['ungor', 3, 1], ['ours', 1, 1], ['troll', 1, 2]], chef: 'troll',
+    monstres: [['rat_sauvage', 4, 1], ['loup', 3, 1], ['gor', 3, 1], ['ours', 1, 1], ['troll', 1, 2], ['minotaure', 1, 2]], chef: 'troll', chefs: ['troll', 'troll', 'doombull'], /* l'ancien « homme-bête » avait la force d'un gor (A12) ; une caverne sur trois est le repaire d'un seigneur minotaure */
     decor: ['rubble_large', 'rubble_half', 'skull', 'ribcage'] },
   monastere: { nom: 'Caves et cachots', trace: 'salles', taille: [26, 18], look: { wall: ['plaster', 1, 0xb8a888], floor: ['flag', 1, 0x988c78], ceil: ['planks', 1, 0x5a4636] }, wallH: 3.6, ambient: 0.08,
     monstres: [['rat', 3, 1], ['brigand', 5, 1], ['brigand_tireur', 2, 1], ['pillard', 2, 1]], chef: 'pillard',
@@ -36,7 +36,7 @@ export const DONJONS = {
     monstres: [['rat', 5, 1], ['skaven', 4, 1], ['skaven_frondeur', 2, 1], ['goule', 1, 2]], chef: 'rat_ogre',
     decor: ['rubble_half', 't_barrel', 't_bucket', 'skull', 'ribcage'] },
   sanctuaire: { nom: 'Sanctuaire occulte', trace: 'salles', taille: [28, 20], look: { wall: ['stone', 2, 0x8a7898], floor: ['flag', 1, 0x6c6078], ceil: ['rock', 1, 0x4a3e58] }, wallH: 5, ambient: 0.05, torch: 0xb070ff,
-    monstres: [['ungor', 4, 1], ['goule', 3, 1], ['squelette_mage', 2, 1], ['squelette_garde', 2, 2]], chef: 'faucheuse',
+    monstres: [['gor', 4, 1], ['goule', 3, 1], ['squelette_mage', 2, 1], ['squelette_garde', 2, 2]], chef: 'faucheuse',
     decor: ['pillar', 'candle_triple', 'shrine_candles', 'skull', 'q_bookstand', 'ribcage'] },
 };
 
@@ -127,7 +127,7 @@ export function genererNiveau(type, seed, niveau = 1, niveaux = 1) { const T = D
   const dernier = niveau === niveaux, fond = loin.find(([c, r]) => libre(c, r) && large(c, r)) || loin[0];
   const letters = {}, pool = T.monstres.filter((m) => m[2] <= niveau), total = pool.reduce((s, m) => s + m[1], 0), noms = 'abefghijklmnopqrstuvwxyz'; let boss = null;
   pool.forEach((m, k) => { letters[noms[k]] = m[0]; });
-  if(dernier&&!T.civil){letters.B=T.chef;pose(fond[0],fond[1],'B');boss=fond;}else if(!dernier)pose(fond[0],fond[1],'-');
+  if(dernier&&!T.civil){letters.B=T.chefs?T.chefs[Math.abs(seed)%T.chefs.length]:T.chef;pose(fond[0],fond[1],'B');boss=fond;}else if(!dernier)pose(fond[0],fond[1],'-');
   for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) pris.add(cle(fond[0] + i, fond[1] + j));
   // coffres : au fond des impasses et dans les coins, loin de l'entrée
   const coins = libres.filter(([c, r]) => libre(c, r) && dist[r][c] > 10 && voisins(c, r) <= 2 && (voisins(c, r) === 1 || large(c, r))).sort((a, b) => dist[b[1]][b[0]] - dist[a[1]][a[0]]);

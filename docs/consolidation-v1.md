@@ -1388,3 +1388,20 @@ pas : bestiaire, extensions et sauvegardes ne voient aucune différence.
   habitats modulaires, pierres des hardes (A28) ; ce que les habitants en savent (chantier B).
 - **Paquets.** Famille `hommes-betes` (`hb_`) ; la famille des démons garde ses trois modèles ; l'ancien
   `cornu_des_landres.glb` est retiré des modèles servis, sa source reste dans `assets/packs/hommes-betes-source/`.
+
+
+## Compléments de clôture A12
+
+- **Empreintes.** Les 196 fichiers servis par la page ont la même empreinte SHA-256 que l'état du dépôt envoyé.
+- **Rencontres employant `ungor`.** Trois emplois : les cavernes, les sanctuaires occultes, les rôdeurs des bois et des
+  collines. L'ancien « homme-bête » (30 points de vie, 4 à 10 de dégâts, armure 1) y est remplacé par le gor (32, 5 à
+  11, armure 1) : même rang, même poids, difficulté conservée. L'identifiant `ungor` reste au bestiaire : une sauvegarde
+  qui en contient se relit ; il ne paraît plus que dans les hardes.
+- **Seigneur des bêtes.** `meneurDeHarde(effectif)` : un wargor dès dix têtes, un seigneur des bêtes dès trente.
+- **Habitats des quatre absents.** Razorgor : dernier rang d'une grande harde, et monstre errant. Cygor (hauteurs) et
+  ghorgon (forêt) : monstres errants, seuls, rares, uniquement là où la simulation donne le pays aux hommes-bêtes
+  (`monstreErrant` : une parcelle de 96 m sur deux cents dans un secteur tenu à moitié ; six razorgors pour un ghorgon
+  en forêt, trois pour deux cygors sur les hauteurs). Seigneur minotaure : chef d'une caverne sur trois, avec des
+  minotaures au second niveau. **Reporté** : repaires construits, pierres des hardes, campements propres (A28).
+- **Cycle et météo en jeu.** Mesurés sur quatre familles (caprin, canidé, bovin, ailé) et deux temps (forte pluie,
+  tempête), au temps réel du lieu trouvé dans le calendrier, sans temps imposé.

@@ -34,7 +34,7 @@ import { lieuxParcelle, lieuxProches } from './lieux-remarquables.js';
 import { modeleDuLieu } from './lieux-remarquables-modeles.js';
 export { ROCK_MODELS, HYDRO_MODELS };
 import { landAt, landColor, landName, crownOf, CROWN_MAX } from './farmland.js';
-import { HARDE_TYPE } from './hommes-betes.js';
+import { HARDE_TYPE, monstreErrant } from './hommes-betes.js';
 
 export const CHUNK = 96, RES = 24, RADIUS = 3;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -136,7 +136,7 @@ function deckAt(gx, gz) { const r = riverNear(gx, gz); return r && r.d < r.w + 9
 export const ecology = { threat: null, herd: null, epoch: null, sites: null }; // sites(gx0, gz0) : campements et bivouacs de la parcelle
 const BANDS = { orques: ['orque', 'orque_pillard', 'orque_archer', 'orque_eclaireur', 'orque_brute', 'orque', 'orque_chaman', 'troll', 'ogre'], gobelins: ['gobelin', 'gobelin_archer', 'snotling', 'gobelin_pillard', 'hobgobelin', 'snotling_pillard', 'gobelin_eclaireur', 'gobelin_chaman', 'hobgobelin_archer', 'snotling_eclaireur'], brigands: ['brigand', 'brigand_tireur', 'pillard', 'brigand'], hommes_betes: HARDE_TYPE /* src/hommes-betes.js : seule source de la composition d'une harde */, morts_vivants: ['squelette', 'squelette_archer', 'squelette', 'goule'] };
 const GREEN = { hills: ['orque', 'gobelin', 'gobelin_archer', 'orque_pillard', 'orque_eclaireur', 'troll'], forest: ['gobelin', 'snotling', 'gobelin_archer', 'snotling_pillard', 'gobelin_pillard', 'hobgobelin'], plain: ['hobgobelin', 'hobgobelin_eclaireur', 'hobgobelin_pillard'], mount: ['orque', 'troll', 'orque_pillard', 'troll_pillard'] };
-const WILD = { marsh: ['squelette', 'goule', 'squelette_archer', 'goule', 'faucheuse'], hills: ['pillard', 'brigand', 'ungor'], forest: ['brigand', 'brigand_tireur', 'ungor', 'brigand'], plain: ['brigand', 'brigand'] };
+const WILD = { marsh: ['squelette', 'goule', 'squelette_archer', 'goule', 'faucheuse'], hills: ['pillard', 'brigand', 'gor'], forest: ['brigand', 'brigand_tireur', 'gor', 'brigand'] /* l'ancien « homme-bête » de ces rencontres avait la force d'un gor : c'en est un (A12) */, plain: ['brigand', 'brigand'] };
 
 // anchor : { gx, gz } en mètres · roads : tronçons locaux { ax, az, bx, bz, w } · mats : matériaux partagés
 // shape(h, lx, lz) : retouche locale du relief par la zone (une colline dessinée à la main, par exemple)
@@ -435,7 +435,9 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     const th = ecology.threat ? ecology.threat(mx + ax, mz + az) : null, ep = ecology.epoch ? Math.floor(ecology.epoch() / 20) : 0;
     if (th && clear(mx, mz, 140) && dry(mx, mz, 30) && !landOf(mx, mz)) { const p = (0.03 + 0.2 * th.level) * (1 - 0.6 * Math.min(1, th.security || 0)) * (biomeAt(mx + ax, mz + az).mount > 0.3 ? 0.6 : 1);
       if (hash(cx * 1.3 + 7 + ep * 0.37, cz * 2.1 + 3) < p) { const list = th.faction && th.level > 0.1 && BANDS[th.faction] ? BANDS[th.faction] : WILD[biomeName(mx + ax, mz + az)], nb = 1 + Math.floor(hash(cx, cz + 8) * Math.min(list.length, 2 + Math.round(th.level * 4)));
-        for (let k = 0; k < nb; k++) fresh.push({ id: `w${cx}_${cz}_${k}_${ep}`, type: list[k % list.length], x: mx + (hash(cx + k, cz) - 0.5) * 16, z: mz + (hash(cx, cz + k) - 0.5) * 16, wild: true }); } }
+        for (let k = 0; k < nb; k++) fresh.push({ id: `w${cx}_${cz}_${k}_${ep}`, type: list[k % list.length], x: mx + (hash(cx + k, cz) - 0.5) * 16, z: mz + (hash(cx, cz + k) - 0.5) * 16, wild: true }); }
+      /* monstres des hardes : rares, seuls, au fond des terres que tiennent les hommes-bêtes — ghorgon et razorgor sous les arbres, cygor sur les hauteurs */
+      else { const rare = monstreErrant(th, biomeName(mx + ax, mz + az), hash(cx * 0.77 + 31 + ep * 0.11, cz * 1.19 + 17), hash(cx + 5, cz + 9)); if (rare) fresh.push({ id: `r${cx}_${cz}_${ep}`, type: rare, x: mx, z: mz, wild: true }); } }
     else if (clear(mx, mz, 140) && dry(mx, mz, 30) && !landOf(mx, mz) && hash(cx * 1.3 + 7, cz * 2.1 + 3) < 0.13) { // jamais dans les champs
       // une rencontre sur trois, hors des marais, est une bande de peaux-vertes : gobelins et snotlings des bois,
       // orques des collines, trolls et orques de la montagne
