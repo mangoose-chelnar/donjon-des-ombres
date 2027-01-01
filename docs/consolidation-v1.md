@@ -866,3 +866,252 @@ d'établissement dédié ni d'éclairage nouveau ; auberges pas plus animées qu
 pas encore ; caserne, caravane et terrain de campement sans lieu en jeu ; repos nocturne des caravanes, patrouilles,
 hordes et brigands ; relèves du guet ; choix manuel des horaires de garde (répartition automatique seulement) ; nuits
 d'essai en forêt et en montagne (testé : ville, campagne sous la pluie, route).
+
+
+## Vie nocturne, hébergement et bivouac V2 — second lot (A01 à A03 de la feuille de route)
+
+**Gardes.** Répartition automatique (inchangée) ou horaires réglés à la main : durée de chacun, heure par heure, et
+ordre des tours ; on peut prendre deux tours. Les heures sans veilleur comptent pour zéro dans la vigilance.
+**Matériel** (une seule table, `MATERIEL_BIVOUAC` ; la boutique la lit) : tente (40 co, 8 kg : la pluie ne compte plus,
+le camp est à l'abri), couvertures (16 co : le froid et le gel ne comptent plus), amadou et bois sec (6 co : du feu
+partout), lanterne (10 co : pas de malus de nuit noire), fil à clochettes (12 co : vigilance +0,12, même sans veilleur).
+Chacun pèse dans la charge. Trois cartes de bivouac s'ouvrent à qui possède tente, couvertures ou clochettes.
+**Mesuré en jeu** (compagnie épuisée à 8 d'endurance, une nuit) :
+| Hébergement | Endurance au matin |
+| --- | --- |
+| Chambre d'auberge | 100 |
+| Relais | 98 |
+| Salle commune, temple | 86 |
+| Grange | 73 |
+| Bivouac, collines, temps clair | 83 |
+| … sous la pluie | 58 — avec tente : 83 |
+| … en hiver | 60 — avec couvertures : 83 |
+| … sous l'orage | 56 — avec tente : 83 |
+| Forêt claire, pluie | 83 (les arbres abritent) |
+| Marais, pluie | 49 — avec tente et bois sec : 79 |
+La salle commune et le temple ont maintenant leur propre repos (`REPOS.salle_commune`), inférieur à l'auberge.
+**Rythmes** (`RYTHMES`) : Empire, marchands, compagnies marchent de jour ; brigands de la fin d'après-midi à 2 h ; orques
+le soir ; gobelins, hommes-bêtes, hommes-rats et morts-vivants la nuit. La simulation reste au pas du jour : ces heures
+placent seulement un groupe entre deux pas, si bien qu'il est au même endroit au coucher et au lever. Défaut corrigé au
+passage : le pas était étalé sur les 24 heures suivant l'instant du calcul, d'où des groupes en marche à minuit.
+Bêtes sauvages : loups, sangliers, lynx, araignées actifs la nuit, ours et cerfs le jour (portée de détection ×1,2 en
+chasse, ×0,55 au gîte). Bêtes de la compagnie : la mule se remet plus vite (×1,15), le bœuf plus lentement (×0,8).
+**Voyageurs.** Celui qui n'a ni auberge ni grange campe au bord du chemin et repart à l'aube vers la même destination ;
+les autres pressent le pas vers leur gîte. Les convois marchands quittent la chaussée et allument un feu.
+**Guet.** Trois quarts de huit heures pris sur les gardes du lieu (aucun garde créé) ; hors de son quart on dort ;
+relèves à 6 h, 14 h et 22 h ; un homme à la porte à toute heure, les autres en ronde (place, porte, puits, auberge).
+Avant ce lot les gardes ne dormaient jamais. À Wurtbad (8 gardes) : 3 de service à midi, 2 à 2 h, 5 à la relève de 22 h.
+**Ambiance.** Fenêtres allumées le soir par famille (couche-tôt jusqu'à 20 h 30, maisons jusqu'à 21 h 30, auberge jusqu'à
+2 h, corps de garde toute la nuit) ; lanterne à la porte des auberges, donjons et temples (25 à Wurtbad), une seule vraie
+source de lumière à la fois (la plus proche). Les habitués de l'auberge s'y attardent davantage.
+**Limites.** Voir `docs/feuille-de-route.md`, lignes A01 à A03.
+
+
+## Routes : haltes du soir, groupes, attelages, poteaux (retours de jeu)
+
+- **Halte du soir.** Dès la brune (18 h 30), chaque voyageur gagne la halte la plus proche — ferme ou auberge de route à
+  moins de 380 m, sinon le bourg à moins de 650 m, en rebroussant chemin s'il est derrière lui. Le piéton entre ; l'attelage
+  dételle devant la porte. On ne campe au bord du chemin que s'il n'y a aucune halte à portée.
+- **Groupes.** Pèlerins (1 à 3), paysans, colporteurs et vagabonds (1 ou 2), patrouilles par deux : les compagnons
+  suivent leur chef, s'arrêtent et repartent avec lui.
+- **Attelages.** Seul le conducteur se tourne vers qui lui parle ; la charrette et le cheval gardent leur cap (une boucle
+  générale faisait pivoter tout personnage sans foyer vers le joueur). Chacun tient sa droite ; sur une voie de moins de
+  5,2 m, l'un des deux se range sur le bas-côté et laisse passer. Les convois marchands tiennent aussi leur droite.
+- **Poteaux.** Un seul poteau ou panneau là où deux tombaient au même endroit (deux voies sortant ensemble, deux
+  carrefours ramenés à la même fourche, bornes de deux routes confondues). Mesuré sur 14 localités : 45 doublons avant,
+  0 après (187 → 139 panneaux).
+- **Vérifié en jeu** : groupes, demi-tour vers le bourg, charrette immobile et conducteur tourné, poteaux. **Non vérifié
+  en jeu** : le croisement de deux attelages (aucun croisement ne s'est produit pendant l'essai) ; l'arrivée à une ferme de
+  route (l'essai était près d'un bourg).
+- Aucun impact dialogue : ce que dit un voyageur de sa halte est sa propre situation, déjà couverte par le lot nuit.
+
+
+## Convois : attaque, secours, escorte, pillage (A04)
+
+**Principe.** Tout passe par le convoi réel de l'économie. Ce qui est perdu va au registre des pertes (`ledger.perdu`),
+ce qui arrive entre au stock de la destination par le transit existant : aucune marchandise créée ni comptée deux fois
+(`validate` reste vide après chaque opération — testé).
+- `transport.js` : `attaquerConvoi` (6 % du chargement par tranche de 20 minutes, immobilisé jusqu'au lendemain),
+  `secourirConvoi` (le convoi repart ; prime de 10 % de la valeur sauvée, entre 6 et 90 co, une seule fois),
+  `pillerConvoi` (le convoi disparaît ; la compagnie emporte 35 %, le reste est gâché), `escorterConvoi` (la compagnie
+  vaut trois gardes de caravane tant qu'elle marche avec lui), `convoiExpose`, `sortDuConvoi`, `primeEscorte`.
+- `economie.js` : le risque de perte lit `escort + escorteJoueur` (une expression modifiée).
+- `convois-joueur.js` : près du joueur seulement. Une bande (brigands, pillards, peaux-vertes, morts…) à moins de 110 m
+  d'un convoi fond dessus ; à moins de 38 m le convoi est attaqué. Quand plus aucun assaillant n'est à 70 m et que la
+  compagnie est là, le convoi est sauvé. Le marchand du convoi est un interlocuteur du dialogue ordinaire (rôle
+  `convoyeur`) : il dit ce qu'il transporte, accepte une escorte, et peut être pillé.
+- Mission `escorte_convoi` (gestionnaire de missions existant) : proposée par le marchand du convoi ou par un marchand
+  du lieu si la route est risquée (≥ 0,15) ou après une attaque ; payée une fois à la livraison si la compagnie
+  marchait avec le convoi la veille ou le jour même ; tombe si le convoi arrive sans elle ou est pillé.
+- Réputation : par le registre politique (`appliquer`) — secours +0,08 à la destination et +0,04 à l'origine ; pillage
+  −0,35 aux deux ; escorte réussie +0,08 ; abandon −0,05.
+- Destination : un convoi pillé n'arrive pas ; la pénurie et les prix suivent par l'économie existante.
+
+**Vérifié en jeu** (convoi réel Gernheim → Zipf, 10 lots de farine) : dialogue du marchand, offre d'escorte (12 co) et
+acceptation, attaque par deux brigands (0,6 lot perdu, inscrit au registre, convoi immobilisé), secours (6 co, convoi
+reparti), pillage (7 rations, convoi retiré, stock de Zipf inchangé), trois inscriptions de réputation, bilan juste.
+**Non vérifié en jeu** : le paiement à la livraison (testé par `test-convois-joueur` C06 seulement) ; l'attraction d'une
+bande vers un convoi depuis 110 m (les brigands de l'essai ont été posés à 17 m).
+**Non fait.** Détourner un convoi ; combat réel contre l'escorte (elle inflige des Blessures forfaitaires : il n'existe
+pas de garde de caravane au bestiaire) ; convois militaires (pas de flux de ravitaillement militaire dans la simulation).
+
+
+## Fatigue en combat (A05)
+
+**Audit.** Le combat prenait déjà 2,5 points de souffle par coup de mêlée et appliquait le malus d'endurance au toucher,
+mais le souffle revenait à 6 points par seconde même en plein combat : il ne manquait jamais. Le tir et les sorts ne
+coûtaient rien ; les ennemis ne se fatiguaient pas.
+**Maintenant** (`fatigue.js` : `COMBAT_FATIGUE`, même souffle et même endurance que le voyage) :
+- coup de mêlée 2,5, trait 1,2, sort 2 ; ×1,3 chargé, ×1,7 surchargé (état de charge existant) ;
+- tant qu'un ennemi vous presse, le souffle ne revient qu'au dixième ; hors de combat, comme avant ;
+- sous 25 de souffle : « essoufflé » — −10 au toucher, 35 % de temps en plus entre deux coups, et l'on ne peut plus
+  courir (même règle que la course) ; le mot s'affiche à côté du nom ;
+- tous les dix coups, un point d'endurance : un long combat fatigue pour la journée ;
+- les ennemis vivants suivent la même règle (3,5 par coup, annonce « s'essouffle ») ; squelettes, zombies, goules,
+  spectres, démons n'ont pas de souffle à perdre.
+**Vérifié en jeu.** Vue ordinaire, contre trois brigands : souffle 98 → 72 en seize coups, endurance 100 → 99 au dixième,
+brigand 94 → 69 ; hors de combat 69 → 79 en quelques secondes ; squelette sans fatigue. Vue tactique : douze coups,
+souffle 70, brigand 78.
+**Non fait.** L'IA tactique ne tient pas compte de l'essoufflement dans ses décisions ; pas d'ordre « reprendre son
+souffle » ; les déplacements en vue tactique ne coûtent pas de souffle ; l'essoufflement complet (25) n'a pas été atteint
+en jeu pendant l'essai (il l'est dans les tests de règles : 25 à 35 coups).
+Aucun impact dialogue : règle de combat, sans fait nouveau pour les habitants.
+
+
+## Audit des sauvegardes, des performances et des doublons (A06) — périmètre : lots A01 à A05
+
+**Sauvegardes.** Partie avec tout l'état nouveau (gardes réglées à la main, tente et clochettes, fatigue de combat avec
+compte de coups, convoi attaqué et escorté, registre des escortes) : sauvegardée puis relue en surface — tout est
+retrouvé à l'identique, bilan de l'économie juste. Sauvegarde et relecture sous terre (tumulus), puis seconde relecture
+et retour en surface : économie identique (jour, convois, départs, stocks), fatigue conservée, bivouac permis sous terre.
+Ancienne sauvegarde v3 : conforme.
+- Constat sans défaut : le pas quotidien de l'économie s'étale sur plusieurs images ; une sauvegarde faite avant sa fin
+  contient un jour incomplet que la relecture termine aussitôt. L'état obtenu est le même que sans relecture (mesuré :
+  63 convois, 217 départs, même stock de grain dans les deux cas). Rien n'est produit ni expédié deux fois.
+**Performances** (rendu logiciel, Wurtbad, même point de vue) : 6,7 images par seconde de jour, 7,3 de nuit avec 9 gens
+de la nuit et 25 lanternes ; référence avant ces lots : 6,8. Pas de recul mesurable. Non mesuré sur une vraie carte
+graphique.
+**Doublons.** Corrigé : la liste de prénoms des marchands de convoi recopiait celle des habitants (`prenomStable` de
+`people.js` la remplace). Restant, volontaire : la petite fonction de hachage est recopiée dans treize modules purs pour
+qu'ils restent sans dépendance. Contrôlé : une seule table pour le matériel de bivouac (la boutique la lit), pour les
+hébergements (repos lus dans `fatigue.js`), pour les rythmes, pour les règles des convois ; les gardes du guet, les
+escortes et les marchandises ne sont comptés qu'une fois.
+**Non audité ici** : les modules antérieurs à ces lots, la taille des sauvegardes en longue partie (49 ko au jour 3),
+les temps de chargement.
+
+
+## Repos nocturne des voyageurs, patrouilles et bandes : fin (A02)
+
+- **Voyageurs.** Celui qui a gagné une halte ou le bourg le soir en ressort le lendemain matin (entre 5 h 50 et 7 h 15,
+  chacun à son heure) et reprend sa route vers la même destination ; s'il avait rebroussé chemin pour dormir, il repart
+  dans son sens d'origine. Tenu tant que le joueur reste dans la zone (douze au plus) ; ce n'est pas écrit dans la
+  sauvegarde.
+- **Camps.** Une patrouille ou une bande au repos se voit : un feu, la troupe en cercle, une sentinelle à l'écart tournée
+  vers le dehors. Une bande au bivouac défend son camp au lieu de chercher querelle. Les morts n'allument pas de feu. Le
+  feu est le même que celui des convois (`feuDeCamp`, une seule construction).
+- **Continuité.** Chaque groupe note le jour pour lequel son pas a été calculé : tant que le pas du jour n'est pas
+  calculé, il reste où la veille l'a laissé (plus de retour en arrière pendant le calcul du jour).
+- **Mesuré en jeu**, en attendant à chaque fois que tous les pas soient calculés : 22 bandes nocturnes — écart à minuit
+  9 m au plus avant le pas du jour, 65 m après trois minutes de marche ; 17 marchent entre minuit et 5 h, 13 ne bougent
+  plus de 5 h à midi (les autres sont des morts-vivants, qui marchent jusqu'à 6 h). 20 patrouilles — écart nul à minuit,
+  toutes immobiles jusqu'à 5 h, 5 en marche à midi. Voyageurs : deux hébergés le soir, ressortis le matin.
+- **Limite.** La reprise des voyageurs ne survit ni à une sauvegarde ni à un changement de zone.
+
+## Éclairage, auberges, guet : fin (A03)
+
+- **Salle de l'auberge.** Quand on y entre, on y trouve ceux que leur emploi du temps y met à cette heure — les
+  habitants du bourg eux-mêmes (retenus à la sortie de la rue : mêmes identités, même mémoire de dialogue) — et les gens
+  de la nuit dont c'est la place (musicien, joueur). Mesuré à Wurtbad : aucun client à 10 h, sept à 20 h 30 et à
+  22 h 30, aucun à 3 h. Le videur reste à la porte, dehors : personne n'apparaît deux fois.
+- **Gens de la nuit.** Chacun a un logis (une maison réelle du bourg) : il en sort à son heure, gagne son poste par les
+  rues, et y rentre quand sa nuit est finie. Le veilleur tourne entre la place, la porte, le puits et l'auberge.
+- **Maison à la lanterne.** Dans les villes d'au moins 2 500 habitants, une maison existante proche de la place tient
+  lieu d'établissement : lanterne, mention à lire, tenancier et portier à sa porte. Rien n'est construit.
+- **Limites.** Les clients sont debout (pas d'assise aux tables) ; une ville à plusieurs auberges montre les mêmes
+  habitués dans chacune ; l'établissement n'a pas d'intérieur propre ; en chemin, un passant de nuit peut frôler un
+  obstacle (trois cas relevés sur onze à Wurtbad).
+- Dialogues : aucun sujet nouveau — les clients sont les habitants, avec leurs dialogues ; les gens de la nuit gardent
+  les leurs (lot précédent).
+
+
+## Audit des sauvegardes, des performances et des doublons : fin (A06)
+
+Mesures en rendu logiciel (pas de carte graphique) ; elles comparent des états entre eux, elles ne disent pas la
+vitesse réelle du jeu.
+**Sauvegardes.**
+| Mesure | Jour 3 | Jour 31 |
+| --- | --- | --- |
+| Partie (compagnie, drapeaux) | 49 ko | 59 ko |
+| Copie précédente | 48 ko | 59 ko |
+| Simulation du monde (`…-populations`) | 2 381 ko | 2 933 ko |
+- La simulation du monde pèse l'essentiel : économie 979 ko, groupes 937 ko, secteurs 282 ko, nouvelles de dialogue
+  258 ko, cerveaux 213 ko (jour 31). Elle a grossi de 550 ko en 28 jours.
+- **Risque relevé, non corrigé** : le tout fait environ 3 Mo dans le stockage local du navigateur, dont la limite
+  habituelle est de l'ordre de 5 Mo. Si la croissance se poursuit au même rythme, une longue partie peut l'atteindre ; le
+  code prévoit un repli quand le stockage est plein, que je n'ai pas essayé. À traiter avant la campagne complète (A69).
+- Dans la partie, `flags.dyn` (32 ko) et `flags.guerreCache` (25 ko, copie de l'état de la guerre souterraine gardée
+  pour les dialogues) pèsent le plus.
+- Rattrapage de trente jours d'un coup au chargement : 260 secondes ici, sans erreur ; économie au jour 31, 100 convois,
+  bilan des biens juste. Rechargement ordinaire d'une partie : 6,8 secondes. Ancienne sauvegarde v3 : conforme.
+**Performances** (images par seconde, de jour) : ville de Wurtbad 6,4 (151 habitants présents, entrée 3,9 s) ; bourg de
+Dürrenrode 7,2 ; village de Dreisswitz 10,8 ; campagne 12,0 ; salle d'auberge 14,4 ; tumulus 8,2. La ville reste le cas
+le plus lourd. Arrivée au menu : 25 secondes.
+**Doublons.** Dix-huit noms exportés existent dans deux modules ou plus (`alea` trois fois ; `verifier`, `stateOf`,
+`save`, `rangDe`, `puissance`, `premiersSoins`, `normaliser`, `lieuxProches`, `etatDe`, `creerPersonnage`, `appliquer`,
+`RANGS`, `PALETTE`, `FAMILLES`, `ETATS`, `BASE`, `ACTIONS`). Ce sont des homonymes relevés par recherche ; je n'ai pas
+vérifié un à un s'ils recopient la même donnée. La fonction de hachage est recopiée dans treize modules purs.
+**Non fait.** Contrôle un à un des homonymes ; essai du repli quand le stockage est plein ; mesure sur carte graphique.
+
+
+## Pack orques (A07)
+
+**Audit de l'existant.** Trois orques (guerrier, pillard, éclaireur) de l'Atelier modulaire des Peaux-Vertes v0.1 (CC0),
+déjà au dépôt : un squelette de seize os, cinq animations (idle, walk, attack, block, hit), environ 2 900 triangles, des
+modules nommés par emplacement (corps, trois têtes, trois armures, deux casques, deux boucliers, trois armes, deux
+paquetages). Vert vif, œil jaune. Ni archer, ni chef, ni chaman, ni animation de mort. Aucune archive ni générateur.
+**Fait.** `tools/generer-orques.mjs` (sans dépendance) relit ces trois fichiers — conservés intacts dans
+`assets/packs/orques-source/` — et recompose sept modèles : guerrier, pillard, éclaireur, **archer**, **brute**,
+**chaman**, **chef de guerre**. Rien n'est redessiné de ce qui existait ; dix pièces nouvelles en volumes à facettes (arc,
+carquois, bâton à crâne, coiffe, collier d'os, cimier, cape de fourrure, couperet, étendard, épaulières à pointes), liées
+au même squelette. Palette assombrie (quatre teintes de peau : olive, cendre, brune, noire ; fer noirci, rouille, os
+terne, œil braise éteint), aucune texture, aucune émission. Animations ajoutées : mort (tous), tir (archer), sort
+(chaman), cri (guerrier, pillard, brute, chaman, chef).
+- `src/orques.js` est écrit par le générateur ; `data.js` l'importe (`artOrque`) : ni nom de modèle ni taille recopiés.
+- `models.js` : un modèle peut déclarer la taille de son corps (`art.taille`) ; l'échelle ne dépend plus de la lance ou
+  de l'étendard (l'éclaireur était rapetissé de 25 % par sa lance).
+- Bestiaire : archer (tir à 22 m), brute, chaman (trait à 18 m), chef de guerre. Les bandes et les camps d'orques les
+  emploient ; une bande d'au moins dix têtes marche derrière un chef, pris sur son effectif.
+- Archive : `assets/packs/Pack_Orques_V1.zip` (modèles, sources d'origine, fiche, générateur, licence).
+**Vérifié en jeu.** Les sept modèles côte à côte, à l'échelle voulue (corps de 1,98 à 2,40 m) ; archer et chaman
+attaquent à 15 m ; le chef meurt en tombant sur le dos. Rendus de contrôle des poses de tir, de sort et de cri.
+**Limites.** Sept compositions fixes, pas de tirage aléatoire des modules en jeu ; pas de niveau de détail réduit ;
+l'arc porté bas pointe vers l'arrière ; les mains ne se referment pas sur les hampes ; le chaman lance le trait commun
+des tireurs (pas de sort propre : A43) ; la liste des bandes existe en double (`game.js` et `terrain.js`), les deux ont
+été complétées ; non vu sur carte graphique.
+Aucun impact dialogue : nouveaux types d'une faction que les habitants nomment déjà « orques » ; aucun fait nouveau.
+
+
+## Pack gobelins (A08)
+
+**Audit de l'existant.** Neuf modèles de l'Atelier modulaire des Peaux-Vertes v0.1 (CC0) : gobelin, hobgobelin et
+snotling, chacun en guerrier, pillard et éclaireur. Trois squelettes de seize os aux mêmes noms que celui des orques,
+les mêmes modules, les cinq mêmes animations. Ni archer ni chaman ; l'« éclaireur gobelin » du bestiaire tirait à
+distance avec un modèle à lance ; pas d'animation de mort.
+**Consolidation.** Le générateur des orques a été scindé : `tools/pack-modulaire.mjs` porte les outils communs (lecture
+et écriture de GLB, pièces nouvelles, animations, composition) ; `generer-orques.mjs` et `generer-gobelins.mjs` ne
+contiennent plus que leurs compositions et leurs palettes. Les pièces nouvelles ne sont dessinées qu'une fois, à la
+taille de l'orque, et réduites autour de leur point d'attache (gobelin ×0,66, hobgobelin ×0,88, snotling ×0,46). Le chef
+orque ressort identique à l'octet ; seule la cicatrice des têtes balafrées a maintenant sa couleur.
+**Fait.** Douze modèles : gobelins guerrier, pillard, éclaireur, **archer**, **chaman** ; hobgobelins guerrier, pillard,
+éclaireur, **archer** ; snotlings guerrier, pillard, éclaireur. Cinq teintes de peau ternes (vase, ocre, cendre,
+blafarde, suie). Mort pour tous, tir pour les archers, sort pour le chaman, cri pour les combattants. Sources d'origine
+conservées intactes dans `assets/packs/gobelins-source/`. `src/gobelins.js` est écrit par le générateur.
+- Bestiaire : l'archer gobelin a maintenant son arc (tir à 18 m) ; nouveaux : éclaireur gobelin (lance, au contact),
+  chaman gobelin (trait à 16 m), archer hobgobelin (20 m), snotling fureteur. Bandes et camps les emploient.
+- Archive : `assets/packs/Pack_Gobelins_V1.zip` ; celle des orques a été refaite avec les outils communs.
+**Vérifié en jeu.** Les douze côte à côte à côté d'un orque, aux tailles voulues (0,85 m, 1,35 m, 1,75 m de corps) ;
+les deux archers et le chaman attaquent à 14 m ; l'éclaireur vient au contact ; la mort se joue. Rendus des poses.
+**Limites.** Mêmes que le pack orques : compositions fixes, pas de niveau de détail réduit, pas de sort propre au chaman
+(A43), non vu sur carte graphique. L'éclaireur hobgobelin garde son attaque à distance d'avant (javelot, modèle à
+lance). Les donjons et les réseaux souterrains n'emploient pas encore les nouveaux types.
+Aucun impact dialogue : nouveaux types de factions déjà nommées ; aucun fait nouveau.

@@ -31,7 +31,7 @@ const sentinelle = (cle, fonction) => ({ kind: 'perso', spec: apparenceMetier(cl
 const figurant = (cle, fonction, acteur, plus = {}) => normaliser({ id: cle, name: METIERS[fonction]?.nom[plus.sexe === 'femme' ? 1 : 0] || fonction, title: METIERS[fonction]?.nom[plus.sexe === 'femme' ? 1 : 0] || fonction, fonction, sexe: plus.sexe || 'homme', figurant: true, art: { kind: 'perso', spec: acteur?.spec || null }, ...plus });
 import { ROLES, settlement, localRoads, roadExits, roadKm, crossroadsNear } from './province.js';
 import { createStreamer, FLORA_ALL, ROCK_MODELS, HYDRO_MODELS } from './terrain.js';
-import { buildBuilding } from './buildings.js';
+import { buildBuilding, lanterneDeRue } from './buildings.js';
 import { etatLocalite, sortDuBatiment, tirage, etatSiteRural } from './consequences.js';
 import { soldat } from './soldats.js';
 
@@ -209,6 +209,7 @@ function buildOutdoor(id, cfg, flags) {
   }
 
   // Conséquences visibles de la simulation (raids, pénuries, voisins sinistrés) : voir consequences.js
+  let lanternes = null; /* lanternes de rue du lieu : la plus proche du joueur éclaire vraiment (game.js) */
   const etat = cfg.settlement ? etatLocalite(cfg.settlement) : null, conseq = { brulees: 0, chantiers: 0 }, conseqActors = [], depDoors = [], Mchar = materiauCalcine() /* le même calciné que pour les sites isolés (construction.js) */;
   // Bâtiments
   const M = {
@@ -267,6 +268,8 @@ function buildOutdoor(id, cfg, flags) {
       const n0 = group.children.length, sort = sortDuBatiment(etat, b);
       const built = buildBuilding({ group, tex, y: y0, arch: cfg.arch }, sort === 'delabre' || sort === 'abandonne' ? { ...b, etat: sort } : b);
       for (const q of built.boxes) { const c = Math.cos(q.rot), s = Math.sin(q.rot), bas = Math.min(...[[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => heightAt(q.x + c * u * q.hw + s * v * q.hd, q.z - s * u * q.hw + c * v * q.hd))); if (y0 - bas > 0.05) { const m = box(M.stone, q.hw * 2 - 0.2, y0 - bas + 0.5, q.hd * 2 - 0.2, q.x, (y0 + bas - 0.5) / 2 - 0.02, q.z); m.rotation.y = q.rot; } } /* soubassement de pierre : le bâtiment ne flotte pas quand le terrain baisse sous lui */ // forme, murs, toit, fenêtres, enseigne : voir buildings.js ; une maison délabrée ou abandonnée garde sa forme, sa porte et son intérieur
+      if ((b.use === 'tavern' || b.kind === 'keep' || b.kind === 'temple') && sort !== 'brule' && sort !== 'abandonne' && built.out && built.door) { /* une lanterne à la porte des lieux où l'on veille : auberge, donjon, temple */
+        const dx = built.out.x - built.door.x, dz = built.out.z - built.door.z, L = Math.hypot(dx, dz) || 1, x = built.door.x + dx / L * 0.5 - dz / L * 1.5, z = built.door.z + dz / L * 0.5 + dx / L * 1.5, l = lanterneDeRue(); l.position.set(x, heightAt(x, z), z); l.rotation.y = Math.atan2(dz / L, -dx / L); group.add(l); (lanternes ||= []).push({ x, z, fort: b.use === 'tavern' }); }
       if (b.use === 'stable' && !b.dep && sort !== 'brule' && hasModel('mt_mule')) { /* écurie ou relais : des bêtes à l'attache devant la porte, une charrette dételée — pris au tirage du lieu, rien de simulé */
         const dansBati = (x, z) => aabbs.some((q) => x > q.x0 - 0.6 && x < q.x1 + 0.6 && z > q.z0 - 0.6 && z < q.z1 + 0.6), u = (k) => tirage(id, `ecurie${k}:${Math.round(b.x)},${Math.round(b.z)}`), dx = built.out.x - built.door.x, dz = built.out.z - built.door.z, L = Math.hypot(dx, dz) || 1, nx = dx / L, nz = dz / L, n = 1 + Math.floor(u(0) * 2.6);
         for (let k = 0; k < n; k++) { const t = ['cheval_voyage', 'mule', 'cheval_trait', 'ane', 'poney', 'cheval_selle'][Math.floor(u(k + 1) * 6)], cote = (k % 2 ? 1 : -1) * (2.6 + Math.floor(k / 2) * 1.9), x = built.out.x + nx * 1.6 - nz * cote, z = built.out.z + nz * 1.6 + nx * cote; if (dansBati(x, z)) continue; const a = beteALAttache(t, u(k + 7) < 0.5 ? ['bride'] : ['bride', 'couverture'], id + ':e' + k, u(k + 4) < 0.4 ? 'graze' : 'rest'); if (!a) continue; a.obj.position.set(x, heightAt(x, z), z); a.obj.rotation.y = Math.atan2(-nx, -nz) + (u(k + 9) - 0.5) * 0.5; group.add(a.obj); conseqActors.push(a); }
@@ -374,10 +377,12 @@ function buildOutdoor(id, cfg, flags) {
     if (!best) return null;
     for (const sg of [1, -1]) { const px = best.x + best.nx * sg * (best.w / 2 + 1.1), pz = best.z + best.nz * sg * (best.w / 2 + 1.1); if (!near.some((s) => dSeg(px, pz, s) < s.w / 2 + 0.5)) return [px, pz]; } // sur l'accotement, pas sur une chaussée
     return null; };
+  { const vus = []; for (let i = roadSigns.length - 1; i >= 0; i--) { const q = roadSigns[i]; if (vus.some((v) => Math.hypot(v.x - q.x, v.z - q.z) < 4)) roadSigns.splice(i, 1); else vus.push(q); } } /* deux voies qui sortent au même endroit : un seul poteau */
+  const poteaux = roadSigns.map((q) => [q.x, q.z]);
   if (place) for (const x of crossroadsNear(place, 1800)) {
     if (Math.hypot(x.x, x.z) < (cfg.built || 60) + 25) continue;
     const fk = forkNear(x.x, x.z); if (!fk) continue;
-    const px = fk[0], pz = fk[1], y = heightAt(px, pz);
+    const px = fk[0], pz = fk[1], y = heightAt(px, pz); if (poteaux.some((q) => Math.hypot(q[0] - px, q[1] - pz) < 14)) continue; poteaux.push([px, pz]); /* deux carrefours voisins ramenés à la même fourche : un seul poteau */
     box(M.timber, 0.22, 3.0, 0.22, px, y + 1.5, pz); addCircle(px, pz, 0.4);
     x.to.slice(0, 4).forEach((t, k) => { const bd = box(M.timber, 1.5, 0.32, 0.1, px + Math.cos(k * 1.3) * 0.5, y + 2.75 - k * 0.42, pz + Math.sin(k * 1.3) * 0.5); bd.rotation.y = -k * 1.3; });
     interactables.push({ kind: 'sign', text: 'Carrefour — ' + x.to.slice(0, 5).map((t) => `${t.name} ${t.km < 10 ? t.km.toFixed(1).replace('.', ',') : Math.round(t.km)} km`).join(' · '), x: px, z: pz, r: 3.4, label: 'Lire le poteau du carrefour' });
@@ -389,6 +394,7 @@ function buildOutdoor(id, cfg, flags) {
       let d = Math.hypot(fromA ? list[0].ax : list[0].bx, fromA ? list[0].az : list[0].bz), next = Math.ceil(d / 500) * 500;
       for (const s of list) { const p = fromA ? [s.ax, s.az] : [s.bx, s.bz], q = fromA ? [s.bx, s.bz] : [s.ax, s.az], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
         while (next <= d + len && next <= 1500) { const t = (next - d) / len, x = p[0] + (q[0] - p[0]) * t - (q[1] - p[1]) / len * (s.w / 2 + 0.9), z = p[1] + (q[1] - p[1]) * t + (q[0] - p[0]) / len * (s.w / 2 + 0.9), y = heightAt(x, z);
+          if (poteaux.some((q) => Math.hypot(q[0] - x, q[1] - z) < 8)) { next += 500; continue; } poteaux.push([x, z]); /* deux routes confondues sur ce tronçon : une seule borne, et pas au pied d'un poteau */
           box(M.stone, 0.42, 1.0, 0.3, x, y + 0.5, z); addCircle(x, z, 0.35);
           interactables.push({ kind: 'sign', text: `${cfg.name} ${(next / 1000).toFixed(1).replace('.', ',')} km · ${other.name} ${Math.max(0, total - next / 1000).toFixed(1).replace('.', ',')} km`, x, z, r: 2.6, label: 'Lire la borne' }); next += 500; }
         d += len; } } }
@@ -705,7 +711,7 @@ function buildOutdoor(id, cfg, flags) {
   if (place && hasModel('mt_chariot')) { const vus = new Set(); let n = 0; for (const s of localRoads(place, 2500)) { if (n >= 3) break; if (!['boueuse', 'abandonnée'].includes(s.state) || vus.has(s.e)) continue; const mx = (s.ax + s.bx) / 2, mz = (s.az + s.bz) / 2, L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1; if (Math.hypot(mx, mz) < 220 || tirage(id, 'epave:' + Math.round(mx) + ',' + Math.round(mz)) > 0.3) continue; vus.add(s.e);
       const nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L, x = mx + nx * (s.w / 2 + 1.3), z = mz + nz * (s.w / 2 + 1.3), p = prop(s.w >= 2.6 ? 'mt_chariot' : 'mt_charrette'); if (!p) continue; const g = new THREE.Group(); g.add(p); g.position.set(x, heightAt(x, z) - 0.12, z); g.rotation.set(0.08, Math.atan2(s.bx - s.ax, s.bz - s.az) + 0.5, s.state === 'boueuse' ? 0.16 : 0.34); group.add(g); n++;
       interactables.push({ kind: 'epave', x, z, r: 3.6, etat: s.state, label: s.state === 'boueuse' ? 'Examiner le chariot embourbé' : 'Examiner le chariot abandonné' }); } }
-  return { group, indoor: false, architectureLOD, ateliers, conseq: etat ? { etat, ...conseq } : null, etals, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
+  return { group, indoor: false, lanternes, architectureLOD, ateliers, conseq: etat ? { etat, ...conseq } : null, etals, conseqActors: [...conseqActors, ...gardes], setVegSeason: dressOrchard, roadSegs: place ? localRoads(place, 2500) : [], surfaces, gates: townGates, heightAt, solidAt, spawns, npcs, interactables, aabbs, obbs, start: cfg.start, lights: [], stream, place, roadsOut,
     update(dt, t, pos) { for (const w of spinners) w.rotation.z += dt * 0.5; if (stream && pos) stream.update(pos.x, pos.z); else if(pos)architectureLOD.update(pos.x,pos.z); } };
 }
 

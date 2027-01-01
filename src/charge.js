@@ -3,7 +3,7 @@
 // or) se répartissent entre ses membres valides.
 export const POIDS = { type: { weapon: 3, ranged: 4, armor: 6, trinket: 0.2, potion: 0.5, soin: 0.3, grimoire: 2, quest: 0.5, outil: 2 }, objet: { robe: 2, cuir: 6, mailles: 12, plaques: 20, arbalete: 6, pistolet: 2, baton: 2, hache: 4, marteau: 4 }, ration: 1, pieces: 0.01, barda: 4 /* couverture, gamelle, outre : ce que chacun a toujours sur le dos */ };
 export const REGLES_CHARGE = { base: 16, parForce: 0.45, nain: 5, halfelin: -3, seuil: 0.7 /* part du portage au-delà de laquelle la charge pèse */, fatigue: 0.5 /* par unité de dépassement */, surcharge: 1, vitesseSurcharge: 0.85, cartes: { max: 0.25 } };
-export const poidsObjet = (id, def) => POIDS.objet[id] ?? POIDS.type[def?.type] ?? 1;
+export const poidsObjet = (id, def) => def?.poids ?? POIDS.objet[id] ?? POIDS.type[def?.type] ?? 1; /* un objet peut dire son poids (tente, couvertures…) */
 // Ce qu'un personnage peut porter sans peine
 export function portage(c = {}) { const R = REGLES_CHARGE, r = String(c.race || '').toLowerCase(); return Math.max(8, Math.round((R.base + (c.F ?? 30) * R.parForce + (r.startsWith('nain') ? R.nain : r.startsWith('half') ? R.halfelin : 0)) * 10) / 10); }
 // Le poids de ce qu'il a sur lui : armes, armure, breloque, barda

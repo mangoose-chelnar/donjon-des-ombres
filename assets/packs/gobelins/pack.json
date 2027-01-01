@@ -1,0 +1,551 @@
+{
+ "nom": "Pack gobelins",
+ "version": "1.0",
+ "lot": "A08",
+ "licence": "CC0 1.0",
+ "origine": "Atelier modulaire des Peaux-Vertes v0.1 (CC0) pour les squelettes, les corps et les modules repris ; pièces « mod__neuf__ », palettes et animations shoot, cast, roar, death : ce dépôt (CC0)",
+ "familles": {
+  "gobelin": {
+   "squelette": "rig_gobelin",
+   "os": 16,
+   "piecesNeuves": 0.66
+  },
+  "hobgobelin": {
+   "squelette": "rig_hobgobelin",
+   "os": 16,
+   "piecesNeuves": 0.88
+  },
+  "snotling": {
+   "squelette": "rig_snotling",
+   "os": 16,
+   "piecesNeuves": 0.46
+  }
+ },
+ "squelette": {
+  "os": 16,
+  "noms": [
+   "head",
+   "hand.L",
+   "forearm.L",
+   "upper_arm.L",
+   "hand.R",
+   "forearm.R",
+   "upper_arm.R",
+   "spine",
+   "foot.L",
+   "shin.L",
+   "thigh.L",
+   "foot.R",
+   "shin.R",
+   "thigh.R",
+   "pelvis",
+   "root"
+  ]
+ },
+ "emplacements": [
+  "body",
+  "head",
+  "helmet",
+  "armor",
+  "shield",
+  "weapon",
+  "gear",
+  "neuf"
+ ],
+ "palettes": {
+  "base": {
+   "scar": [
+    0.1,
+    0.04,
+    0.035
+   ],
+   "iron": [
+    0.045,
+    0.048,
+    0.05
+   ],
+   "edge": [
+    0.16,
+    0.15,
+    0.13
+   ],
+   "leather": [
+    0.045,
+    0.028,
+    0.018
+   ],
+   "cloth": [
+    0.07,
+    0.03,
+    0.022
+   ],
+   "mouth": [
+    0.025,
+    0.008,
+    0.008
+   ],
+   "eye": [
+    0.32,
+    0.07,
+    0.02
+   ],
+   "bone": [
+    0.36,
+    0.31,
+    0.21
+   ],
+   "hair": [
+    0.012,
+    0.012,
+    0.012
+   ],
+   "wood": [
+    0.085,
+    0.05,
+    0.028
+   ],
+   "rouille": [
+    0.12,
+    0.04,
+    0.018
+   ],
+   "sang": [
+    0.16,
+    0.012,
+    0.01
+   ],
+   "fourrure": [
+    0.05,
+    0.038,
+    0.028
+   ],
+   "corde": [
+    0.2,
+    0.16,
+    0.1
+   ]
+  },
+  "peaux": {
+   "vase": {
+    "skin": [
+     0.05,
+     0.064,
+     0.034
+    ],
+    "skin_dark": [
+     0.022,
+     0.03,
+     0.016
+    ]
+   },
+   "ocre": {
+    "skin": [
+     0.074,
+     0.066,
+     0.032
+    ],
+    "skin_dark": [
+     0.034,
+     0.03,
+     0.015
+    ]
+   },
+   "cendre": {
+    "skin": [
+     0.062,
+     0.068,
+     0.056
+    ],
+    "skin_dark": [
+     0.027,
+     0.03,
+     0.025
+    ]
+   },
+   "blafarde": {
+    "skin": [
+     0.078,
+     0.08,
+     0.062
+    ],
+    "skin_dark": [
+     0.035,
+     0.037,
+     0.029
+    ]
+   },
+   "suie": {
+    "skin": [
+     0.03,
+     0.038,
+     0.028
+    ],
+    "skin_dark": [
+     0.013,
+     0.017,
+     0.012
+    ]
+   }
+  }
+ },
+ "modeles": [
+  {
+   "id": "pv_gobelin_guerrier",
+   "nom": "Guerrier gobelin",
+   "role": "guerrier",
+   "peau": "vase",
+   "echelle": 1,
+   "hauteur": 1.42,
+   "taille": 1.42,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__fer",
+    "mod__head__brut",
+    "mod__helmet__casque",
+    "mod__shield__rond",
+    "mod__weapon__hache"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2896,
+   "octets": 502280,
+   "famille": "gobelin",
+   "emploi": "mêlée, bouclier"
+  },
+  {
+   "id": "pv_gobelin_pillard",
+   "nom": "Pillard gobelin",
+   "role": "pillard",
+   "peau": "ocre",
+   "echelle": 1,
+   "hauteur": 1.37,
+   "taille": 1.37,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__os",
+    "mod__gear__trophees",
+    "mod__head__crocs",
+    "mod__shield__planche",
+    "mod__weapon__massue"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2892,
+   "octets": 485216,
+   "famille": "gobelin",
+   "emploi": "mêlée, pavois"
+  },
+  {
+   "id": "pv_gobelin_eclaireur",
+   "nom": "Éclaireur gobelin",
+   "role": "eclaireur",
+   "peau": "cendre",
+   "echelle": 0.97,
+   "hauteur": 1.73,
+   "taille": 1.4,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__cuir",
+    "mod__gear__sac",
+    "mod__head__cicatrice",
+    "mod__helmet__capuche",
+    "mod__weapon__lance"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "death"
+   ],
+   "triangles": 2904,
+   "octets": 488936,
+   "famille": "gobelin",
+   "emploi": "lance, reconnaissance"
+  },
+  {
+   "id": "pv_gobelin_archer",
+   "nom": "Archer gobelin",
+   "role": "archer",
+   "peau": "blafarde",
+   "echelle": 0.96,
+   "hauteur": 1.39,
+   "taille": 1.39,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__cuir",
+    "mod__head__cicatrice",
+    "mod__helmet__capuche",
+    "mod__neuf__arc",
+    "mod__neuf__carquois"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "shoot",
+    "death"
+   ],
+   "triangles": 2900,
+   "octets": 501264,
+   "famille": "gobelin",
+   "emploi": "tir"
+  },
+  {
+   "id": "pv_gobelin_chaman",
+   "nom": "Chaman gobelin",
+   "role": "chaman",
+   "peau": "suie",
+   "echelle": 1.02,
+   "hauteur": 1.86,
+   "taille": 1.46,
+   "modules": [
+    "mod__body__base",
+    "mod__gear__trophees",
+    "mod__head__cicatrice",
+    "mod__neuf__baton",
+    "mod__neuf__coiffe",
+    "mod__neuf__collier"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "cast",
+    "roar",
+    "death"
+   ],
+   "triangles": 2748,
+   "octets": 479292,
+   "famille": "gobelin",
+   "emploi": "sorts"
+  },
+  {
+   "id": "pv_hobgobelin_guerrier",
+   "nom": "Guerrier hobgobelin",
+   "role": "guerrier",
+   "peau": "ocre",
+   "echelle": 1,
+   "hauteur": 1.9,
+   "taille": 1.88,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__fer",
+    "mod__head__brut",
+    "mod__helmet__casque",
+    "mod__shield__rond",
+    "mod__weapon__hache"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2936,
+   "octets": 507772,
+   "famille": "hobgobelin",
+   "emploi": "mêlée, bouclier"
+  },
+  {
+   "id": "pv_hobgobelin_pillard",
+   "nom": "Pillard hobgobelin",
+   "role": "pillard",
+   "peau": "suie",
+   "echelle": 1.02,
+   "hauteur": 1.86,
+   "taille": 1.86,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__os",
+    "mod__gear__trophees",
+    "mod__head__crocs",
+    "mod__shield__planche",
+    "mod__weapon__massue"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2932,
+   "octets": 490732,
+   "famille": "hobgobelin",
+   "emploi": "mêlée, pavois"
+  },
+  {
+   "id": "pv_hobgobelin_eclaireur",
+   "nom": "Éclaireur hobgobelin",
+   "role": "eclaireur",
+   "peau": "vase",
+   "echelle": 0.98,
+   "hauteur": 2.42,
+   "taille": 1.86,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__cuir",
+    "mod__gear__sac",
+    "mod__head__cicatrice",
+    "mod__helmet__capuche",
+    "mod__weapon__lance"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "death"
+   ],
+   "triangles": 2944,
+   "octets": 494412,
+   "famille": "hobgobelin",
+   "emploi": "lance, reconnaissance"
+  },
+  {
+   "id": "pv_hobgobelin_archer",
+   "nom": "Archer hobgobelin",
+   "role": "archer",
+   "peau": "cendre",
+   "echelle": 0.98,
+   "hauteur": 1.86,
+   "taille": 1.86,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__cuir",
+    "mod__head__cicatrice",
+    "mod__helmet__capuche",
+    "mod__neuf__arc",
+    "mod__neuf__carquois"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "shoot",
+    "death"
+   ],
+   "triangles": 2940,
+   "octets": 506740,
+   "famille": "hobgobelin",
+   "emploi": "tir"
+  },
+  {
+   "id": "pv_snotling_guerrier",
+   "nom": "Guerrier snotling",
+   "role": "guerrier",
+   "peau": "blafarde",
+   "echelle": 1,
+   "hauteur": 0.98,
+   "taille": 0.98,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__fer",
+    "mod__head__brut",
+    "mod__helmet__casque",
+    "mod__shield__rond",
+    "mod__weapon__hache"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2896,
+   "octets": 502512,
+   "famille": "snotling",
+   "emploi": "mêlée, bouclier"
+  },
+  {
+   "id": "pv_snotling_pillard",
+   "nom": "Pillard snotling",
+   "role": "pillard",
+   "peau": "vase",
+   "echelle": 1,
+   "hauteur": 0.95,
+   "taille": 0.95,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__os",
+    "mod__gear__trophees",
+    "mod__head__crocs",
+    "mod__shield__planche",
+    "mod__weapon__massue"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2892,
+   "octets": 485448,
+   "famille": "snotling",
+   "emploi": "mêlée, pavois"
+  },
+  {
+   "id": "pv_snotling_eclaireur",
+   "nom": "Éclaireur snotling",
+   "role": "eclaireur",
+   "peau": "ocre",
+   "echelle": 0.96,
+   "hauteur": 1.17,
+   "taille": 0.96,
+   "modules": [
+    "mod__body__base",
+    "mod__armor__cuir",
+    "mod__gear__sac",
+    "mod__head__cicatrice",
+    "mod__helmet__capuche",
+    "mod__weapon__lance"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "block",
+    "hit",
+    "death"
+   ],
+   "triangles": 2904,
+   "octets": 489172,
+   "famille": "snotling",
+   "emploi": "lance, reconnaissance"
+  }
+ ]
+}
