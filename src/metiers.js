@@ -14,6 +14,15 @@ export const METIERS = {
   aubergiste: { f: 'Auberge', nom: ['Aubergiste', 'Aubergiste'], profil: 'aubergiste', lieu: 'auberge', geste: 'parler', a: 2, age: [32, 60], corps: 'fort', t: { pieces: ['tablier'], tablier: BLANC, coiffe: null, accessoire: 'chope', brasNus: true } },
   serveuse: { f: 'Auberge', nom: ['Serveur', 'Serveuse'], profil: 'aubergiste', lieu: 'auberge', geste: 'porter', a: 1, age: [16, 35], t: { pieces: ['tablier'], tablier: '#cfc6ae', accessoire: 'chope' } },
   cuisinier: { f: 'Auberge', nom: ['Cuisinier', 'Cuisinière'], profil: 'aubergiste', lieu: 'auberge', geste: 'marteler', a: 1, age: [25, 60], corps: 'fort', t: { haut: BLANC, pieces: ['tablier'], tablier: BLANC, coiffe: 'toque', coiffeCouleur: BLANC, accessoire: 'pain', brasNus: true } },
+  /* --- Métiers de la nuit (nuit.js : METIERS_DE_NUIT). Personnages adultes ; tenues ordinaires de leur condition. */
+  veilleur: { f: 'Nuit', nom: ['Veilleur de nuit', 'Veilleuse de nuit'], profil: 'garde', lieu: 'rue', geste: 'garde', a: 0, age: [30, 60], t: { pieces: ['cape'], cape: '#3a3a44', coiffe: 'capuchon', accessoire: 'canne', bottes: true } },
+  musicien: { f: 'Nuit', nom: ['Musicien', 'Musicienne'], profil: 'voyageur', lieu: 'auberge', geste: 'parler', a: 1, age: [18, 55], t: { pieces: [], coiffe: 'plumet' } },
+  joueur: { f: 'Nuit', nom: ['Joueur de dés', 'Joueuse de dés'], profil: 'voyageur', lieu: 'auberge', geste: 'parler', a: 1, age: [22, 55], t: { pieces: [], coiffe: 'beret', accessoire: 'bourse' } },
+  videur: { f: 'Nuit', nom: ['Videur', 'Videuse'], profil: 'garde', lieu: 'auberge', geste: 'garde', a: 0, age: [24, 48], corps: 'fort', t: { pieces: [], brasNus: true } },
+  compagnie: { f: 'Nuit', nom: ['Homme de compagnie', 'Fille de compagnie'], profil: 'voyageur', lieu: 'rue', geste: 'parler', a: 0, age: [20, 45], t: { pieces: ['cape'], cape: '#6a3a3a', coiffe: null } },
+  courtisan: { f: 'Nuit', nom: ['Courtisan', 'Courtisane'], profil: 'marchand', lieu: 'rue', geste: 'parler', a: 2, age: [22, 45], t: { pieces: ['cape'], cape: '#3a2a4a', coiffe: 'toque', accessoire: 'etoffe' } },
+  tenancier_plaisir: { f: 'Nuit', nom: ['Tenancier de maison de plaisir', 'Tenancière de maison de plaisir'], profil: 'aubergiste', lieu: 'rue', geste: 'parler', a: 2, age: [35, 62], t: { pieces: [], coiffe: 'calotte', accessoire: 'registre' } },
+  portier: { f: 'Nuit', nom: ['Portier', 'Portière'], profil: 'garde', lieu: 'rue', geste: 'garde', a: 0, age: [25, 55], corps: 'fort', t: { pieces: [], coiffe: 'bonnet', accessoire: 'marteau', bottes: true } },
   palefrenier: { f: 'Auberge', nom: ['Palefrenier', 'Palefrenière'], profil: 'voyageur', lieu: 'ecurie', geste: 'balayer', a: 0, age: [14, 50], t: { pieces: [], coiffe: 'bonnet', accessoire: 'fourche', bottes: true } },
   // --- Artisanat
   forgeron: { f: 'Artisanat', nom: ['Forgeron', 'Forgeronne'], profil: 'artisan', lieu: 'forge', geste: 'marteler', a: 1, age: [25, 58], corps: 'fort', t: { haut: '#5a5048', pieces: ['tablier'], tablier: CUIR, coiffe: null, accessoire: 'marteau', brasNus: true, suie: true } },

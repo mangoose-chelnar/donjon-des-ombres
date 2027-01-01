@@ -42,7 +42,7 @@ Acquis en entrant dans une carrière et gardés ensuite (`knowHowIds`). Entre pa
 | CONTRATS_MILITAIRES | accès aux contrats militaires scriptés, selon réputation. | G-MER, G-CAP | conversation (actes sociaux) (engager +5) |
 | CONTRATS_DISCRETS | accès aux contrats de renseignement/escorte clandestine scriptés. | R-ASS | — |
 | ARENES | inscription aux arènes autorisées. | G-GLA | — |
-| PATROUILLE | missions de garde et de surveillance. | G-GAR, F-GIB, F-ECL | conversation (actes sociaux) (autorite +5, accuser +5) |
+| PATROUILLE | missions de garde et de surveillance. | G-GAR, F-GIB, F-ECL | combat et jeu conversation (actes sociaux) (autorite +5, accuser +5) |
 | COMMANDEMENT_UNITE | accès aux ordres de base destinés aux alliés recrutés. | G-SER, G-CAP | combat et jeu conversation (actes sociaux) (intimider +5, autorite +5) |
 | EQUITATION_BASE | utilisation des montures ordinaires, sans bonus d'équitation. | G-CHE, F-ANI | combat et jeu |
 | ORDRE_MARTIAL | accès aux interlocuteurs de l'ordre si affiliation confirmée. | G-CHE | conversation (actes sociaux) (autorite +10) |

@@ -830,3 +830,39 @@ sujet. Aucune erreur.
   les patrouilleurs croisés sur la route le sont).
 - Haltes, relais et stationnement aux portes des villes ; caravanes dessinées en file avec le chariot (elles gardent la
   charrette des convois) ; Commandement (réservé au chantier tactique).
+
+
+## Vie nocturne, hébergement et bivouac V2 — premier lot
+
+**Audit des emplois du temps existants.**
+| Catégorie | Constat avant ce lot | Maintenant |
+| --- | --- | --- |
+| Habitants (tous métiers) | Dorment chez eux selon leur métier et la saison (`people.js`, emplois du temps par fonction) | Inchangé : à Wurtbad, 46 dehors à midi, 6 à 22 h 30, 5 à 2 h 30 |
+| Gardes | Garde de la porte et ronde de nuit | Inchangé |
+| Voyageurs de la route | Plus personne dès 20 h ; le contrebandier, censé voyager de nuit, ne paraissait donc jamais la nuit | La nuit : contrebandiers, messagers pressés et patrouilles seulement, chacun avec sa raison ; à la brune, les autres disent où ils vont dormir |
+| Marchands, caravanes | Convois de l'économie : circulent sans notion de nuit | Non traité |
+| Patrouilles, hordes, brigands | Simulation agrégée, sans repos nocturne | Non traité |
+| Gens de la nuit | Aucun | Veilleurs, musiciens, joueurs, videurs, gens de compagnie, courtisanes, tenanciers, portiers — selon la taille du lieu et l'heure |
+
+**Ajouté.** `nuit.js` (pur) : raisons d'être dehors, hébergement cherché à la brune, table des hébergements (sécurité,
+confort, prix, repos rendu — sur `REPOS` de `fatigue.js`), bivouac interdit en ville sauf emplacement autorisé, conditions
+du site (humidité, vent, pente, route, tente, couvertures, savoir camper), tours de garde et vigilance, événements de la
+nuit tirés du contexte, métiers de nuit.
+- Jeu : en ville le bivouac est refusé et le joueur est orienté vers l'auberge, le relais, le temple ou la sortie du bourg ;
+  l'auberge propose chambre (8 co) et salle commune (3 co), le relais une nuit (5 co) ; grange et temple rendent le repos
+  de leur rang. Tours de garde automatiques entre les valides, avec exemption par personnage ; seul, on dort. La
+  vigilance (sens, fatigue, blessures, peuple, lune, pluie, tâche de guet) décide si un vol ou une bête affolée est évité.
+  Qui veille dort moins. Événements : pluie battante, gel, feu éteint, rôdeurs, prédateur, bêtes affolées, patrouille,
+  voyageur égaré, bruit, cauchemars — seulement si leur cause est là.
+- Métiers ajoutés au catalogue (`metiers.js`) : veilleur de nuit, musicien, joueur de dés, videur, homme ou fille de
+  compagnie, courtisan(e), tenancier de maison de plaisir, portier. Adultes, non explicite.
+
+**Choix d'équilibrage.** Veille : −2 points d'endurance par heure veillée. Site : ±4 points par cran. Vol : une à quelques
+rations et 10 % de l'or. Seuils de taille : veilleur 300 habitants, musicien 250, joueur et videur 600, gens de compagnie
+800, tenancier et portier 2 500, courtisane 4 000.
+
+**Non fait.** Ces gens de la nuit sont des figurants proches du joueur, pas encore des foyers de la population ; pas
+d'établissement dédié ni d'éclairage nouveau ; auberges pas plus animées qu'avant ; tente et couvertures ne se vendent
+pas encore ; caserne, caravane et terrain de campement sans lieu en jeu ; repos nocturne des caravanes, patrouilles,
+hordes et brigands ; relèves du guet ; choix manuel des horaires de garde (répartition automatique seulement) ; nuits
+d'essai en forêt et en montagne (testé : ville, campagne sous la pluie, route).

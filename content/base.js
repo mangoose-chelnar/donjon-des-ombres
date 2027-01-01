@@ -220,7 +220,8 @@ const roles = {
   innkeeper: { talk: (api, npc) => {
     const here = api.here(), near = here ? api.province.nearest(here, 3) : [];
     return { text: `« Bienvenue. Une chambre, un repas chaud, et des nouvelles si vous payez à boire. »`, options: [
-      { label: 'Louer une chambre pour la nuit (8 co)', go: () => api.inn(8) },
+      { label: 'Louer une chambre pour la nuit (8 co)', go: () => api.inn(8, 'chambre') },
+      { label: 'Dormir dans la salle commune (3 co)', go: () => api.inn(3, 'salle_commune') },
       api.services ? { label: 'Les services de la maison…', go: () => api.services() } : { label: api.foodOffer?.(4) ?? 'Acheter une ration (4 co)', go: () => api.buyFood(4) },
       { label: 'Où mènent les routes ?', go: () => ({ text: near.length ? '« ' + near.map((n) => `${n.s.name} est à ${Math.round(n.km)} km`).join(', ') + '. Regardez votre carte avant de partir, et emportez des vivres. »' : '« Nulle part où j\'irais. »' }) },
     ] };
@@ -234,15 +235,20 @@ const roles = {
     const fmt = (m) => (m < 600 ? `${Math.round(m / 60)} h` : `${Math.ceil(m / 1440)} jour${m >= 2880 ? 's' : ''}`);
     return { text: lines.length ? '« La diligence part quand elle est pleine. Grande route, relais et couvert compris. »' : '« Pas de diligence ici : elle ne s\'arrête que dans les villes. J\'ai de quoi garnir vos besaces pour la route. »', options: [
       ...lines.map((l) => ({ label: `Diligence pour ${l.to.name} : ${Math.round(l.km)} km, ${fmt(l.minutes)} (${l.price} co) — ${l.departs.length ? 'passages à ' + l.departs.map((h) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`).join(', ') : 'plus de voiture aujourd\'hui'}${l.relays ? ', ' + l.relays + ' relais' : ''}`, go: () => api.coach.take(l.to.id) })),
+      { label: 'Passer la nuit au relais (5 co)', go: () => api.inn(5, 'relais') },
       ...(api.ecurie ? [{ label: 'Les écuries : bêtes, harnais, pension…', go: () => api.ecurie() }] : []),
       { label: api.foodOffer?.(4) ?? 'Acheter une ration (4 co)', go: () => api.buyFood(4) },
     ] };
   } },
   steward: { talk: (api, npc) => ({ text: '« Monseigneur ne reçoit pas. Mais sa maison est ouverte aux gens de bien : la table et le gîte, contre une obole pour les gardes. »', options: [{ label: 'Demander le gîte pour la nuit (12 co)', go: () => api.inn(12) }, { label: 'Quelles nouvelles de la province ?', go: () => ({ text: '« Les routes de l\'est se vident. On parle de morts qui marchent jusque sous les murs de Leicheberg, et le comte von Stolpe réclame des hommes que Wurtbad ne lui envoie pas. »' }) }] }) },
   miller: { talk: (api) => ({ text: api.moulinIci?.()?.nature === 'eau' ? `« Tant que ${api.moulinIci().cours ? 'la ' + api.moulinIci().cours : 'la rivière'} coule, la meule tourne. Farine, pain, galettes de route : servez-vous. »` : '« Tant que le vent souffle, la meule tourne. Farine, pain, galettes de route : servez-vous. »', /* le meunier parle de son moulin tel qu'il est : à eau près d'un cours d'eau, à vent ailleurs */ options: [{ label: api.foodOffer?.(3) ?? 'Acheter une ration (3 co)', go: () => api.buyFood(3) }] }) },
-  farmer: { talk: (api) => ({ text: '« On est loin de tout, ici. Si vous payez, il y a de la soupe et une place dans le foin. »', options: [{ label: 'Dormir dans la grange (4 co)', go: () => api.inn(4) }, { label: api.foodOffer?.(3) ?? 'Acheter une ration (3 co)', go: () => api.buyFood(3) }] }) },
-  abbot: { talk: (api) => ({ text: '« La règle nous commande d\'accueillir le voyageur. Reposez-vous, soignez-vous, et laissez ce que vous pouvez pour les pauvres. »', options: [{ label: 'Demander l\'hospitalité pour la nuit (5 co)', go: () => api.inn(5) }, { label: 'Demander des soins (10 co)', go: () => api.heal(10) }] }) },
+  farmer: { talk: (api) => ({ text: '« On est loin de tout, ici. Si vous payez, il y a de la soupe et une place dans le foin. »', options: [{ label: 'Dormir dans la grange (4 co)', go: () => api.inn(4, 'grange') }, { label: api.foodOffer?.(3) ?? 'Acheter une ration (3 co)', go: () => api.buyFood(3) }] }) },
+  abbot: { talk: (api) => ({ text: '« La règle nous commande d\'accueillir le voyageur. Reposez-vous, soignez-vous, et laissez ce que vous pouvez pour les pauvres. »', options: [{ label: 'Demander l\'hospitalité pour la nuit (5 co)', go: () => api.inn(5, 'temple') }, { label: 'Demander des soins (10 co)', go: () => api.heal(10) }] }) },
   priest: { talk: (api) => ({ text: '« Que Sigmar vous garde. Les routes du Stirland ne sont plus sûres pour personne. »', options: [{ label: 'Demander des soins pour la compagnie (15 co)', go: () => api.heal(15) }] }) },
+  // Gens de la nuit : veilleur, musicien, joueur, videur, gens de compagnie, courtisane, tenancier, portier. Chacun parle de
+  // ce qu'il voit de sa place ; ce qu'il rapporte est une rumeur, pas toujours sûre. Rien d'explicite.
+  nightfolk: { talk: (api, npc) => { const D = { veilleur: '« Tout est calme. Rentrez donc : les honnêtes gens dorment à cette heure. »', musicien: '« Un air pour la route ? J’en ai entendu de toutes les provinces, et les nouvelles avec. »', joueur: '« Une partie ? Non ? Alors laissez-moi à ma chance. »', videur: '« Pas d’histoires ce soir. Ceux qui en cherchent dorment dehors. »', compagnie: '« Bonsoir, étranger. Ici on voit passer bien du monde, et l’on entend ce qui se dit. »', courtisan: '« Ma conversation a un prix, et mes silences aussi. Que cherchez-vous à savoir ? »', tenancier_plaisir: '« Maison honnête, clientèle discrète. Le guet le sait et s’en accommode. »', portier: '« On n’entre pas sans être connu. Passez votre chemin, ou dites qui vous envoie. »' };
+    return { text: D[npc.fonction] || '« Bonsoir. »', options: [{ label: 'Que se dit-il, ce soir ?', go: () => ({ text: (api.rumeurDeNuit?.(npc) || '« Rien qui vaille qu’on en parle. »') }) }] }; } },
   // Voyageur croisé sur la route : il dit d'où il vient, où il va, ce qu'il porte et l'état du chemin
   traveller: { talk: (api, npc) => ({ text: `${npc.name}, ${npc.title.toLowerCase()}, ${npc.doing}. « Bien le bonjour ! ${npc.state === 'boueuse' ? 'La route est un bourbier, prenez garde à vos bottes.' : npc.state === 'abandonnée' ? "Plus personne n'entretient ce chemin, et l'on y fait de mauvaises rencontres." : npc.state === 'dégradée' ? 'Le chemin est défoncé, mais il passe.' : 'La route est bonne, Sigmar soit loué.'} »` }) },
   // Batelier d'un port fluvial : passages vers les ports voisins, en aval et en amont

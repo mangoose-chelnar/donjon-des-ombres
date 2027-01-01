@@ -64,6 +64,7 @@ const ACTIONS = {
   soigner: () => { Game.premiersSoins(tab); render(); },
   bivTache: (v) => { Game.bivouacTache(+v); render(); }, bivGarder: (v) => { Game.bivouacGarder(v); render(); },
   bivCarte: (v) => { close(); Game.bivouacNuit(v); }, bivDormir: () => { close(); Game.bivouacNuit(null); },
+  bivVeille: (v) => { Game.bivouacVeille(+v); render(); },
   bivHalte: () => { close(); Game.halte(); }, bivRepas: () => { close(); Game.pauseRepas(); },
   tab: (v) => { tab = +v; render(); },
   open: (v) => open(v),
@@ -296,6 +297,7 @@ function bivouacPanel() { const E = Game.bivouacEtat(), B = E.B, nx = E.suivant,
   <h3>Tâches du soir</h3><div class="biv-taches">${E.cie.map((c, i) => (c.mort ? '' : `<button data-a="bivTache" data-v="${i}" title="${esc(TACHES[E.taches[i]].dit)}">${esc(c.name)} : ${esc(TACHES[E.taches[i]].nom)}</button>`)).join('')}</div><p class="hint">Chacun garde sa tâche d’un soir à l’autre ; touchez un nom pour en changer.</p>
   <h3>Cartes du soir</h3><div class="biv-cartes">${E.main.map(carte).join('')}</div>
   <div class="menu"><button data-a="bivDormir">Dormir sans jouer de carte</button></div>
+  <h3>Tours de garde</h3>${E.permis.ok ? `<p class="hint">${E.gardes.tours.length ? E.gardes.tours.map((t) => `${esc(t.qui)} ${Math.floor(t.de)} h–${Math.floor(t.a)} h`).join(' · ') + ` — vigilance ${E.gardes.vigilance >= 0.6 ? 'bonne' : E.gardes.vigilance >= 0.4 ? 'moyenne' : 'faible'}` : 'Personne ne veille.'}${E.conditions.notes.length ? ' Le camp : ' + esc(E.conditions.notes.join(', ')) + '.' : ''}</p><div class="menu">${E.cie.map((c, i) => (c.mort ? '' : `<button data-a="bivVeille" data-v="${i}">${esc(c.name)} : ${E.gardes.exempts[c.name] ? 'dort toute la nuit' : 'prend un tour'}</button>`)).join('')}</div>` : `<p class="hint">${esc(E.permis.dit)} Pour la nuit : ${esc(E.permis.conseils.join(', '))}.</p>`}
   <h3>Sans dormir</h3><p class="hint">${esc(chargeDite())}</p><div class="menu"><button data-a="bivHalte">Courte halte (10 minutes : on reprend son souffle)</button><button data-a="bivRepas">Pause repas (une demi-heure, une ration : un peu d’endurance)</button></div>`; }
 // La charge, dite en une phrase : qui porte trop
 function chargeDite() { const M = Game.etatMarche(), L = M.charge || [], lourds = L.filter((q) => q.etat !== 'leger'), betes = (M.montures || []).filter((b) => !b.garde), dit = betes.length ? ' Bêtes : ' + betes.map((b) => `${b.nom} (${b.espece}, ${b.montee ? 'montée' : b.porte ? 'porte les sacs' : 'suit'}${b.etat === 'Reposé' || b.etat === 'En forme' ? '' : ', ' + b.etat.toLowerCase()})`).join(', ') + '.' : ''; return ( lourds.length ? 'Charge : ' + lourds.map((q) => `${q.nom} est ${q.etat === 'surcharge' ? 'surchargé' : 'chargé'} (${Math.round(q.total)} sur ${Math.round(q.portage)})`).join(', ') + '.' : 'Personne ne porte trop.') + dit; }

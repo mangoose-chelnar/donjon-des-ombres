@@ -751,3 +751,14 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
   qui l'attend ; ailleurs on n'en sait rien. Aucun secret.
 - Contrôle de contenu et d'accès : `test-transport.mjs` T06 ; `test-dialogues-extensibles.mjs` (onze packs, trente-deux
   sujets, « acheter un cheval » → montures).
+
+## Vie nocturne : gens de la nuit, voyageurs nocturnes
+
+- Gens de la nuit (rôle `nightfolk`, `content/base.js`) : chacun parle de ce qu'il voit de sa place ; « Que se dit-il,
+  ce soir ? » rend l'état réel des localités voisines (`rumeurAuberge`, comme à l'auberge) ou rien. Leur horizon est
+  décrit par métier (`METIERS_DE_NUIT.monde`) : une courtisane n'a pas celui d'une fille de compagnie. Ce qu'ils
+  rapportent est une rumeur, non un fait sûr ; aucun secret de donjon, de PNJ ou de quête. Personnages adultes, rien
+  d'explicite.
+- Voyageurs : la nuit, seuls contrebandiers, messagers et patrouilles ; ils disent pourquoi ils sont dehors. À la brune,
+  les autres disent où ils dormiront, d'après ce que leur destination offre réellement (auberge, relais, temple).
+- Contrôle de contenu et d'accès : `test-nuit.mjs` N01, N02 et N09.
