@@ -38,6 +38,7 @@ import { glow } from './art.js';
 import { createActor } from './models.js';
 import { rand, clamp } from './data.js';
 import { weatherAt, createWeather, seasonOf, moons, createSky } from './weather.js';
+import { clientsDeLaSalle, creerGenDeNuit } from './people.js';
 import { updatePeople, updateTravellers, updateGensDeNuit, dayName, festival, nextFestival } from './people.js';
 import { prop } from './models.js';
 import { COMMERCES } from './province.js';
@@ -51,7 +52,7 @@ import { resolveZone, settlement, zoneOf, journey, nearest, gamePop, distKm, REA
 import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse, planArchitectureNaine } from './terrain.js';
 import { vegSeason, dateOf } from './calendar.js';
 import { soldat, HAUTEUR } from './soldats.js';
-import { updateConvois, retirerConvois, convoiVisible, bilanConvoisVisibles } from './convois.js';
+import { updateConvois, retirerConvois, convoiVisible, bilanConvoisVisibles, feuDeCamp, eteindreFeu } from './convois.js';
 import { suivreConvois, noeudConvoi, marchandDuConvoi } from './convois-joueur.js';
 import { economieEtapes, economieReport, economieState, offreRation, acheterRation, GOODS } from './economie-province.js';
 import { initPopulations, resetPopulations, populationsState, provinceLisible, tousLesCamps, sectorAt, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
@@ -243,12 +244,13 @@ const BAND = { orques: ['orque', 'orque_pillard', 'orque_eclaireur', 'orque', 't
 const ETAT = { formation: 'se rassemble', marche: 'est en marche', migration: 'cherche un nouveau territoire', repli: 'se replie', raid: 'est en maraude', bivouac: 'bivouaque', regroupement: 'se regroupe' };
 const NOM = { orques: 'orques', gobelins: 'gobelins', brigands: 'brigands', hommes_betes: 'hommes-bêtes', morts_vivants: 'morts-vivants', empire: "l'Empire" };
 let grpTick = 0; const GROUPS = new Map();
-function dropGroup(id) { const g = GROUPS.get(id); if (!g) return; for (const m of g.mons) if (!m.dying) { scene.remove(m.sprite); m.gone = true; } for (const n of g.men) G.zone.group.remove(n.actor.obj); const i = G.zone.interactables.indexOf(g.it); if (i >= 0) G.zone.interactables.splice(i, 1); GROUPS.delete(id); }
+function dropGroup(id) { const g = GROUPS.get(id); if (!g) return; for (const m of g.mons) if (!m.dying) { scene.remove(m.sprite); m.gone = true; } for (const n of g.men) G.zone.group.remove(n.actor.obj); if (g.feu) { g.feu.parent?.remove(g.feu); eteindreFeu(g.feu); g.feu = null; } const i = G.zone.interactables.indexOf(g.it); if (i >= 0) G.zone.interactables.splice(i, 1); GROUPS.delete(id); }
 function updateGroups(dt, light) {
   const z = G.zone; if (!z?.place || z.indoor || !populationsReady()) { if (GROUPS.size) for (const id of [...GROUPS.keys()]) dropGroup(id); return; }
   for (const g of GROUPS.values()) { // la colonne impériale avance à chaque image
     const gl = Math.hypot(g.info?.dx || 0, g.info?.dz || 1) || 1, fx = (g.info?.dx || 0) / gl, fz = (g.info?.dz || 1) / gl; // la file s'aligne sur le sens de marche
-    for (const n of g.men) { const tx = g.x + n.ox * fz + n.oz * fx, tz = g.z - n.ox * fx + n.oz * fz, d = Math.hypot(tx - n.x, tz - n.z); if (d > 0.4) { const st = Math.min(d, 1.9 * dt); n.x += (tx - n.x) / d * st; n.z += (tz - n.z) / d * st; n.actor.face(Math.atan2(tx - n.x, tz - n.z)); }
+    g.men.forEach((n, k) => { n.k = k; }); /* au bivouac : un cercle autour du feu, et une sentinelle à l'écart, tournée vers le dehors */
+    for (const n of g.men) { const a = n.k * 6.2832 / Math.max(1, g.men.length - 1), rc = n.k === 0 ? 7 : 2.6, tx = g.camp ? g.x + Math.cos(a) * rc : g.x + n.ox * fz + n.oz * fx, tz = g.camp ? g.z + Math.sin(a) * rc : g.z - n.ox * fx + n.oz * fz, d = Math.hypot(tx - n.x, tz - n.z); if (d <= 0.4 && g.camp) n.actor.face(n.k === 0 ? Math.atan2(n.x - g.x, n.z - g.z) : Math.atan2(g.x - n.x, g.z - n.z)); if (d > 0.4) { const st = Math.min(d, 1.9 * dt); n.x += (tx - n.x) / d * st; n.z += (tz - n.z) / d * st; n.actor.face(Math.atan2(tx - n.x, tz - n.z)); }
       if ((d > 0.4) !== n.walking) { n.walking = d > 0.4; n.actor.pose(n.walking ? 'walk' : 'idle'); } n.actor.obj.position.set(n.x, z.heightAt(n.x, n.z), n.z); n.actor.update(dt, light, false); } }
   grpTick -= dt; if (grpTick > 0) return; grpTick = 1;
   const gx = z.place.gx + G.pos.x, gz = z.place.gz + G.pos.z, day = Math.floor(G.time / 1440), near = groupsNear(gx, gz, 520, G.time), seen = new Set(near.map((q) => q.id));
@@ -258,7 +260,8 @@ function updateGroups(dt, light) {
       if (q.faction === 'empire') { for (let k = 0; k < Math.min(10, q.pop); k++) { const ranks = q.kind === 'patrouille' ? ['sergent', 'patrouilleur', 'patrouilleur', 'hallebardier', 'patrouilleur', 'arbaletrier'] : ['officier', 'banniere', 'hallebardier', 'hallebardier', 'arbaletrier', 'hallebardier', 'arbaletrier', 'sergent'], actor = createActor(soldat(ranks[k % ranks.length]), HAUTEUR[ranks[k % ranks.length]], 'npc:armee' + q.id + k), n = { actor, ox: (k % 2) * 1.6 - 0.8, oz: -Math.floor(k / 2) * 1.8, x: x + (k % 2) * 1.6, z: zz - Math.floor(k / 2) * 1.8, walking: false }; z.group.add(actor.obj); g.men.push(n); } }
       else { const list = BAND[q.faction] || ['brigand']; for (let k = 0; k < Math.min(12, q.pop); k++) { const id = `g${q.id}_${k}_${Math.floor(day / 5)}`; if (G.flags.dead[id] || G.monsters.length >= 40) continue; spawn({ id, type: list[k % list.length], x: x + (k % 4) * 2.2 - 3.3, z: zz + Math.floor(k / 4) * 2.4 - 2.4 }); const m = G.monsters[G.monsters.length - 1]; m.wild = true; m.spot = q.id; m.mission = q.etat === 'bivouac' ? 'defendre' : (q.faction==='brigands'?'piller':'attaquer'); m.ox = m.x - x; m.oz = m.z - zz; g.mons.push(m); } } }
     g.x = x; g.z = zz; g.it.x = x; g.it.z = zz; g.it.label = q.kind === 'patrouille' ? `Patrouille de ${q.de} (${q.pop} hommes)` : q.faction === 'empire' ? `Détachement impérial (${q.pop} hommes)` : `Horde de ${NOM[q.faction]}`; g.info = q;
-    for (const m of g.mons) if (!m.dying && m.state === 'idle') { m.hx = x + m.ox; m.hz = zz + m.oz; if (q.moving && Math.hypot(m.hx - m.x, m.hz - m.z) > 5) { m.wx = m.hx; m.wz = m.hz; m.wt = 3; } } } // les membres suivent le groupe tant qu'ils n'ont pas vu le joueur
+    { const camp = q.etat === 'bivouac' && !q.moving; if (camp && !g.feu && q.faction !== 'morts_vivants') { g.feu = feuDeCamp(); /* les morts n'allument pas de feu */ z.group.add(g.feu); } else if (!camp && g.feu) { z.group.remove(g.feu); eteindreFeu(g.feu); g.feu = null; } if (g.feu) g.feu.position.set(x, z.heightAt(x, zz), zz); if (camp !== g.camp) { g.camp = camp; for (const m of g.mons) if (!m.dying) m.mission = camp ? 'defendre' : (q.faction === 'brigands' ? 'piller' : 'attaquer'); } } /* au repos : un feu, la troupe autour ; une bande au bivouac défend son camp au lieu de chercher querelle */
+    for (const m of g.mons) if (!m.dying && m.state === 'idle') { const k = g.mons.indexOf(m), a = k * 6.2832 / Math.max(1, g.mons.length); m.hx = g.camp ? x + Math.cos(a) * 3.2 : x + m.ox; m.hz = g.camp ? zz + Math.sin(a) * 3.2 : zz + m.oz; if (q.moving && Math.hypot(m.hx - m.x, m.hz - m.z) > 5) { m.wx = m.hx; m.wz = m.hz; m.wt = 3; } } } // les membres suivent le groupe tant qu'ils n'ont pas vu le joueur
 }
 // La province vit : un jour de simulation par jour de jeu (rattrapé un jour à la fois après un voyage ou un repos)
 let popTick = 0, dayPlan = null, initT = 5;
@@ -777,7 +780,18 @@ function descente(z, id, x0, z0) { z.descentes = z.descentes || new Map(); let o
   b(stone, 2.6, 0.3, 0.4, 0, 0.15, -1.1); b(stone, 2.6, 0.3, 0.4, 0, 0.15, 1.1); b(stone, 0.4, 0.3, 2.6, -1.1, 0.15, 0); b(stone, 0.4, 0.3, 2.6, 1.1, 0.15, 0); b(dark, 1.8, 0.04, 1.8, 0, 0.06, 0); for (let i = 0; i < 3; i++) b(stone, 1.7, 0.12, 0.45, 0, 0.02 - i * 0.02, 0.6 - i * 0.5);
   m.position.set(x, z.heightAt(x, zz), zz); z.group.add(m); z.descentes.set(id, { mesh: m, x, z: zz }); return [x, zz]; }
 function ouvrirCite(id){const [,key,n]=id.split(':'),cfg=zoneDeCite(citeSouterraine(key),+n);if(!cfg)return false;DB.zones[id]=decorerGuerre(cfg,id,guerreActuelle());return true;}
+// La salle de l'auberge : quand on y entre, on y trouve ceux que leur emploi du temps y a mis — les habitants du lieu
+// (les mêmes qu'au dehors, retenus à la sortie de la rue) et les gens de la nuit dont c'est la place. Rien de plus.
+let habitantsDehors = null;
+function peuplerSalle() { const z = G.zone, def = DB.zones[z.id], src = habitantsDehors; if (!z.indoor || !def?.exitTo || !src || src.zone !== def.exitTo || !z.id.endsWith('~0')) return; const bid = z.id.split('~')[1], b = (DB.zones[def.exitTo].buildings || []).find((q, i) => (q.id || 'b' + i) === bid); if (!b || b.use !== 'tavern') return;
+  const wn = weatherNow(), ctx = { time: G.time, season: wn?.season, weather: wn?.type, alert: alertAt(src.lieu?.id), fest: festival(G.time, src.lieu?.id || null) }, C = clientsDeLaSalle(src.npcs, { id: src.lieu?.id, pop: src.lieu?.pop || 0 }, ctx), CS = def.cell || 2, g = def.map || [], salle = (def.rooms || []).find((q) => /salle|commune/i.test(q.name))?.box || null, pris = new Set((z.npcs || []).map((n) => Math.floor(n.x / CS) + ',' + Math.floor(n.z / CS))), libres = [];
+  for (let r = 1; r < g.length - 1; r++) for (let c = 1; c < (g[r]?.length || 0) - 1; c++) if (g[r][c] === '.' && (!salle || (c >= salle[0] && c < salle[2] && r >= salle[1] && r < salle[3])) && !pris.has(c + ',' + r) && !(def.furniture || []).some((f) => Math.floor(f.x) === c && Math.floor(f.z) === r) && !z.solidAt?.((c + 0.5) * CS, (r + 0.5) * CS)) libres.push([c, r]); /* dans la salle commune, sur une case libre */
+  const place = (k) => libres.length ? libres.splice(Math.floor(((k * 2654435761) >>> 0) / 4294967296 * libres.length), 1)[0] : null, poser = (n, doing) => { z.group.add(n.actor.obj); n.actor.obj.position.set(n.x, 0, n.z); n.actor.face(((n.x * 7 + n.z * 13) % 6.28)); n.actor.pose('idle'); n.doing = doing; n.it = { kind: 'npc', npc: n.id, x: n.x, z: n.z, r: 2.6, label: `Parler à ${n.name} (${String(n.title || '').toLowerCase()}, ${doing})` }; z.npcs.push(n); z.interactables.push(n.it); };
+  let k = 1; /* d'abord ceux dont c'est le métier d'être là, puis les habitués, tant qu'il reste de la place */
+  for (const q of C.nuit) { const c = place(k++); if (!c) break; const n = creerGenDeNuit(q, (c[0] + 0.5) * CS, (c[1] + 0.5) * CS); if (n) { n.salle = true; poser(n, { musicien: 'joue pour la salle', joueur: 'tient les dés', videur: 'surveille la salle' }[q.fonction] || 'est à l’auberge'); } }
+  for (const { n, doing } of C.habitants) { const c = place(k++); if (!c) break; const actor = createActor(n.artSecours && n.art?.kind === 'model' ? n.artSecours : n.art || n.face, n.h || 1.85, 'npc:' + n.id); if (!actor) continue; actor.activite?.('parler'); poser({ ...n, home: null, inside: false, path: null, x: (c[0] + 0.5) * CS, z: (c[1] + 0.5) * CS, actor, sprite: actor.obj, salle: true }, doing); } }
 export function enterZone(id, at, quiet) {
+  if (G.zone && !G.zone.indoor && G.zone.place?.pop && G.zone.npcs?.length) habitantsDehors = { zone: G.zone.id, lieu: { id: G.zone.place.id, pop: G.zone.place.pop }, npcs: G.zone.npcs.filter((n) => n.role !== 'traveller' && n.role !== 'nightfolk') }; /* on retient qui habite la rue qu'on quitte : la salle de l'auberge se peuple d'eux */
   if(id?.startsWith('cite:'))ouvrirCite(id);
   if(id?.startsWith('reseau:'))ouvrirReseau(id);
   if(id?.startsWith('rural-interior:'))ouvrirInterieurRural(id);
@@ -794,7 +808,7 @@ export function enterZone(id, at, quiet) {
   G.flags.vegSeason = vegSeason(G.time); // les arbres sont bâtis avec le feuillage du moment
   horloge.saison = seasonOf(G.time); horloge.an = anDe(G.time / 1440); // l'année en cours : les habitants ont l'âge du jour
   preparerFoyers(id.split('~')[0]); // leur situation du jour : épargne, dettes, patrimoine
-  const avantZone = G.zone, z = (G.zone = buildZone(id, G.flags)); attenteMontures(avantZone, z);
+  const avantZone = G.zone, z = (G.zone = buildZone(id, G.flags)); attenteMontures(avantZone, z); peuplerSalle();
   scene.add(z.group);
   if(z.place&&!z.indoor&&z.stream)z.horizon=horizonDeProvince(z.group,z.place,z.cfg,z.roadSegs);
   camera.far=z.horizon?HORIZON_FAR:400;camera.updateProjectionMatrix();

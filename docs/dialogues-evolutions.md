@@ -784,3 +784,5 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Contrôle de contenu et d'accès : `test-convois-joueur.mjs` C08.
 
 - Aucun impact dialogue : fatigue en combat (A05) — règle de combat sur le souffle et l'endurance existants, sans fait nouveau.
+
+- Aucun impact dialogue : fin de A02 et A03 — camps visibles, reprise des voyageurs, salle d'auberge peuplée des habitants existants (mêmes identités et mêmes dialogues), logis des gens de la nuit. Aucun fait nouveau.

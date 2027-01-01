@@ -998,3 +998,66 @@ hébergements (repos lus dans `fatigue.js`), pour les rythmes, pour les règles 
 escortes et les marchandises ne sont comptés qu'une fois.
 **Non audité ici** : les modules antérieurs à ces lots, la taille des sauvegardes en longue partie (49 ko au jour 3),
 les temps de chargement.
+
+
+## Repos nocturne des voyageurs, patrouilles et bandes : fin (A02)
+
+- **Voyageurs.** Celui qui a gagné une halte ou le bourg le soir en ressort le lendemain matin (entre 5 h 50 et 7 h 15,
+  chacun à son heure) et reprend sa route vers la même destination ; s'il avait rebroussé chemin pour dormir, il repart
+  dans son sens d'origine. Tenu tant que le joueur reste dans la zone (douze au plus) ; ce n'est pas écrit dans la
+  sauvegarde.
+- **Camps.** Une patrouille ou une bande au repos se voit : un feu, la troupe en cercle, une sentinelle à l'écart tournée
+  vers le dehors. Une bande au bivouac défend son camp au lieu de chercher querelle. Les morts n'allument pas de feu. Le
+  feu est le même que celui des convois (`feuDeCamp`, une seule construction).
+- **Continuité.** Chaque groupe note le jour pour lequel son pas a été calculé : tant que le pas du jour n'est pas
+  calculé, il reste où la veille l'a laissé (plus de retour en arrière pendant le calcul du jour).
+- **Mesuré en jeu**, en attendant à chaque fois que tous les pas soient calculés : 22 bandes nocturnes — écart à minuit
+  9 m au plus avant le pas du jour, 65 m après trois minutes de marche ; 17 marchent entre minuit et 5 h, 13 ne bougent
+  plus de 5 h à midi (les autres sont des morts-vivants, qui marchent jusqu'à 6 h). 20 patrouilles — écart nul à minuit,
+  toutes immobiles jusqu'à 5 h, 5 en marche à midi. Voyageurs : deux hébergés le soir, ressortis le matin.
+- **Limite.** La reprise des voyageurs ne survit ni à une sauvegarde ni à un changement de zone.
+
+## Éclairage, auberges, guet : fin (A03)
+
+- **Salle de l'auberge.** Quand on y entre, on y trouve ceux que leur emploi du temps y met à cette heure — les
+  habitants du bourg eux-mêmes (retenus à la sortie de la rue : mêmes identités, même mémoire de dialogue) — et les gens
+  de la nuit dont c'est la place (musicien, joueur). Mesuré à Wurtbad : aucun client à 10 h, sept à 20 h 30 et à
+  22 h 30, aucun à 3 h. Le videur reste à la porte, dehors : personne n'apparaît deux fois.
+- **Gens de la nuit.** Chacun a un logis (une maison réelle du bourg) : il en sort à son heure, gagne son poste par les
+  rues, et y rentre quand sa nuit est finie. Le veilleur tourne entre la place, la porte, le puits et l'auberge.
+- **Maison à la lanterne.** Dans les villes d'au moins 2 500 habitants, une maison existante proche de la place tient
+  lieu d'établissement : lanterne, mention à lire, tenancier et portier à sa porte. Rien n'est construit.
+- **Limites.** Les clients sont debout (pas d'assise aux tables) ; une ville à plusieurs auberges montre les mêmes
+  habitués dans chacune ; l'établissement n'a pas d'intérieur propre ; en chemin, un passant de nuit peut frôler un
+  obstacle (trois cas relevés sur onze à Wurtbad).
+- Dialogues : aucun sujet nouveau — les clients sont les habitants, avec leurs dialogues ; les gens de la nuit gardent
+  les leurs (lot précédent).
+
+
+## Audit des sauvegardes, des performances et des doublons : fin (A06)
+
+Mesures en rendu logiciel (pas de carte graphique) ; elles comparent des états entre eux, elles ne disent pas la
+vitesse réelle du jeu.
+**Sauvegardes.**
+| Mesure | Jour 3 | Jour 31 |
+| --- | --- | --- |
+| Partie (compagnie, drapeaux) | 49 ko | 59 ko |
+| Copie précédente | 48 ko | 59 ko |
+| Simulation du monde (`…-populations`) | 2 381 ko | 2 933 ko |
+- La simulation du monde pèse l'essentiel : économie 979 ko, groupes 937 ko, secteurs 282 ko, nouvelles de dialogue
+  258 ko, cerveaux 213 ko (jour 31). Elle a grossi de 550 ko en 28 jours.
+- **Risque relevé, non corrigé** : le tout fait environ 3 Mo dans le stockage local du navigateur, dont la limite
+  habituelle est de l'ordre de 5 Mo. Si la croissance se poursuit au même rythme, une longue partie peut l'atteindre ; le
+  code prévoit un repli quand le stockage est plein, que je n'ai pas essayé. À traiter avant la campagne complète (A69).
+- Dans la partie, `flags.dyn` (32 ko) et `flags.guerreCache` (25 ko, copie de l'état de la guerre souterraine gardée
+  pour les dialogues) pèsent le plus.
+- Rattrapage de trente jours d'un coup au chargement : 260 secondes ici, sans erreur ; économie au jour 31, 100 convois,
+  bilan des biens juste. Rechargement ordinaire d'une partie : 6,8 secondes. Ancienne sauvegarde v3 : conforme.
+**Performances** (images par seconde, de jour) : ville de Wurtbad 6,4 (151 habitants présents, entrée 3,9 s) ; bourg de
+Dürrenrode 7,2 ; village de Dreisswitz 10,8 ; campagne 12,0 ; salle d'auberge 14,4 ; tumulus 8,2. La ville reste le cas
+le plus lourd. Arrivée au menu : 25 secondes.
+**Doublons.** Dix-huit noms exportés existent dans deux modules ou plus (`alea` trois fois ; `verifier`, `stateOf`,
+`save`, `rangDe`, `puissance`, `premiersSoins`, `normaliser`, `lieuxProches`, `etatDe`, `creerPersonnage`, `appliquer`,
+`RANGS`, `PALETTE`, `FAMILLES`, `ETATS`, `BASE`, `ACTIONS`). Ce sont des homonymes relevés par recherche ; je n'ai pas
+vérifié un à un s'ils recopient la même donnée. La fonction de hachage est recopiée dans treize modules purs.
+**Non fait.** Contrôle un à un des homonymes ; essai du repli quand le stockage est plein ; mesure sur carte graphique.
