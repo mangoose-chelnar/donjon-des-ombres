@@ -64,6 +64,8 @@ export const SEUIL_SUJET = 0.45;
 // moins sûr que les mots-clés : il ne l'emporte jamais sur eux, et les mots-clés qui le désignent passent en premier.
 export function sujetCompris(modele, question, sujets, motscles = null) {
   if (motscles && modele.ajoutees.has(motscles)) return motscles;
-  const [a] = modele.classer(question); if (!a || a.p < SEUIL_SUJET || modele.ajoutees.has(a.classe)) return null;
+  // Un prototype ajouté ne décide jamais seul : on écarte ces classes et l'on relit les classes apprises entre elles
+  const L = modele.classer(question), apprises = L.filter((x) => !modele.ajoutees.has(x.classe)), Z = apprises.reduce((t, x) => t + x.p, 0) || 1, a = apprises[0] && { ...apprises[0], p: apprises[0].p / Z };
+  if (!a || a.p < SEUIL_SUJET) return null;
   const s = VERS_SUJET[a.classe] ?? a.classe; return sujets.has(s) ? s : null;
 }

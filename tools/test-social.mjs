@@ -121,7 +121,7 @@ assert.ok(mem(brandt).affinity >= affB, 'compromis passé : la garde ne s’offu
 neuf(); parle(brandt); const s8 = solliciter(flags, brandt, ctx(), M(), { jeu }); acteMission(flags, brandt, ctx(), M(), s8.mission, 'accepter', jeu);
 const o8 = etatMissions(flags).offres[s8.mission], du = o8.prix - o8.avance; or = 0;
 const fm = joue(brandt, choixSociaux(flags, brandt, ctx(), M(), P, { mission: etatMissions(flags).offres['mission:traque_bande:C7'].id }).find((c) => c.cible === 'faux_compte'), 4);
-assert.ok(['nette', 'reussite'].includes(fm.issue)); assert.equal(or, du); assert.equal(o8.statut, 'accomplie');
+assert.equal(fm.issue, 'nette'); assert.equal(or, du); assert.equal(o8.statut, 'accomplie');
 let j = 11; while (!etatSocial(flags).mensonges[0].decouvert && j < 40) suites(flags, M(j), ctx(j), brandt, jeu), j++;
 assert.ok(j < 40, 'la vérité finit par revenir'); assert.equal(etatSocial(flags).dettes[brandt.id], du);
 assert.ok(etatPolitique(flags).actes.some((a) => /menti/.test(a.raison)));

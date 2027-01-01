@@ -724,7 +724,7 @@ sociaux joués par la compagnie du jeu (`corpus-v2/`), sans réentraîner. Test 
 
 | Système | Enrichissement | Sources et limites |
 | --- | --- | --- |
-| Compétences sociales | Les actes se lisent sous un nom de compétence (Charme, Marchandage, Intimidation, Corruption, Commandement, Savoir ; Commérage pour « Qui d’autre ? », Intuition pour la retenue) ; le PNJ oppose Calme, Intuition ou Évaluation selon son caractère et son métier | `src/competences-sociales.js` ; rien de nouveau n'est acheté ni stocké : caractéristique acquise, talents et savoir-faire existants |
+| Compétences sociales | Les actes se lisent sous un nom de compétence (Charme, Marchandage, Intimidation, Corruption, Commandement, Savoir ; Commérage pour « Qui d’autre ? », Intuition pour la retenue) ; le PNJ oppose Calme, Intuition ou Évaluation selon son caractère, avec les poids des règles V1 (un bonus par métier attend une décision d’équilibrage) | `src/competences-sociales.js` ; rien de nouveau n'est acheté ni stocké : caractéristique acquise, talents et savoir-faire existants |
 | Degrés | Six nuances, de la réussite exceptionnelle (une faveur de plus) à l'échec catastrophique (conversation rompue pour la journée, scandale si l'on a menacé, acheté ou trompé la garde ou un notable) | Les quatre issues du lot 4 en restent la lecture courte, aux mêmes seuils |
 | Phrases tapées (complément) | Les dialogues classiques et les mots-clés restent la règle. Une phrase tapée ne joue un acte social que si l'intention est nette (réseau très sûr, ou réseau et indice sûr d'accord) et qu'un seul enjeu s'y prête (ou celui de la mission en cours) ; sinon, dialogue classique, sans jet | Réseau de compréhension existant, réentraîné avec neuf intentions sociales, même taille ; le modèle de parole ne fait que redire |
 | Répliques | Contrôle du sens : noms, nombres et métier redits, négations, ouï-dire, repères de lieu, de temps et de météo gardés, aucune phrase ni presque aucun mot ajouté, aucun mot tiré contre l'avis du modèle ; sinon, la phrase du moteur | Banc indépendant : 1,1 % de répliques fausses affichées, contre 19,5 % au départ (`tools/parole/audit/README.md`) |
@@ -732,6 +732,12 @@ sociaux joués par la compagnie du jeu (`corpus-v2/`), sans réentraîner. Test 
 
 Le modèle de parole livré reste la V1 : réentraîné puis affiné sur le corpus V2 (actes sociaux et degrés), il reformulait
 davantage mais une réplique acceptée sur trois restait fautive. Tests : `npm run test:parole-fidelite`, `npm run test:social`.
+
+### Réunion avec la base (transports, vie nocturne, bivouac V2)
+- Les sujets ajoutés depuis l'entraînement (montures, signalements) ne décident plus seuls. Ils passent par les mots-clés,
+  et le réseau est relu parmi ses classes apprises. Ils ne masquent plus une intention sociale.
+- Oppositions des PNJ : les poids des règles V1 sont rétablis à l'identique, y compris −20 pour intimider la garde.
+  Aucun bonus de métier n'est ajouté sans décision d'équilibrage.
 
 ## Compétences et aventure V1
 

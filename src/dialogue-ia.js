@@ -67,7 +67,7 @@ export function intentionParMots(question) { const n = sansAccent(question); for
 // La saisie libre reste un complément : un acte social ne part que si l'intention est nette — le réseau très sûr de
 // lui, ou le réseau et un indice sûr d'accord. Au moindre doute, la phrase reste une question ordinaire (aucun jet).
 export function intentionDe(modele, question) {
-  const L = modele ? modele.classer(question) : [], [a] = L, c = intentionParMots(question);
+  const L = modele ? modele.classer(question).filter((x) => !modele.ajoutees?.has(x.classe)) : [], [a] = L, c = intentionParMots(question); // un sujet ajouté sans entraînement ne masque pas l'intention (probabilités brutes, seuils inchangés)
   if (!modele) return c ? { acte: INTENTIONS_SOCIALES[c], p: 0, par: 'mots' } : null; // jeu sans réseau : les indices sûrs seuls
   if (!a || !INTENTIONS_SOCIALES[a.classe]) return null;
   if (a.p >= SEUIL_INTENTION) return { acte: INTENTIONS_SOCIALES[a.classe], p: a.p, par: 'reseau' };

@@ -38,3 +38,10 @@ intentions sociales sur un jeu écrit à part (`intentions-sociales-2.json`) : 2
 assez nettes pour jouer un acte avec la règle du jeu (réseau sûr à 75 %, ou réseau et indice d'accord ; V1 : 0/35, les
 classes n'existaient pas) ; aucune question ordinaire prise pour un acte social (0/148). Le reste suit le dialogue
 classique, sans jet : c'est voulu.
+
+Après réunion avec la base (sujets ajoutés sans entraînement : montures, signalements) : leurs prototypes, tirés de
+l'intitulé et des mots, attiraient des questions sans rapport (« du travail pour nous ? » lue comme montures), et le
+jeu de sujets tombait à 92/139. Un prototype ajouté ne décide plus seul : il passe par les mots-clés, et le réseau est
+relu parmi les classes apprises. Sujets 100/139 (V1 : 98/139, même règle). Intentions sociales nettes : 12/35, toujours
+0 faux positif sur 148. La baisse de 14 à 12 vient de la masse prise par les nouveaux prototypes ; elle va dans le
+sens de la prudence.

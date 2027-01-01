@@ -22,12 +22,12 @@ export const competenceDeActe = (acte) => Object.keys(COMPETENCES_SOCIALES).find
 export const nomCompetence = (acte) => COMPETENCES_SOCIALES[competenceDeActe(acte)]?.nom || null;
 
 // Ce que le PNJ oppose, par acte : Calme face aux pressions, Intuition face aux ruses, Évaluation face aux prix.
-// Le métier compte : un marchand évalue, un garde ou un notable garde son calme, un prêtre lit les cœurs.
-export const OPPOSITIONS = {
-  intimider: { nom: 'Calme', trait: 'hardi', poids: 35, metiers: { garde: 10, notable: 5 } },
-  persuader: { nom: 'Intuition', trait: 'prudent', poids: 15, metiers: { pretre: 5 } },
-  mentir: { nom: 'Intuition', trait: 'prudent', poids: 20, metiers: { pretre: 10, garde: 5 } },
-  marchander: { nom: 'Évaluation', trait: 'ambitieux', poids: 20, metiers: { marchand: 10, aubergiste: 5 } },
+// Le métier n'y ajoute rien pour l'instant : les poids sont ceux des règles V1 (un bonus par métier serait un rééquilibrage).
+export const OPPOSITIONS = { // poids identiques aux règles V1 (aucun rééquilibrage sans décision explicite)
+  intimider: { nom: 'Calme', trait: 'hardi', poids: 35, metiers: {} },
+  persuader: { nom: 'Intuition', trait: 'prudent', poids: 15, metiers: {} },
+  mentir: { nom: 'Intuition', trait: 'prudent', poids: 20, metiers: {} },
+  marchander: { nom: 'Évaluation', trait: 'ambitieux', poids: 20, metiers: {} },
 };
 export function opposition(acte, traits = {}, role = '') {
   const O = OPPOSITIONS[acte]; if (!O) return null;

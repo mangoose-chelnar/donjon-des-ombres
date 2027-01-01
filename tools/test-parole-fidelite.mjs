@@ -20,7 +20,8 @@ assert.deepEqual([[50, 5], [50, 25], [50, 45], [50, 55], [50, 70], [50, 95], [60
 // 2. Compétences : chaque acte a la sienne, faite de ce que les carrières donnent déjà ; le PNJ oppose la sienne
 for (const a of ['persuader', 'marchander', 'intimider', 'mentir', 'corrompre', 'rassurer', 'engager', 'accuser', 'autorite', 'compromis']) assert.ok(competenceDeActe(a), a);
 assert.deepEqual(Object.values(COMPETENCES_SOCIALES).map((c) => c.nom).slice(0, 5), ['Charme', 'Marchandage', 'Intimidation', 'Corruption', 'Commandement']);
-assert.ok(opposition('marchander', { ambitieux: .5 }, 'marchand').v < opposition('marchander', { ambitieux: .5 }, 'paysan').v, 'un marchand évalue mieux les prix');
+assert.equal(opposition('marchander', { ambitieux: .5 }, 'marchand').v, -10, 'poids des règles V1, sans bonus de métier (équilibrage inchangé)');
+assert.equal(opposition('persuader', { prudent: 1 }, 'garde').v, -15); assert.equal(opposition('mentir', { prudent: 1 }, 'garde').v, -20);
 assert.equal(opposition('intimider', { hardi: .5 }, 'garde').lib, 'Calme du PNJ');
 
 const brandt = { id: 'leicheberg:brandt', name: 'Konrad Brandt', title: 'Capitaine de la garde', role: 'villager', hardiesse: .7 };
