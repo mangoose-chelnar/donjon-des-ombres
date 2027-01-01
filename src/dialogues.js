@@ -6,6 +6,7 @@ import { ageDuPeuple } from './apparence.js';
 import { recordAid, recordConversation } from './dialogue-social.js';
 import { decide } from './dialogue-reseau.js';
 import { TOPICS, profileOverrides, profileMatchers } from './dialogue-registre.js';
+import { relation, relationLue, retenir, reconnaissance, ajuster } from './memoire.js';
 export { TOPICS };
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -75,12 +76,15 @@ export function stateOf(flags){
 }
 export function getMemory(state,npc,ctx){
  const id=npcKey(npc,ctx.placeId,ctx.day);
- let m=state.npcs[id];
+ let m=state.npcs[id];const neuve=!m;
  if(!m){
   const rnd=k=>hash(id+':'+k);
   m=state.npcs[id]={name:npc.name,role:profession(npc),place:ctx.placeName,placeId:ctx.placeId,first:ctx.day,last:ctx.day,visits:0,affinity:0,asked:{},knowledge:[],personality:{social:.25+.7*rnd('social'),honesty:.3+.68*rnd('honest'),caution:.15+.8*rnd('caution')},family:rnd('family')>.45?'des proches dans les environs':rnd('family')>.18?'un foyer à tenir':'peu de proches à qui parler'};
  }
  m.personality.hardiesse=hardiesse(npc);
+ // L'affinité est tenue par le registre des relations (memoire.js), qui survit à l'éviction : une mémoire recréée la
+ // reprend ; une mémoire existante et le registre restent égaux (ajuster écrit les deux ; une écriture directe est reprise).
+ const R=npc.id&&relationLue(state,npc.id);if(R){if(neuve)m.affinity=R.affinite;else R.affinite=m.affinity;}
  // Le même jour, rouvrir le dialogue ne crée pas indéfiniment de confiance.
  if(ctx.day>m.last){m.asked={};m.dits={};m.last=ctx.day;}
  m.knowledge=m.knowledge.filter(f=>f.learned<=ctx.day&&f.day<=ctx.day&&ctx.day-f.learned<=f.ttl&&ctx.day-f.day<=f.ttl);
@@ -96,12 +100,19 @@ export function begin(state,npc,ctx){
   const excess=Math.min(old.length,Object.keys(state.npcs).length-1200);for(let i=0;i<excess;i++)delete state.npcs[old[i][0]];
   if(Object.keys(state.npcs).length>1200){const active=Object.entries(state.npcs).filter(([k])=>k!==id).sort((a,b)=>(a[1].seq||0)-(b[1].seq||0));delete state.npcs[active[0][0]];}
  }
- if(npc.age==='enfant')return {id,m,text:m.visits>1?'Ah, c’est encore vous !':'Bonjour… Vous êtes qui, vous ?'};
+ // Ce qu'il se rappelle de la compagnie (registre des relations), avant de noter la rencontre du jour
+ const R=npc.id&&npc.role!=='traveller'?relation(state,npc,ctx.day):null,souv=R?reconnaissance(R,ctx.day,npc.id):null;
+ if(R){R.vu=ctx.day;retenir(state,npc,'rencontre',{jour:ctx.day});}
+ const g=accueil(npc,m);if(souv&&!/^Nous nous sommes/.test(souv))g.text=souv+' '+g.text.replace(/^Je vous reconnais\. /,'');else if(souv&&m.visits<=1)g.text=souv+' '+g.text;
+ return {id,m,...g};
+}
+function accueil(npc,m){
+ if(npc.age==='enfant')return {text:m.visits>1?'Ah, c’est encore vous !':'Bonjour… Vous êtes qui, vous ?'};
  // Chaque peuple a sa manière d'accueillir un étranger.
- if(npc.race==='nain')return {id,m,text:m.visits>1?'Encore vous. Parlez, j’ai de l’ouvrage.':'Hm. Que me veut-on ?'};
- if(npc.race==='halfelin')return {id,m,text:m.visits>1?'Ah, vous revoilà ! Vous avez mangé, au moins ?':'Bien le bonjour ! Entrez, entrez… enfin, façon de parler. Que puis-je pour vous ?'};
- if(npc.race==='elfe')return {id,m,text:m.visits>1?'Nos chemins se croisent encore. Parlez.':'Vous cherchez quelque chose, voyageur ?'}; // un enfant ne reçoit pas comme un boutiquier
- return {id,m,text:m.visits>1?'Je vous reconnais. Que cherchez-vous aujourd’hui ?':'Bien le bonjour. Que puis-je pour vous ?'};
+ if(npc.race==='nain')return {text:m.visits>1?'Encore vous. Parlez, j’ai de l’ouvrage.':'Hm. Que me veut-on ?'};
+ if(npc.race==='halfelin')return {text:m.visits>1?'Ah, vous revoilà ! Vous avez mangé, au moins ?':'Bien le bonjour ! Entrez, entrez… enfin, façon de parler. Que puis-je pour vous ?'};
+ if(npc.race==='elfe')return {text:m.visits>1?'Nos chemins se croisent encore. Parlez.':'Vous cherchez quelque chose, voyageur ?'}; // un enfant ne reçoit pas comme un boutiquier
+ return {text:m.visits>1?'Je vous reconnais. Que cherchez-vous aujourd’hui ?':'Bien le bonjour. Que puis-je pour vous ?'};
 }
 function learn(m,f,ctx){
  const old=m.knowledge.find(k=>k.id===f.id);
@@ -239,7 +250,7 @@ export function taskAction(state,npc,ctx,action,inventory){
  if(action==='accept'&&t.status==='offered'){t.status='active';return {text:quote('Merci. Rapportez-moi une ration avant trois jours.'),task:'deliver'};}
  if(action==='deliver'&&t.status==='active'){
   if(inventory.food<1)return {text:quote('Vous n’avez pas de ration à me donner.'),task:'deliver'};
-  inventory.food--;t.status='done';m.affinity=clamp(m.affinity+.35);
+  inventory.food--;t.status='done';ajuster(state,npc,clamp(m.affinity+.35)-m.affinity,ctx.day);retenir(state,npc,'aide',{jour:ctx.day,ref:'ration:'+t.created});
   recordAid(state,npc,ctx);
   return {text:quote('Merci. Je n’oublierai pas votre aide.'),done:true};
  }

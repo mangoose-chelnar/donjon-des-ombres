@@ -142,7 +142,7 @@ huit composantes, tirée de ce que les systèmes existants savent déjà — rie
 | Connaissances | horizon, sujets, clé de mémoire, affinité | `dialogue-horizon.js`, `METIERS`, mémoire de dialogue |
 | Localisation | lieu, domicile, travail, déplacement | foyers, sites, cités |
 | État | santé, fatigue, blessures, activité | état du foyer, emploi du temps |
-| Relations | famille, faction, réputation | registres, mémoire de dialogue |
+| Relations | famille, faction, réputation, relation personnelle (six dimensions, souvenirs, faveurs) | registres, `politique.js`, registre des relations (`memoire.js`, B03) |
 
 Un **profil** est permanent (identité, société, apparence, relations) ; un **rôle** est
 temporaire (en voyage, réfugié, de garde, en deuil, nouvel arrivant, compagnon) ; une
@@ -477,6 +477,7 @@ Fait : interactions sociales (`social.js`, `dialogue-influence.js`) sans registr
 **Cible.** Une source de connaissances alimentée par les autres systèmes ; les services
 restent des actions, mais ce qu'ils disent vient de la même source.
 
+Fait (B03) : une seule mémoire des relations (`memoire.js`) par identifiant permanent ; affinité tenue là (copie de lecture dans la conversation), tirage « rancunier » partagé avec `pnj-initiative.js` ; promesses, mensonges et dettes restent dans `social.js` ; voir `docs/b03-memoire-relations.md`.
 Fait (B01) : `rumeurAuberge` lit les faits de la salle par le contrat commun ; un seul appel du moteur (`ui.js`) ; banc permanent `npm run banc:dialogues` ; voir `docs/b01-consolidation-dialogues.md`.
 
 **Travaux.** Faire passer les textes d'étal (`marches.js`) par le moteur.

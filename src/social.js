@@ -113,14 +113,21 @@ export const reussi = (i) => i === 'nette' || i === 'reussite';
 export { degre }; // six degrés, dont ces quatre issues sont la lecture courte (competences-sociales.js)
 
 // --- Suites durables : mensonges, promesses, intimidations (état de la compagnie, borné) ---
-export function etatSocial(flags) { if (!flags.social || flags.social.v !== 1) flags.social = { v: 1, mensonges: [], promesses: [], parjures: 0 }; const S = flags.social; S.dettes ??= {}; S.menaces ??= {}; S.tentes ??= {}; S.rompus ??= {}; return S; }
-// Borne : seules les affaires réglées sont oubliées (les plus anciennes d'abord) ; une promesse en cours, un mensonge non
-// démenti et pas encore couvert, une dette restent tant qu'ils ne sont pas réglés, quelle que soit la mémoire des PNJ.
-const MAX_REGLES = 40, regle = { mensonges: (x) => !!x.decouvert || !!x.couvert, promesses: (x) => x.etat !== 'en_cours' };
+export function etatSocial(flags) { if (!flags.social || flags.social.v !== 1) flags.social = { v: 1, mensonges: [], promesses: [], parjures: 0 }; const S = flags.social; S.dettes ??= {}; S.menaces ??= {}; S.tentes ??= {}; S.rompus ??= {};
+  for (const p of S.promesses) if (ANCIENS[p.etat]) p.etat = ANCIENS[p.etat]; // parties antérieures à B03 : tenue → respecté, trahie → rompu
+  return S; }
+// Engagements (B03.03) : les promesses de la compagnie. Champs : id, auteur (la compagnie), npc (le bénéficiaire), nom,
+// objet, jour (date), echeance, conditions, temoins, lieu, mission, etat. « proposé » est l'enjeu offert (pas encore noté).
+export const ETATS_ENGAGEMENT = ['propose', 'accepte', 'en_cours', 'respecte', 'partiel', 'rompu', 'renegocie', 'annule', 'impossible'];
+export const ENGAGEMENT_ACTIF = new Set(['accepte', 'en_cours', 'renegocie']);
+const ANCIENS = { tenue: 'respecte', trahie: 'rompu' };
+// Borne : seules les affaires réglées sont oubliées (les plus anciennes d'abord) ; une promesse en cours ou rompue sans
+// réparation, un mensonge encore découvrable, une dette restent tant qu'ils ne sont pas réglés, quelle que soit la mémoire des PNJ.
+const MAX_REGLES = 40, regle = { mensonges: (x) => x.decouvert != null || x.couvert != null || x.avoue != null, promesses: (x) => !ENGAGEMENT_ACTIF.has(x.etat) && !(x.etat === 'rompu' && x.repare == null) };
 function borner(S, k) { const L = S[k], r = L.filter(regle[k]); for (let n = r.length - MAX_REGLES; n > 0; n--) L.splice(L.indexOf(r.shift()), 1); }
 // Un mensonge retenu : ce qui a été affirmé, à qui, et comment le monde peut le démentir (`verif` : { type, ... })
 export function noterMensonge(state, m) { if (state.mensonges.some((x) => x.id === m.id)) return false; state.mensonges.push(m); borner(state, 'mensonges'); return true; }
-export function noterPromesse(state, p) { if (state.promesses.some((x) => x.id === p.id)) return false; state.promesses.push({ ...p, etat: 'en_cours' }); borner(state, 'promesses'); return true; }
+export function noterPromesse(state, p) { if (state.promesses.some((x) => x.id === p.id)) return false; state.promesses.push({ auteur: 'compagnie', objet: p.mission ? 'l’affaire convenue' : null, conditions: [], temoins: [], ...p, etat: 'accepte' }); borner(state, 'promesses'); return true; }
 // Le monde dément-il un mensonge ? (ce qui est vérifiable seulement) ; découvert aussi, parfois, par recoupement
 export function dementi(mx, monde, jour) {
   if (mx.verif?.type === 'bande_detruite') { const b = monde.bande?.(mx.verif.spot); return !!b && !b.fini && stableNumber(mx.id + ':' + jour) < .35; } // tant qu'elle court, la vérité finit par revenir
@@ -128,25 +135,62 @@ export function dementi(mx, monde, jour) {
   if (mx.verif?.type === 'mandat') return stableNumber(mx.id + ':' + jour) < .12 + .03 * Math.max(0, jour - mx.jour); // un mandat imaginaire finit par se savoir
   return false;
 }
-// Au fil des jours : mensonges démentis, promesses tenues ou trahies → effets (affinité, réputation), une fois chacun
+// Au fil des jours : mensonges mis en doute puis démentis, promesses tenues, tenues en retard, trahies, annulées ou
+// devenues impossibles → effets (affinité, réputation, souvenir), une fois chacun. Un mensonge n'est jamais un fait :
+// c'est une déclaration de la compagnie, que le monde finit ou non par démentir.
+const souv = (npc, evenement, ref, id) => ({ type: 'souvenir', npc, evenement, ref, id });
 export function bilanSocial(flags, monde, jour) {
   const S = etatSocial(flags), effets = [];
   for (const mx of S.mensonges) {
-    if (mx.decouvert || mx.couvert) continue;
+    if (mx.decouvert != null || mx.couvert != null || mx.avoue != null) continue;
     if (mx.verif?.type === 'bande_detruite' && monde.bande?.(mx.verif.spot)?.fini) { mx.couvert = jour; continue; } // devenu vrai : plus rien à démentir
-    if (!dementi(mx, monde, jour)) continue;
+    if (!dementi(mx, monde, jour)) { if (mx.doute == null && mx.verif?.type === 'mandat' && stableNumber(mx.id + ':doute:' + jour) < .2) mx.doute = jour; continue; } // des recoupements font douter, sans preuve
     mx.decouvert = jour; S.parjures++;
-    effets.push({ type: 'affinite', npc: mx.npc, delta: -.5, id: mx.id + ':decouvert' }, { type: 'reputation', niveau: 'village', ref: mx.lieu, delta: -.08, raison: 'a menti à ' + mx.nom, id: mx.id + ':rep' });
+    effets.push({ type: 'affinite', npc: mx.npc, delta: -.5, id: mx.id + ':decouvert' }, { type: 'reputation', niveau: 'village', ref: mx.lieu, delta: -.08, raison: 'a menti à ' + mx.nom, id: mx.id + ':rep' }, souv(mx.npc, 'mensonge_decouvert', mx.id, mx.id + ':souvenir'));
     if (mx.paye) effets.push({ type: 'dette', npc: mx.npc, montant: mx.paye, id: mx.id + ':dette' });
+    if (mx.paye || mx.grave) effets.push({ type: 'rupture', npc: mx.npc, ref: mx.id, id: mx.id + ':rupture' }); // mensonge grave (il a payé sur la foi d'un faux) : rupture jusqu'à réparation
   }
   for (const p of S.promesses) {
-    if (p.etat !== 'en_cours') continue;
-    const o = monde.offre?.(p.mission), faux = o?.cru && S.mensonges.find((x) => x.mission === o.id || x.id === o.id + ':faux');
+    const o = monde.offre?.(p.mission);
+    // Tenue en retard : mieux que rien, une seule fois
+    if (p.etat === 'rompu' && !p.tardive && o?.statut === 'accomplie' && !o.cru) { p.etat = 'partiel'; p.tardive = jour; effets.push({ type: 'affinite', npc: p.npc, delta: .1, id: p.id + ':partiel' }, souv(p.npc, 'promesse_partielle', p.id, p.id + ':souvenir-partiel')); continue; }
+    if (!ENGAGEMENT_ACTIF.has(p.etat)) continue;
+    if (monde.mort?.(p.npc)) { p.etat = 'impossible'; p.fin = jour; continue; } // le bénéficiaire est mort : ni parole tenue, ni trahie
+    if (o?.statut === 'sans_objet') { p.etat = 'annule'; p.fin = jour; continue; } // le commanditaire n'en a plus besoin
+    if (p.etat === 'accepte' && o?.statut === 'acceptee') p.etat = 'en_cours';
+    const faux = o?.cru && S.mensonges.find((x) => x.mission === o.id || x.id === o.id + ':faux');
     // Une mission « accomplie » sur un faux compte rendu ne tient parole que si le monde le rend vrai à temps
-    const tenue = o?.statut === 'accomplie' && (o.fin ?? jour) <= p.echeance && (!faux || (faux.couvert && faux.couvert <= p.echeance)), trahieFaux = faux?.decouvert || (faux && !faux.couvert && jour > p.echeance), trahie = trahieFaux || (!faux && (jour > p.echeance || (o && ['echouee', 'expiree', 'refusee'].includes(o.statut))));
-    if (tenue) { p.etat = 'tenue'; effets.push({ type: 'affinite', npc: p.npc, delta: .15, id: p.id + ':tenue' }, { type: 'reputation', niveau: 'village', ref: p.lieu, delta: .05, raison: 'a tenu parole', id: p.id + ':rep' }); }
-    else if (trahie) { p.etat = 'trahie'; S.parjures++; effets.push({ type: 'affinite', npc: p.npc, delta: -.4, id: p.id + ':trahie' }, { type: 'reputation', niveau: 'village', ref: p.lieu, delta: -.06, raison: 'n’a pas tenu parole', id: p.id + ':rep' }); }
+    const tenue = o?.statut === 'accomplie' && (o.fin ?? jour) <= p.echeance && (!faux || (faux.couvert != null && faux.couvert <= p.echeance)), trahieFaux = faux?.decouvert != null || (faux && faux.couvert == null && jour > p.echeance), trahie = trahieFaux || (!faux && (jour > p.echeance || (o && ['echouee', 'expiree', 'refusee'].includes(o.statut))));
+    if (tenue) { p.etat = 'respecte'; p.fin = jour; effets.push({ type: 'affinite', npc: p.npc, delta: .15, id: p.id + ':tenue' }, { type: 'reputation', niveau: 'village', ref: p.lieu, delta: .05, raison: 'a tenu parole', id: p.id + ':rep' }, souv(p.npc, 'promesse_tenue', p.id, p.id + ':souvenir')); }
+    else if (trahie) { p.etat = 'rompu'; p.fin = jour; S.parjures++; effets.push({ type: 'affinite', npc: p.npc, delta: -.4, id: p.id + ':trahie' }, { type: 'reputation', niveau: 'village', ref: p.lieu, delta: -.06, raison: 'n’a pas tenu parole', id: p.id + ':rep' }, souv(p.npc, 'promesse_rompue', p.id, p.id + ':souvenir')); }
   }
   borner(S, 'mensonges'); borner(S, 'promesses');
   return effets;
+}
+
+// --- Suites d'un engagement, dans la conversation (B03.03, B03.05) ---
+export const engagementsAvec = (S, id) => S.promesses.filter((p) => p.npc === id);
+export const promesseActive = (S, id) => S.promesses.find((p) => p.npc === id && ENGAGEMENT_ACTIF.has(p.etat)) || null;
+export const promesseARreparer = (S, id) => S.promesses.find((p) => p.npc === id && p.etat === 'rompu' && p.repare == null) || null;
+export const mensongeCache = (S, id) => S.mensonges.find((m) => m.npc === id && m.decouvert == null && m.couvert == null && m.avoue == null) || null;
+// Menteur récidiviste : après trois paroles trahies ou mensonges découverts, sa parole ne vaut plus rien
+export const peuFiable = (S) => (S.parjures || 0) >= 3;
+// Un délai renégocié (une fois) : la moitié du délai d'origine, deux jours au moins ; un demi-succès donne un jour
+export function renegocier(S, id, issueV, jour) {
+  const p = S.promesses.find((x) => x.id === id); if (!p || !ENGAGEMENT_ACTIF.has(p.etat) || p.renegociee != null) return 0;
+  const n = issueV === 'partielle' ? 1 : reussi(issueV) ? Math.max(2, Math.ceil((p.echeance - p.jour) * .5)) : 0;
+  p.renegociee = jour; if (n) { p.echeance += n; p.etat = 'renegocie'; }
+  return n;
+}
+// Réparer une parole rompue : rendre l'avance reçue (ou un dédommagement) et s'excuser
+export const coutReparation = (p, avance = 0) => Math.max(5, avance || 0);
+export function reparer(S, id, jour) { const p = S.promesses.find((x) => x.id === id); if (!p || p.etat !== 'rompu' || p.repare != null) return false; p.repare = jour; return true; }
+// Avouer un mensonge avant qu'il soit découvert : le PNJ en veut moins qu'à un menteur pris ; l'argent obtenu est dû
+export function avouer(S, id, jour) { const m = S.mensonges.find((x) => x.id === id); if (!m || m.decouvert != null || m.couvert != null || m.avoue != null) return null; m.avoue = jour; return m; }
+// Ce que le PNJ rappelle de lui-même en vous voyant (ou null) : une parole qui arrive à échéance, une réparation attendue, un doute
+export function rappelSocial(S, id, jour) {
+  const p = promesseActive(S, id); if (p && p.echeance - jour <= 2) { const n = p.echeance - jour; return n <= 0 ? 'C’est aujourd’hui que vous deviez tenir parole.' : 'N’oubliez pas votre parole : il vous reste ' + n + ' jour' + (n > 1 ? 's' : '') + '.'; }
+  if (promesseARreparer(S, id)) return 'Vous m’aviez donné votre parole. J’attends toujours réparation.';
+  const m = mensongeCache(S, id); if (m?.doute != null) return 'J’ai entendu des choses qui ne collent pas avec ce que vous m’avez dit.';
+  return null;
 }

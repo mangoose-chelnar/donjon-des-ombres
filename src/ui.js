@@ -3,6 +3,8 @@ import {carteRurale,siteRural,TYPES_RURAUX} from './sites-ruraux.js';
 import { DB } from './registry.js';
 import { topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, relance as dialogueRelance, taskAction, tasks as dialogueTasks, getMemory as memoireDe, profession as professionDe, skillFor as competence } from './dialogues.js';
 import { contactsOf } from './dialogue-social.js';
+import { relationLue, lecture as lectureRelation } from './memoire.js';
+import { rappelSocial, etatSocial } from './social.js';
 import { makeDialogueContext } from './dialogue-province.js';
 import { TOPICS } from './dialogue-registre.js';
 import { chargerIA, chargerComprehension, sujetDeQuestion, intentionDeQuestion, iaDisponible, parler } from './dialogue-ia.js';
@@ -323,7 +325,8 @@ function dialogue(npc) {
   if(npc.role==='villager'){const su=suitesSociales(G.flags,mondeMissions({jour:ctx.day,sim:populationsState(),econ:economieState(),flags:G.flags}),ctx,npc,jeuMissions());for(const e of su)if(e.type==='reputation')log('On parle de vous : '+e.raison+'.',e.delta<0?'bad':'good');} // mensonges démentis, paroles tenues ou trahies
   // Les dialogues scénarisés et leurs services restent intacts.
   const soins=npc.role==='villager'&&!DB.npcs[npc.id]?api.soinsDe?.(npc):null; /* celui qui soigne propose ses services, en plus de la conversation */
-  const node=npc.role==='villager'&&!DB.npcs[npc.id]?{text:session.text,options:soins?.options.length?[{label:'Demander des soins…',go:()=>api.soinsDe(npc)}]:[]}:original;
+  const rappel=npc.role==='villager'?rappelSocial(etatSocial(G.flags),npc.id,ctx.day):null; /* une parole à échéance, une réparation attendue, un doute (B03) */
+  const node=npc.role==='villager'&&!DB.npcs[npc.id]?{text:session.text+(rappel?' '+rappel:''),options:soins?.options.length?[{label:'Demander des soins…',go:()=>api.soinsDe(npc)}]:[]}:original;
   const engagee=offreOuverteDe(etatMissions(G.flags),npc.id),abord=abords.get(npc.id);abords.delete(npc.id);
   let ouverture=null,mission=engagee?.statut==='acceptee'?engagee.id:null;
   if(abord){ // il est venu vers vous : il dit ce qui l'amène ; une mission passe par le gestionnaire, une prime aussi
@@ -474,7 +477,7 @@ function dialoguePanel() {
     footer=(soc.length?'<button data-a="dialogueMenu" data-v="social">Convaincre…</button>':'')+(model.groups.length?'<button data-a="dialogueMenu" data-v="categories">Autres sujets…</button>':'')+`<button data-a="dialogueMenu" data-v="keyword">${motCle}</button>`+back;
   }
   return `<header><h2>${esc(dlg.npc.name)}</h2><button data-a="close" aria-label="Terminer la conversation">Au revoir</button></header>
-    <div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title||'')}${dlg.npc.doing?' · '+esc(dlg.npc.doing):''}</em><p id="dialogue-reponse" tabindex="-1" class="say"${dlg.attente?' aria-busy="true"':''}>${dlg.attente?'<em>'+esc(dlg.npc.name)+' réfléchit…</em>':esc(res?.text||n.text)}</p>${res?.fact&&!dlg.attente?'<p class="hint">'+esc(provenance(res.fact,res.action,res.fact.day))+'</p>':''}${(()=>{const r=res&&!dlg.attente&&['refus','prudent','ignorance'].includes(res.action)?retenue(G.flags,dlg.npc,dlg.context,G.party):null;return r?'<p class="hint">'+esc(r.texte)+'</p>':'';})()}</div></div>
+    <div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title||'')}${dlg.npc.doing?' · '+esc(dlg.npc.doing):''}</em>${(()=>{const L=lectureRelation(relationLue(G.flags.dialogues,dlg.npc.id),dlg.context.day,dlg.npc.id);return L.length?`<small class="relation">${esc(dlg.npc.name)} ${esc(L.join(', '))}.</small>`:'';})()}<p id="dialogue-reponse" tabindex="-1" class="say"${dlg.attente?' aria-busy="true"':''}>${dlg.attente?'<em>'+esc(dlg.npc.name)+' réfléchit…</em>':esc(res?.text||n.text)}</p>${res?.fact&&!dlg.attente?'<p class="hint">'+esc(provenance(res.fact,res.action,res.fact.day))+'</p>':''}${(()=>{const r=res&&!dlg.attente&&['refus','prudent','ignorance'].includes(res.action)?retenue(G.flags,dlg.npc,dlg.context,G.party):null;return r?'<p class="hint">'+esc(r.texte)+'</p>':'';})()}</div></div>
     <section id="dialogue-choix" aria-label="Choix de conversation">${choices}</section>
     <div class="dialogue-footer">${footer}</div>`;
 }

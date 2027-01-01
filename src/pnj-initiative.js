@@ -8,6 +8,7 @@ import { hardiesse, stableNumber } from './dialogue-horizon.js';
 import { etatMissions, candidatMission, OUVERTES, prime } from './missions.js';
 import { faitsSurs } from './missions-modeles.js';
 import { actesConnus } from './politique.js';
+import { temperament } from './memoire.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const DELAI_PNJ = 3; // jours avant qu'un même PNJ revienne vers la compagnie pour la même raison
@@ -16,7 +17,7 @@ export const DELAI_PNJ = 3; // jours avant qu'un même PNJ revienne vers la comp
 export function caractere(npc, m, c) {
   const P = m?.personality || {}, role = c.role || profession(npc), h = hardiesse(npc), r = (k) => stableNumber((npc.id || npc.name) + ':' + k);
   const traits = { sociable: P.social ?? .5, honnete: P.honesty ?? .6, prudent: P.caution ?? .5, hardi: h,
-    ambitieux: clamp(.2 + r('ambition') * .5 + (['marchand', 'notable'].includes(role) ? .25 : 0)), rancunier: clamp(.15 + r('rancune') * .6) };
+    ambitieux: clamp(.2 + r('ambition') * .5 + (['marchand', 'notable'].includes(role) ? .25 : 0)), rancunier: temperament(npc.id || npc.name).rancunier }; // le même tempérament règle l'oubli des torts (memoire.js)
   const f = (pred) => faitsSurs(c, pred)[0] || null, ici = c.ctx?.placeId, O = [];
   const pillage = f((x) => x.ref.type === 'defense' && x.ref.etat === 'pillee'), menace = f((x) => x.topic === 'securite' && (x.urgency ?? 0) >= .7), disette = f((x) => x.ref.type === 'marche' && x.ref.penurie);
   if (disette && (npc.aisance ?? 1) <= 1) O.push({ id: 'nourrir_les_siens', poids: .8, fait: disette.id });

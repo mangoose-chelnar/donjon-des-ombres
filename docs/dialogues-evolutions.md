@@ -824,6 +824,13 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Interprète du peuple du PNJ, et orateur blessé : −10.
 - Relance « question de connaisseur » ouverte par les savoir-faire acquis (`SPECIALITES`) : le fait tel que le PNJ le sait, jamais un secret devant un inconnu.
 - Détail dans `docs/b02-competences-dialogue.md`.
+
+## B03 : mémoire, engagements et relations
+- Registre des relations (`src/memoire.js`) par identifiant permanent : l'affinité survit à l'éviction de la conversation et au déménagement.
+- Accueil selon le souvenir le plus marquant ; rappel d'une parole à échéance, d'une réparation due, d'un doute.
+- Nouveaux enjeux : réparer une parole rompue, avouer un mensonge, renégocier un délai, demander un service dû.
+- Relation en mots dans le panneau, jamais en chiffres. Ouï-dire chez les proches, le lendemain au plus tôt ; le confidentiel ne circule pas.
+- Aucun fait nouveau n'entre au contrat de faits : un mensonge reste une déclaration. Détail dans `docs/b03-memoire-relations.md`.
 ## Vie nocturne, second lot : guet, voyageurs au bivouac, matériel
 
 - Gardes : ce qu'ils disent faire suit leur quart réel (« vient prendre la relève », « dort, son quart fini », « fait sa
