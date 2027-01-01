@@ -1361,3 +1361,30 @@ peaux-vertes (16,7), morts-vivants (10,3), hommes-rats (8,6), brigands et aventu
 une famille plus lourde est coupée en tranches. La liste est écrite dans `assets/models/paquets.json`, que lit
 `src/models.js` : ajouter une famille ne demande plus de toucher au chargeur. Les identifiants des modèles ne changent
 pas : bestiaire, extensions et sauvegardes ne voient aucune différence.
+
+
+## Pack hommes-bêtes (A12) — V1
+
+- **Audit.** Existant : un modèle (cornu des Landres), une créature (`ungor`, affichée « Homme-bête »), la faction
+  `hommes_betes` (groupes de surface en forêt, rythme nocturne, préférences de raid), deux listes de bande tenues en
+  double (`game.js` et `terrain.js`), des ungors dans les cavernes et sanctuaires. Rien n'est doublé ; la composition
+  d'une harde n'a plus qu'une source (`HARDE_TYPE` dans `src/hommes-betes.js`, lue par les deux).
+- **Neuf bases anatomiques** (`tools/generer-hommes-betes.mjs`). Caprin léger, caprin massif, bovin, cyclope, quatre
+  bras : le cornu, jambes brisées en arrière (appui sur le sabot), sabots fendus, cornes propres à chaque rang, carrures
+  données en valeurs absolues. Hybride quadrupède : le cheval de voyage, encolure ôtée, buste dressé au poitrail,
+  animations d'attaque, de blessure et de mort ajoutées. Canidé et suidé mutants : loup et sanglier de la faune,
+  déformés et hérissés. Humanoïde ailé : l'éclaireuse désarmée, décharnée, ailée, serres aux mains et aux pieds.
+- **Outils communs enrichis** (`pack-modulaire.mjs`) : ancrages des pieds et des bras ; échelle d'une pièce selon l'os
+  qui la porte ; décalage et rotation d'os, et animations ajoutées, pour les modèles dérivés ; dix-sept pièces nouvelles.
+- **Données** (`src/hommes-betes.js`, pur) : seize archétypes avec les tableaux du cahier des charges (agressivité,
+  moral, tactique, sens, emploi du temps de huit tranches, habitats, besoins), hiérarchie, six habitats, sept
+  ressources, douze événements, sensibilité à la météo.
+- **Implémenté et observé en jeu.** Bestiaire (seize créatures) ; emploi du temps et météo sur la portée de détection
+  (`porteeHommeBete`, avec `effetsMeteo`) ; moral lu par le moteur tactique existant (l'ungor rompt, le bestigor tient) ;
+  hardes de la simulation composées des nouveaux types et menées par un wargor ; tir, sort, corps à corps, mort.
+- **Implémenté, non observé en jeu.** L'effet de la météo sur la portée (vérifié par test, pas par une scène).
+- **Enregistré pour un futur lot, sans effet.** Embuscade, instinct primal, frénésie, domination, rupture de harde,
+  harcèlement, poursuite, charge (A38, A39) ; ressources, migrations, fusion et division des hardes, événements (A41) ;
+  habitats modulaires, pierres des hardes (A28) ; ce que les habitants en savent (chantier B).
+- **Paquets.** Famille `hommes-betes` (`hb_`) ; la famille des démons garde ses trois modèles ; l'ancien
+  `cornu_des_landres.glb` est retiré des modèles servis, sa source reste dans `assets/packs/hommes-betes-source/`.

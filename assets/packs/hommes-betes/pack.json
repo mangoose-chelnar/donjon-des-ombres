@@ -1,0 +1,775 @@
+{
+ "nom": "Pack hommes-bêtes",
+ "version": "1.0",
+ "lot": "A12",
+ "licence": "CC0 1.0",
+ "origine": "Corps : cornu des Landres (Bestiaire des Landres v0.1), éclaireuse (Pack Brigands), cheval de voyage (Pack Montures), loup et sanglier (Faune sauvage v0.1), tous CC0 ; morphologies, postures, pelages, pièces « mod__neuf__ » et animations ajoutées : ce dépôt (CC0)",
+ "squelette": {
+  "nom": "rig_homme_bete",
+  "os": 19
+ },
+ "palettes": {
+  "base": {
+   "membrane": [
+    0.09,
+    0.05,
+    0.05
+   ],
+   "pierre": [
+    0.16,
+    0.15,
+    0.14
+   ],
+   "oeil": [
+    0.5,
+    0.32,
+    0.05
+   ],
+   "scar": [
+    0.1,
+    0.04,
+    0.035
+   ],
+   "semelle": [
+    0.03,
+    0.022,
+    0.016
+   ],
+   "malepierre": [
+    0.08,
+    0.42,
+    0.1
+   ],
+   "iron": [
+    0.045,
+    0.048,
+    0.05
+   ],
+   "edge": [
+    0.16,
+    0.15,
+    0.13
+   ],
+   "leather": [
+    0.045,
+    0.028,
+    0.018
+   ],
+   "cloth": [
+    0.07,
+    0.03,
+    0.022
+   ],
+   "mouth": [
+    0.025,
+    0.008,
+    0.008
+   ],
+   "eye": [
+    0.32,
+    0.07,
+    0.02
+   ],
+   "bone": [
+    0.36,
+    0.31,
+    0.21
+   ],
+   "hair": [
+    0.012,
+    0.012,
+    0.012
+   ],
+   "wood": [
+    0.085,
+    0.05,
+    0.028
+   ],
+   "rouille": [
+    0.12,
+    0.04,
+    0.018
+   ],
+   "sang": [
+    0.16,
+    0.012,
+    0.01
+   ],
+   "fourrure": [
+    0.05,
+    0.038,
+    0.028
+   ],
+   "corde": [
+    0.2,
+    0.16,
+    0.1
+   ]
+  },
+  "peaux": {
+   "fauve": {
+    "skin": [
+     0.19,
+     0.12,
+     0.07
+    ],
+    "skin_dark": [
+     0.07,
+     0.045,
+     0.028
+    ],
+    "cloth": [
+     0.05,
+     0.03,
+     0.02
+    ],
+    "corne": [
+     0.2,
+     0.17,
+     0.11
+    ],
+    "eye": [
+     0.5,
+     0.3,
+     0.04
+    ]
+   },
+   "brun": {
+    "skin": [
+     0.1,
+     0.06,
+     0.035
+    ],
+    "skin_dark": [
+     0.04,
+     0.024,
+     0.014
+    ],
+    "cloth": [
+     0.13,
+     0.07,
+     0.03
+    ],
+    "corne": [
+     0.2,
+     0.17,
+     0.11
+    ],
+    "eye": [
+     0.5,
+     0.26,
+     0.04
+    ]
+   },
+   "noir": {
+    "skin": [
+     0.045,
+     0.035,
+     0.03
+    ],
+    "skin_dark": [
+     0.018,
+     0.014,
+     0.012
+    ],
+    "cloth": [
+     0.12,
+     0.02,
+     0.015
+    ],
+    "corne": [
+     0.26,
+     0.23,
+     0.17
+    ],
+    "eye": [
+     0.55,
+     0.12,
+     0.03
+    ],
+    "fourrure": [
+     0.03,
+     0.024,
+     0.02
+    ]
+   },
+   "gris": {
+    "skin": [
+     0.13,
+     0.12,
+     0.11
+    ],
+    "skin_dark": [
+     0.05,
+     0.047,
+     0.043
+    ],
+    "cloth": [
+     0.05,
+     0.05,
+     0.06
+    ],
+    "corne": [
+     0.2,
+     0.17,
+     0.11
+    ],
+    "eye": [
+     0.45,
+     0.45,
+     0.2
+    ],
+    "laine": [
+     0.04,
+     0.035,
+     0.03
+    ]
+   },
+   "roux": {
+    "skin": [
+     0.17,
+     0.075,
+     0.035
+    ],
+    "skin_dark": [
+     0.06,
+     0.028,
+     0.014
+    ],
+    "cloth": [
+     0.12,
+     0.02,
+     0.015
+    ],
+    "corne": [
+     0.2,
+     0.17,
+     0.11
+    ],
+    "eye": [
+     0.5,
+     0.2,
+     0.03
+    ],
+    "fourrure": [
+     0.05,
+     0.022,
+     0.012
+    ]
+   },
+   "pierre": {
+    "skin": [
+     0.15,
+     0.13,
+     0.12
+    ],
+    "skin_dark": [
+     0.06,
+     0.05,
+     0.047
+    ],
+    "cloth": [
+     0.05,
+     0.03,
+     0.02
+    ],
+    "corne": [
+     0.1,
+     0.09,
+     0.08
+    ],
+    "eye": [
+     0.02,
+     0.02,
+     0.02
+    ]
+   },
+   "ecorche": {
+    "skin": [
+     0.17,
+     0.06,
+     0.045
+    ],
+    "skin_dark": [
+     0.07,
+     0.02,
+     0.016
+    ],
+    "cloth": [
+     0.05,
+     0.03,
+     0.02
+    ],
+    "corne": [
+     0.26,
+     0.23,
+     0.17
+    ],
+    "eye": [
+     0.6,
+     0.1,
+     0.03
+    ]
+   },
+   "harpie": {
+    "skin": [
+     0.2,
+     0.17,
+     0.16
+    ],
+    "skin_dark": [
+     0.06,
+     0.04,
+     0.045
+    ],
+    "cloth": [
+     0.04,
+     0.03,
+     0.035
+    ],
+    "laine": [
+     0.04,
+     0.03,
+     0.035
+    ],
+    "hair": [
+     0.02,
+     0.016,
+     0.016
+    ],
+    "eye": [
+     0.5,
+     0.35,
+     0.05
+    ],
+    "leather": [
+     0.05,
+     0.035,
+     0.035
+    ]
+   }
+  }
+ },
+ "modeles": [
+  {
+   "id": "hb_ungor",
+   "nom": "Ungor",
+   "role": "ungor",
+   "peau": "fauve",
+   "echelle": 0.6,
+   "hauteur": 1.84,
+   "taille": 1.37,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__cornes_courtes",
+    "mod__neuf__sabots",
+    "mod__neuf__pique"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "death"
+   ],
+   "triangles": 2858,
+   "octets": 430928,
+   "cle": "ungor",
+   "base": "caprin léger"
+  },
+  {
+   "id": "hb_pillard",
+   "nom": "Pillard ungor",
+   "role": "pillard",
+   "peau": "gris",
+   "echelle": 0.62,
+   "hauteur": 1.6,
+   "taille": 1.42,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__cornes_courtes",
+    "mod__neuf__sabots",
+    "mod__neuf__arc",
+    "mod__neuf__carquois"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "shoot",
+    "death"
+   ],
+   "triangles": 3074,
+   "octets": 466160,
+   "cle": "pillard",
+   "base": "caprin léger"
+  },
+  {
+   "id": "hb_gor",
+   "nom": "Gor",
+   "role": "gor",
+   "peau": "brun",
+   "echelle": 0.78,
+   "hauteur": 1.99,
+   "taille": 1.99,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__sabots",
+    "mod__neuf__hache",
+    "mod__neuf__bouclier_bois"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 3466,
+   "octets": 495832,
+   "cle": "gor",
+   "base": "caprin massif"
+  },
+  {
+   "id": "hb_bestigor",
+   "nom": "Bestigor",
+   "role": "bestigor",
+   "peau": "noir",
+   "echelle": 0.88,
+   "hauteur": 3.16,
+   "taille": 2.08,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__cornes",
+    "mod__neuf__sabots",
+    "mod__neuf__hallebarde",
+    "mod__neuf__plastron"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 3034,
+   "octets": 460308,
+   "cle": "bestigor",
+   "base": "caprin massif"
+  },
+  {
+   "id": "hb_wargor",
+   "nom": "Wargor",
+   "role": "wargor",
+   "peau": "roux",
+   "echelle": 0.9,
+   "hauteur": 3.33,
+   "taille": 2.13,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__cornes_bouc",
+    "mod__neuf__sabots",
+    "mod__neuf__masse",
+    "mod__neuf__bouclier_bois",
+    "mod__neuf__banniere",
+    "mod__neuf__criniere"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 3202,
+   "octets": 486576,
+   "cle": "wargor",
+   "base": "caprin massif"
+  },
+  {
+   "id": "hb_seigneur",
+   "nom": "Seigneur des bêtes",
+   "role": "seigneur",
+   "peau": "noir",
+   "echelle": 0.98,
+   "hauteur": 3.25,
+   "taille": 2.32,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__grandes_cornes",
+    "mod__neuf__sabots",
+    "mod__neuf__couperet",
+    "mod__neuf__cape",
+    "mod__neuf__trophees",
+    "mod__neuf__pointes"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 3274,
+   "octets": 499380,
+   "cle": "seigneur",
+   "base": "caprin massif"
+  },
+  {
+   "id": "hb_chaman",
+   "nom": "Chaman des hardes",
+   "role": "chaman",
+   "peau": "gris",
+   "echelle": 0.8,
+   "hauteur": 2.47,
+   "taille": 1.81,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__cornes_bouc",
+    "mod__neuf__sabots",
+    "mod__neuf__baton",
+    "mod__neuf__linceul",
+    "mod__neuf__collier",
+    "mod__neuf__trophees"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "cast",
+    "roar",
+    "death"
+   ],
+   "triangles": 3470,
+   "octets": 525776,
+   "cle": "chaman",
+   "base": "caprin massif"
+  },
+  {
+   "id": "hb_minotaure",
+   "nom": "Minotaure",
+   "role": "minotaure",
+   "peau": "brun",
+   "echelle": 1.08,
+   "hauteur": 2.8,
+   "taille": 2.6,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__cornes_taureau",
+    "mod__neuf__mufle",
+    "mod__neuf__sabots",
+    "mod__neuf__couperet",
+    "mod__neuf__criniere"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 3082,
+   "octets": 469960,
+   "cle": "minotaure",
+   "base": "bovin"
+  },
+  {
+   "id": "hb_doombull",
+   "nom": "Seigneur minotaure",
+   "role": "doombull",
+   "peau": "noir",
+   "echelle": 1.22,
+   "hauteur": 3.17,
+   "taille": 2.94,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__cornes_taureau",
+    "mod__neuf__mufle",
+    "mod__neuf__sabots",
+    "mod__neuf__couperet",
+    "mod__neuf__criniere",
+    "mod__neuf__pointes",
+    "mod__neuf__trophees"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 3298,
+   "octets": 503428,
+   "cle": "doombull",
+   "base": "bovin"
+  },
+  {
+   "id": "hb_cygor",
+   "nom": "Cygor",
+   "role": "cygor",
+   "peau": "pierre",
+   "echelle": 1.75,
+   "hauteur": 5.91,
+   "taille": 4.18,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__grandes_cornes",
+    "mod__neuf__oeil_unique",
+    "mod__neuf__sabots",
+    "mod__neuf__rocher"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "cast",
+    "roar",
+    "death"
+   ],
+   "triangles": 2866,
+   "octets": 440132,
+   "cle": "cygor",
+   "base": "géant cyclopéen"
+  },
+  {
+   "id": "hb_ghorgon",
+   "nom": "Ghorgon",
+   "role": "ghorgon",
+   "peau": "ecorche",
+   "echelle": 1.9,
+   "hauteur": 5.11,
+   "taille": 4.64,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__cornes_taureau",
+    "mod__neuf__mufle",
+    "mod__neuf__bras_sup",
+    "mod__neuf__sabots",
+    "mod__neuf__criniere"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 3070,
+   "octets": 465312,
+   "cle": "ghorgon",
+   "base": "géant à quatre bras"
+  },
+  {
+   "id": "hb_harpie",
+   "nom": "Harpie",
+   "role": "harpie",
+   "peau": "harpie",
+   "echelle": 0.96,
+   "hauteur": 2.6,
+   "taille": 2.14,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__ailes",
+    "mod__neuf__serres"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "run",
+    "attack",
+    "hit",
+    "watch",
+    "guard",
+    "roar",
+    "death"
+   ],
+   "triangles": 2169,
+   "octets": 409448,
+   "cle": "harpie",
+   "base": "humanoïde ailé"
+  }
+ ],
+ "betes": [
+  {
+   "id": "hb_chien_chaos",
+   "octets": 175560,
+   "animations": [
+    "repos",
+    "marche",
+    "course",
+    "observation",
+    "alimentation",
+    "attaque",
+    "blessure",
+    "mort",
+    "sommeil"
+   ],
+   "cle": "chien_chaos",
+   "nom": "Chien du Chaos",
+   "base": "canidé mutant"
+  },
+  {
+   "id": "hb_tuskgor",
+   "octets": 189080,
+   "animations": [
+    "repos",
+    "marche",
+    "course",
+    "observation",
+    "alimentation",
+    "attaque",
+    "blessure",
+    "mort",
+    "sommeil"
+   ],
+   "cle": "tuskgor",
+   "nom": "Tuskgor",
+   "base": "suidé mutant"
+  },
+  {
+   "id": "hb_razorgor",
+   "octets": 227440,
+   "animations": [
+    "repos",
+    "marche",
+    "course",
+    "observation",
+    "alimentation",
+    "attaque",
+    "blessure",
+    "mort",
+    "sommeil"
+   ],
+   "cle": "razorgor",
+   "nom": "Razorgor",
+   "base": "suidé mutant"
+  },
+  {
+   "id": "hb_centigor",
+   "octets": 104328,
+   "animations": [
+    "idle",
+    "walk",
+    "run",
+    "graze",
+    "rest",
+    "attack",
+    "hit",
+    "death"
+   ],
+   "cle": "centigor",
+   "nom": "Centigor",
+   "base": "hybride quadrupède"
+  }
+ ]
+}

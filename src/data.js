@@ -3,6 +3,7 @@ import { artGobelin } from './gobelins.js';
 import { artGrand } from './grands.js';
 import { artMortVivant } from './morts-vivants-modeles.js';
 import { artHommeRat } from './hommes-rats-modeles.js';
+import { artHommeBete } from './hommes-betes-modeles.js';
 import { ARCANA } from './magie-catalogue.js';
 // Données du jeu : classes, objets, sorts, bestiaire, héros de départ.
 
@@ -169,7 +170,23 @@ export const MONSTERS = {
   ogre_boucher: { name: 'Ogre boucher', hp: 125, B: 24, E: 5, dmg: [10, 20], acc: 70, def: 3, armor: 2, speed: 3.8, xp: 210, gold: [25, 70], h: 2.85, aggro: 26, art: artGrand('ogre_boucher') },
   geant: { name: 'Géant des collines', hp: 260, B: 28, F: 8, E: 7, dmg: [14, 28], acc: 64, def: 0, armor: 2, speed: 3.4, xp: 520, gold: [40, 120], h: 4.4, aggro: 34, art: artGrand('geant_collines') },
   geant_borgne: { name: 'Géant borgne', hp: 300, B: 30, F: 8, E: 7, dmg: [15, 30], acc: 60, def: 0, armor: 3, speed: 3.3, xp: 600, gold: [50, 150], h: 4.7, aggro: 30, art: artGrand('geant_borgne') },
-  ungor: { name: 'Homme-bête', hp: 30, dmg: [4, 10], acc: 70, def: 10, armor: 1, speed: 4.8, xp: 34, gold: [4, 14], h: 2.0, aggro: 26, art: { kind: 'model', model: 'cornu_des_landres', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
+  /* pack hommes-bêtes (A12) ; règle du jeu : 30 Blessures et Force 8 au plus. L'identifiant « ungor » est conservé pour les sauvegardes : c'est désormais un vrai ungor, plus léger que l'ancien « homme-bête ». */
+  ungor: { name: 'Ungor', hp: 18, dmg: [3, 7], acc: 66, def: 14, armor: 0, speed: 5.4, xp: 20, gold: [1, 8], h: 1.4, aggro: 26, art: artHommeBete('ungor') },
+  ungor_pillard: { name: 'Pillard ungor', hp: 14, dmg: [3, 7], acc: 64, def: 14, armor: 0, speed: 5.2, xp: 24, gold: [1, 8], h: 1.42, aggro: 32, ranged: 18, art: artHommeBete('pillard') },
+  gor: { name: 'Gor', hp: 32, dmg: [5, 11], acc: 72, def: 10, armor: 1, speed: 5.0, xp: 40, gold: [4, 14], h: 2.0, aggro: 28, art: artHommeBete('gor') },
+  bestigor: { name: 'Bestigor', hp: 52, dmg: [7, 13], acc: 76, def: 10, armor: 3, speed: 4.8, xp: 72, gold: [8, 24], h: 2.1, aggro: 28, art: artHommeBete('bestigor') },
+  wargor: { name: 'Wargor', hp: 66, B: 16, dmg: [7, 14], acc: 78, def: 12, armor: 2, speed: 5.0, xp: 120, gold: [15, 45], h: 2.15, aggro: 30, art: artHommeBete('wargor') },
+  seigneur_betes: { name: 'Seigneur des bêtes', hp: 105, B: 24, F: 6, dmg: [9, 17], acc: 80, def: 12, armor: 3, speed: 5.0, xp: 290, gold: [40, 120], h: 2.3, aggro: 32, art: artHommeBete('seigneur') },
+  chaman_hardes: { name: 'Chaman des hardes', hp: 30, dmg: [6, 13], acc: 74, def: 10, armor: 0, speed: 4.6, xp: 110, gold: [10, 40], h: 1.8, aggro: 32, ranged: 18, art: artHommeBete('chaman') },
+  minotaure: { name: 'Minotaure', hp: 115, B: 20, F: 6, dmg: [10, 18], acc: 76, def: 6, armor: 2, speed: 5.4, xp: 230, gold: [10, 40], h: 2.6, aggro: 30, art: artHommeBete('minotaure') },
+  doombull: { name: 'Seigneur minotaure', hp: 175, B: 26, F: 7, dmg: [12, 22], acc: 80, def: 6, armor: 3, speed: 5.2, xp: 430, gold: [60, 150], h: 2.95, aggro: 32, boss: true, art: artHommeBete('doombull') },
+  centigor: { name: 'Centigor', hp: 42, dmg: [6, 12], acc: 72, def: 14, armor: 1, speed: 7.6, xp: 64, gold: [4, 16], h: 2.5, aggro: 34, art: artHommeBete('centigor') },
+  chien_chaos: { name: 'Chien du Chaos', hp: 20, dmg: [4, 9], acc: 70, def: 14, armor: 0, speed: 7.2, xp: 22, gold: [0, 0], h: 1.1, aggro: 36, group: 3, art: artHommeBete('chien_chaos') },
+  tuskgor: { name: 'Tuskgor', hp: 42, dmg: [5, 11], acc: 68, def: 10, armor: 1, speed: 6.2, xp: 44, gold: [0, 0], h: 1.25, aggro: 22, art: artHommeBete('tuskgor') },
+  razorgor: { name: 'Razorgor', hp: 85, B: 16, dmg: [8, 15], acc: 72, def: 8, armor: 2, speed: 6.4, xp: 130, gold: [0, 0], h: 1.9, aggro: 28, art: artHommeBete('razorgor') },
+  harpie: { name: 'Harpie', hp: 22, dmg: [4, 9], acc: 72, def: 22, armor: 0, speed: 7.0, xp: 36, gold: [0, 4], h: 2.2, aggro: 40, art: artHommeBete('harpie') },
+  cygor: { name: 'Cygor', hp: 200, B: 28, F: 8, dmg: [12, 22], acc: 62, def: 2, armor: 2, speed: 3.6, xp: 520, gold: [20, 80], h: 4.2, aggro: 40, ranged: 24, boss: true, art: artHommeBete('cygor') },
+  ghorgon: { name: 'Ghorgon', hp: 240, B: 30, F: 8, dmg: [14, 24], acc: 74, def: 2, armor: 2, speed: 4.4, xp: 640, gold: [20, 80], h: 4.6, aggro: 36, boss: true, art: artHommeBete('ghorgon') },
   squelette_sprite: { name: 'Squelette', hp: 18, dmg: [3, 7], acc: 65, def: 5, armor: 1, speed: 3.4, xp: 20, gold: [0, 6], h: 1.8, aggro: 20, undead: true, art: { kind: 'humanoid', skin: '#d8d2bc', body: '#bdb69e', legs: '#bdb69e', weapon: 'sword', eyes: '#40e0ff', bones: true, shield: '#5a3a2a' } },
   skaven: { name: 'Guerrier des clans', hp: 22, dmg: [3, 8], acc: 72, def: 15, armor: 1, speed: 5.4, xp: 26, gold: [3, 12], h: 1.7, aggro: 24, art: artHommeRat('guerrier') },
   skaven_frondeur: { name: 'Coureur nocturne', hp: 14, dmg: [3, 7], acc: 62, def: 15, armor: 0, speed: 5.0, xp: 24, gold: [3, 10], h: 1.6, aggro: 30, ranged: 15, art: artHommeRat('coureur') },

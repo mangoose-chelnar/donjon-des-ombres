@@ -6,6 +6,21 @@
  "origine": "Corps humains : Pack Brigands 3D Camp V1 (CC0) ; goule : Bestiaire des Landres v0.1 (CC0) ; carnations, pièces « mod__neuf__ » et animations cast, roar, death : ce dépôt (CC0). Les squelettes KayKit (CC0), au style de figurine, ne sont plus employés par le bestiaire : ils sont remplacés par des corps décharnés. Loup funeste : loup de la Faune sauvage v0.1 (CC0), décharné par ce dépôt.",
  "palettes": {
   "base": {
+   "membrane": [
+    0.09,
+    0.05,
+    0.05
+   ],
+   "pierre": [
+    0.16,
+    0.15,
+    0.14
+   ],
+   "oeil": [
+    0.5,
+    0.32,
+    0.05
+   ],
    "scar": [
     0.1,
     0.04,

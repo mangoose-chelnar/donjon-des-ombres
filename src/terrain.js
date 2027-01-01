@@ -34,6 +34,7 @@ import { lieuxParcelle, lieuxProches } from './lieux-remarquables.js';
 import { modeleDuLieu } from './lieux-remarquables-modeles.js';
 export { ROCK_MODELS, HYDRO_MODELS };
 import { landAt, landColor, landName, crownOf, CROWN_MAX } from './farmland.js';
+import { HARDE_TYPE } from './hommes-betes.js';
 
 export const CHUNK = 96, RES = 24, RADIUS = 3;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -133,7 +134,7 @@ function deckAt(gx, gz) { const r = riverNear(gx, gz); return r && r.d < r.w + 9
 // Lien avec les populations persistantes (src/populations.js), branché par le jeu : threat(gx, gz) donne la faction
 // qui tient le secteur et sa force ; herd(gx, gz, espèce) ce qu'il reste d'une harde ; epoch() le jour de la simulation.
 export const ecology = { threat: null, herd: null, epoch: null, sites: null }; // sites(gx0, gz0) : campements et bivouacs de la parcelle
-const BANDS = { orques: ['orque', 'orque_pillard', 'orque_archer', 'orque_eclaireur', 'orque_brute', 'orque', 'orque_chaman', 'troll', 'ogre'], gobelins: ['gobelin', 'gobelin_archer', 'snotling', 'gobelin_pillard', 'hobgobelin', 'snotling_pillard', 'gobelin_eclaireur', 'gobelin_chaman', 'hobgobelin_archer', 'snotling_eclaireur'], brigands: ['brigand', 'brigand_tireur', 'pillard', 'brigand'], hommes_betes: ['ungor', 'ungor', 'ungor'], morts_vivants: ['squelette', 'squelette_archer', 'squelette', 'goule'] };
+const BANDS = { orques: ['orque', 'orque_pillard', 'orque_archer', 'orque_eclaireur', 'orque_brute', 'orque', 'orque_chaman', 'troll', 'ogre'], gobelins: ['gobelin', 'gobelin_archer', 'snotling', 'gobelin_pillard', 'hobgobelin', 'snotling_pillard', 'gobelin_eclaireur', 'gobelin_chaman', 'hobgobelin_archer', 'snotling_eclaireur'], brigands: ['brigand', 'brigand_tireur', 'pillard', 'brigand'], hommes_betes: HARDE_TYPE /* src/hommes-betes.js : seule source de la composition d'une harde */, morts_vivants: ['squelette', 'squelette_archer', 'squelette', 'goule'] };
 const GREEN = { hills: ['orque', 'gobelin', 'gobelin_archer', 'orque_pillard', 'orque_eclaireur', 'troll'], forest: ['gobelin', 'snotling', 'gobelin_archer', 'snotling_pillard', 'gobelin_pillard', 'hobgobelin'], plain: ['hobgobelin', 'hobgobelin_eclaireur', 'hobgobelin_pillard'], mount: ['orque', 'troll', 'orque_pillard', 'troll_pillard'] };
 const WILD = { marsh: ['squelette', 'goule', 'squelette_archer', 'goule', 'faucheuse'], hills: ['pillard', 'brigand', 'ungor'], forest: ['brigand', 'brigand_tireur', 'ungor', 'brigand'], plain: ['brigand', 'brigand'] };
 
