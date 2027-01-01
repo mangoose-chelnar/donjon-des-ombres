@@ -5,6 +5,7 @@
 // et deux maisons voisines ne se ressemblent pas. Une fiche peut imposer `wall`, `roof`, `shape`.
 //
 // Repère local : centre de l'emprise au sol, la façade (porte) regarde vers +z.
+import { fenetresEclairees } from './nuit.js';
 import * as THREE from '../vendor/three.module.min.js';
 import {marquerDetails,celluleArchitecture} from './rendu-architecture.js';
 import { enrichirPlan, pansCroupes } from './architecture.js';
@@ -25,7 +26,14 @@ const roofMat = (k) => mat('r:' + k, () => L({ map: tex(k === 'chaume' ? 'path' 
 const T = () => mat('timber', () => L({ map: tex('planks', 1), color: 0x4c3a2c }));
 const DOOR = () => mat('door', () => L({ map: tex('planks', 1), color: 0x5a4030 }));
 const GLASS = () => mat('glass', () => L({ color: 0x20272e }));
-const LIT = () => mat('lit', () => new THREE.MeshBasicMaterial({ color: 0xe8b850 }));
+// Fenêtres qui s'éclairent le soir. Quatre familles partagent chacune un matériau, dont la couleur suit l'heure
+// (nuit.js : fenetresEclairees) : les couche-tôt, les veilleurs, l'auberge, et la lampe du corps de garde.
+const FAMILLES_LUMIERE = { tot: 'ferme', tard: 'maison', auberge: 'tavern', veille: 'caserne' }, SOMBRE = new THREE.Color(0x20272e), CHAUD = new THREE.Color(0xf0b84e);
+const LIT = (f) => mat('lit:' + f, () => new THREE.MeshBasicMaterial({ color: 0x20272e }));
+// Lanterne de rue : un poteau et sa lampe, qui brûle du soir au matin (famille « veille »). Un seul maillage par pièce.
+export function lanterneDeRue() { const g = new THREE.Group(), poteau = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), mat('lanterne:bois', () => L({ color: 0x4a3a2a }))), bras = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.08), mat('lanterne:bois', () => L({ color: 0x4a3a2a }))), lampe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.24), LIT('veille')); poteau.position.y = 1.3; bras.position.set(0.25, 2.5, 0); lampe.position.set(0.45, 2.3, 0); g.add(poteau, bras, lampe); return g; }
+let usageLumiere = 'maison'; /* l'usage du bâtiment en cours de construction */
+export function eclairerFenetres(heure, jour = 1) { for (const [f, usage] of Object.entries(FAMILLES_LUMIERE)) { const m = M['lit:' + f]; if (!m) continue; const e = fenetresEclairees(heure, usage), k = e > 0.3 ? 1 : e < 0.1 ? 0 : e / 0.3; /* une fenêtre est allumée ou éteinte : pas de lueur résiduelle sur toute une famille */ m.color.copy(SOMBRE).multiplyScalar(0.25 + 0.75 * jour).lerp(CHAUD, k); } }
 const GOLD = () => mat('gold', () => new THREE.MeshBasicMaterial({ color: 0xe0b030 }));
 const SHUT = [0x5a2a22, 0x2f4a3a, 0x3a4660, 0x6a5a30, 0x4a3a2a];
 const shutter = (i) => mat('sh' + i, () => L({ color: SHUT[i] }));
@@ -92,7 +100,7 @@ function windows(g, v, side, lo, hi, plane, y, R, ground) {
     const zAxis = side === 'l' || side === 'r', out = side === 'f' || side === 'r' ? 1 : -1;
     const put = (m, w, h, t, off, along = 0) => (zAxis ? box(g, m, t, h, w, plane + out * off, wy, p + along) : box(g, m, w, h, t, p + along, wy, plane + out * off));
     put(T(), ww + 0.18, wh + 0.18, 0.08, 0.02);
-    put(R() < 0.07 ? LIT() : GLASS(), ww, wh, 0.1, 0.03);
+    { const r = R(), u = usageLumiere; put(u === 'aucun' ? GLASS() : u === 'tavern' ? (r < 0.8 ? LIT('auberge') : GLASS()) : u === 'caserne' ? (r < 0.25 ? LIT('veille') : GLASS()) : r < 0.3 ? LIT('tot') : r < 0.5 ? LIT('tard') : GLASS(), ww, wh, 0.1, 0.03); } /* une maison sur deux a une fenêtre éclairée le soir ; l'auberge, presque toutes */
     if (v.shutters && R() < 0.6) { const sm = shutter(v.shutters - 1); put(sm, ww * 0.5, wh, 0.06, 0.04, ww * 0.78); put(sm, ww * 0.5, wh, 0.06, 0.04, -ww * 0.78); }
   }
 }
@@ -262,6 +270,7 @@ export function describeBuilding(b, arch, { legacy = false } = {}) {
 export function buildBuilding(env, b) {
   tex = env.tex;
   const { V, Rd, door, use, R, turn, A } = prepareBuilding(env,b), g = new THREE.Group();
+  usageLumiere = b.etat === 'abandonne' || b.etat === 'delabre' ? 'aucun' : use === 'tavern' || b.use === 'tavern' ? 'tavern' : b.kind === 'keep' || use === 'keep' || use === 'guard' || use === 'barracks' ? 'caserne' : 'maison';
   const lift = A.stilts && !b.row && !['palace', 'keep', 'temple'].includes(b.kind) ? 1.1 : 0; // marais : maison sur pilotis
   for (const v of V) volume(g, v, R);
   for (const r of Rd) round(g, r, R);

@@ -189,6 +189,9 @@ ouverte par la vocation F plutôt que par la classe, une tâche qui profite d'un
 | carte « Passes du marais » | apprise en chemin | Appris d’un tourbier : où poser le pied, où ne pas le poser. |
 | carte « Trace dans la neige » | apprise en chemin | Appris d’un charbonnier des hauts : on ouvre la trace à tour de rôle. |
 | carte « Onguent des marcheurs » | apprise en chemin | Recette d’un colporteur : pieds graissés, courroies refaites. La nuit repose davantage. |
+| carte « Camp dressé » | de base | Tentes tendues, rigoles creusées : on dort comme sous un toit. |
+| carte « Veillée sous la laine » | de base | Roulés dans les couvertures, au plus près des braises. |
+| carte « Fil tendu » | de base | Les clochettes posées avec soin, loin du feu : nul n’approche sans bruit. |
 | carte « Bâts et courroies » | de base | Avec de bonnes sangles, la charge se porte mieux. |
 | carte « Bêtes bouchonnées » | de base | On étrille, on vérifie les fers et les sangles. Demain, la route pèse moins à tout le monde. |
 | carte « Bâts équilibrés » | de base | La charge est refaite bête par bête : elles portent davantage. |

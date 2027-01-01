@@ -1,3 +1,4 @@
+import { partDeMarche, marcheA } from './nuit.js';
 import {lieuRemarquable} from './lieux-remarquables.js';
 import {assurerGuerre,avancerGuerre,surveillerSouterrains,incursionsSouterraines} from './guerre-souterraine.js';
 import {cibleLocaleRaid} from './defense-localites.js';
@@ -77,7 +78,7 @@ export function herdFactor(gx, gz, sp) {
   const q = sectorAt(gx, gz); if (!q) return 1; const b = base.get(q.id + ':' + sp); if (!b) return 1 / (1 + 0.3 * localPressure(gx, gz, sp)); // espèce non suivie ici : l'écologie décide, moins la chasse locale
   let pop = 0; for (const p of S.spots) if (p.kind === 'faune' && p.sector === q.id && p.species === sp) pop += p.pop; return Math.min(1.3, pop / b) / (1 + 0.3 * localPressure(gx, gz, sp)); // (trois prises dans le même bois : moitié moins de rencontres)
 }
-const FACTION_OF = { orque: 'orques', orque_pillard: 'orques', orque_eclaireur: 'orques', troll: 'orques', troll_pillard: 'orques', gobelin: 'gobelins', gobelin_pillard: 'gobelins', gobelin_archer: 'gobelins', snotling: 'gobelins', snotling_pillard: 'gobelins', hobgobelin: 'gobelins', hobgobelin_pillard: 'gobelins', hobgobelin_eclaireur: 'gobelins',
+const FACTION_OF = { orque: 'orques', orque_pillard: 'orques', orque_eclaireur: 'orques', orque_archer: 'orques', orque_brute: 'orques', orque_chaman: 'orques', orque_chef: 'orques', troll: 'orques', troll_pillard: 'orques', gobelin: 'gobelins', gobelin_pillard: 'gobelins', gobelin_archer: 'gobelins', gobelin_eclaireur: 'gobelins', gobelin_chaman: 'gobelins', hobgobelin_archer: 'gobelins', snotling_eclaireur: 'gobelins', snotling: 'gobelins', snotling_pillard: 'gobelins', hobgobelin: 'gobelins', hobgobelin_pillard: 'gobelins', hobgobelin_eclaireur: 'gobelins',
   brigand: 'brigands', brigand_tireur: 'brigands', pillard: 'brigands', ungor: 'hommes_betes', squelette: 'morts_vivants', squelette_archer: 'morts_vivants', goule: 'morts_vivants' };
 export const factionOf = (type) => FACTION_OF[type] || null;
 
@@ -173,8 +174,8 @@ function goal(p) { const q = S.sectors[p.sector];const local=DB.province.byId?.[
   return findSite(q, num(p.id) * 7 + Math.floor(S.day / 3), p.faction === 'empire' ? null : p.faction) || [origin.x0 + q.x, origin.z0 + q.z]; }
 const mobiles = () => S.spots.filter((p) => (p.kind === 'horde' || p.kind === 'armee') && live(p));
 function march(list = mobiles(), now, last = true) { S.pos = S.pos || {};
-  for (const p of list) { let m = S.pos[p.id]; if (m) m.t0 = now;
-    if (!m) { const g = goal(p); m = S.pos[p.id] = { x: g[0], z: g[1], px: g[0], pz: g[1], tx: g[0], tz: g[1], sec: p.sector, since: S.day, t0: now }; continue; }
+  for (const p of list) { let m = S.pos[p.id]; if (m) { m.t0 = now; m.j = (S.day0 ?? 0) + S.day; } /* j : le jour du calendrier pour lequel ce pas est fait */
+    if (!m) { const g = goal(p); m = S.pos[p.id] = { x: g[0], z: g[1], px: g[0], pz: g[1], tx: g[0], tz: g[1], sec: p.sector, since: S.day, t0: now, j: (S.day0 ?? 0) + S.day }; continue; }
     m.px = m.x; m.pz = m.z;
     const ordreChange=(m.ruralTarget||null)!==(p.ruralTarget||null)||(m.localTarget||null)!==(p.localTarget||null);m.ruralTarget=p.ruralTarget||null;m.localTarget=p.localTarget||null;
     if (ordreChange || m.sec !== p.sector || !m.path || (m.pi >= m.path.length && S.day - m.since >= 3)) { const g = goal(p); m.tx = g[0]; m.tz = g[1]; m.sec = p.sector; m.since = S.day; m.path = routeFor(p.faction, m.x, m.z, g[0], g[1]); m.pi = 0;
@@ -202,7 +203,7 @@ export function detourPatrouille(road,site){if(!site||road.pts.length<2)return r
 function routePatrouille(pt){const road=roadOf(pt.edge);if(!pt.ruralStop)return road;const k=pt.edge+':'+pt.ruralStop;if(!patrolRoadCache.has(k)){if(patrolRoadCache.size>1000)patrolRoadCache.clear();patrolRoadCache.set(k,detourPatrouille(road,siteRural(pt.ruralStop)))}return patrolRoadCache.get(k)}
 function along(i, s, pt=null) { const c = pt?routePatrouille(pt):roadOf(i); if (!c.pts.length) return null; s = Math.max(0, Math.min(c.len, s)); let k = 1; while (k < c.cum.length - 1 && c.cum[k] < s) k++; const a = c.pts[k - 1], b = c.pts[k], l = c.cum[k] - c.cum[k - 1] || 1, t = (s - c.cum[k - 1]) / l; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, b[0] - a[0], b[1] - a[1]]; }
 function patrols(now) { const L = (S.patrols = S.patrols || []), E = DB.province.edges, byId = Object.fromEntries(DB.province.list.map((s) => [s.id, s]));
-  for (const pt of L) { pt.t0 = now; pt.s0 = pt.s; const route=routePatrouille(pt),len=route.len;
+  for (const pt of L) { pt.t0 = now; pt.j = (S.day0 ?? 0) + S.day; pt.s0 = pt.s; const route=routePatrouille(pt),len=route.len;
     if (pt.etat === 'aller') { pt.s = Math.min(len, pt.s + PATROL_PACE); if (pt.s >= len) pt.etat = 'halte'; }
     else if (pt.etat === 'halte') pt.etat = 'retour';
     else { pt.s = Math.max(0, pt.s - PATROL_PACE); if (pt.s <= 0) pt.etat = 'rentree'; }
@@ -217,17 +218,17 @@ function patrols(now) { const L = (S.patrols = S.patrols || []), E = DB.province
     const place = byId[q.settlements[0].id]; if (!place) continue; let best = null;
     E.forEach((e, i) => { if (e.a !== place && e.b !== place) return; const o = e.a === place ? e.b : e.a, len = roadOf(i).len; if (len < 1500 || len > 30000) return; const oq = sectorAt(o.gx, o.gz), w = (oq?.alert || 0) + (oq?.crise || 0) * 20 + hash(i, S.day) * 6; if (!best || w > best.w) best = { i, w, rev: e.b === place, to: o }; });
     const nP = Math.max(4, Math.min(12, Math.round(q.garrison / 8))); if (best) q.garrison -= nP; /* les hommes quittent la garnison : jamais comptés aux deux endroits */
-    if (best) S.patrols.push({ id: 'P' + S.day + '_' + q.id, home: q.id, detache: true, de: place.name, vers: best.to.name, n: nP, edge: best.i, ruralStop:arretRural(best.i,S.day), rev: best.rev, s: 0, s0: 0, etat: 'aller', t0: now, sec: q.id }); } }
+    if (best) S.patrols.push({ id: 'P' + S.day + '_' + q.id, home: q.id, detache: true, de: place.name, vers: best.to.name, n: nP, edge: best.i, ruralStop:arretRural(best.i,S.day), rev: best.rev, s: 0, s0: 0, etat: 'aller', t0: now, j: (S.day0 ?? 0) + S.day, sec: q.id }); } }
 const STATE = { repli: 'repli', migrer: 'migration', objectif_hostile: 'raid', regroupement: 'regroupement' };
 // Groupes mobiles à moins de r mètres ; frac : part de la journée écoulée (0 à 1), pour une position continue
 // now : heure du jeu en minutes ; chaque groupe a parcouru sa journée de marche 24 h après son dernier calcul. Sans now : positions d'arrivée.
-export function groupsNear(gx, gz, r, now) { if (!S || !S.pos) return []; const out = [];
-  for (const p of S.spots) { const m = S.pos[p.id]; if (!m || !live(p)) continue; const frac = now === undefined || m.t0 === undefined ? 1 : Math.max(0, Math.min(1, (now - m.t0) / 1440)), x = m.px + (m.x - m.px) * frac, z = m.pz + (m.z - m.pz) * frac; if (Math.hypot(x - gx, z - gz) > r) continue;
-    const moving = Math.hypot(m.x - m.px, m.z - m.pz) > 30, act = p.memoire?.derniere_action;
+export function groupsNear(gx, gz, r, now) { if (!S || !S.pos) return []; const out = []; const jourCourant = (S.day0 ?? 0) + S.day; /* chaque groupe note le jour du calendrier pour lequel son pas a été fait (j) : il le parcourt ce jour-là, à ses heures de marche (nuit.js) ; tant que son pas du jour n'est pas calculé, il reste où la veille l'a laissé */
+  for (const p of S.spots) { const m = S.pos[p.id]; if (!m || !live(p)) continue; const frac = now === undefined || m.t0 === undefined ? 1 : partDeMarche((m.j ?? jourCourant) * 1440, now, p.faction), x = m.px + (m.x - m.px) * frac, z = m.pz + (m.z - m.pz) * frac; if (Math.hypot(x - gx, z - gz) > r) continue;
+    const enRoute = now === undefined || marcheA(now / 60, p.faction), moving = Math.hypot(m.x - m.px, m.z - m.pz) > 30 && enRoute && frac < 1, act = p.memoire?.derniere_action; /* hors de ses heures de marche, la bande est au repos là où elle est */
     out.push({ id: p.id, kind: p.kind, faction: p.faction, pop: p.pop, terrain: terrainName(x, z), bloque: !!m.bloque, gx: x, gz: z, dx: m.x - m.px, dz: m.z - m.pz, moving, cible:siteRural(p.ruralTarget)?.name||DB.province.byId?.[p.localTarget]?.name, etat: (p.ruralTarget||p.localTarget)?'raid':p.age < 2 ? 'formation' : moving ? (STATE[act] === 'repli' ? 'repli' : STATE[act] === 'migration' ? 'migration' : 'marche') : STATE[act] === 'raid' && S.sectors[p.sector].settlements.length ? 'raid' : 'bivouac', vers: S.sectors[m.sec]?.settlements?.[0]?.nom || null }); }
-  for (const pt of S.patrols || []) { const frac = now === undefined || pt.t0 === undefined ? 1 : Math.max(0, Math.min(1, (now - pt.t0) / 1440)), len = routePatrouille(pt).len, s = pt.s0 + Math.sign(pt.s - pt.s0) * Math.min(Math.abs(pt.s - pt.s0), PATROL_PACE * frac), at = along(pt.edge, pt.rev ? len - s : s,pt);
+  for (const pt of S.patrols || []) { const frac = now === undefined || pt.t0 === undefined ? 1 : partDeMarche((pt.j ?? jourCourant) * 1440, now, 'empire'), /* la patrouille marche de jour et bivouaque la nuit */ len = routePatrouille(pt).len, s = pt.s0 + Math.sign(pt.s - pt.s0) * Math.min(Math.abs(pt.s - pt.s0), PATROL_PACE * frac), at = along(pt.edge, pt.rev ? len - s : s,pt);
     if (!at || Math.hypot(at[0] - gx, at[1] - gz) > r) continue;
-    const sg = (pt.etat === 'retour' ? -1 : 1) * (pt.rev ? -1 : 1); out.push({ id: pt.id, kind: 'patrouille', faction: 'empire', pop: pt.n, gx: at[0], gz: at[1], dx: at[2] * sg, dz: at[3] * sg, moving: Math.abs(pt.s - pt.s0) > PATROL_PACE * frac, etat: pt.etat === 'halte' ? 'bivouac' : pt.etat === 'retour' ? 'retour' : 'marche', de: pt.de, vers: pt.vers, visite:siteRural(pt.ruralStop)?.name, terrain: 'route' }); }
+    const sg = (pt.etat === 'retour' ? -1 : 1) * (pt.rev ? -1 : 1); out.push({ id: pt.id, kind: 'patrouille', faction: 'empire', pop: pt.n, gx: at[0], gz: at[1], dx: at[2] * sg, dz: at[3] * sg, moving: Math.abs(pt.s - pt.s0) > PATROL_PACE * frac && (now === undefined || marcheA(now / 60, 'empire')), etat: pt.etat === 'halte' || (now !== undefined && !marcheA(now / 60, 'empire')) ? 'bivouac' : pt.etat === 'retour' ? 'retour' : 'marche', de: pt.de, vers: pt.vers, visite:siteRural(pt.ruralStop)?.name, terrain: 'route' }); }
   return out; }
 // Une patrouille demandée par la compagnie à une autorité (lot 4) : la garde signale et accroche la bande ; la simulation décide des pertes.
 export function demanderPatrouille(spot, force = 30, sector = null) { const p = S && S.spots.find((q) => q.id === spot); if (!p || !live(p)) return 0; const sec = sector ?? p.sector; patrolReport(S, sec, Math.min(60, force), p.faction); return patrolSkirmish(S, p.id, Math.max(1, Math.round(force / 6))); }

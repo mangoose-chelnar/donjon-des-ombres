@@ -57,7 +57,19 @@ registerDialoguePack({id:'betes-et-convois',description:'Montures, écuries, fer
    if(!c.here||!c.economy)return [];
    const pris=c.economy.convoys.filter(q=>q.to===c.here.id&&q.status==='route'&&(q.haltUntil||0)>c.economy.day);
    if(!pris.length)return [];
-   return [f('convois','immobilises:'+c.day,pris.length+' convoi(s) attendu(s) ici sont immobilisés sur la route, embourbés : '+[...new Set(pris.map(q=>noun[q.good]||q.good))].join(', ')+'.','Un convoi est embourbé en chemin.',{news:true,ttl:2,source:'voyageurs',urgency:.6})];
+   const attaques=pris.filter(q=>q.attaque!=null&&!q.secouru),boue=pris.filter(q=>!attaques.includes(q)),biens=L=>[...new Set(L.map(q=>noun[q.good]||q.good))].join(', '),out=[];
+   if(boue.length)out.push(f('convois','immobilises:'+c.day,boue.length+' convoi(s) attendu(s) ici sont immobilisés sur la route, embourbés : '+biens(boue)+'.','Un convoi est embourbé en chemin.',{news:true,ttl:2,source:'voyageurs',urgency:.6}));
+   if(attaques.length)out.push(f('convois','attaques:'+c.day,attaques.length+' convoi(s) attendu(s) ici ont été attaqués sur la route et n’avancent plus : '+biens(attaques)+'.','Un convoi a été attaqué en chemin.',{news:true,ttl:2,source:'voyageurs',urgency:.8}));
+   return out;
+  }},
+  // Ce que le lieu sait des convois qu'il attendait : pillé (il n'arrivera pas — on le comprend le lendemain), ou dégagé.
+  // On ne dit pas par qui : cela relève de la réputation (registre politique), pas d'un fait public.
+  {id:'convois_frappes',topics:['convois'],news:true,read:c=>{
+   if(!c.here||!c.economy?.events)return [];
+   const j=c.economy.day,ev=c.economy.events.filter(e=>e.localite===c.here.id&&j-e.jour<=4),pilles=ev.filter(e=>e.type==='convoi_pille'&&j-e.jour>=1),sauves=ev.filter(e=>e.type==='convoi_secouru'),out=[];
+   if(pilles.length)out.push(f('convois','pilles:'+pilles.at(-1).jour,'Un convoi de '+(noun[pilles.at(-1).bien]||pilles.at(-1).bien)+' qu’on attendait ici a été pillé sur la route : il n’arrivera pas.','Un convoi qu’on attendait a été pillé.',{news:true,ttl:4,source:'convoyeurs rentrés à pied',urgency:.8}));
+   if(sauves.length)out.push(f('convois','sauves:'+sauves.at(-1).jour,'Un convoi de '+(noun[sauves.at(-1).bien]||sauves.at(-1).bien)+' attaqué sur la route a été dégagé : il arrive avec ce qui reste.','Un convoi attaqué a été dégagé.',{news:true,ttl:3,source:'voyageurs',urgency:.5}));
+   return out;
   }}
  ]});
 registerDialoguePack({id:'transports',description:'Diligences, bateaux, horaires et destinations',

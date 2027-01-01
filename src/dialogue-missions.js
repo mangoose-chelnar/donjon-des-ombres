@@ -7,7 +7,9 @@ import './missions-modeles.js';
 import { etatPolitique, inscrire, entite, reputationConnue } from './politique.js';
 import { getMemory, profession, skillFor, confiance } from './dialogues.js';
 import { horizon } from './dialogue-horizon.js';
-import { enPenurie, voisinAbondant, livraisonConvenue } from './economie-province.js';
+import { enPenurie, voisinAbondant, livraisonConvenue, GOODS } from './economie-province.js';
+import { convoiExpose, sortDuConvoi, primeEscorte } from './transport.js';
+function decrireConvoi(econ, cv) { if (!cv) return null; const nom = (id) => econ.settlements.find((t) => t.id === id)?.nom || id, c = econ.convoys.find((q) => q.id === cv.id), prix = econ.settlements.find((t) => t.id === cv.vers)?.prix?.[cv.bien] ?? GOODS[cv.bien].base; return { ...cv, deNom: nom(cv.de), versNom: nom(cv.vers), bienNom: GOODS[cv.bien].nom.toLowerCase(), prime: primeEscorte(c, prix), attaque: c?.attaque != null }; }
 
 const q = (s) => '« ' + s + ' »';
 export const LIBELLES = { accepter: 'Accepter la mission', negocier: 'Négocier…', refuser: 'Refuser', compte: 'Rendre compte', renoncer: 'Renoncer à la mission', prix: 'Demander davantage', delai: 'Demander plus de temps', avance: 'Demander une avance', conditions: 'Discuter des conditions' };
@@ -21,6 +23,11 @@ export function mondeMissions({ jour, sim = null, econ = null, flags = {}, x = n
     abondance: (id) => voisinAbondant(econ, id),
     penurie: (id) => enPenurie(econ, id),
     arrivee: (id) => flags.arrivees?.[id],
+    /* convois réels de l'économie (transport.js) : celui qu'un marchand du lieu voudrait voir escorté, son sort, et le dernier jour où la compagnie marchait avec lui */
+    convoiExpose: (lieu) => decrireConvoi(econ, convoiExpose(econ, lieu, (seg) => { const e = econ?.edges?.find((x) => x.id === seg); return e ? Math.min(.95, (e.risk || 0) + (e.manualRisk || 0)) : 0; })),
+    convoiEnRoute: (id) => { const c = econ?.convoys?.find((q) => q.id === id && q.status === 'route'); if (!c) return null; const e = econ.edges?.find((x) => x.id === c.path?.[c.index]?.id); return decrireConvoi(econ, { id: c.id, de: c.from, vers: c.to, bien: c.good, lots: c.qty, risque: Math.max(e ? (e.risk || 0) + (e.manualRisk || 0) : 0, c.attaque != null ? .5 : 0), etapes: Math.max(1, (c.path?.length || 1) - (c.index || 0)) }); },
+    convoi: (id) => sortDuConvoi(econ, id),
+    escorte: (id) => flags.escortes?.[id] ?? null,
   };
 }
 
