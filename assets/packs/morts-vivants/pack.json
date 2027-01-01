@@ -3,13 +3,18 @@
  "version": "1.0",
  "lot": "A10",
  "licence": "CC0 1.0",
- "origine": "Corps humains : Pack Brigands 3D Camp V1 (CC0) ; goule : Bestiaire des Landres v0.1 (CC0) ; carnations, pièces « mod__neuf__ » et animations cast, roar, death : ce dépôt (CC0). Les squelettes KayKit (CC0), au style de figurine, ne sont plus employés par le bestiaire : ils sont remplacés par des corps décharnés. Loup funeste : loup de la Faune sauvage v0.1 (CC0), teinté en jeu.",
+ "origine": "Corps humains : Pack Brigands 3D Camp V1 (CC0) ; goule : Bestiaire des Landres v0.1 (CC0) ; carnations, pièces « mod__neuf__ » et animations cast, roar, death : ce dépôt (CC0). Les squelettes KayKit (CC0), au style de figurine, ne sont plus employés par le bestiaire : ils sont remplacés par des corps décharnés. Loup funeste : loup de la Faune sauvage v0.1 (CC0), décharné par ce dépôt.",
  "palettes": {
   "base": {
    "scar": [
     0.1,
     0.04,
     0.035
+   ],
+   "semelle": [
+    0.03,
+    0.022,
+    0.016
    ],
    "iron": [
     0.045,
@@ -548,7 +553,7 @@
     "death"
    ],
    "triangles": 2194,
-   "octets": 408808,
+   "octets": 408932,
    "cle": "squelette_guerrier",
    "archetype": "squelette",
    "source": "brigand_pillard"
@@ -575,7 +580,7 @@
     "death"
    ],
    "triangles": 2304,
-   "octets": 425704,
+   "octets": 425832,
    "cle": "squelette_garde",
    "archetype": "squelette",
    "source": "brigand_routier"
@@ -602,7 +607,7 @@
     "death"
    ],
    "triangles": 2080,
-   "octets": 388516,
+   "octets": 388640,
    "cle": "squelette_arbaletrier",
    "archetype": "squelette",
    "source": "brigand_arbaletrier"
@@ -631,7 +636,7 @@
     "death"
    ],
    "triangles": 2236,
-   "octets": 416480,
+   "octets": 416608,
    "cle": "squelette_acolyte",
    "archetype": "squelette",
    "source": "brigand_arbaletrier"
@@ -642,8 +647,8 @@
    "role": "zombie",
    "peau": "livide",
    "echelle": 1,
-   "hauteur": 1.89,
-   "taille": 1.89,
+   "hauteur": 1.77,
+   "taille": 1.77,
    "modules": [
     "mod__body__base"
    ],
@@ -657,8 +662,8 @@
     "guard",
     "death"
    ],
-   "triangles": 2194,
-   "octets": 420872,
+   "triangles": 1598,
+   "octets": 332080,
    "cle": "zombie_pillard",
    "archetype": "zombie",
    "source": "brigand_pillard"
@@ -669,8 +674,8 @@
    "role": "zombie",
    "peau": "verdatre",
    "echelle": 0.97,
-   "hauteur": 1.67,
-   "taille": 1.67,
+   "hauteur": 1.61,
+   "taille": 1.61,
    "modules": [
     "mod__body__base"
    ],
@@ -684,8 +689,8 @@
     "guard",
     "death"
    ],
-   "triangles": 2127,
-   "octets": 405220,
+   "triangles": 1785,
+   "octets": 352844,
    "cle": "zombie_eclaireuse",
    "archetype": "zombie",
    "source": "brigand_eclaireuse"
@@ -696,8 +701,8 @@
    "role": "zombie",
    "peau": "terreuse",
    "echelle": 1.03,
-   "hauteur": 1.87,
-   "taille": 1.87,
+   "hauteur": 1.79,
+   "taille": 1.79,
    "modules": [
     "mod__body__base"
    ],
@@ -711,8 +716,8 @@
     "guard",
     "death"
    ],
-   "triangles": 2304,
-   "octets": 437896,
+   "triangles": 1814,
+   "octets": 361216,
    "cle": "zombie_routier",
    "archetype": "zombie",
    "source": "brigand_routier"
@@ -790,7 +795,7 @@
     "death"
    ],
    "triangles": 2304,
-   "octets": 440572,
+   "octets": 440696,
    "cle": "garde_cryptes",
    "archetype": "garde",
    "source": "brigand_routier"
@@ -801,11 +806,11 @@
    "role": "spectre",
    "peau": "spectre",
    "echelle": 1.04,
-   "hauteur": 1.79,
-   "taille": 1.79,
+   "hauteur": 2.13,
+   "taille": 2.05,
    "modules": [
     "mod__body__base",
-    "mod__neuf__cape"
+    "mod__neuf__linceul"
    ],
    "animations": [
     "idle",
@@ -818,8 +823,8 @@
     "roar",
     "death"
    ],
-   "triangles": 2211,
-   "octets": 421820,
+   "triangles": 2013,
+   "octets": 387184,
    "cle": "spectre_cairns",
    "archetype": "spectre",
    "source": "brigand_eclaireuse"
@@ -830,8 +835,8 @@
    "role": "necromancien",
    "peau": "necromant",
    "echelle": 0.98,
-   "hauteur": 2.16,
-   "taille": 1.76,
+   "hauteur": 2.1,
+   "taille": 1.75,
    "modules": [
     "mod__body__base",
     "mod__neuf__baton",
@@ -848,8 +853,8 @@
     "cast",
     "death"
    ],
-   "triangles": 2332,
-   "octets": 442948,
+   "triangles": 1966,
+   "octets": 388544,
    "cle": "necromancien",
    "archetype": "necromancien",
    "source": "brigand_arbaletrier"
@@ -859,12 +864,12 @@
    "nom": "Seigneur vampire",
    "role": "vampire",
    "peau": "vampire",
-   "echelle": 1.08,
-   "hauteur": 1.99,
-   "taille": 1.99,
+   "echelle": 1.06,
+   "hauteur": 2.29,
+   "taille": 2.17,
    "modules": [
     "mod__body__base",
-    "mod__neuf__cape"
+    "mod__neuf__manteau"
    ],
    "animations": [
     "idle",
@@ -877,15 +882,27 @@
     "roar",
     "death"
    ],
-   "triangles": 2215,
-   "octets": 430060,
+   "triangles": 1917,
+   "octets": 379548,
    "cle": "vampire",
    "archetype": "vampire",
    "source": "brigand_chef"
   }
  ],
- "repris": {
-  "loup_funeste": "an_loup"
+ "loup": {
+  "id": "mv_loup_funeste",
+  "octets": 180660,
+  "animations": [
+   "repos",
+   "marche",
+   "course",
+   "observation",
+   "alimentation",
+   "attaque",
+   "blessure",
+   "mort",
+   "sommeil"
+  ]
  },
  "remplace": {
   "squelettes_kaykit": [

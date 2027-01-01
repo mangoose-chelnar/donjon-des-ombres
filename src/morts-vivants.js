@@ -18,7 +18,8 @@ export const ARCHETYPES = {
 export const HIERARCHIE = ['vampire', 'necromancien', 'roi_revenant', 'troupes'];
 // Chaque monstre du bestiaire relève d'un archétype
 export const ARCHETYPE_DE = { zombie: 'zombie', zombie_noye: 'zombie', zombie_soldat: 'zombie', squelette: 'squelette', squelette_garde: 'squelette', squelette_archer: 'squelette', squelette_mage: 'squelette', squelette_sprite: 'squelette', goule: 'goule', goule_cryptes: 'goule', loup_funeste: 'loup_funeste', spectre: 'spectre', garde_cryptes: 'garde', roi_revenant: 'garde', necromancien: 'necromancien', vampire: 'vampire' };
-export const archetypeDe = (type) => ARCHETYPES[ARCHETYPE_DE[type]] || null;
+// Une extension peut ajouter sa goule, son zombie, son squelette ou son spectre : le préfixe du nom suffit
+export const archetypeDe = (type) => ARCHETYPES[ARCHETYPE_DE[type] || (/^(goule|zombie|squelette|spectre)/.exec(String(type)) || [])[1]] || null;
 // Niveau d'activité à cette heure (0, 1 ou 2), ou null pour ce qui n'est pas un mort-vivant du pack
 export function activiteMortVivant(type, heure) { const A = archetypeDe(type); if (!A) return null; return A.cycle[Math.floor((((heure % 24) + 24) % 24) / 3)]; }
 // Ce que l'activité fait à la distance de détection : en dormance on ne remarque presque rien, en pleine activité davantage

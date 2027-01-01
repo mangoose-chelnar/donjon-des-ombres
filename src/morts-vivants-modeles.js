@@ -73,8 +73,8 @@ export const MODELES_MV = {
   "modele": "mv_zombie_pillard",
   "nom": "Zombie",
   "archetype": "zombie",
-  "taille": 1.89,
-  "hauteur": 1.89,
+  "taille": 1.77,
+  "hauteur": 1.77,
   "animations": [
    "idle",
    "walk",
@@ -90,8 +90,8 @@ export const MODELES_MV = {
   "modele": "mv_zombie_eclaireuse",
   "nom": "Zombie",
   "archetype": "zombie",
-  "taille": 1.67,
-  "hauteur": 1.67,
+  "taille": 1.61,
+  "hauteur": 1.61,
   "animations": [
    "idle",
    "walk",
@@ -107,8 +107,8 @@ export const MODELES_MV = {
   "modele": "mv_zombie_routier",
   "nom": "Zombie",
   "archetype": "zombie",
-  "taille": 1.87,
-  "hauteur": 1.87,
+  "taille": 1.79,
+  "hauteur": 1.79,
   "animations": [
    "idle",
    "walk",
@@ -172,8 +172,8 @@ export const MODELES_MV = {
   "modele": "mv_spectre_cairns",
   "nom": "Spectre des cairns",
   "archetype": "spectre",
-  "taille": 1.79,
-  "hauteur": 1.79,
+  "taille": 2.05,
+  "hauteur": 2.13,
   "animations": [
    "idle",
    "walk",
@@ -190,8 +190,8 @@ export const MODELES_MV = {
   "modele": "mv_necromancien",
   "nom": "Nécromancien",
   "archetype": "necromancien",
-  "taille": 1.76,
-  "hauteur": 2.16,
+  "taille": 1.75,
+  "hauteur": 2.1,
   "animations": [
    "idle",
    "walk",
@@ -208,8 +208,8 @@ export const MODELES_MV = {
   "modele": "mv_vampire",
   "nom": "Seigneur vampire",
   "archetype": "vampire",
-  "taille": 1.99,
-  "hauteur": 1.99,
+  "taille": 2.17,
+  "hauteur": 2.29,
   "animations": [
    "idle",
    "walk",
@@ -221,6 +221,22 @@ export const MODELES_MV = {
    "roar",
    "death"
   ]
+ },
+ "loup_funeste": {
+  "modele": "mv_loup_funeste",
+  "nom": "Loup funeste",
+  "archetype": "loup_funeste",
+  "animations": [
+   "repos",
+   "marche",
+   "course",
+   "observation",
+   "alimentation",
+   "attaque",
+   "blessure",
+   "mort",
+   "sommeil"
+  ]
  }
 };
-export const artMortVivant = (cle) => { const o = MODELES_MV[cle], a = o.animations; return { kind: 'model', model: o.modele, taille: o.taille, clips: { idle: 'idle', walk: 'walk', run: a.includes('run') ? 'run' : 'walk', attack: a.includes('cast') ? 'cast' : 'attack', hit: 'hit', death: 'death' } }; };
+export const artMortVivant = (cle) => { const o = MODELES_MV[cle], a = o.animations; if (a.includes('marche')) return { kind: 'model', model: o.modele, clips: { idle: 'repos', walk: 'marche', run: 'course', attack: 'attaque', hit: 'blessure', death: 'mort' } }; /* squelette d'animal : ses propres noms d'animations */ return { kind: 'model', model: o.modele, taille: o.taille, clips: { idle: 'idle', walk: 'walk', run: a.includes('run') ? 'run' : 'walk', attack: a.includes('cast') ? 'cast' : 'attack', hit: 'hit', death: 'death' } }; };

@@ -1185,3 +1185,38 @@ est sommaire). L'extension d'exemple « Route de Swartzhafen » remplace la goul
 squelettes KayKit restent au dépôt : la documentation des extensions les cite en exemple. Pas de niveau de détail
 réduit ; non vu sur carte graphique ; force des nouvelles créatures non équilibrée (A66).
 Aucun impact dialogue : créatures d'une faction déjà nommée ; aucun fait nouveau pour les habitants.
+
+
+## Pack morts-vivants : corrections avant clôture de la V1 (A10)
+
+| Demande | Fait |
+| --- | --- |
+| Retirer l'arbalète du nécromancien, lui donner un bâton | Le corps d'origine est repris sans ses armes (option « sans » des outils communs) ; bâton à crâne, dos voûté |
+| Vampire à silhouette distincte des brigands | Grand et étroit (morphologie), désarmé, haut col dressé, mantelet et longue cape, œil rouge luisant |
+| Zombies distincts des vivants | Dos voûté, tête pendante, un bras tendu et l'autre amaigri (posture durable, appliquée à toutes les animations), désarmés |
+| Spectre plus spectral | Plus de jambes : le corps s'effile et flotte ; capuchon et lambeaux ; bras tendus ; œil luisant ; translucide |
+| Loup funeste décharné | Modèle propre (`mv_loup_funeste`) : tronc et membres amaigris, tête lourde, côtes et échine à nu, pelage de cendre |
+| Conflit des deux goules | L'extension d'exemple a sa « goule du Bief » sous son propre identifiant, sur le modèle du pack ; elle ne remplace plus la goule du jeu |
+| Commandement d'une bande par un nécromancien | Vérifié en jeu sur une bande réelle de 70 : douze membres affichés, le premier est un nécromancien, un seul |
+| Vérifier la page après publication | Voir ci-dessous |
+Outils communs enrichis pour cela : parties du corps d'origine écartées, posture durable, matériaux luisants, dérivation
+d'un modèle à squelette quelconque (le loup). Les packs orques, gobelins et trolls ressortent inchangés.
+**Limite maintenue.** Le nécromancien « commande » par sa seule présence en tête de bande : l'effondrement des troupes à
+sa mort et les tactiques restent à A38 et A39.
+
+## Deux niveaux de validation par pack
+
+- **V1 technique** : modèles intégrés, bestiaire, données, compatibilité, tests, fonctionnement en jeu.
+- **V2 qualitative** : modèles distinctifs, animations spécifiques, comportements avancés, sons, équilibrage.
+Les lots A07 à A10 sont en V1 livrée ; leur V2 est à planifier (colonne « V2 » du tableau de suivi).
+
+## Cahier des charges reçu pour A11 — hommes-rats (à traiter à l'ouverture du lot)
+
+Même architecture technique que les morts-vivants, intelligence collective opposée : couardise et opportunisme, clans et
+domination, supériorité numérique, fuite fréquente, égouts et souterrains, commandement par la peur et l'intérêt,
+embuscade et trahison. Bestiaire proposé (seize) : esclave, guerrier des clans, vermine de choc, coureur nocturne,
+coureur d'égout, assassin, moine de la peste, encenseur à peste, technomage, prophète gris, seigneur de guerre, rat
+géant, rat-ogre, maître de meute, tireur à longue distance, tireur de soutien. Principe : une société souterraine
+vivante — patrouilles, travailleurs, réserves, rivalités de clans, raids nocturnes, réactions collectives à la peur.
+Existant à auditer : le ratier des cryptes (un modèle), le rat-ogre du bestiaire, la faction « hommes_rats » de la
+simulation et de la guerre souterraine, les cités des hommes-rats (A32).

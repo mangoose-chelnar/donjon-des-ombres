@@ -8,8 +8,10 @@ export default {
     lame_morr: { name: 'Lame bénie de Morr', type: 'weapon', dmg: [4, 11], speed: 1.2, price: 200, who: ['soldat'], holy: true },
   },
   monsters: {
-    goule: { name: 'Goule', hp: 26, dmg: [4, 9], acc: 72, def: 12, armor: 0, speed: 5.6, xp: 30, gold: [0, 6], h: 1.6, aggro: 24, undead: true,
-      art: { kind: 'model', model: 'barbarian', hide: ['Barbarian_Hat', 'Barbarian_Cape'], tint: '#8fa88a' } },
+    /* Un monstre propre à l'extension, sous son propre identifiant : il ne remplace plus la goule du jeu (les deux
+       définitions portaient le même nom et se mélangeaient). Il reprend le modèle du pack morts-vivants. */
+    goule_du_bief: { name: 'Goule du Bief', hp: 26, dmg: [4, 9], acc: 72, def: 12, armor: 0, speed: 5.6, xp: 30, gold: [0, 6], h: 1.6, aggro: 24,
+      art: { kind: 'model', model: 'mv_goule_cryptes', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit', death: 'death' } } },
   },
   shops: { liesel: ['potion_soin', 'potion_magie', 'lame_morr', 'cuir'] },
 
@@ -29,12 +31,12 @@ export default {
       npcs: [
         { id: 'liesel', name: 'Liesel Vogt', title: 'Passeuse du Bief', x: 5, z: 5, art: { kind: 'model', model: 'rogue_hooded', tint: '#8098c0' }, face: { skin: '#e0b898', body: '#3a5a7a', legs: '#2a3a4a', hair: '#2a2018', long: true, hat: 'cap', hatColor: '#2a3a4a' } },
       ],
-      spawns: [['goule', 44, 36], ['goule', 48, 30], ['goule', 52, 38], ['goule', 60, 10], ['goule', 64, 14], ['brigand', -44, 24], ['brigand_tireur', -48, 20], ['squelette', 30, -60], ['squelette_garde', 34, -64]],
+      spawns: [['goule_du_bief', 44, 36], ['goule_du_bief', 48, 30], ['goule_du_bief', 52, 38], ['goule_du_bief', 60, 10], ['goule_du_bief', 64, 14], ['brigand', -44, 24], ['brigand_tireur', -48, 20], ['squelette', 30, -60], ['squelette_garde', 34, -64]],
       scatter: [{ models: ['grave_A', 'grave_B', 'gravestone', 'gravemarker_A', 'fence_broken'], x: 52, z: 30, r: 12, n: 20, s: 0.85 }, { models: ['tree_dead_large', 'tree_dead_medium'], x: 56, z: 24, r: 22, n: 8, s: 2.4, solid: 0.5 }],
       signs: [{ x: 3, z: -103, text: 'Reprendre la route de Leicheberg', to: 'leicheberg', at: { x: -4, z: 104, yaw: 0 } }],
     },
     // Retouche d'une zone du jeu de base : la clé « spawns+ » ajoute au tableau existant.
-    leicheberg: { 'spawns+': [['goule', -20, 96], ['goule', -16, 100]] },
+    leicheberg: { 'spawns+': [['goule_du_bief', -20, 96], ['goule_du_bief', -16, 100]] },
   },
 
   npcs: {
@@ -58,6 +60,6 @@ export default {
     goules: { name: 'Les goules du Bief', text: (q) => q.s === 'done' ? 'Liesel vous a récompensés.' : q.n >= 4 ? 'Retournez voir Liesel à Swartzhafen.' : `Tuez des goules autour de Swartzhafen (${q.n}/4).` },
   },
   hooks: {
-    kill(api, m) { const q = api.quest('goules'); if (q && q.s === 'active' && m.type === 'goule') q.n++; },
+    kill(api, m) { const q = api.quest('goules'); if (q && q.s === 'active' && (m.type === 'goule_du_bief' || m.type === 'goule')) q.n++ /* toute goule compte pour la quête */; },
   },
 };
