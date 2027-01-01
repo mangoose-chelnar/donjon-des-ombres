@@ -924,3 +924,55 @@ source de lumière à la fois (la plus proche). Les habitués de l'auberge s'y a
   en jeu** : le croisement de deux attelages (aucun croisement ne s'est produit pendant l'essai) ; l'arrivée à une ferme de
   route (l'essai était près d'un bourg).
 - Aucun impact dialogue : ce que dit un voyageur de sa halte est sa propre situation, déjà couverte par le lot nuit.
+
+
+## Convois : attaque, secours, escorte, pillage (A04)
+
+**Principe.** Tout passe par le convoi réel de l'économie. Ce qui est perdu va au registre des pertes (`ledger.perdu`),
+ce qui arrive entre au stock de la destination par le transit existant : aucune marchandise créée ni comptée deux fois
+(`validate` reste vide après chaque opération — testé).
+- `transport.js` : `attaquerConvoi` (6 % du chargement par tranche de 20 minutes, immobilisé jusqu'au lendemain),
+  `secourirConvoi` (le convoi repart ; prime de 10 % de la valeur sauvée, entre 6 et 90 co, une seule fois),
+  `pillerConvoi` (le convoi disparaît ; la compagnie emporte 35 %, le reste est gâché), `escorterConvoi` (la compagnie
+  vaut trois gardes de caravane tant qu'elle marche avec lui), `convoiExpose`, `sortDuConvoi`, `primeEscorte`.
+- `economie.js` : le risque de perte lit `escort + escorteJoueur` (une expression modifiée).
+- `convois-joueur.js` : près du joueur seulement. Une bande (brigands, pillards, peaux-vertes, morts…) à moins de 110 m
+  d'un convoi fond dessus ; à moins de 38 m le convoi est attaqué. Quand plus aucun assaillant n'est à 70 m et que la
+  compagnie est là, le convoi est sauvé. Le marchand du convoi est un interlocuteur du dialogue ordinaire (rôle
+  `convoyeur`) : il dit ce qu'il transporte, accepte une escorte, et peut être pillé.
+- Mission `escorte_convoi` (gestionnaire de missions existant) : proposée par le marchand du convoi ou par un marchand
+  du lieu si la route est risquée (≥ 0,15) ou après une attaque ; payée une fois à la livraison si la compagnie
+  marchait avec le convoi la veille ou le jour même ; tombe si le convoi arrive sans elle ou est pillé.
+- Réputation : par le registre politique (`appliquer`) — secours +0,08 à la destination et +0,04 à l'origine ; pillage
+  −0,35 aux deux ; escorte réussie +0,08 ; abandon −0,05.
+- Destination : un convoi pillé n'arrive pas ; la pénurie et les prix suivent par l'économie existante.
+
+**Vérifié en jeu** (convoi réel Gernheim → Zipf, 10 lots de farine) : dialogue du marchand, offre d'escorte (12 co) et
+acceptation, attaque par deux brigands (0,6 lot perdu, inscrit au registre, convoi immobilisé), secours (6 co, convoi
+reparti), pillage (7 rations, convoi retiré, stock de Zipf inchangé), trois inscriptions de réputation, bilan juste.
+**Non vérifié en jeu** : le paiement à la livraison (testé par `test-convois-joueur` C06 seulement) ; l'attraction d'une
+bande vers un convoi depuis 110 m (les brigands de l'essai ont été posés à 17 m).
+**Non fait.** Détourner un convoi ; combat réel contre l'escorte (elle inflige des Blessures forfaitaires : il n'existe
+pas de garde de caravane au bestiaire) ; convois militaires (pas de flux de ravitaillement militaire dans la simulation).
+
+
+## Fatigue en combat (A05)
+
+**Audit.** Le combat prenait déjà 2,5 points de souffle par coup de mêlée et appliquait le malus d'endurance au toucher,
+mais le souffle revenait à 6 points par seconde même en plein combat : il ne manquait jamais. Le tir et les sorts ne
+coûtaient rien ; les ennemis ne se fatiguaient pas.
+**Maintenant** (`fatigue.js` : `COMBAT_FATIGUE`, même souffle et même endurance que le voyage) :
+- coup de mêlée 2,5, trait 1,2, sort 2 ; ×1,3 chargé, ×1,7 surchargé (état de charge existant) ;
+- tant qu'un ennemi vous presse, le souffle ne revient qu'au dixième ; hors de combat, comme avant ;
+- sous 25 de souffle : « essoufflé » — −10 au toucher, 35 % de temps en plus entre deux coups, et l'on ne peut plus
+  courir (même règle que la course) ; le mot s'affiche à côté du nom ;
+- tous les dix coups, un point d'endurance : un long combat fatigue pour la journée ;
+- les ennemis vivants suivent la même règle (3,5 par coup, annonce « s'essouffle ») ; squelettes, zombies, goules,
+  spectres, démons n'ont pas de souffle à perdre.
+**Vérifié en jeu.** Vue ordinaire, contre trois brigands : souffle 98 → 72 en seize coups, endurance 100 → 99 au dixième,
+brigand 94 → 69 ; hors de combat 69 → 79 en quelques secondes ; squelette sans fatigue. Vue tactique : douze coups,
+souffle 70, brigand 78.
+**Non fait.** L'IA tactique ne tient pas compte de l'essoufflement dans ses décisions ; pas d'ordre « reprendre son
+souffle » ; les déplacements en vue tactique ne coûtent pas de souffle ; l'essoufflement complet (25) n'a pas été atteint
+en jeu pendant l'essai (il l'est dans les tests de règles : 25 à 35 coups).
+Aucun impact dialogue : règle de combat, sans fait nouveau pour les habitants.

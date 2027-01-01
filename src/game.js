@@ -52,6 +52,7 @@ import { WATER_Y, height as landHeight, biomeAt, mountainFeatures, landUse, plan
 import { vegSeason, dateOf } from './calendar.js';
 import { soldat, HAUTEUR } from './soldats.js';
 import { updateConvois, retirerConvois, convoiVisible, bilanConvoisVisibles } from './convois.js';
+import { suivreConvois, noeudConvoi, marchandDuConvoi } from './convois-joueur.js';
 import { economieEtapes, economieReport, economieState, offreRation, acheterRation, GOODS } from './economie-province.js';
 import { initPopulations, resetPopulations, populationsState, provinceLisible, tousLesCamps, sectorAt, populationsReady, savePopulations, daySteps, populationsLate, playerKill, playerKillSpot, destroyCamp, sitesIn, sitesNear, groupsNear, threatAt, herdFactor, provinceReport } from './populations.js';
 import { ecology } from './terrain.js';
@@ -70,6 +71,7 @@ import { eclairerFenetres } from './buildings.js';
 import { HEBERGEMENTS, bivouacPermis, conditionsDuSite, repartirGardes, vigilanceDeLaNuit, evenementsNuit, estNuit, materielDeNuit, activiteEspece, REPOS_BETES, REGLES_GARDE, fenetresEclairees } from './nuit.js';
 import { artDeRole, decisionCamp, entendAlerte, REGLES_CAMP, ROLES_BRIGANDS } from './camp-brigands.js';
 import { terrainSous, ALLURES, ORDRE_ALLURES, vitesseGroupe, mouvementDe, avecCarte } from './deplacement.js';
+import { COMBAT_FATIGUE, coupPorte, malusSouffle, souffleSousPression, infatigable, fatigueMonstre, reposMonstre, essouffle } from './fatigue.js';
 import { fatigueDe, etatDe as etatFatigue, facteurPersonnel, marcher, veiller, effort as effortFatigue, peutForcer, reposer, reposDeBivouac, malusGroupe, remarque, peutManger, noterRepas, REGLES_FATIGUE } from './fatigue.js';
 import { portage, poidsPorte, poidsSacs, repartir, fatigueDeCharge, vitesseDeCharge } from './charge.js';
 import { renfortsLocaux } from './combat-commandement.js';
@@ -112,12 +114,14 @@ function hitMods(o, t, ranged) { const z = G.zone, dy = z.heightAt(o.x, o.z) - z
   if (ranged) { const d = Math.hypot(o.x - t.x, o.z - t.z) || 1, ux = (o.x - t.x) / d, uz = (o.z - t.z) / d; for (const s of [0.9, 1.5]) if (z.solidAt(t.x + ux * s - uz * 0.7, t.z + uz * s + ux * 0.7) || z.solidAt(t.x + ux * s + uz * 0.7, t.z + uz * s - ux * 0.7)) { b -= 20; break; } }
   return b; }
 function strikeMelee(ch, t, o) { const w = item(ch.equip.weapon) || { name: 'poings', dmg: [1, 3], speed: 1 }; sfx('swing');
-  const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def + hitMods(o, t, false) + effet(ch, 'toucherMelee') + bonusToucher(G.flags.bivouac, G.time) + etatFatigue(fatigueDe(ch).e).toucher, 15, 96); effortFatigue(fatigueDe(ch)); /* la fatigue ne touche que la précision, et chaque coup prend au souffle */
+  const chance = clamp(stat(ch, 'CC') + 35 + (G.buffs.bless > 0 ? 15 : 0) - t.def.def + hitMods(o, t, false) + effet(ch, 'toucherMelee') + bonusToucher(G.flags.bivouac, G.time) + etatFatigue(fatigueDe(ch).e).toucher + malusSouffle(fatigueDe(ch)).toucher, 15, 96); const cadence = malusSouffle(fatigueDe(ch)).cadence; coupCompagnie(ch, 'melee'); /* la fatigue ne touche que la précision ; chaque coup prend au souffle ; essoufflé, on frappe moins juste et moins vite */
   if (rand(1, 100) <= chance) { let dmg = Math.round(degats(forceDe(ch), w.mod ?? -2, t.def.E, t.def.PA, deDegats()) * (1 + effet(ch, 'degatsMelee') / 100)); if (w.holy && t.def.undead) dmg *= 2; if (dmg > 0) dmg += bonusDegats(G.flags.bivouac, ch.name, G.time); /* armes affûtées au bivouac : le premier coup de la journée */ if (dmg > 0) hurtMonster(t, dmg, ch); else log(`Le coup de ${ch.name} n'entame pas ${t.def.name}.`, 'dim'); } else log(`${ch.name} manque ${t.def.name}.`, 'dim');
-  ch.rec = w.speed * (1.2 - stat(ch, 'Ag') / 200); }
-function strikeRanged(ch, t, o, from) { const rw = item(ch.equip.ranged), mod = hitMods(o, t, true); sfx('shot');
-  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod + etatFatigue(fatigueDe(ch).e).toucher + effet(ch, 'toucherTir') + bonusToucher(G.flags.bivouac, G.time), 15, 96)) { let dg = degats(rw.fe ?? 3, 0, m.def.E, m.def.PA, deDegats()); if (dg > 0) dg += bonusDegats(G.flags.bivouac, ch.name, G.time); if (dg > 0) hurtMonster(m, dg, ch); else log(`Le trait de ${ch.name} ne perce pas ${m.def.name}.`, 'dim'); } else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
-  ch.rec = rw.speed * (1.2 - stat(ch, 'Ag') / 200); }
+  ch.rec = w.speed * (1.2 - stat(ch, 'Ag') / 200) * cadence; }
+// Un coup de la compagnie : le souffle, selon la charge portée ; on prévient quand quelqu'un est à bout de souffle ou que le combat l'use
+function coupCompagnie(ch, type) { const fat = fatigueDe(ch), avant = essouffle(fat), etatAvant = etatFatigue(fat.e), r = coupPorte(fat, type, chargeCompagnie().parNom.get(ch.name)?.etat || 'leger'); if (r.essouffle && !avant) log(`${ch.name} est à bout de souffle.`, 'bad'); if (r.use) direEtat(ch, etatAvant, fat); }
+function strikeRanged(ch, t, o, from) { const rw = item(ch.equip.ranged), mod = hitMods(o, t, true), souffleTir = malusSouffle(fatigueDe(ch)).toucher, cadence = malusSouffle(fatigueDe(ch)).cadence; coupCompagnie(ch, 'tir'); sfx('shot');
+  fire({ from: 'party', ...from, color: '#e8e8f0', size: 0.35, speed: 46, target: t, hit: (m) => { if (rand(1, 100) <= clamp(stat(ch, 'CT') + 40 - m.def.def + mod + etatFatigue(fatigueDe(ch).e).toucher + souffleTir + effet(ch, 'toucherTir') + bonusToucher(G.flags.bivouac, G.time), 15, 96)) { let dg = degats(rw.fe ?? 3, 0, m.def.E, m.def.PA, deDegats()); if (dg > 0) dg += bonusDegats(G.flags.bivouac, ch.name, G.time); if (dg > 0) hurtMonster(m, dg, ch); else log(`Le trait de ${ch.name} ne perce pas ${m.def.name}.`, 'dim'); } else log(`Le tir de ${ch.name} manque ${m.def.name}.`, 'dim'); } });
+  ch.rec = rw.speed * (1.2 - stat(ch, 'Ag') / 200) * cadence; }
 // Le sort mineur qu'un lanceur sans arme de tir emploie de loin (magie mineure : un point de magie)
 const minorBolt = (ch) => spellsOf(ch).find((id) => DB.spells[id].kind === 'bolt' && DB.spells[id].cercle === 0 && ch.mp >= DB.spells[id].cost);
 function heroStrike(u, t) { const ch = G.party[u.i], d = Math.hypot(t.x - u.x, t.z - u.z), melee = d <= 3.0 + t.def.h * 0.4;
@@ -450,6 +454,8 @@ export const api = {
   journee: () => (dayPlan ? [dayPlan.i, dayPlan.steps.length] : null), // calcul de la journée en cours : étape, nombre d'étapes
   lieuxRemarquables: () => ({total:LIEUX.length,connus:lieuxConnus(G.flags).length,etudies:lieuxConnus(G.flags).filter(s=>G.flags.lieuxRemarquables[s.id].etudie).length}),
   tactique: () => ({ennemis:G.monsters.filter(m=>m.combatIntent&&!m.dying).map(m=>({id:m.id,nom:m.def.name,posture:m.combatIntent,role:tacSlots.get(m.id)?.role,commandement:tacSlots.get(m.id)?.command,but:tacSlots.get(m.id)?.but,moral:tacSlots.get(m.id)?.morale,rapport:tacSlots.get(m.id)?.ratio,x:m.x,z:m.z})),ordre:TH?.last??null,heros:TH?TH.units.map(u=>({nom:G.party[u.i].name,x:+u.x.toFixed(1),z:+u.z.toFixed(1),choisi:TH.sel.has(u.i),cible:u.target?.def?.name||null,pv:G.party[u.i].hp})):null,ecran:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(tactical.camera),r=renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},active:tactical.active,pause:tactical.paused,grille:tactical.grid?{taille:tactical.grid.n,pas:tactical.grid.step,prete:tactical.grid.ready}:null}),
+  apparaitre: (type, x, z) => { spawn({ type, x, z, id: `essai:${type}:${Math.round(x)}:${Math.round(z)}:${G.monsters.length}` }); return G.monsters[G.monsters.length - 1]; }, /* pour les extensions et les essais : un monstre du bestiaire, ici */
+  convoiNode: (npc) => noeudConvoi(api, npc, G, log, convoiVisible(G.zone, npc.convoi)),
   convoisProvince: () => { const e = economieState(); if (!e) return []; const sim = populationsState(), villes = new Map(e.settlements.map((t) => [t.id, t])); return e.convoys.filter((c) => c.status === 'route').map((c) => { const dest = villes.get(c.to), def = dest ? defenseLocale(sim, c.to, sectorAt(dest.x, dest.z)) : null; return ficheConvoi(c, { jour: e.day, nom: (id) => villes.get(id)?.nom || id, dest, militaire: !!def?.alerte || def?.etat === 'vigilance' }); }); }, /* chaque convoi : origine, destination, fonction, chargement, escorte, itinéraire, état */
   savoirsVoyage: () => Object.fromEntries(Object.keys(SAVOIRS_VOYAGE).map((k) => [k, G.party.filter((c) => alive(c) && SAVOIRS_VOYAGE[k](c)).map((c) => c.name)])),
   convois: () => bilanConvoisVisibles(G.zone), // convois économiques chargés à proximité
@@ -902,7 +908,7 @@ export function cast(ci, sid, forced) {
   const t=needsTarget?(ht||pickTarget()):null;
   if(needsTarget&&(!G.monsters.includes(t)||!validTarget(spellOrigin(ch),t,sp.range??45,los))){log('Aucune cible accessible à portée.','dim');return false;}
   if (t) setTarget(t);
-  ch.mp -= sp.cost; sfx('spell'); if (!TH) G.sel = ci; else hu?.actor.pose('attack');
+  ch.mp -= sp.cost; coupCompagnie(ch, 'sort'); sfx('spell'); if (!TH) G.sel = ci; else hu?.actor.pose('attack');
   if (sp.channel) { // incantation : le sort part à son terme, sauf si un coup la rompt
     G.casting = (G.casting || []).filter((c) => c.ci !== ci); G.casting.push({ ci, sid, t: sp.channel, target: t });
     ch.rec = sp.channel + 2.2 * (1.2 - stat(ch, 'Ag') / 200); log(`${ch.name} entame l'incantation : ${sp.name}…`, 'info');
@@ -999,7 +1005,8 @@ function monsterStrike(m, who) {
   const liv = G.party.filter(alive); if (!liv.length) return;
   const ch = who && alive(who) ? who : liv[rand(0, liv.length - 1)]; // en vue tactique : le héros visé
   const hu = TH?.units.find((q) => G.party[q.i] === ch), hx = hu ? hu.x : G.pos.x, hz = hu ? hu.z : G.pos.z, db = debordement(G.monsters.filter((o) => !o.dying && !o.gone && !o.def.prey && o.state === 'chase' && !(o.rout > 0) && Math.hypot(o.x - hx, o.z - hz) < 3.2 + o.def.h * 0.4).length); // à plusieurs contre un
-  if (rand(1, 100) > toucherMonstre(m.def.acc, stat(ch, 'Ag'), effet(ch, 'defense') - db.toucher, statusPower(m,'blind'))) return log(`${m.def.name} manque ${ch.name}.`, 'dim');
+  const las = !infatigable(m.type, m.def) && coupPorte(fatigueMonstre(m), 'monstre').essouffle; if (las && !m.lasDit) { m.lasDit = true; log(`${m.def.name} s'essouffle.`, 'dim'); } /* les vivants se fatiguent aussi ; les morts, jamais */
+  if (rand(1, 100) > toucherMonstre(m.def.acc + (las ? COMBAT_FATIGUE.malus : 0), stat(ch, 'Ag'), effet(ch, 'defense') - db.toucher, statusPower(m,'blind'))) return log(`${m.def.name} manque ${ch.name}.`, 'dim');
   if (G.buffs.ward > 0) return log(`Le rempart de foi arrête le coup de ${m.def.name}.`, 'dim');
   const dmg = Math.round(degats(m.def.F, db.degats, enduranceDe(ch), armorOf(ch), deDegats()) * (1 - statusPower(m,'weaken')) * (1 - effet(ch, 'reduction') / 100));
   if (dmg <= 0) return log(`Le coup de ${m.def.name} glisse sur ${ch.name}.`, 'dim'); // l'Endurance et l'armure ont tout absorbé
@@ -1130,7 +1137,7 @@ function updateMonsters(dt, t, light) {
         if(q.mode==='retour'&&Math.hypot(q.x-m.x,q.z-m.z)<.7){m.state='idle';m.wt=0;}
         const dist=Math.hypot(q.x-m.x,q.z-m.z),see=q.mode==='tir'&&m.def.ranged&&d<m.def.ranged&&d>3.5&&los(m.x,m.z,tp.x,tp.z)&&ligneLibre(m,tp,G.monsters);
         if(see&&dist<1.4){m.cd-=dt;if(m.cd<=0){m.cd=2.4+Math.random();m.actor.pose('attack');sfx('shot');fire({from:'monster',m,color:'#c8e080',size:.4,speed:22});}}
-        else if(q.attack&&d<=reach&&dist<.85&&los(m.x,m.z,tp.x,tp.z)){m.cd-=dt;if(m.cd<=0){m.cd=1.5+Math.random()*.6;m.actor.pose('attack');monsterStrike(m,TH?G.party[tp.i]:undefined);}}
+        else if(q.attack&&d<=reach&&dist<.85&&los(m.x,m.z,tp.x,tp.z)){m.cd-=dt;if(m.cd<=0){m.cd=(1.5+Math.random()*.6)*(m.fat&&essouffle(m.fat)?COMBAT_FATIGUE.cadence:1);m.actor.pose('attack');monsterStrike(m,TH?G.party[tp.i]:undefined);}}
         else if(dist>.25){
           const step=Math.min(dist,m.def.speed*dt),sign=(x,y)=>{const l=Math.hypot(x-m.x,y-m.z)||1;return move(m,(x-m.x)/l*Math.min(l,step),(y-m.z)/l*Math.min(l,step));};
           m.tacReplan=(m.tacReplan??0)-dt;if(!m.tacGoal||Math.hypot(q.x-m.tacGoal.x,q.z-m.tacGoal.z)>1.2){m.tacPath=[];m.tacGoal=q;m.tacReplan=0;}
@@ -1145,6 +1152,7 @@ function updateMonsters(dt, t, light) {
     m.actor.pose(moving ? (m.state === 'chase' ? 'run' : 'walk') : 'idle');
     if (m.state === 'chase' && !(moving&&['repli','ralliement','retour'].includes(q?.mode))) m.yaw = Math.atan2(tp.x - m.x, tp.z - m.z);
     else if (moving && m.state !== 'chase') m.yaw = Math.atan2(m.wx - m.x, m.wz - m.z);
+    reposMonstre(m, dt * (m.state === 'chase' ? COMBAT_FATIGUE.recuperation : 1)); /* il reprend son souffle : mal tant qu'il se bat, vite au repos */
     m.actor.face(m.yaw);
     m.sprite.position.set(m.x, z.heightAt(m.x, m.z) + (moving && !m.actor.isModel ? Math.abs(Math.sin(t * 9 + m.ph)) * 0.09 : 0), m.z);
     m.actor.update(dt, z.indoor ? clamp(1.3 - d / 24, 0.15, 1) : light, m.hurt > 0);
@@ -1187,7 +1195,7 @@ export function interact() {
     case 'remarquable': {const s=lieuRemarquable(it.id);if(!s)break;const def=infoLieu(s),first=examinerLieu(G.flags,s.id,Math.floor(G.time/1440));log(s.name+' : '+def.texte,'info');if(first){giveXp(def.cat==='étrange'?35:15);log('Lieu étudié et inscrit sur la carte.','good');save(true)}it.label='Relire la borne';break;}
     case 'arrivage': log(it.sens === 'arrivage' ? `On décharge ${Math.round(it.lots)} lots de ${GOODS[it.bien]?.nom.toLowerCase() || it.bien}, arrivés par la route.` : `On charge ${Math.round(it.lots)} lots de ${GOODS[it.bien]?.nom.toLowerCase() || it.bien}${it.vers ? ' pour ' + (economieState()?.settlements.find((t) => t.id === it.vers)?.nom || it.vers) : ''}.`, 'dim'); break;
     case 'epave': log(it.etat === 'boueuse' ? 'Un chariot enlisé jusqu’au moyeu. On a dételé les bêtes et emporté la charge ; il attend des jours plus secs.' : 'Un chariot versé, l’essieu rompu, les planches déjà grises. Personne n’entretient plus ce chemin : un véhicule n’y passe plus.', 'dim'); break;
-    case 'convoi': { const q = convoiVisible(z, it.convoi); if (q) log(`Le marchand transporte ${Math.round(q.qty)} lots de ${GOODS[q.good].nom.toLowerCase()} de ${q.origine} à ${q.destination}. ${q.escort ? q.escort + ' garde(s) de caravane.' : 'Sans escorte.'}${q.blocked ? ' La route est fermée.' : q.arrived ? ' Le convoi est arrivé, en attente de déchargement.' : q.moving ? ' Le convoi est en route.' : ' Le convoi se repose.'}`, 'info'); break; }
+    case 'convoi': { const q = convoiVisible(z, it.convoi); if (q) { G.ui.dialogue(marchandDuConvoi(it.convoi, it)); break; } if (q) log(`Le marchand transporte ${Math.round(q.qty)} lots de ${GOODS[q.good].nom.toLowerCase()} de ${q.origine} à ${q.destination}. ${q.escort ? q.escort + ' garde(s) de caravane.' : 'Sans escorte.'}${q.blocked ? ' La route est fermée.' : q.arrived ? ' Le convoi est arrivé, en attente de déchargement.' : q.moving ? ' Le convoi est en route.' : ' Le convoi se repose.'}`, 'info'); break; }
     case 'rural-enter': {const site=siteRural(it.id);if(!site)break;const base=ruralInteriorBase(site.id,it.door);(G.flags.ruralInteriors??={})[base]={site:site.id,door:it.door,snapshot:ruralRecord(populationsState(),site.id)?{...ruralRecord(populationsState(),site.id)}:null,exitTo:z.id,exitPos:{x:G.pos.x,z:G.pos.z,yaw:G.yaw+Math.PI}};decouvrirRural(G.flags,site.id,Math.floor(G.time/1440));enterZone(ruralInteriorId(base));save(true);break;}
     case 'rural': {if(!it.market)decouvrirRural(G.flags,it.id,Math.floor(G.time/1440));G.ui.dialogue(it.npc);break;}
     case 'npc': G.ui.dialogue(z.npcs.find((n) => n.id === it.npc)); break;
@@ -1436,7 +1444,7 @@ function deplacementIci(dt, f, s) { const vivants = G.party.filter(alive), fats 
   if (ALLURES[allure].souffle > 0 && !fats.every(peutForcer)) { if (allure !== 'sprint' && G.flags.allure === allure) { G.flags.allure = 'rapide'; log('À bout de souffle : la compagnie reprend le pas.', 'dim'); } allure = fats.every((q) => etatFatigue(q.e).effort) ? 'rapide' : 'normale'; } /* le groupe court au souffle du plus court */
   const E = ecurieDe(), plan = G.zone.indoor ? null : planMontures(), mc = mouvementCompagnie(E, membresMarche(), plan, MARCHE.terrain.id), betes = mc.monte ? Object.values(plan.cavaliers).map((id) => E.betes.find((b) => b.id === id)) : [];
   MARCHE.monte = mc.monte; MARCHE.allure = allure; MARCHE.vitesse = Math.min(REGLES_MONTURES.vitesseMax, vitesseGroupe([mc.M], MARCHE.terrain, allure, (mc.monte ? malusGroupe(betes.map((b) => ({ e: b.e }))) : malusGroupe(fats)) * (mc.monte ? 1 : vitesseDeCharge(chargeCompagnie().liste.map((q) => q.ratio))))); return MARCHE; } /* montée, la compagnie va au pas de ses bêtes et à leur fatigue ; à pied ou mixte, à celui des marcheurs */
-function fatiguerMarche(metres, dt, D) { const ctx = contexteFatigue(), jour = Math.floor(G.time / 1440); for (const c of G.party) { if (!alive(c)) continue; const fat = fatigueDe(c), avant = etatFatigue(fat.e), P = profilFatigue(c); marcher(fat, { metres, secondes: dt, terrain: D.terrain, allure: P.enSelle ? { ...ALLURES[D.allure], souffle: 0 } : ALLURES[D.allure], facteur: facteurPersonnel(P, P.survie ? { ...ctx, pluie: false, froid: false } : ctx) * (P.enSelle ? (P.cavalier ? REGLES_MONTURES.cavalier.fatigue : REGLES_MONTURES.cavalier.sansEquitation) : 1) }); direEtat(c, avant, fat); }
+function fatiguerMarche(metres, dt, D) { const ctx = contexteFatigue(), jour = Math.floor(G.time / 1440), presse = G.monsters.some((m) => !m.dying && !m.gone && m.state === 'chase'); /* tant qu'un ennemi vous presse, le souffle revient mal */ for (const c of G.party) { if (!alive(c)) continue; const fat = fatigueDe(c), avant = etatFatigue(fat.e), P = profilFatigue(c), s0 = fat.s; marcher(fat, { metres, secondes: dt, terrain: D.terrain, allure: P.enSelle ? { ...ALLURES[D.allure], souffle: 0 } : ALLURES[D.allure], facteur: facteurPersonnel(P, P.survie ? { ...ctx, pluie: false, froid: false } : ctx) * (P.enSelle ? (P.cavalier ? REGLES_MONTURES.cavalier.fatigue : REGLES_MONTURES.cavalier.sansEquitation) : 1) }); if (presse) souffleSousPression(fat, s0); direEtat(c, avant, fat); }
   /* les bêtes présentes marchent aussi : la même règle, avec leur Endurance et ce qu'elles portent */
   if (!G.zone.indoor && metres > 0) { const plan = planMontures(), dresseur = dansLaCompagnie('dressage'); /* qui sait mener les bêtes les ménage */ for (const q of plan.parBete) { const b = ecurieDe().betes.find((x) => x.id === q.id); if (!b) continue; const pb = profilBete(b, { montee: q.montee, porte: q.montee ? 0 : Math.min(q.porte, poidsSacs({ objets: G.bag, rations: G.food, pieces: G.gold }, item)), jour }), fb = { s: 100, e: b.e }, av = etatFatigue(b.e); marcher(fb, { metres, secondes: dt, terrain: D.terrain, allure: { ...ALLURES[D.allure], souffle: 0 }, facteur: facteurPersonnel({ E: pb.E, charge: pb.charge }, { pluie: ctx.pluie && !pb.couverture, froid: ctx.froid && !pb.couverture }) * (dresseur ? REGLES_MONTURES.dressage : 1) }); b.e = fb.e; const ap = etatFatigue(b.e); if (ap.seuil < av.seuil && ap.id !== 'en_forme') log(`${b.nom} (${ANIMAUX[b.type].nom}) ${ap.id === 'fatigue' ? 'fatigue' : ap.id === 'tres_fatigue' ? 'peine à suivre' : 'n’en peut plus'}.`, ap.id === 'fatigue' ? 'dim' : 'bad'); } } }
 function direEtat(c, avant, fat) { const e = etatFatigue(fat.e); if (e !== avant) { if (e.seuil < avant.seuil) { const r = remarque(c.name, e.id, G.time); if (r) log(r, e.id === 'fatigue' ? 'dim' : 'bad'); } G.ui.party?.(); } }
@@ -1642,7 +1650,7 @@ export function frame(now) {
     if (G.zone.festGroup) for (const o of G.zone.festGroup.children) if (o.userData.flame) { o.scale.y = 1 + Math.sin(t * 9 + o.userData.flame * 3) * 0.12; o.rotation.y = t * 2; } // les flammes dansent
     updateGensDeNuit(G.zone, { time: G.time, alert: alertAt(G.zone.place?.id), pos: G.pos, dt, light }); /* la ville de nuit : veilleurs, musiciens, gens de compagnie — selon sa taille */
     updateTravellers(G.zone, { time: G.time, weather: wn?.type, alert: alertAt(G.zone.place?.id), pos: G.pos, dt, light, produce: produceOf, simulatedTrade: !!economieState() });
-    updateConvois(G.zone, { time: G.time, pos: G.pos, dt, light });
+    updateConvois(G.zone, { time: G.time, pos: G.pos, dt, light }); suivreConvois(G.zone, G, api, log, dt); /* attaques, secours et escortes des convois en vue */
     montrerMontures(dt, light);
     updatePeople(G.zone, { time: G.time, season: wn?.season, weather: wn?.type, alert: alertAt(G.zone.place?.id), fest: festNow(), pos: G.pos, yaw: G.yaw, all: tactical.active, dt, light }); // les habitants vaquent à leurs occupations
     for (const n of G.zone.npcs) {

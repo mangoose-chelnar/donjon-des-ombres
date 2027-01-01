@@ -58,3 +58,26 @@ export const malusGroupe = (fats) => (fats.length ? fats.reduce((a, f) => a + et
 // Ce qu'un compagnon dit quand son état change (pour le journal)
 export const REMARQUES = { fatigue: ['commence à traîner la jambe', 'souffle un peu fort', 'ne dirait pas non à une halte'], tres_fatigue: ['n’avance plus que par habitude', 'trébuche sur les ornières', 'demande où l’on dort ce soir'], epuise: ['ne tient plus debout', 'est à bout de forces', 'ne fera plus un pas de course'] };
 export function remarque(nom, etat, graine = 0) { const L = REMARQUES[etat]; return L ? `${nom} ${L[Math.abs(Math.floor(graine)) % L.length]}.` : null; }
+
+// --- Fatigue en combat : le même souffle et la même endurance qu'en voyage. Chaque coup prend au souffle ; tant que le
+// combat dure le souffle revient mal ; à court de souffle on frappe moins juste et moins vite ; un long combat use.
+// Les ennemis y sont soumis aussi, sauf ceux qui ne respirent pas.
+export const COMBAT_FATIGUE = {
+  essouffle: 25 /* en dessous : essoufflé */, malus: -10 /* au toucher */, cadence: 1.35 /* temps entre deux coups */,
+  recuperation: 0.1 /* part du souffle qui revient tant qu'un ennemi vous presse : à peu près rien */,
+  cout: { melee: REGLES_FATIGUE.souffle.combat, tir: 1.2, sort: 2, monstre: 3.5 }, charge: { leger: 1, charge: 1.3, surcharge: 1.7 } /* on se bat mal avec son barda */,
+  usure: { coups: 10, endurance: 1 } /* tous les dix coups, un point d'endurance : un long combat fatigue pour la journée */,
+  repos: 4 /* souffle rendu par seconde à un ennemi qui ne frappe pas */,
+  infatigables: /squelette|zombie|goule|spectre|revenant|fantome|demon|golem|esprit/,
+};
+export const essouffle = (fat) => fat.s < COMBAT_FATIGUE.essouffle;
+// Un coup porté, un trait tiré, un sort lancé. charge : 'leger' | 'charge' | 'surcharge' (charge.js). Rend l'état après le coup.
+export function coupPorte(fat, type = 'melee', charge = 'leger') { const C = COMBAT_FATIGUE; effort(fat, (C.cout[type] ?? C.cout.melee) * (C.charge[charge] ?? 1)); fat.coups = (fat.coups || 0) + 1; if (fat.coups % C.usure.coups === 0) fat.e = Math.max(0, fat.e - C.usure.endurance); return { essouffle: essouffle(fat), use: fat.coups % C.usure.coups === 0 }; }
+// Ce que l'essoufflement coûte : au toucher et à la cadence
+export const malusSouffle = (fat) => (essouffle(fat) ? { toucher: COMBAT_FATIGUE.malus, cadence: COMBAT_FATIGUE.cadence } : { toucher: 0, cadence: 1 });
+// En plein combat le souffle revient mal : de ce qu'il aurait repris (avant → après), on ne garde qu'une part
+export function souffleSousPression(fat, avant) { if (fat.s > avant) fat.s = avant + (fat.s - avant) * COMBAT_FATIGUE.recuperation; return fat; }
+// Les ennemis : même règle, sans la charge ; ceux qui ne respirent pas ne se fatiguent jamais
+export const infatigable = (type, def = {}) => !!def.undead || COMBAT_FATIGUE.infatigables.test(String(type));
+export function fatigueMonstre(m) { return (m.fat ||= { s: 100, e: 100 }); }
+export function reposMonstre(m, secondes) { if (m.fat && m.fat.s < 100) m.fat.s = Math.min(100, m.fat.s + COMBAT_FATIGUE.repos * secondes); }

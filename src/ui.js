@@ -153,7 +153,7 @@ function hurt(i) {
 // L'état de fatigue se dit en un mot à côté du nom, seulement quand il compte (ni jauge ni chiffre)
 // L'allure et le terrain, quand ils changent quelque chose à la marche
 function allureDite() { const m = Game.etatMarche?.(); if (!m?.terrain || G.zone?.indoor) return ''; const t = m.terrain, dit = [m.monte ? 'en selle' : '', m.allure !== 'normale' ? m.allureNom : '', t.vitesse !== 1 ? t.nom : ''].filter(Boolean).join(', '); return dit ? ' · ' + dit : ''; }
-function fatigueDite(i) { const e = Game.etatMarche?.().groupe[i]; return e && !['Reposé', 'En forme'].includes(e.etat) && !G.party[i].mort ? ` <span style="font-size:.72em;opacity:.85;color:${e.etat === 'Fatigué' ? '#d8c48a' : '#e08a6a'}">· ${e.etat.toLowerCase()}</span>` : ''; }
+function fatigueDite(i) { const e = Game.etatMarche?.().groupe[i]; if (!e || G.party[i].mort) return ''; const las = !['Reposé', 'En forme'].includes(e.etat), court = e.souffle < 25; /* à bout de souffle : le même seuil qu'en combat (fatigue.js) */ return las || court ? ` <span style="font-size:.72em;opacity:.85;color:${court || e.etat !== 'Fatigué' ? '#e08a6a' : '#d8c48a'}">· ${[las ? e.etat.toLowerCase() : null, court ? 'essoufflé' : null].filter(Boolean).join(', ')}</span>` : ''; }
 function buildParty() {
   const p = $('party'); p.innerHTML = '';
   G.party.forEach((ch, i) => {

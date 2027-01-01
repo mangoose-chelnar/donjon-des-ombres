@@ -773,3 +773,14 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Aucun impact dialogue : matériel de bivouac (objets de boutique, décrits par leur fiche), rythmes des factions (placement
   des groupes entre deux pas, sans fait nouveau), fenêtres et lanternes (décor).
 - Contrôle : `test-nuit.mjs` N12 et N14.
+
+## Convois : attaqués, pillés, dégagés ; marchand de convoi
+
+- Marchand d'un convoi (rôle `convoyeur`) : dit son chargement réel, son origine, sa destination, son escorte et son
+  état (en route, au bivouac, immobilisé après une attaque). Il ne sait rien d'autre que le dialogue ordinaire.
+- Fournisseur `convois_frappes` : à la destination seulement — un convoi attendu a été pillé (connu le lendemain, quatre
+  jours), ou un convoi attaqué a été dégagé. On ne dit pas par qui : cela relève de la réputation, pas d'un fait public.
+- Fournisseur `embourbes` : distingue désormais les convois embourbés des convois attaqués.
+- Contrôle de contenu et d'accès : `test-convois-joueur.mjs` C08.
+
+- Aucun impact dialogue : fatigue en combat (A05) — règle de combat sur le souffle et l'endurance existants, sans fait nouveau.

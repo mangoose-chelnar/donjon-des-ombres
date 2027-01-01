@@ -85,7 +85,9 @@
     "test:pack-montures": "node tools/test-pack-montures.mjs",
     "generer:montures": "node tools/generer-montures.mjs assets/models",
     "test:transport": "node tools/test-transport.mjs",
-    "test:nuit": "node tools/test-nuit.mjs"
+    "test:nuit": "node tools/test-nuit.mjs",
+    "test:convois-joueur": "node tools/test-convois-joueur.mjs",
+    "test:fatigue-combat": "node tools/test-fatigue-combat.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",
