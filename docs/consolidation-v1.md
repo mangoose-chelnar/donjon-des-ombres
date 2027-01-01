@@ -1220,3 +1220,18 @@ géant, rat-ogre, maître de meute, tireur à longue distance, tireur de soutien
 vivante — patrouilles, travailleurs, réserves, rivalités de clans, raids nocturnes, réactions collectives à la peur.
 Existant à auditer : le ratier des cryptes (un modèle), le rat-ogre du bestiaire, la faction « hommes_rats » de la
 simulation et de la guerre souterraine, les cités des hommes-rats (A32).
+
+
+## Vérification de la page après mise à jour (A10)
+
+- **Fichiers servis.** La page sert 184 fichiers : les mêmes noms que le dépôt (184, hors licence de three.js). Empreintes
+  comparées sur 56 d'entre eux, dont tous les paquets de modèles et tous les modules modifiés pendant ces lots :
+  identiques. Un seul écart trouvé et corrigé : `pack-pnj.json`, resté à une ancienne version de 6 Mo.
+- **Sans fichiers .glb.** Un serveur d'essai qui refuse les `.glb`, comme l'hébergement de la page, a servi le dépôt :
+  seize créatures des quatre packs s'affichent toutes avec leur modèle, chargé depuis les paquets ; aucune erreur.
+- **Dans la visionneuse réelle.** Les 184 fichiers ouverts dans la visionneuse de la page : le menu s'affiche, puis
+  l'écran de création du personnage après « Nouvelle partie ». Le second clic (« Commencer ») n'a pas abouti dans
+  l'outil de contrôle : le monde en trois dimensions n'a donc pas été vu dans la visionneuse elle-même.
+- **Défaut relevé, hors de ce lot.** La visionneuse refuse `assets/ia/comprendre.bin` (erreur 415, type de fichier non
+  admis). Ce sont les poids du modèle de compréhension du chantier B : sur la page, la saisie libre risque de ne pas
+  disposer de son modèle. À signaler au chantier B ; non corrigé ici.
