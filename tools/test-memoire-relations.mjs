@@ -7,7 +7,7 @@ import { etatMissions, avancer } from '../src/missions.js';
 import { choixSociaux, jouer, suites } from '../src/dialogue-influence.js';
 import { etatSocial, noterPromesse, ETATS_ENGAGEMENT, rappelSocial } from '../src/social.js';
 import { getMemory, stateOf, begin } from '../src/dialogues.js';
-import { EVENEMENTS, NIVEAUX, DIMENSIONS, TYPES_FAVEUR, niveauDe, relation, relationLue, dimensions, lecture, reconnaissance, retenir, vieillir, faveursDues, remiseIci, enSuspens, borner } from '../src/memoire.js';
+import { EVENEMENTS, NIVEAUX, DIMENSIONS, TYPES_FAVEUR, niveauDe, relation, relationLue, dimensions, lecture, reconnaissance, retenir, vieillir, faveursDues, remiseDe, enSuspens, borner } from '../src/memoire.js';
 
 const brandt = { id: 'leicheberg:brandt', name: 'Konrad Brandt', title: 'Capitaine de la garde', role: 'villager', hardiesse: .7, foyer: { id: 'F-brandt' }, x: 0, z: 0 };
 const hilde = { id: 'leicheberg:hilde', name: 'Hilde Brandt', title: 'Lavandière', role: 'villager', hardiesse: .4, foyer: { id: 'F-brandt' }, x: 1, z: 0 };
@@ -67,7 +67,9 @@ assert.ok(dimensions(R(brandt), ech + 1, brandt.id).rancune > 0 && lecture(R(bra
 assert.match(rappelSocial(etatSocial(flags), brandt.id, ech + 1), /réparation/);
 const rp = choix(brandt, ech + 1).find((c) => c.acte === 'reparer'); assert.ok(rp, 'réparer est proposé');
 const rc0 = dimensions(R(brandt), ech + 1, brandt.id).rancune; or = 0; joue(brandt, rp, 50, ech + 1);
-assert.ok(etatSocial(flags).promesses[0].repare && dimensions(R(brandt), ech + 1, brandt.id).rancune < rc0, 'réparé : moins de rancune');
+const dr = dimensions(R(brandt), ech + 1, brandt.id); assert.ok(etatSocial(flags).promesses[0].repare != null && dr.rancune < rc0, 'dédommagé : moins de rancune');
+assert.ok(dr.rancune > 0 && dr.confiance < 0 && types(brandt).includes('promesse_rompue'), 'le dédommagement n’efface ni la rancune ni la méfiance');
+vieillir(flags, brandt.id, ech + 30); assert.ok(types(brandt).includes('promesse_rompue') && dimensions(R(brandt), ech + 30, brandt.id).confiance < 0, 'un mois plus tard, il s’en méfie encore');
 assert.equal(or, -rp.montant); assert.equal(rappelSocial(etatSocial(flags), brandt.id, ech + 2), null);
 neuf(); o = parole(); const p2 = etatSocial(flags).promesses[0], e0 = p2.echeance;
 const dl = choix(brandt, e0 - 1).find((c) => c.acte === 'compromis' && c.cible === 'delai'); assert.ok(dl, 'proche de l’échéance : renégocier le délai');
@@ -87,6 +89,13 @@ assert.deepEqual(choix(brandt, jd).map((c) => c.acte), ['rembourser', 'reparer']
 assert.ok(R(hilde).souvenirs.some((s) => s.type === 'mensonge_su' && s.jour === jd + 1), 'sa femme l’apprend le lendemain');
 assert.ok(dimensions(R(hilde), jd + 1, hilde.id).confiance < dimensions(R(hilde), jd, hilde.id).confiance, 'pas instantané : le lendemain seulement');
 assert.ok(!R(greta)?.souvenirs.some((s) => s.type === 'mensonge_su'), 'pas toute la ville d’un coup');
+// Un ouï-dire daté du lendemain n'existe pas pour elle avant ce jour, même après sauvegarde et rechargement
+{ const relu = JSON.parse(JSON.stringify(flags)), Rh = relu.dialogues.relations.pnj[hilde.id], su = (f, jour) => f.dialogues.relations.pnj[hilde.id].souvenirs.filter((s) => s.type === 'mensonge_su');
+  for (const F of [flags, relu]) { const r = F.dialogues.relations.pnj[hilde.id], avant = reconnaissance(r, jd, hilde.id) || '';
+    const sans = { ...r, souvenirs: r.souvenirs.filter((x) => x.type !== 'mensonge_su') }; assert.deepEqual(dimensions(r, jd, hilde.id), dimensions(sans, jd, hilde.id), 'rien du mensonge ne pèse avant le jour prévu');
+    assert.doesNotMatch(avant, /menti/, 'elle ne le dit pas avant le lendemain'); }
+  vieillir(relu, hilde.id, jd); assert.equal(su(relu).length, 1, 'le ménage de l’oubli ne supprime pas un souvenir à venir');
+  assert.match(reconnaissance(Rh, jd + 1, hilde.id) || '', /menti|parole/, 'le lendemain, elle le sait'); }
 // 4. Dette remboursée : la rupture est levée, il s'en souvient
 const du = etatSocial(flags).dettes[brandt.id]; assert.ok(du > 0); const rb = choix(brandt, jd)[0]; or = 0; joue(brandt, rb, 50, jd);
 assert.equal(or, -du); assert.equal(etatSocial(flags).dettes[brandt.id], 0); assert.ok(!R(brandt).rupture && types(brandt).includes('dette_remboursee'));
@@ -119,7 +128,7 @@ assert.equal(R(brandt).foyer, 'F-neuf'); assert.ok(types(brandt).includes('menac
 neuf(); parle(greta); retenir(flags.dialogues, greta, 'mission_accomplie', { jour: 10, ref: 'm:x' });
 assert.ok(!choix(greta).some((c) => c.acte === 'service'), 'pas le jour même');
 const rm = choix(greta, 11).find((c) => c.acte === 'service'); assert.equal(rm?.cible, 'remise'); joue(greta, rm, 50, 11);
-assert.equal(remiseIci(flags.dialogues, 'leicheberg', 12), .1); assert.equal(remiseIci(flags.dialogues, 'leicheberg', 19), 0); assert.equal(remiseIci(flags.dialogues, 'wurtbad', 12), 0);
+assert.equal(remiseDe(flags.dialogues, greta.id, 12), .1, 'chez elle'); assert.equal(remiseDe(flags.dialogues, greta.id, 19), 0, 'sept jours'); assert.equal(remiseDe(flags.dialogues, otto.id, 12), 0, 'pas chez un autre vendeur du bourg'); assert.equal(remiseDe(flags.dialogues, null, 12), 0);
 
 // 8. Ancienne sauvegarde : ni registre ni nouveaux états ; l'affinité et les promesses se relisent
 flags = { dialogues: { v: 1, npcs: { ['p:' + otto.id]: { name: 'Otto Brenner', role: 'aubergiste', first: 2, last: 5, visits: 3, affinity: .5, asked: {}, knowledge: [], personality: { social: .5, honesty: .6, caution: .4 } } }, heard: [], serial: 4 },
@@ -137,6 +146,13 @@ assert.ok(R(brandt) && etatSocial(flags).promesses.some((p) => p.id === 'p:vieil
 for (let k = 0; k < 3000; k++) relation(flags.dialogues, 'vu:' + k, 1);
 vieillir(flags, brandt.id, 400); assert.ok(types(brandt).includes('delai_accorde'), 'un souvenir lié à un engagement actif ne s’oublie pas');
 assert.ok(!types(brandt).includes('rencontre'), 'la visite anodine, elle, est oubliée');
-borner(flags, 400); assert.ok(Object.keys(flags.dialogues.relations.pnj).length <= 4000 && R(brandt), 'le registre est borné sans perdre une relation en suspens');
+// Registre saturé : une personne vue une fois, il y a longtemps, sans souvenir, mais à qui la compagnie a promis quelque chose
+const oublie = { id: 'gens:promis', name: 'Veuve Lang', title: 'Paysanne', role: 'villager' }; relation(flags.dialogues, oublie, 0).souvenirs.length = 0;
+noterPromesse(etatSocial(flags), { id: 'p:lang', npc: oublie.id, nom: 'Veuve Lang', lieu: 'leicheberg', mission: 'y', echeance: 999, jour: 0 });
+S.dettes = {}; etatSocial(flags).dettes['vu:0'] = 12; // une dette d'argent envers un inconnu du registre
+for (let k = 3000; k < 6000; k++) relation(flags.dialogues, 'vu:' + k, 2);
+borner(flags, 400); const nb = Object.keys(flags.dialogues.relations.pnj).length;
+assert.ok(nb <= 4000 && R(brandt) && R(oublie) && relationLue(flags.dialogues, 'vu:0'), 'registre saturé (' + nb + ') : aucune relation en suspens perdue (promesse, dette)');
+assert.ok(etatSocial(flags).promesses.some((p) => p.id === 'p:lang') && etatSocial(flags).promesses.some((p) => p.id === 'p:vieille'));
 
 console.log('Mémoire, engagements et relations (B03) : conformes.');

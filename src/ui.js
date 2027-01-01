@@ -35,6 +35,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let panel = null; // nom du panneau ouvert
 let provinceView={zoom:1,dx:0,dz:0};const mapLayers={relief:true,roads:true,water:true,towns:true,sites:true,transport:true};let miniZoom=1;
+let shopVendeur = null; /* la personne qui tient la boutique ouverte (une remise de faveur ne vaut que chez elle) */
 let carTx = 0, mapMode = 'alentours', mapZoom = 1, mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
 
 export function initUI() {
@@ -104,7 +105,7 @@ const ACTIONS = {
     interrompre();
     dlg.node = r && typeof r === 'object' ? r : talkNode(dlg.npc); dlg.response=null;dlg.menu='main';dlg.page=0;render();
   },
-  buy: (v) => { const it = DB.items[v]; if (api.pay(api.prixAchat(it.price))) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
+  buy: (v) => { const it = DB.items[v]; if (api.pay(api.prixAchat(it.price, shopVendeur))) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
   sell: (v) => { const id = G.bag[+v], it = DB.items[id]; G.bag.splice(+v, 1); G.gold += Math.floor(it.price / 2); Game.sfx('coin'); render(); },
   save: () => { Game.save(); close(); },
   importer: () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = async () => { const fichier = f.files?.[0]; if (!fichier) return; let r; try { r = Game.importerPartie(await fichier.text()); } catch (e) { r = { ok: false, raison: e.message }; }
@@ -482,9 +483,9 @@ function dialoguePanel() {
     <div class="dialogue-footer">${footer}</div>`;
 }
 
-function shop(id, title) { shopId = id; shopTitle = title; panel = null; open('shop'); }
+function shop(id, title) { shopId = id; shopTitle = title; shopVendeur = dlg?.npc?.id || null; panel = null; open('shop'); }
 function shopPanel() {
-  const buy = Game.magicShopStock(DB.shops[shopId] || [],shopId).filter((id) => DB.items[id]).map((id) => { const it = DB.items[id]; return `<li><button data-a="buy" data-v="${id}" ${G.gold < api.prixAchat(it.price) ? 'disabled' : ''}>${esc(it.name)} <small>${itemDesc(it)}</small><span>${api.prixAchat(it.price)} co</span></button></li>`; }).join('');
+  const buy = Game.magicShopStock(DB.shops[shopId] || [],shopId).filter((id) => DB.items[id]).map((id) => { const it = DB.items[id]; return `<li><button data-a="buy" data-v="${id}" ${G.gold < api.prixAchat(it.price, shopVendeur) ? 'disabled' : ''}>${esc(it.name)} <small>${itemDesc(it)}</small><span>${api.prixAchat(it.price, shopVendeur)} co</span></button></li>`; }).join('');
   const sell = G.bag.map((id, i) => { const it = DB.items[id]; return it.type === 'quest' ? '' : `<li><button data-a="sell" data-v="${i}">${esc(it.name)}<span>${Math.floor(it.price / 2)} co</span></button></li>`; }).join('');
   return `${head(shopTitle || 'Boutique')}<p class="hint">Votre bourse : ${G.gold} couronnes.</p><div class="cols"><section><h3>Acheter</h3><ul class="bag">${buy}</ul></section><section><h3>Vendre</h3><ul class="bag">${sell || '<li><em>Rien à vendre.</em></li>'}</ul></section></div>`;
 }

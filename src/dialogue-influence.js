@@ -109,7 +109,7 @@ export function jouer(flags, npc, ctx, monde, e, { party = [], d100 = Math.floor
   if (e.sur) { if (bourse < e.montant) return { text: q('Revenez quand vous aurez de quoi.'), issue: 'echec', chance: 100, orateur: ch?.name || 'vous' };
     if (e.acte === 'reparer') { if (!reparer(S, e.promesse, j)) return { text: q('C’est déjà réglé.'), issue: 'echec', chance: 100, orateur: ch?.name || 'vous', bloque: true };
       finRupture(); appliquer(flags, [{ type: 'or', montant: -e.montant, id: e.promesse + ':reparation' }, { type: 'affinite', npc: npc.id, delta: .1, id: e.promesse + ':reparation:a' }, sv('reparation', e.promesse, 'reparation')], jeu, ctx, npc);
-      return { text: q('Bon. Vous reconnaissez vos torts, c’est déjà ça. N’en parlons plus.'), issue: 'reussite', chance: 100, orateur: ch?.name || 'vous' }; }
+      return { text: q('J’accepte le dédommagement. Mais je n’oublierai pas que vous m’avez manqué de parole.'), issue: 'reussite', chance: 100, orateur: ch?.name || 'vous' }; }
     S.dettes[npc.id] = 0; finRupture(); appliquer(flags, [{ type: 'or', montant: -e.montant, id: 'soc:' + npc.id + ':rembourse:' + j }, { type: 'affinite', npc: npc.id, delta: .2, id: 'soc:' + npc.id + ':rembourse:' + j + ':a' }, sv('dette_remboursee', null, 'rembourse-souvenir')], jeu, ctx, npc);
     return { text: q('Bon. Le compte est soldé. Je ne l’oublierai pas, mais le compte est soldé.'), issue: 'reussite', chance: 100, orateur: ch?.name || 'vous' }; }
   const T = tente(S, npc, e, j); if (T.bloque) return { text: q('Nous en avons déjà parlé.'), issue: 'echec', chance: 0, orateur: ch?.name || 'vous', bloque: true };

@@ -28,7 +28,7 @@ import { fonctionsPubliques } from './metiers.js';
 import { appliquerDemographie } from './demographie-province.js';
 import { ecrirePartie, lirePartie, lireProvince, decouper } from './stockage.js';
 import { advanceProvinceNews, makeDialogueContext } from './dialogue-province.js';
-import { remiseIci } from './memoire.js';
+import { remiseDe } from './memoire.js';
 // Cœur du jeu : état, compagnie, combat, monstres, zones, boucle principale, commandes.
 import * as THREE from '../vendor/three.module.min.js';
 import { DB } from './registry.js';
@@ -388,7 +388,7 @@ export const api = {
   log: (m, c) => log(m, c),
   quest: (id) => G.quests[id],
   setQuest: (id, v) => { G.quests[id] = v; if (v?.s === 'done') for (const c of G.party) if (alive(c)) jalon(c, 'quete:' + id); }, // une quête accomplie est un jalon de carrière, une seule fois
-  prixAchat: (prix) => Math.max(1, Math.round(prix * (1 + effetCompagnie(G.party, 'prixAchat') / 100) * (1 - remiseIci(G.flags.dialogues, currentSettlement()?.id || G.zone?.id, Math.floor(G.time / 1440))))), // le marchandage du meilleur négociateur de la compagnie ; une faveur rendue par un marchand du lieu (memoire.js)
+  prixAchat: (prix, vendeur = null) => Math.max(1, Math.round(prix * (1 + effetCompagnie(G.party, 'prixAchat') / 100) * (1 - remiseDe(G.flags.dialogues, vendeur, Math.floor(G.time / 1440))))), // le marchandage du meilleur négociateur de la compagnie ; la remise d'une faveur, chez ce vendeur seulement (memoire.js)
   has: (id) => G.bag.includes(id),
   give: (id) => { G.bag.push(id); log(`Vous recevez : ${item(id).name}.`, 'good'); },
   take: (id) => { const i = G.bag.indexOf(id); if (i >= 0) G.bag.splice(i, 1); return i >= 0; },

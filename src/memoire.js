@@ -28,7 +28,7 @@ export const EVENEMENTS = {
   promesse_partielle: { poids: .45, dims: { confiance: -.05 }, dit: 'vous avez tenu parole, mais en retard' },
   promesse_rompue: { poids: .75, dims: { confiance: -.45, rancune: .35 }, dit: 'vous n’avez pas tenu parole', su: 'parole_rompue_sue' },
   delai_accorde: { poids: .3, dims: { confiance: -.05 }, dit: 'je vous ai accordé un délai' },
-  reparation: { poids: .5, dims: { rancune: -.35, confiance: .15, respect: .05 }, dit: 'vous avez réparé vos torts' },
+  reparation: { poids: .5, dims: { rancune: -.15, respect: .05 }, dit: 'vous avez dédommagé, sans que j’oublie' }, // le tort reste en mémoire : méfiance et rancune s'atténuent, ne s'effacent pas
   mensonge_decouvert: { poids: .8, dims: { confiance: -.55, rancune: .3, respect: -.15 }, dit: 'vous m’avez menti', su: 'mensonge_su' },
   aveu: { poids: .5, dims: { confiance: -.15, respect: .1, rancune: .05 }, dit: 'vous avez reconnu m’avoir menti' },
   menace: { poids: .6, dims: { crainte: .4, rancune: .2, respect: -.05 }, dit: 'vous m’avez menacé', su: 'menace_sue' },
@@ -162,13 +162,13 @@ export function noterFaveur(D, f) {
   return x;
 }
 export const faveursDues = (D, id) => (D?.relations?.faveurs || []).filter((f) => f.npc === id && f.etat === 'due');
-// Rendre une faveur : le service effectivement rendu est noté (une remise dure sept jours chez ce marchand, à ses prix réels)
+// Rendre une faveur : le service effectivement rendu est noté (une remise dure sept jours, chez ce vendeur seulement)
 export function rendreFaveur(D, id, service, jour) {
   const f = faveursDues(D, id)[0]; if (!f) return null;
   f.etat = 'rendue'; f.rendue = jour; f.service = service; retenir(D, id, 'faveur_rendue', { jour, ref: f.id });
   return f;
 }
-export const remiseIci = (D, lieu, jour) => Math.max(0, ...(D?.relations?.faveurs || []).filter((f) => f.service?.type === 'remise' && f.service.lieu === lieu && jour <= f.service.jusqu).map((f) => f.service.taux));
+export const remiseDe = (D, vendeur, jour) => !vendeur ? 0 : Math.max(0, ...(D?.relations?.faveurs || []).filter((f) => f.npc === vendeur && f.service?.type === 'remise' && jour <= f.service.jusqu).map((f) => f.service.taux));
 
 // --- Décès, borne ---
 // Au décès, la relation est close : rien n'est transmis aux héritiers. Leurs proches sauront seulement ce qui reste dû.

@@ -46,7 +46,8 @@ respecté (tenu après l'échéance), rompu, renégocié, annulé (le commandita
 (le bénéficiaire est mort). Migration : « tenue » devient « respecté », « trahie » devient « rompu ».
 Le PNJ rappelle une parole à deux jours de l'échéance, accepte un délai une fois (Négociation, acte « compromis » :
 la moitié du délai d'origine, un jour sur un demi-succès), et demande réparation d'une parole rompue (rendre l'avance ou
-cinq couronnes, et s'excuser).
+cinq couronnes, et s'excuser). Le dédommagement atténue la rancune sans l'effacer : le souvenir de la parole rompue
+reste, et avec lui la méfiance.
 
 ## B03.04 Dettes et faveurs
 
@@ -55,7 +56,7 @@ cinq couronnes, et s'excuser).
   mission accomplie (reconnaissance), une ration donnée (moral), une dénonciation du receleur à la garde (politique),
   une réussite exceptionnelle (faveur).
 - « Demander un service », dès le lendemain, selon ce que la personne a vraiment : une remise de 10 % pendant sept jours
-  sur les prix réels du bourg (marchand, aubergiste ; `api.prixAchat`), un fait qu'elle retenait (contrat de faits),
+  sur ses propres marchandises seulement (marchand, aubergiste ; la boutique ouverte depuis sa conversation, `api.prixAchat(prix, vendeur)`), un fait qu'elle retenait (contrat de faits),
   une intervention qui entre au journal de réputation (garde, notable), une présentation à l'un de ses proches.
   Non proposés : l'hébergement et l'aide matérielle, faute de stock ou de logis réel à lire pour une personne.
 
@@ -97,6 +98,12 @@ relation est close, ses engagements deviennent impossibles, rien n'est donné au
 
 ## B03.11 Vérifications (`npm run test:memoire-relations`)
 
+Principe : les personnages ont une mémoire, pas une connaissance omnisciente ; ils ne se souviennent que de ce qu'ils ont
+vécu, appris ou entendu. Un ouï-dire est daté du jour où il arrive : avant ce jour, il ne pèse sur rien (dimensions,
+accueil, lecture), y compris après sauvegarde et rechargement, et l'oubli ne le supprime pas d'avance. Registre saturé :
+une relation avec une promesse ou une dette en cours n'est jamais retirée.
+
+
 Retour après 30 jours, promesse tenue et rompue, réparation, délai renégocié, dette remboursée, mensonge découvert et
 transmis le lendemain, aveu, menteur récidiviste, migration et changement de métier, changement d'orateur, pot-de-vin non
 transmis, ancienne sauvegarde, grande mémoire (1500 personnes, 3000 relations) sans perte d'engagement actif, décès.
@@ -109,7 +116,7 @@ transmis, ancienne sauvegarde, grande mémoire (1500 personnes, 3000 relations) 
 
 ## Règles nouvelles à valider
 
-Ces points sont de nouvelles règles et non des rééquilibrages : une parole tenue en retard rend +0,1 d'affinité ; une
-réparation coûte l'avance (5 couronnes au moins) et rend +0,1 ; un aveu coûte −0,15 au lieu de −0,5 ; une promesse
-dont le bénéficiaire est mort ou dont l'affaire est devenue sans objet ne compte plus comme trahie ; la remise d'une faveur
-vaut 10 % pendant sept jours.
+Validées le 01/01/2027 : une parole tenue en retard rend +0,1 d'affinité ; une réparation coûte l'avance (5 couronnes au
+moins), rend +0,1 d'affinité, et n'efface ni la méfiance ni la rancune ; un aveu coûte −0,15 au lieu de −0,5 ; une promesse
+dont le bénéficiaire est mort ou dont l'affaire est devenue sans objet ne compte pas comme trahie ; la remise d'une faveur
+vaut 10 % pendant sept jours, chez le vendeur qui l'accorde.
