@@ -2,7 +2,8 @@ import {cibleLocaleRaid,consignerRaidLocal} from './defense-localites.js';
 import {attribuerRaidRural,reparerRuraux} from './sites-ruraux-vie.js';
 // Adaptateur pour le Stirland. L'état économique voyage avec la sauvegarde des populations.
 import { DB } from './registry.js';
-import { gamePop, stateOf, STATES } from './province.js';
+import { gamePop, stateOf, STATES, voieDe } from './province.js';
+import { aleasDeRoute } from './transport.js';
 import { biomeAt } from './terrain.js';
 import { YEAR, START_DOY } from './calendar.js';
 import { createEconomy, dayBegin, dayLocal, tradeBegin, tradeSome, applyRaid, repair, record, validate, rationOffer, sellRation, GOODS } from './economie.js';
@@ -58,11 +59,14 @@ export function actualiserEconomie(){
 }
 // La même journée qu'actualiserEconomie, en étapes à étaler sur la journée de jeu (voir daySteps dans populations.js) :
 // raids et risques des routes, convois, puis les marchés par paquets de cent, enfin le commerce et les réparations.
+// Aléas de route des convois, d'après l'état réel des voies de la province (transport.js) ; consignés comme les autres événements
+let voiesReseau=null;
+function aleasConvois(e){voiesReseau??=new Map((DB.province?.edges||[]).map(r=>[[r.a.id,r.b.id].sort().join('|'),r]));for(const ev of aleasDeRoute(e,id=>{const r=voiesReseau.get(id);return r?voieDe(r):null})){e.events.push({jour:e.day,...ev});if(e.events.length>500)e.events.shift();e.counters[ev.type]=(e.counters[ev.type]||0)+1}}
 export function economieEtapes(){
   let e=null,skip=false;const steps=[()=>{const p=populationsState();if(!p){skip=true;return}e=p.economie;
     if(!e){e=p.economie=construireEconomie();e.day=p.day;e.history=[];e.lastRaidDay=p.day;record(e);skip=true;return}
     if(e.day>=p.day){skip=true;return}
-    e.lastRaidDay??=e.day;refreshRisk(e);dayBegin(e)}];
+    e.lastRaidDay??=e.day;refreshRisk(e);aleasConvois(e);dayBegin(e)}];
   // Dans game.js, cette étape vient après les actions militaires du jour.
   steps.push(()=>{if(!skip){raidsRurauxEtUrbains(populationsState(),e);refreshRisk(e)}});
   const n=Math.ceil((populationsState()?.economie?.settlements.length??900)/100);

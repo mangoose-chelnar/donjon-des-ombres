@@ -793,3 +793,76 @@ coefficients de terrain. Les rapports entre terrains, allures et montures sont i
 sont divisés par deux (10 km en plaine : 21 min ; sur chaussée : 12 min). Intérieurs et souterrains : ×0,8 (6,4 m/s).
 Plafond d'une compagnie montée relevé de 15 à 24 m/s. La fatigue par kilomètre ne change pas : une étape fatigue autant,
 elle dure seulement moins longtemps.
+
+
+## Transports : convois, marchés, savoirs du voyage
+
+**Constat.** L'économie (`economie.js`) faisait déjà circuler des convois réels : origine, destination, bien, quantité,
+escorte, itinéraire, blocage devant une route fermée, détour, pertes selon la menace de la route, livraison. Leur retard
+ou leur perte pèse sur la destination par les stocks (pénurie, prix). Rien n'a été recréé.
+
+**Ajouté.**
+- `transport.js` (pur) : `fonctionConvoi` (commerce, caravane, ravitaillement, secours — d'après le bien, le trajet, la
+  pénurie ou les dégâts de la destination, l'alerte de sa défense), `ficheConvoi`, `aleasDeRoute` (embourbement d'un ou
+  deux jours sur voie boueuse, d'après l'état réel du tronçon — `voieDe` de `province.js`), `mouvementsDuMarche`
+  (arrivages et départs d'après les événements réels), `manqueALaDestination`.
+- `economie.js` : le transit respecte `haltUntil` (une ligne). `economie-province.js` : les aléas sont tirés chaque
+  jour avant le transit et consignés comme événements (`convoi_immobilise`).
+- Marchés : une charrette et sa bête là où l'on charge ou décharge ce qui a réellement été livré ou expédié la veille ou
+  le jour même.
+- Savoirs du voyage, lus dans le référentiel des carrières : Équitation (bon cavalier : la route coûte 35 % au lieu de
+  55 %), Orientation (ménage les forces), Survie extrême (intempéries sans effet), Dressage (bêtes −10 %), Marchandage
+  (−5 % à l'achat, +5 % à la vente à l'écurie).
+- Dialogues : sujet « Bêtes et écuries » ; nouvelle d'un convoi embourbé, connue seulement là où on l'attend.
+- Mesuré en jeu sur huit jours : 503 départs, 484 livraisons, 11 pertes, 9 immobilisations ; 19 convois en route.
+
+**Vérifié — interface de dialogue issue de l'IA de parole V2.** Questions contextuelles proposées à l'ouverture ;
+« Autres sujets… » ouvre cinq catégories paginées ; « Parler librement… » ouvre un champ facultatif ; un mot-clé
+(« orques ») et une phrase libre (« où puis-je acheter un cheval ? ») obtiennent une réponse, la seconde par le nouveau
+sujet. Aucune erreur.
+
+**Non fait.**
+- Le joueur ne peut pas encore attaquer, secourir, escorter ni détourner un convoi ; pas de mission de convoi ; pas
+  d'effet de réputation ni de politique.
+- Convois militaires : il n'existe pas de flux de ravitaillement militaire dans la simulation ; les convois de
+  l'économie qui vont vers une localité en alerte sont seulement classés « ravitaillement ». L'escorte reste un nombre
+  de l'économie (non prélevé sur les garnisons). Les patrouilles de la simulation ne sont pas dessinées montées (seuls
+  les patrouilleurs croisés sur la route le sont).
+- Haltes, relais et stationnement aux portes des villes ; caravanes dessinées en file avec le chariot (elles gardent la
+  charrette des convois) ; Commandement (réservé au chantier tactique).
+
+
+## Vie nocturne, hébergement et bivouac V2 — premier lot
+
+**Audit des emplois du temps existants.**
+| Catégorie | Constat avant ce lot | Maintenant |
+| --- | --- | --- |
+| Habitants (tous métiers) | Dorment chez eux selon leur métier et la saison (`people.js`, emplois du temps par fonction) | Inchangé : à Wurtbad, 46 dehors à midi, 6 à 22 h 30, 5 à 2 h 30 |
+| Gardes | Garde de la porte et ronde de nuit | Inchangé |
+| Voyageurs de la route | Plus personne dès 20 h ; le contrebandier, censé voyager de nuit, ne paraissait donc jamais la nuit | La nuit : contrebandiers, messagers pressés et patrouilles seulement, chacun avec sa raison ; à la brune, les autres disent où ils vont dormir |
+| Marchands, caravanes | Convois de l'économie : circulent sans notion de nuit | Non traité |
+| Patrouilles, hordes, brigands | Simulation agrégée, sans repos nocturne | Non traité |
+| Gens de la nuit | Aucun | Veilleurs, musiciens, joueurs, videurs, gens de compagnie, courtisanes, tenanciers, portiers — selon la taille du lieu et l'heure |
+
+**Ajouté.** `nuit.js` (pur) : raisons d'être dehors, hébergement cherché à la brune, table des hébergements (sécurité,
+confort, prix, repos rendu — sur `REPOS` de `fatigue.js`), bivouac interdit en ville sauf emplacement autorisé, conditions
+du site (humidité, vent, pente, route, tente, couvertures, savoir camper), tours de garde et vigilance, événements de la
+nuit tirés du contexte, métiers de nuit.
+- Jeu : en ville le bivouac est refusé et le joueur est orienté vers l'auberge, le relais, le temple ou la sortie du bourg ;
+  l'auberge propose chambre (8 co) et salle commune (3 co), le relais une nuit (5 co) ; grange et temple rendent le repos
+  de leur rang. Tours de garde automatiques entre les valides, avec exemption par personnage ; seul, on dort. La
+  vigilance (sens, fatigue, blessures, peuple, lune, pluie, tâche de guet) décide si un vol ou une bête affolée est évité.
+  Qui veille dort moins. Événements : pluie battante, gel, feu éteint, rôdeurs, prédateur, bêtes affolées, patrouille,
+  voyageur égaré, bruit, cauchemars — seulement si leur cause est là.
+- Métiers ajoutés au catalogue (`metiers.js`) : veilleur de nuit, musicien, joueur de dés, videur, homme ou fille de
+  compagnie, courtisan(e), tenancier de maison de plaisir, portier. Adultes, non explicite.
+
+**Choix d'équilibrage.** Veille : −2 points d'endurance par heure veillée. Site : ±4 points par cran. Vol : une à quelques
+rations et 10 % de l'or. Seuils de taille : veilleur 300 habitants, musicien 250, joueur et videur 600, gens de compagnie
+800, tenancier et portier 2 500, courtisane 4 000.
+
+**Non fait.** Ces gens de la nuit sont des figurants proches du joueur, pas encore des foyers de la population ; pas
+d'établissement dédié ni d'éclairage nouveau ; auberges pas plus animées qu'avant ; tente et couvertures ne se vendent
+pas encore ; caserne, caravane et terrain de campement sans lieu en jeu ; repos nocturne des caravanes, patrouilles,
+hordes et brigands ; relèves du guet ; choix manuel des horaires de garde (répartition automatique seulement) ; nuits
+d'essai en forêt et en montagne (testé : ville, campagne sous la pluie, route).

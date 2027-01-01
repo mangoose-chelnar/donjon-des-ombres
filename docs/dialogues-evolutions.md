@@ -751,6 +751,16 @@ danger). Bivouac : un savoir-faire acquis ouvre une carte de classe (pistage, pi
 fourrage, sens du danger au guet, abri amélioré, camp bien monté. Test : `node tools/test-competences-aventure.mjs`.
 Matrice : `docs/matrice-competences.md`, avec la nature de chaque usage (registre `src/competences-usages.js`, vérifié).
 
+### Réunion avec transports, vie nocturne et bivouac V2
+- Les deux ajouts au dialogue coexistent : 12 packs (transports et découvertes) et 33 sujets (montures et signalements).
+- Fatigue de marche : Survie extrême (transports) neutralise la météo. Résistance climatique ne s'y ajoute donc pas une
+  seconde fois. Les talents de marche et l'équitation s'appliquent tous les deux.
+- Traces et horizon se relisent un autre jour, parce que les groupes bougent. L'expérience n'est donnée qu'à la première
+  lecture réussie.
+- L'effectif annoncé suit le groupe réel : quelques-uns, une demi-douzaine, une dizaine, une vingtaine ou plusieurs dizaines.
+- La discrétion est recalculée à chaque changement de zone.
+- L'entrée par le second accès ne vaut que pour cette descente. Elle se perd en ressortant, ou en revenant par un autre chemin.
+
 ## Pack Montures et Transport V1 : modèles et bêtes visibles
 
 Aucun impact dialogue : modèles, animations et affichage des bêtes de la compagnie. Les services d'écurie et de ferrage
@@ -772,3 +782,24 @@ Aucun impact dialogue : réglage de la vitesse de marche de la compagnie.
 ## Convois économiques : bêtes de trait du pack
 
 Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchand (marchandise, origine, destination) est inchangé.
+
+## Transports : bêtes et écuries, convois immobilisés
+
+- Pack `betes-et-convois` (`dialogue-contenu.js`). Sujet « Bêtes et écuries » : qui vend des bêtes ici, d'après la taille
+  réelle du lieu et la présence d'un relais (`offreEcurie`) ; là où il n'y a pas d'écurie, on le dit. Compétents :
+  voyageurs, aubergistes, marchands, paysans, artisans, gardes.
+- Nouvelle d'un convoi embourbé : tirée des convois réels de l'économie (`haltUntil`), connue seulement dans la localité
+  qui l'attend ; ailleurs on n'en sait rien. Aucun secret.
+- Contrôle de contenu et d'accès : `test-transport.mjs` T06 ; `test-dialogues-extensibles.mjs` (onze packs, trente-deux
+  sujets, « acheter un cheval » → montures).
+
+## Vie nocturne : gens de la nuit, voyageurs nocturnes
+
+- Gens de la nuit (rôle `nightfolk`, `content/base.js`) : chacun parle de ce qu'il voit de sa place ; « Que se dit-il,
+  ce soir ? » rend l'état réel des localités voisines (`rumeurAuberge`, comme à l'auberge) ou rien. Leur horizon est
+  décrit par métier (`METIERS_DE_NUIT.monde`) : une courtisane n'a pas celui d'une fille de compagnie. Ce qu'ils
+  rapportent est une rumeur, non un fait sûr ; aucun secret de donjon, de PNJ ou de quête. Personnages adultes, rien
+  d'explicite.
+- Voyageurs : la nuit, seuls contrebandiers, messagers et patrouilles ; ils disent pourquoi ils sont dehors. À la brune,
+  les autres disent où ils dormiront, d'après ce que leur destination offre réellement (auberge, relais, temple).
+- Contrôle de contenu et d'accès : `test-nuit.mjs` N01, N02 et N09.

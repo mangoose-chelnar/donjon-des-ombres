@@ -3,6 +3,7 @@
 // office et repos le Festag), le temps qu'il fait (sous la pluie, ceux du dehors restent à l'abri) et les
 // événements (la nuit et sous alerte, chacun rentre et le guet tient les portes). Les trajets suivent les rues.
 // Seuls les habitants proches de la compagnie marchent vraiment ; les autres sont replacés d'un coup.
+import { estNuit, estBrune, voyageDeNuit, raisonDehors, hebergementCherche, gensDeNuit, METIERS_DE_NUIT } from './nuit.js';
 import { equiperVoyageur } from './montures-rendu.js';
 import { passageVehicule } from './montures.js';
 import { seasonOf, dateOf, doy, doyOf, YEAR, WEEK } from './calendar.js';
@@ -355,18 +356,30 @@ const WAYFARERS = [
 ];
 const FEMMES = ['Berta', 'Dietlinde', 'Frida', 'Hedwig', 'Jutta', 'Lene', 'Notburga', 'Petra'];
 const NAMES = ['Anselm', 'Berta', 'Conrad', 'Dietlinde', 'Emmerich', 'Frida', 'Gunther', 'Hedwig', 'Ignaz', 'Jutta', 'Karl', 'Lene', 'Matthias', 'Notburga', 'Oswin', 'Petra'];
+// Gens de la nuit : ceux qu'une ville fait vivre après la tombée du jour (nuit.js : gensDeNuit, selon sa taille et l'heure).
+// Détaillés seulement là où se trouve le joueur ; ils disparaissent au matin. Le veilleur fait sa ronde, les autres se
+// tiennent près de la place et de l'auberge.
+export function updateGensDeNuit(z, ctx) { if (z.indoor || !z.place?.pop || !z.cfg?.plaza) return; const N = (z.gensDeNuit ||= new Map()), hour = (ctx.time / 60) % 24, L = ctx.alert ? [] : gensDeNuit({ id: z.place.id, pop: z.place.pop }, hour), ids = new Set(L.map((g) => g.id)), pz = z.cfg.plaza;
+  for (const [id, n] of N) if (!ids.has(id)) { z.group.remove(n.actor.obj); N.delete(id); const i = z.npcs.indexOf(n); if (i >= 0) z.npcs.splice(i, 1); const j = z.interactables.indexOf(n.it); if (j >= 0) z.interactables.splice(j, 1); }
+  for (const g of L) { let n = N.get(g.id); if (!n) { const u = (k) => hsh(g.id, k), a0 = u(3) * 6.2832, r = (pz.r || 10) * (g.lieu === 'rues' ? 1.5 : g.lieu === 'quartier bourgeois' ? 1.9 : g.lieu === 'établissement' ? 1.7 : 0.75) + 3, x = pz.x + Math.cos(a0) * r, zz = pz.z + Math.sin(a0) * r; if (z.solidAt?.(x, zz)) continue;
+      const M = METIERS[g.fonction], prenom = (g.femme ? FEMMES : NAMES.filter((q) => !FEMMES.includes(q)))[Math.floor(u(5) * (g.femme ? FEMMES.length : NAMES.length - FEMMES.length))], app = apparenceMetier(g.id, g.fonction, { sexe: g.femme ? 'femme' : 'homme', ans: Math.round(M.age[0] + u(6) * (M.age[1] - M.age[0])) }); if (!app) continue;
+      n = { id: g.id, name: prenom, title: M.nom[g.femme ? 1 : 0], role: 'nightfolk', fonction: g.fonction, race: 'humain', face: app.portrait, x, z: zz, a0, r, doing: METIERS_DE_NUIT[g.fonction].lieu, nuit: true }; n.actor = createActor({ kind: 'perso', spec: app }, g.femme ? 1.69 : 1.76, 'npc:' + g.id); n.actor.activite?.(M.geste || 'repos'); n.sprite = n.actor.obj; z.group.add(n.actor.obj);
+      n.it = { kind: 'npc', npc: n.id, x, z: zz, r: 3.4, label: `Parler à ${n.name} (${n.title.toLowerCase()})` }; z.npcs.push(n); z.interactables.push(n.it); N.set(g.id, n); }
+    const d = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z); if (g.fonction === 'veilleur' && d > 4.5) { const a = n.a0 + ctx.time * 0.012, x = pz.x + Math.cos(a) * n.r, zz = pz.z + Math.sin(a) * n.r; if (!z.solidAt?.(x, zz)) { n.actor.face(Math.atan2(x - n.x, zz - n.z)); n.x = x; n.z = zz; if (n.pose !== 'walk') { n.pose = 'walk'; n.actor.pose('walk'); } } } else if (n.pose !== 'idle') { n.pose = 'idle'; n.actor.pose('idle'); if (d <= 4.5) n.actor.face(Math.atan2(ctx.pos.x - n.x, ctx.pos.z - n.z)); }
+    n.actor.obj.position.set(n.x, z.heightAt(n.x, n.z), n.z); n.it.x = n.x; n.it.z = n.z; if (d < 110) n.actor.update(ctx.dt, ctx.light, false); } }
 export function updateTravellers(z, ctx) {
   if (z.indoor || !z.roadSegs?.length) return;
   const T = (z.travellers = z.travellers || { list: [], t: 0, n: 0 }), hour = (ctx.time / 60) % 24, quiet = hour < 6 || hour > 20 || ctx.alert || ctx.weather === 'orage';
   T.t -= ctx.dt;
-  if (T.t <= 0 && T.list.length < 7 && !quiet) { // un voyageur de plus, sur une voie des environs, hors de vue rapprochée
-    T.t = 3 + Math.random() * 4;
+  const nuit = estNuit(hour), nocturne = nuit && !ctx.alert && ctx.weather !== 'orage' && T.list.length < 2; /* la nuit, presque personne : un contrebandier, un messager pressé, une patrouille */
+  if (T.t <= 0 && T.list.length < 7 && (!quiet || nocturne)) { // un voyageur de plus, sur une voie des environs, hors de vue rapprochée
+    T.t = nocturne ? 14 + Math.random() * 20 : 3 + Math.random() * 4;
     const built = (z.cfg.built || 60) + 15, cand = z.roadSegs.filter((s) => { const mx = (s.ax + s.bx) / 2, mz = (s.az + s.bz) / 2, d = Math.hypot(mx - ctx.pos.x, mz - ctx.pos.z); return d > 80 && d < 250 && Math.hypot(mx, mz) > built && Math.random() < 0.2 + 0.2 * s.rank; });
     const s = cand[Math.floor(Math.random() * cand.length)];
     if (s) {
       const segs = z.roadSegs.filter((q) => q.e === s.e), i = segs.indexOf(s), dir = Math.random() < 0.5 ? 1 : -1, from = dir > 0 ? s.e.a : s.e.b, to = dir > 0 ? s.e.b : s.e.a;
-      const brune = hour >= 18.5 || hour < 6.5, kinds = WAYFARERS.filter((k) => k.min <= s.rank && (!ctx.simulatedTrade || k.title !== 'Marchand') && (!k.nuit || brune)), k = kinds[Math.floor(Math.random() * kinds.length)], tint = ['#a08a60', '#8a9a80', '#b09080', '#7c6a58'][T.n % 4];
-      const n = { id: `${z.id}:route${T.n++}`, name: NAMES[Math.floor(Math.random() * NAMES.length)], title: k.title, role: 'traveller', travelFrom: from.id, travelTo: to.id, doing: k.does(from.name, to.name, ctx.produce(from)), state: s.state, x: dir > 0 ? s.ax : s.bx, z: dir > 0 ? s.az : s.bz, segs, i, dir, side: (Math.random() - 0.5) * s.w * 0.5 };
+      const brune = hour >= 18.5 || hour < 6.5, kinds = WAYFARERS.filter((k) => k.min <= s.rank && (!ctx.simulatedTrade || k.title !== 'Marchand') && (nuit ? voyageDeNuit(k.fonction) : !k.nuit || brune)), k = kinds[Math.floor(Math.random() * kinds.length)] || WAYFARERS.find((q) => q.fonction === 'contrebandier'), tint = ['#a08a60', '#8a9a80', '#b09080', '#7c6a58'][T.n % 4];
+      const n = { id: `${z.id}:route${T.n++}`, name: NAMES[Math.floor(Math.random() * NAMES.length)], title: k.title, role: 'traveller', travelFrom: from.id, travelTo: to.id, doing: k.does(from.name, to.name, ctx.produce(from)) + (nuit ? ` ; de nuit, parce qu'il ${raisonDehors({ fonction: k.fonction, heure: hour })?.dit || 'le faut'}` : estBrune(hour) ? ` ; le jour baisse : ${{ chambre: 'une chambre l’attend à l’auberge', salle_commune: 'il dormira dans la salle commune', relais: 'il s’arrêtera au relais', temple: 'le temple lui ouvrira sa porte', grange: 'il demandera la grange d’une ferme', abri: 'il connaît un abri', bivouac: 'il campera à l’écart du chemin' }[hebergementCherche({ fonction: k.fonction, lieu: { auberge: (to.pop || 0) >= 250, relais: !!to.relay, temple: (to.pop || 0) >= 400, ferme: true } })]}` : ''), nuit, state: s.state, x: dir > 0 ? s.ax : s.bx, z: dir > 0 ? s.az : s.bz, segs, i, dir, side: (Math.random() - 0.5) * s.w * 0.5 };
       const fem = FEMMES.includes(n.name), u = Math.random(), race = ['patrouilleur', 'eclaireur', 'messager'].includes(k.fonction) ? 'humain' : u < 0.08 ? 'halfelin' : u < 0.12 ? 'nain' : u < 0.14 ? 'elfe' : 'humain', app = apparenceMetier(n.id + n.name, k.fonction, { sexe: fem ? 'femme' : 'homme', race, pluie: ['pluie', 'orage'].includes(ctx.weather), froid: (ctx.season || seasonOf(ctx.time)) === 'hiver' || ctx.weather === 'neige' }); /* chacun a l'allure de sa fonction, est de son peuple, et s'habille pour le temps qu'il fait */
       if (app) { n.face = app.portrait; n.fonction = k.fonction; n.title = METIERS[k.fonction].nom[fem ? 1 : 0] === k.title || fem ? METIERS[k.fonction].nom[fem ? 1 : 0] : k.title; if (race !== 'humain') { n.race = race; n.title = `${n.title} ${peupleDe(race).nom[fem ? 1 : 0]}`; } }
       n.actor = createActor(app ? { kind: 'perso', spec: app } : k.art(tint), app ? (fem ? 1.69 : 1.76) * peupleDe(n.race).taille : 1.85, 'npc:' + n.id); n.actor.activite?.(k.geste || 'repos');
@@ -380,7 +393,7 @@ export function updateTravellers(z, ctx) {
     const s = n.segs[n.i], tx = n.dir > 0 ? s.bx : s.ax, tz = n.dir > 0 ? s.bz : s.az, l = Math.hypot(tx - n.x, tz - n.z), d = Math.hypot(n.x - ctx.pos.x, n.z - ctx.pos.z), talk = d < 4.5;
     n.actor.distance?.(d); if (!talk) { const step = (n.vitesse || 1.9) * ctx.dt; if (l <= step) { n.x = tx; n.z = tz; n.i += n.dir; } else { n.x += (tx - n.x) / l * step; n.z += (tz - n.z) / l * step; } }
     if (talk !== n.stopped) { n.stopped = talk; n.actor.pose(talk ? 'idle' : n.allure || 'walk'); }
-    const gone = n.i < 0 || n.i >= n.segs.length || d > 330 || (quiet && d > 120);
+    const gone = n.i < 0 || n.i >= n.segs.length || d > 330 || (quiet && !n.nuit && d > 120); /* à la nuit tombée les voyageurs du jour ont gagné leur gîte ; ceux de la nuit ont leurs raisons */
     if (gone) { z.group.remove(n.actor.obj); T.list.splice(T.list.indexOf(n), 1); z.npcs.splice(z.npcs.indexOf(n), 1); z.interactables.splice(z.interactables.indexOf(n.it), 1); continue; }
     const ox = -(tz - n.z) / (l || 1) * n.side, oz = (tx - n.x) / (l || 1) * n.side;
     n.actor.obj.position.set(n.x + ox, z.heightAt(n.x + ox, n.z + oz), n.z + oz); n.it.x = n.x + ox; n.it.z = n.z + oz;

@@ -40,6 +40,8 @@ const classeAge = (a) => (a > .85 ? 3 : a > .7 ? 2 : a > .55 ? 1 : 0);
 const VIGIES = ['tour', 'refuge', 'observatoire'];
 const INT = (ch) => valeur(progressionDe(ch), 'INT'), INI = (ch) => valeur(progressionDe(ch), 'I');
 const a = (ch, t) => (progressionDe(ch).learnedTalentIds || []).includes(t);
+// L'effectif estimé d'après le nombre réel (jamais inventé)
+export const effectif = (n) => (!(n > 0) ? '' : n <= 3 ? 'quelques-uns' : n <= 7 ? 'une demi-douzaine' : n <= 14 ? 'une dizaine' : n <= 30 ? 'une vingtaine' : 'plusieurs dizaines');
 const nomGroupe = (g) => (g.kind === 'faune' ? 'des bêtes' + (g.espece ? ' (' + g.espece + ')' : '') : g.faction === 'brigands' ? 'des brigands' : g.faction === 'orques' ? 'des orques' : g.faction === 'gobelins' ? 'des gobelins' : 'une bande armée');
 // Les lectures possibles et ce qu'il faut pour chacune (nature : action volontaire, faite en examinant le lieu)
 export const LECTURES = {
@@ -56,10 +58,10 @@ export const LECTURES = {
 export function lectureLieu(party, x, deja = {}) {
   const out = [], site = x.site, ancien = ['ruines', 'ancien', 'étrange'].includes(x.info?.cat), X = { ...x, ancien }, vus = { ...deja }; // une lecture réussie en ouvre d'autres (le dessous, puis qui le hante)
   for (const [id, L] of Object.entries(LECTURES)) {
-    const avant = deja[id]; if (avant && (reussi(avant.issue) || avant.issue === 'partielle' && id !== 'horizon' && id !== 'traces' || avant.jour === x.jour)) continue; // une bonne lecture reste ; un échec se retente le lendemain
+    const avant = deja[id], mouvant = id === 'horizon' || id === 'traces'; if (avant && (!mouvant && (reussi(avant.issue) || avant.issue === 'partielle') || avant.jour === x.jour)) continue; // une bonne lecture reste ; un échec se retente le lendemain ; traces et horizon (les groupes bougent) se relisent chaque jour
     if (!L.si(X, vus)) continue;
     const b = meilleur(vivants(party).filter((ch) => L.qui(ch)), (ch) => clamp(Math.round(L.chance(ch, X)), 5, 95)); if (!b.ch) continue;
-    const I = issueDe(b.v, x.de?.(id) ?? 1 + Math.floor(stableNumber(site.id + ':' + id + ':' + x.jour) * 100)) /* x.de : dé imposé (tests) */, r = { id, nom: L.nom, issue: I, par: b.ch.name, chance: b.v, jour: x.jour };
+    const I = issueDe(b.v, x.de?.(id) ?? 1 + Math.floor(stableNumber(site.id + ':' + id + ':' + x.jour) * 100)) /* x.de : dé imposé (tests) */, r = { id, nom: L.nom, issue: I, par: b.ch.name, chance: b.v, jour: x.jour, premiere: !reussi(avant?.issue) };
     const qui = b.ch.name;
     if (id === 'age' && I !== 'echec') { const k = classeAge(x.patine.ancien), lu = I === 'partielle' ? Math.min(3, k + 1) : k; r.texte = qui + (I === 'partielle' ? ' croit le lieu ' : ' juge le lieu ') + AGES[lu] + '.'; r.exact = lu === k; }
     if (id === 'facture' && I !== 'echec') r.texte = I === 'partielle' ? 'L’ouvrage est solide et ancien, peut-être nain.' : 'La facture est naine, sans doute possible.';
@@ -72,7 +74,7 @@ export function lectureLieu(party, x, deja = {}) {
       const g = (x.groupes || []).filter((q) => (id === 'horizon' ? q.kind !== 'faune' && q.d > 300 : q.d <= 1500)).sort((p, q) => p.d - q.d)[0];
       const dir = direction(g.gx - site.gx, g.gz - site.gz), dist = I === 'partielle' ? g.d * 1.5 : g.d, faux = id === 'traces' && I === 'partielle', lu = faux ? (g.kind === 'faune' ? 'des hommes' : 'des bêtes') : nomGroupe(g);
       r.texte = id === 'horizon' ? 'Du haut de ' + (x.info?.nom || 'l’ouvrage').toLowerCase() + ', ' + qui + ' aperçoit des fumées ' + dir + (I === 'partielle' ? ', loin.' : ', à ' + km(dist) + ' environ : ' + nomGroupe(g) + '.')
-        : qui + ' relève des traces ' + (I === 'nette' ? 'fraîches ' : '') + 'menant ' + dir + (I === 'partielle' ? ' ; ce sont ' + lu + ', semble-t-il.' : ', à ' + km(dist) + ' : ' + lu + (g.pop ? ', une dizaine peut-être' : '') + '.');
+        : qui + ' relève des traces ' + (I === 'nette' ? 'fraîches ' : '') + 'menant ' + dir + (I === 'partielle' ? ' ; ce sont ' + lu + ', semble-t-il.' : ', à ' + km(dist) + ' : ' + lu + (effectif(g.pop) ? ', ' + effectif(g.pop) + ' peut-être' : '') + '.');
       const ang = Math.atan2(g.gx - site.gx, g.gz - site.gz), gx = I === 'partielle' ? site.gx + Math.sin(ang) * dist : g.gx, gz = I === 'partielle' ? site.gz + Math.cos(ang) * dist : g.gz;
       r.decouverte = { cle: (g.kind === 'faune' ? 'faune:' : 'groupe:') + g.id, type: faux ? (g.kind === 'faune' ? 'camp' : 'faune') : g.kind === 'faune' ? 'faune' : 'camp', topic: (faux ? g.kind !== 'faune' : g.kind === 'faune') ? 'nature' : 'securite', texte: lu + ' ' + dir + ' de ' + site.name.split(' · ')[0] + (I === 'partielle' ? '' : ', à ' + km(dist)) + '.', court: lu + ' près de ' + site.name.split(' · ')[0], gx: Math.round(gx), gz: Math.round(gz), rayon: I === 'nette' ? 150 : I === 'reussite' ? 400 : 1000, certitude: I === 'partielle' ? 'incertain' : 'sûr', exact: !faux && I !== 'partielle', ref: { type: g.kind === 'faune' ? 'faune' : 'bande', spot: g.id, faction: g.faction || null } };
     }

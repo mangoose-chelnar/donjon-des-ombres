@@ -5,7 +5,7 @@ code ; une case vide veut dire qu'aucun module n'exploite encore la compétence.
 vérifie que ce fichier suit le code. Aucune compétence nouvelle n'est créée par les lots : on relie d'abord celles-ci.
 
 Bilan : 14 caractéristiques, 24 branches, 240 talents dont 42 reliés à un module,
-47 savoir-faire dont 26 reliés, 38 carrières.
+47 savoir-faire dont 29 reliés, 38 carrières.
 
 ## Usages par nature
 
@@ -113,9 +113,9 @@ Acquis en entrant dans une carrière et gardés ensuite (`knowHowIds`). Entre pa
 | CONTRATS_MILITAIRES | accès aux contrats militaires scriptés, selon réputation. | G-MER, G-CAP | conversation (actes sociaux) (engager +5) | action volontaire |
 | CONTRATS_DISCRETS | accès aux contrats de renseignement/escorte clandestine scriptés. | R-ASS | — | — |
 | ARENES | inscription aux arènes autorisées. | G-GLA | — | — |
-| PATROUILLE | missions de garde et de surveillance. | G-GAR, F-GIB, F-ECL | conversation (actes sociaux) (autorite +5, accuser +5) | action volontaire |
-| COMMANDEMENT_UNITE | accès aux ordres de base destinés aux alliés recrutés. | G-SER, G-CAP | conversation (actes sociaux) (intimider +5, autorite +5) | action volontaire |
-| EQUITATION_BASE | utilisation des montures ordinaires, sans bonus d'équitation. | G-CHE, F-ANI | — | — |
+| PATROUILLE | missions de garde et de surveillance. | G-GAR, F-GIB, F-ECL | combat et jeu conversation (actes sociaux) (autorite +5, accuser +5) | action volontaire |
+| COMMANDEMENT_UNITE | accès aux ordres de base destinés aux alliés recrutés. | G-SER, G-CAP | combat et jeu conversation (actes sociaux) (intimider +5, autorite +5) | action volontaire |
+| EQUITATION_BASE | utilisation des montures ordinaires, sans bonus d'équitation. | G-CHE, F-ANI | combat et jeu | passif |
 | ORDRE_MARTIAL | accès aux interlocuteurs de l'ordre si affiliation confirmée. | G-CHE | conversation (actes sociaux) (autorite +10) | action volontaire |
 | FORMATION_MARTIALE | possibilité d'enseigner une manœuvre de base aux PNJ prévus. | G-MAI | — | — |
 | ENTRETIEN_ARC | entretien simple d'arcs et accessoires. | G-ARC | — | — |
@@ -124,10 +124,10 @@ Acquis en entrant dans une carrière et gardés ensuite (`knowHowIds`). Entre pa
 | PIEGES_BASE | accès aux pièges ludiques simples et recettes découvertes. | F-TRP, F-TRA | competences-terrain.js | bivouac |
 | RECOLTE_BASE | récolte ordinaire de plantes/matériaux. | F-TRP | competences-terrain.js | bivouac |
 | CAMP_BASE | installation de camp dans les zones autorisées. | F-VYG, F-GUI | competences-terrain.js | bivouac |
-| ORIENTATION_BASE | consultation de la carte et des repères ordinaires. | F-VYG, F-PIS, F-GUI | — | — |
+| ORIENTATION_BASE | consultation de la carte et des repères ordinaires. | F-VYG, F-PIS, F-GUI | combat et jeu | passif |
 | PISTAGE_BASE | action Pister de niveau élémentaire. | F-PIS, F-ECL, F-GUI | competences-terrain.js | bivouac |
 | BESTIAIRE_BASE | consultation des entrées déjà découvertes du bestiaire. | F-TRA | — | — |
-| DRESSAGE_BASE | ordres simples d'animaux. | F-ANI | — | — |
+| DRESSAGE_BASE | ordres simples d'animaux. | F-ANI | combat et jeu | passif |
 | SOINS_ANIMAUX_BASE | soin simple d'animal, test INT et consommable. | F-ANI | — | — |
 | ESCAMOTAGE_BASE | action fictive Escamoter de niveau élémentaire. | R-VOL | — | — |
 | SERRURES_BASE | action d'ouverture de serrure simple du jeu avec outil. | R-VOL | — | — |

@@ -5,6 +5,9 @@ import { modeleAtelier } from './atelier-metiers-modeles.js';
 import { materiauCalcine } from './construction.js';
 import { MODELES_BRIGANDS } from './camp-brigands.js';
 import { MODELES_MONTURES, beteALAttache } from './montures-rendu.js';
+import { mouvementsDuMarche } from './transport.js';
+import { equipageConvoi } from './convois.js';
+import { economieState } from './economie-province.js';
 import { ANIMAUX } from './montures.js';
 import { METIERS } from './metiers.js';
 import {RURAL_RECIPES} from './sites-ruraux-interieurs.js';
@@ -694,6 +697,10 @@ function buildOutdoor(id, cfg, flags) {
       break;
     }
   }
+  /* arrivages et départs au marché : une charrette et sa bête là où l'on charge et décharge, d'après les convois réellement livrés ou partis (transport.js). Rien de plus que ce que l'économie a fait. */
+  if (cfg.settlement && cfg.plaza && hasModel('mt_cheval_trait')) { const M = mouvementsDuMarche(economieState(), cfg.settlement), L = [...M.arrivages.map((q) => ({ ...q, sens: 'arrivage' })), ...M.departs.map((q) => ({ ...q, sens: 'depart' }))].slice(0, 3), pz = cfg.plaza, libre = (x, z) => !aabbs.some((q) => x > q.x0 - 1.5 && x < q.x1 + 1.5 && z > q.z0 - 1.5 && z < q.z1 + 1.5);
+    L.forEach((q, k) => { const a = 0.9 + k * 2.1, d = (pz.r || 10) * 0.78, x = pz.x + Math.cos(a) * d, z = pz.z + Math.sin(a) * d; if (!libre(x, z)) return; const p = prop('mt_charrette'), E = equipageConvoi(q.bien, q.lots), b = beteALAttache(E.betes[0], ['harnais', 'bride'], id + ':marche' + k, 'rest'); if (!p || !b) return; const g = new THREE.Group(); g.add(p); g.position.set(x, heightAt(x, z), z); g.rotation.y = a + 1.57; group.add(g); const bx = x + Math.sin(a + 1.57) * 2.3, bz = z + Math.cos(a + 1.57) * 2.3; b.obj.position.set(bx, heightAt(bx, bz), bz); b.obj.rotation.y = a + 1.57; group.add(b.obj); conseqActors.push(b); aabbs.push({ x0: x - 1.4, x1: x + 1.4, z0: z - 1.4, z1: z + 1.4 });
+      interactables.push({ kind: 'arrivage', x, z, r: 3.4, sens: q.sens, bien: q.bien, lots: q.lots, vers: q.vers || null, label: q.sens === 'arrivage' ? 'Regarder le déchargement' : 'Regarder le chargement' }); }); }
   /* chariots immobilisés : sur les voies boueuses ou abandonnées des environs (état porté par le réseau), un véhicule versé au bord du chemin */
   if (place && hasModel('mt_chariot')) { const vus = new Set(); let n = 0; for (const s of localRoads(place, 2500)) { if (n >= 3) break; if (!['boueuse', 'abandonnée'].includes(s.state) || vus.has(s.e)) continue; const mx = (s.ax + s.bx) / 2, mz = (s.az + s.bz) / 2, L = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1; if (Math.hypot(mx, mz) < 220 || tirage(id, 'epave:' + Math.round(mx) + ',' + Math.round(mz)) > 0.3) continue; vus.add(s.e);
       const nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L, x = mx + nx * (s.w / 2 + 1.3), z = mz + nz * (s.w / 2 + 1.3), p = prop(s.w >= 2.6 ? 'mt_chariot' : 'mt_charrette'); if (!p) continue; const g = new THREE.Group(); g.add(p); g.position.set(x, heightAt(x, z) - 0.12, z); g.rotation.set(0.08, Math.atan2(s.bx - s.ax, s.bz - s.az) + 0.5, s.state === 'boueuse' ? 0.16 : 0.34); group.add(g); n++;
