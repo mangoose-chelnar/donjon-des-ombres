@@ -1314,3 +1314,50 @@ impraticables, retards) ; faune (migration, abris) ; hordes (itinéraires, repos
 complément. A01 : météo et confort du bivouac. A02 : influence sur les déplacements. A03 : variations jour et nuit.
 A35 : terrain et conditions en combat. A67 : rendu et optimisation. B05 (autre discussion) : savoir météorologique et
 réactions des PNJ. Agriculture, transport, faune et hordes : à rattacher aux lots qui portent ces systèmes.
+
+
+## Météo locale — socle et compléments A01 à A03 (V1)
+
+- **Un seul gestionnaire.** Tout est dans `src/weather.js`, enrichi : aucun second moteur. `ATMOSPHERE` est la seule
+  table de réglages (échelles, parts par saison, températures, milieux, Sylvanie, brouillard, surnaturel, sous-sol).
+- **Service commun, sans état.** `meteoA(time, gx, gz, { biome, alt, ville, riviere, vallee })` donne le temps en tout
+  point et à tout instant : le monde a une météo là où le joueur n'est pas, rien n'est à simuler ni à sauvegarder, et une
+  partie rechargée retrouve exactement son ciel. `weatherAt` (signature d'origine, lue par le rendu et le jeu) s'appuie
+  dessus et garde ses champs (`type`, `label`, `grey`, `fog`, `light`, `fall`, `flash`, `snow`, `season`, `land`).
+- **Trois niveaux.** Climat régional (170 km, quatre jours) ; fronts (55 km, 22 km/h vers l'est-nord-est, vingt heures de
+  vie) ; microclimat (9 km, six heures, plus altitude, milieu, eau, heure). Les cases de 15 km tirées au sort sont
+  remplacées par des champs continus : deux lieux voisins ont des temps voisins, et l'on passe du clair à l'orage par
+  degrés (clair, ciel partagé, couvert, pluie, orage).
+- **Paramètres rendus.** Température, humidité, pression (indice), vent (force, cap, Beaufort), nébulosité,
+  précipitations, brouillard, visibilité, enneigement, gel, phénomènes localisés (gel, gelée matinale, rosée, verglas,
+  grêle, canicule, tempête, congères, blizzard, risque d'avalanche, brouillard de vallée), surnaturel rare (environ 0,5 %
+  du temps, 4 % en Sylvanie). Deux temps nouveaux : ciel partagé et grésil. Crue, inondation et sécheresse se lisent à la
+  demande (`risquesDuLieu`, `cumulPluie`), car elles demandent l'historique des pluies.
+- **Sous terre.** `meteoSouterraine` : pas de ciel ; température stable, air humide, courants d'air près de la surface,
+  eaux montantes après de longues pluies.
+- **Interfaces préparées, non branchées.** `effetsMeteo(w)` : une table de coefficients (pluie, froid, chaleur, vent,
+  boue, neige, glissant, visibilité, ouïe, tir, allure, traces, abri recherché). `SENSIBILITES` : ce qu'une espèce ou une
+  faction fait du temps. Destinataires : A35 (combat : visibilité, tir, mobilité), A38–A41 (créatures, hordes), A67
+  (rendu : nuages, état du sol), transport, agriculture et faune à leurs lots, B05 (savoir et réactions des PNJ).
+- **Branché dans ce lot.** A01, bivouac : pluie, froid, vent, humidité et gel de la nuit viennent du temps réel du lieu
+  (il peut geler une nuit de printemps, faire doux un jour d'hiver). A02, déplacements : neige au sol ou qui tombe,
+  voies de terre boueuses sous forte pluie ; fatigue : pluie, froid, et désormais chaleur et grand vent. A03, jour et
+  nuit : cycle de température (creux vers 3 h, plus chaud vers 15 h), brume du matin, gelée et rosée ; l'heure affichée
+  donne la température. Le temps du joueur tient compte de son altitude, de la ville et de l'eau proche.
+- **Mesures** (`tools/test-meteo.mjs`, 13 tests). Front retrouvé 30 km sous le vent avec son retard ; écart moyen de
+  perturbation inférieur à 0,03 à 1 km ; pas de saut de deux classes en dix minutes ; 0,65 °C par 100 m ; parts par
+  saison à 7 points du tableau en plaine ; coût d'une lecture : environ 3 µs (mille groupes relus : 3 ms).
+- **Écarts au cahier des charges, assumés.** Le brouillard de plaine est plus rare que le tableau en automne (environ
+  5 % pour 10 %). L'enneigement est une estimation (saison, chute en cours, altitude), non une accumulation suivie de
+  fonte : une vraie accumulation demanderait un état. Le littoral, le désert et les Terres du Chaos n'existent pas dans
+  la province : non traités. Rien ne ralentit encore voyageurs, convois ou bandes hors du joueur : le service le
+  permet, le branchement revient aux lots de transport et de populations.
+
+## Paquets de modèles par famille
+
+`tools/pack-models.mjs` répartit les modèles selon une table de familles (`FAMILLES`, seule source) : décor (16,4 Mo),
+peaux-vertes (16,7), morts-vivants (10,3), hommes-rats (8,6), brigands et aventuriers (5,9), hommes-bêtes et démons
+(2,1), montures, habitants, faune et roches, végétation. Limite visée par fichier : 24 Mo (l'hébergement en admet 32) ;
+une famille plus lourde est coupée en tranches. La liste est écrite dans `assets/models/paquets.json`, que lit
+`src/models.js` : ajouter une famille ne demande plus de toucher au chargeur. Les identifiants des modèles ne changent
+pas : bestiaire, extensions et sauvegardes ne voient aucune différence.

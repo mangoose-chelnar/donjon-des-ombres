@@ -42,4 +42,7 @@ Voir `docs/anomalies.md`. ANO-001 (chantier B) : la page refuse `assets/ia/compr
 
 ## Compléments demandés sur des lots livrés
 
-- **Météo locale** (cahier des charges dans `docs/consolidation-v1.md`) : compléments à A01 (bivouac), A02 (déplacements), A03 (jour et nuit) — **à faire, après A11** ; puis A35 et A67 à leur tour ; B05 pour le chantier B. Socle : enrichir `src/weather.js`, sans second gestionnaire.
+| Complément | État | Tests | Limites | Suite |
+|---|---|---|---|---|
+| Météo locale — socle commun (`src/weather.js`) et A01, A02, A03 | V1 livrée | `test-meteo` (13) ; suite complète ; essais en jeu : cycle d'une journée, temps lu ailleurs dans le monde, montée en altitude, temps imposés, bivouac, sauvegarde et rechargement à l'identique ; tour des lieux, donjon, ancienne sauvegarde | Brouillard de plaine sous le tableau en automne ; enneigement estimé, non accumulé ; aucun effet encore sur voyageurs, convois et bandes hors du joueur | A35 (combat), A67 (rendu), B05 (PNJ), transport, agriculture, faune, hordes : interfaces prêtes (`effetsMeteo`, `SENSIBILITES`, `risquesDuLieu`) |
+| Paquets de modèles par famille | Fait | Chargement sans fichiers .glb : 22 créatures de toutes les familles avec leur modèle | — | — |

@@ -1,16 +1,11 @@
 # Paquet de modèles généré par tools/pack-models.mjs
-assets/models/pack.json
 jouer.html
 # Marque de version posée par serveur.js après une mise à jour
 .version
 node_modules
-assets/models/pack-veg.json
-assets/models/pack-veg2.json
-assets/models/pack-pv.json
 sauvegardes/
 src/strategie/poids-candidat.js
 src/strategie/poids-precedent.js
-assets/models/pack-pnj.json
 rapports/
-assets/models/pack-creatures.json
-assets/models/pack-creatures2.json
+assets/models/pack*.json
+assets/models/paquets.json

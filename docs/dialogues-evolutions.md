@@ -795,3 +795,4 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 
 - Aucun impact dialogue : pack morts-vivants (A10) — créatures d'une faction déjà nommée ; aucun fait nouveau pour les habitants.
 - Aucun impact dialogue : pack hommes-rats (A11) — créatures d'une faction souterraine déjà nommée ; aucun fait nouveau en surface pour les habitants, qui n'en savent pas plus qu'avant. Ce qu'ils en disent, taisent ou nient relève du chantier B.
+- Météo locale (socle, A01–A03) : le sujet existant du temps qu'il fait lit toujours le libellé du temps réel du lieu (`weatherDialogue`), désormais local et plus varié (ciel partagé, grésil, brouillard, tempête, blizzard). Aucun fait nouveau n'est donné aux habitants : prévisions empiriques, signes reconnus selon le métier et l'horizon relèvent de B05 ; `meteoA`, `effetsMeteo` et `risquesDuLieu` leur sont ouverts en lecture.
