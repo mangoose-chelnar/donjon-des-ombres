@@ -69,7 +69,11 @@ export function detailChance(ch, acte, c, opts = {}) {
     autorite: () => { add('étiquette : rang', dr * 10); add('réputation', rep * 30); add(autor ? 'il a autorité' : 'sans autorité', autor ? 10 : -20); },
     compromis: () => { add('confiance', conf * 20); add('réputation', rep * 20); },
   })[acte]?.();
-  if (ch.race && c.npc.race && !new RegExp(c.npc.race, 'i').test(ch.race) && c.npc.race !== 'humain' && !opts.interprete) add('méfiance entre peuples', -5); // un compagnon de son peuple parle sa langue
+  // Peuple et langue sont distincts : la différence culturelle tient à qui parle, même traduit ; la langue se sait (peuple
+  // d'origine, ou talent Linguistique et la langue choisie). Un PNJ qui ne parle pas le reikspiel exige un interprète.
+  if (ch.race && c.npc.race && !memePeuple(ch, c.npc.race) && c.npc.race !== 'humain') add('différence culturelle', -5);
+  { const L = langueDe(c.npc); if (L && !langues(ch).has(L)) { if (c.npc.reikspiel === false) add(opts.interprete ? 'par un interprète' : 'ne se comprennent pas', opts.interprete ? -5 : -30); }
+    else if (L && c.npc.race !== 'humain' && !memePeuple(ch, c.npc.race)) add('parle sa langue', 5); }
   { const Bm = blessuresMax(ch); if (Bm > 0 && (ch.hp ?? Bm) < Bm / 2) add('état physique : blessé', -10); } // mal en point, on convainc moins bien
   if (opts.aide) add('aide de ' + opts.aide, 10); // un compagnon qualifié appuie l'orateur
   if (opts.repaire && acte === 'autorite') add('repaire localisé', 20); // la compagnie sait où la bande se terre
@@ -80,14 +84,23 @@ export const chance = (ch, acte, c, opts = {}) => detailChance(ch, acte, c, opts
 // L'estimation montrée par défaut (le pourcentage reste en mode détaillé)
 export const estimation = (p) => (p <= 20 ? 'très difficile' : p <= 40 ? 'difficile' : p <= 60 ? 'possible' : p <= 80 ? 'favorable' : 'très favorable');
 // Qui parle le mieux pour cet acte ; et si le choix compte (écart d'au moins 10 points), on le propose au joueur
-// Assistance : un autre compagnon qualifié pour cet acte (talent relié ou savoir-faire) appuie l'orateur ; un seul compte
+// Assistance : un autre compagnon conscient, présent et qualifié pour cet acte (talent relié ou savoir-faire) appuie l'orateur ; +10 au plus, un seul compte
 export function aideDe(party, i, acte) {
   const B = BASE[acte]; if (!B) return null;
-  const L = (party || []).filter((ch, k) => k !== i && ch && !ch.mort && (ch.hp ?? 1) > 0 && (effet(ch, B.ancrage) > 0 || savoirs(ch, acte).length > 0));
+  const L = (party || []).filter((ch, k) => k !== i && ch && !ch.mort && !ch.absent && (ch.hp ?? 1) > 0 && (effet(ch, B.ancrage) > 0 || savoirs(ch, acte).length > 0)); // conscient, présent, réellement qualifié
   return L.sort((a, b) => val(b, B.stat) - val(a, B.stat))[0]?.name || null;
 }
-// Interprète : un compagnon du même peuple que le PNJ (nain, elfe, halfling) parle sa langue pour tous
-export const interpreteDe = (party, npc) => !!npc?.race && npc.race !== 'humain' && (party || []).some((ch) => ch && !ch.mort && ch.race && new RegExp(npc.race, 'i').test(ch.race));
+// Langues : celle du peuple d'origine, le reikspiel de l'Empire, et celle choisie avec le talent Linguistique (L-ERU-03)
+const LANGUE_PEUPLE = { nain: 'khazalid', elfe: 'eltharin', halfling: 'halfling', humain: 'reikspiel' };
+const sansAccent = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+const peupleDe = (race) => Object.keys(LANGUE_PEUPLE).find((k) => new RegExp('^' + k, 'i').test(sansAccent(race))) || null;
+const memePeuple = (ch, race) => peupleDe(ch.race) === peupleDe(race);
+export const langueDe = (npc) => LANGUE_PEUPLE[peupleDe(npc?.race) || 'humain'];
+export function langues(ch) { const p = progressionDe(ch), L = new Set(['reikspiel']), n = LANGUE_PEUPLE[peupleDe(ch?.race)]; if (n) L.add(n);
+  const choisie = (p.learnedTalentIds || []).includes('L-ERU-03') && p.choicesByTalent?.['L-ERU-03']; if (choisie) L.add(Object.values(LANGUE_PEUPLE).find((x) => sansAccent(choisie).includes(x)) || sansAccent(choisie)); return L; }
+// Interprète : un compagnon conscient qui sait la langue du PNJ (par son peuple ou par Linguistique). Il traduit ; il
+// n'efface pas la différence culturelle.
+export const interpreteDe = (party, npc) => { const L = langueDe(npc); return !!L && (party || []).some((ch) => ch && !ch.mort && !ch.absent && (ch.hp ?? 1) > 0 && langues(ch).has(L)); };
 export function orateurs(party, acte, c, opts = {}) {
   const interprete = interpreteDe(party, c.npc);
   return (party || []).map((ch, i) => { if (!ch || (ch.hp ?? 1) <= 0) return null; const d = detailChance(ch, acte, c, { ...opts, arme: opts.arme?.(ch), armure: opts.armure?.(ch), aide: aideDe(party, i, acte), interprete }); return { i, nom: ch.name, chance: d.chance, mods: d.mods }; }).filter(Boolean).sort((a, b) => b.chance - a.chance);

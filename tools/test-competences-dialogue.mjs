@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { HEROES } from '../src/data.js';
 import { COMPETENCES_SOCIALES, SPECIALITES, specialisteDe, competenceDeActe } from '../src/competences-sociales.js';
-import { orateurs, detailChance, aideDe, interpreteDe, LIBELLES_SOCIAUX } from '../src/social.js';
+import { orateurs, detailChance, aideDe, interpreteDe, langues, LIBELLES_SOCIAUX } from '../src/social.js';
 import { progressionDe, effet, EFFETS } from '../src/carrieres/jeu.js';
 import { SAVOIR_FAIRE, TALENTS } from '../src/carrieres/catalogue.js';
 import * as Mo from '../src/carrieres/moteur.js';
@@ -42,10 +42,19 @@ for (const S of Object.values(SPECIALITES)) { for (const k of S.savoirs || []) a
   assert.equal(avec - sans, 10); assert.ok(mods(P[0], 'marchander', c, { aide: 'Aldric' }).includes('aide de Aldric'));
   assert.equal(aideDe(P, 0, 'rassurer'), 'Elsbeth', 'la formation religieuse aide à rassurer'); }
 
-// B02.10 Langues : un nain parle mieux à un nain ; un compagnon nain sert d'interprète à toute la compagnie
+// B02.10 Langues et peuples : la langue se sait (peuple d'origine, talent Linguistique), la culture tient à qui parle
 { const P = party(), nain = { ...greta, id: 'b02:nain', race: 'nain' }, c = C(nain);
-  assert.ok(interpreteDe(P, nain), 'Borin est nain'); assert.ok(!mods(P[0], 'persuader', c, { interprete: true }).includes('méfiance entre peuples'));
-  assert.ok(mods(P[0], 'persuader', c, {}).includes('méfiance entre peuples')); assert.ok(!interpreteDe(P.filter((h) => h.name !== 'Borin'), nain)); }
+  assert.ok(interpreteDe(P, nain), 'Borin sait le khazalid'); assert.ok(!interpreteDe(P.filter((h) => h.name !== 'Borin'), nain));
+  assert.ok(langues(P[1]).has('khazalid') && langues(P[0]).has('reikspiel') && !langues(P[0]).has('khazalid'));
+  assert.ok(mods(P[0], 'persuader', c, { interprete: true }).includes('différence culturelle'), 'traduire n’efface pas la culture');
+  assert.ok(!mods(P[1], 'persuader', c, {}).includes('différence culturelle'), 'un nain parle à un nain');
+  const lin = P[0], pl = progressionDe(lin); pl.learnedTalentIds = [...pl.learnedTalentIds, 'L-ERU-03']; pl.choicesByTalent = { ...pl.choicesByTalent, 'L-ERU-03': 'Khazalid' };
+  assert.ok(langues(lin).has('khazalid')); assert.ok(mods(lin, 'persuader', c, {}).includes('parle sa langue'), 'Linguistique : la langue apprise compte');
+  const sourd = { ...nain, id: 'b02:nain2', reikspiel: false }, cs = C(sourd), P2 = party();
+  assert.ok(mods(P2[0], 'persuader', cs, {}).includes('ne se comprennent pas')); assert.ok(mods(P2[0], 'persuader', cs, { interprete: true }).includes('par un interprète')); }
+
+// B02.08 bis : assistance réservée à un compagnon conscient et présent
+{ const P = party(); progressionDe(P[3]).knowHowIds.push('NEGOCIATION_BASE'); P[3].hp = 0; assert.equal(aideDe(P, 0, 'marchander'), null, 'inconscient'); P[3].hp = 5; P[3].absent = true; assert.equal(aideDe(P, 0, 'marchander'), null, 'absent'); }
 
 // B02.5 État physique : un orateur mal en point convainc moins bien
 { const P = party(), c = C(greta), a = detailChance(P[2], 'persuader', c).chance; P[2].hp = 1; assert.ok(mods(P[2], 'persuader', c, {}).includes('état physique : blessé')); assert.equal(a - detailChance(P[2], 'persuader', c).chance, 10); }

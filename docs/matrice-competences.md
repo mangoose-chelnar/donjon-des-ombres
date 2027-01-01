@@ -4,7 +4,7 @@ Fichier produit par `node tools/matrice-competences.mjs` : ne pas l'éditer à l
 code ; une case vide veut dire qu'aucun module n'exploite encore la compétence. Le test `test-matrice-competences`
 vérifie que ce fichier suit le code. Aucune compétence nouvelle n'est créée par les lots : on relie d'abord celles-ci.
 
-Bilan : 14 caractéristiques, 24 branches, 240 talents dont 42 reliés à un module,
+Bilan : 14 caractéristiques, 24 branches, 240 talents dont 43 reliés à un module,
 47 savoir-faire dont 41 reliés, 38 carrières.
 
 ## Usages par nature
@@ -105,9 +105,10 @@ sienne. Six degrés de réussite et d'échec : réussite exceptionnelle, bonne r
 | Intuition | — | sentir si un PNJ retient ce qu’il sait ou n’en sait rien | — |
 | Étiquette | — | le rang de l’orateur face à celui du PNJ (carrière), dans chaque acte | — |
 
-Assistance : un autre compagnon qualifié pour l'acte (talent relié ou savoir-faire) ajoute 10 points, un seul compte.
-Interprète : un compagnon du peuple du PNJ lève la méfiance entre peuples. Un orateur blessé (moins de la moitié de ses
-Blessures) perd 10 points.
+Assistance : un autre compagnon conscient, présent et qualifié pour l'acte (talent relié ou savoir-faire) ajoute 10
+points au plus, non cumulables. Un orateur sous la moitié de ses Blessures perd 10 points. Langue et peuple sont
+distincts : la différence culturelle (−5) tient à l'orateur, même traduit ; parler la langue du PNJ (peuple d'origine
+ou talent Linguistique L-ERU-03) vaut +5 ; un PNJ qui ignore le reikspiel exige un interprète.
 
 ## Spécialités en conversation
 
@@ -188,10 +189,10 @@ Acquis en entrant dans une carrière et gardés ensuite (`knowHowIds`). Entre pa
 | Thème | Branches concernées | Talents encore sans usage | Savoir-faire concernés |
 | --- | --- | --- | --- |
 | exploration | F-MOB Mobilité et exploration ; F-SUR Survie et nature ; F-PIS Pistage et perception | 17 talents sans usage (F-PIS-02 Ouïe fine, F-PIS-07 Piste ancienne, F-PIS-08 Contre-pistage, F-PIS-09 Instinct du pisteur, F-SUR-02 Feu de camp, F-SUR-03 Pêche…) | ORIENTATION_BASE, CAMP_BASE, RECOLTE_BASE, PISTAGE_BASE |
-| enquête | L-ERU Érudition et connaissances ; R-RES Réseaux et commerce ; F-PIS Pistage et perception | 19 talents sans usage (F-PIS-02 Ouïe fine, F-PIS-07 Piste ancienne, F-PIS-08 Contre-pistage, F-PIS-09 Instinct du pisteur, R-RES-01 Commérage, R-RES-03 Connaissance des rues…) | ENQUETE_BASE, ARCHIVES_BASE, LECTURE_BASE, RECHERCHE_BASE, COMMÉRAGE_BASE, CONTACTS_BASE |
+| enquête | L-ERU Érudition et connaissances ; R-RES Réseaux et commerce ; F-PIS Pistage et perception | 18 talents sans usage (F-PIS-02 Ouïe fine, F-PIS-07 Piste ancienne, F-PIS-08 Contre-pistage, F-PIS-09 Instinct du pisteur, R-RES-01 Commérage, R-RES-03 Connaissance des rues…) | ENQUETE_BASE, ARCHIVES_BASE, LECTURE_BASE, RECHERCHE_BASE, COMMÉRAGE_BASE, CONTACTS_BASE |
 | infiltration | R-FUR Furtivité et infiltration ; R-VOL Vol et manipulation ; R-EVA Agilité et évasion | 27 talents sans usage (R-FUR-01 Discrétion, R-FUR-02 Dissimulation, R-FUR-04 Camouflage urbain, R-FUR-06 Filature, R-FUR-07 Dissimulation avancée, R-FUR-08 Contre-filature…) | COUVERTURE_BASE, SERRURES_BASE, ESCAMOTAGE_BASE, CONTRATS_DISCRETS |
 | voyage | F-MOB Mobilité et exploration ; F-ANI Animaux et dressage ; F-SUR Survie et nature | 23 talents sans usage (F-SUR-02 Feu de camp, F-SUR-03 Pêche, F-SUR-04 Orientation, F-SUR-05 Herboristerie, F-SUR-08 Survie extrême, F-SUR-09 Autonomie…) | EQUITATION_BASE, ORIENTATION_BASE, CAMP_BASE, DRESSAGE_BASE, SOINS_ANIMAUX_BASE |
-| lieux remarquables | L-ERU Érudition et connaissances ; L-MAG Magie et occultisme ; L-THE Théologie et éloquence ; L-ART Artisanat et ingénierie ; F-PIS Pistage et perception | 39 talents sans usage (F-PIS-02 Ouïe fine, F-PIS-07 Piste ancienne, F-PIS-08 Contre-pistage, F-PIS-09 Instinct du pisteur, L-ERU-01 Lecture et écriture, L-ERU-03 Linguistique…) | ARCHIVES_BASE, LECTURE_BASE, MATERIAUX_BASE, RECHERCHE_BASE |
+| lieux remarquables | L-ERU Érudition et connaissances ; L-MAG Magie et occultisme ; L-THE Théologie et éloquence ; L-ART Artisanat et ingénierie ; F-PIS Pistage et perception | 38 talents sans usage (F-PIS-02 Ouïe fine, F-PIS-07 Piste ancienne, F-PIS-08 Contre-pistage, F-PIS-09 Instinct du pisteur, L-ERU-01 Lecture et écriture, L-ERU-04 Cartographie…) | ARCHIVES_BASE, LECTURE_BASE, MATERIAUX_BASE, RECHERCHE_BASE |
 
 ## Systèmes voisins (hors catalogue des carrières)
 
@@ -517,7 +518,7 @@ ouverte par la vocation F plutôt que par la classe, une tâche qui profite d'un
 | --- | --- | --- | --- | --- | --- | --- |
 | L-ERU-01 | Lecture et écriture | U | Accès à la lecture et rédaction des documents courants. | — | — | — |
 | L-ERU-02 | Histoire | P | +10 pp sur tests de connaissance historique. | histoire +10 | competences-terrain.js | action volontaire |
-| L-ERU-03 | Linguistique | C | Choisir une langue du monde disponible ; apprendre cette langue. | — | — | — |
+| L-ERU-03 | Linguistique | C | Choisir une langue du monde disponible ; apprendre cette langue. | — | conversation (actes sociaux) | passif |
 | L-ERU-04 | Cartographie | U | Action Cartographier : révèle les informations cartographiques prévues pour une zone explorée. | — | — | — |
 | L-ERU-05 | Recherche | P | +10 pp recherche dans livres et archives. | archives +10 | competences-terrain.js | action volontaire |
 | L-ERU-06 | Déchiffrement | U | Action Déchiffrer les textes compatibles, test INT et langue requise. | — | — | — |

@@ -111,9 +111,10 @@ sienne. Six degrés de réussite et d'échec : ${Object.values(CS.DEGRES).map((d
 | --- | --- | --- | --- |
 ${Object.values(CS.COMPETENCES_SOCIALES).map((c) => `| ${c.nom} | ${c.actes.join(', ') || '—'} | ${esc(c.usage)} | ${[...new Set(c.actes.map((a) => CS.OPPOSITIONS[a]?.nom).filter(Boolean))].join(', ') || '—'} |`).join('\n')}
 
-Assistance : un autre compagnon qualifié pour l'acte (talent relié ou savoir-faire) ajoute 10 points, un seul compte.
-Interprète : un compagnon du peuple du PNJ lève la méfiance entre peuples. Un orateur blessé (moins de la moitié de ses
-Blessures) perd 10 points.
+Assistance : un autre compagnon conscient, présent et qualifié pour l'acte (talent relié ou savoir-faire) ajoute 10
+points au plus, non cumulables. Un orateur sous la moitié de ses Blessures perd 10 points. Langue et peuple sont
+distincts : la différence culturelle (−5) tient à l'orateur, même traduit ; parler la langue du PNJ (peuple d'origine
+ou talent Linguistique L-ERU-03) vaut +5 ; un PNJ qui ignore le reikspiel exige un interprète.
 
 ## Spécialités en conversation
 
