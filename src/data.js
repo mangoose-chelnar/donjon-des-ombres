@@ -2,6 +2,7 @@ import { artOrque } from './orques.js';
 import { artGobelin } from './gobelins.js';
 import { artGrand } from './grands.js';
 import { artMortVivant } from './morts-vivants-modeles.js';
+import { artHommeRat } from './hommes-rats-modeles.js';
 import { ARCANA } from './magie-catalogue.js';
 // Données du jeu : classes, objets, sorts, bestiaire, héros de départ.
 
@@ -127,7 +128,7 @@ export const MONSTERS = {
   marmotte: { name: 'Marmotte', hp: 4, dmg: [1, 2], acc: 66, def: 12, armor: 0, speed: 4.5, xp: 1, gold: [0, 0], h: 0.38, aggro: 0, prey: true, flee: 16, group: 2, art: { kind: 'model', model: 'an_marmotte', clips: { idle: 'repos', walk: 'marche', run: 'course', attack: 'attaque', hit: 'blessure', death: 'mort' } } },
   souris: { name: 'Souris', hp: 1, dmg: [1, 2], acc: 66, def: 12, armor: 0, speed: 4.0, xp: 1, gold: [0, 0], h: 0.09, aggro: 0, prey: true, flee: 4, group: 2, art: { kind: 'model', model: 'an_souris', clips: { idle: 'repos', walk: 'marche', run: 'course', attack: 'attaque', hit: 'blessure', death: 'mort' } } },
   rat_sauvage: { name: 'Rat sauvage', hp: 2, dmg: [1, 2], acc: 66, def: 12, armor: 0, speed: 5.0, xp: 1, gold: [0, 0], h: 0.17, aggro: 0, prey: true, flee: 6, art: { kind: 'model', model: 'an_rat', clips: { idle: 'repos', walk: 'marche', run: 'course', attack: 'attaque', hit: 'blessure', death: 'mort' } } },
-  rat: { name: 'Rat géant', hp: 8, dmg: [1, 4], acc: 65, def: 15, armor: 0, speed: 6.5, xp: 7, gold: [0, 0], h: 0.7, aggro: 18, art: { kind: 'model', model: 'an_rat', clips: { idle: 'repos', walk: 'marche', run: 'course', attack: 'attaque', hit: 'blessure', death: 'mort' } } },
+  rat: { name: 'Rat géant', hp: 8, dmg: [1, 4], acc: 65, def: 15, armor: 0, speed: 6.5, xp: 7, gold: [0, 0], h: 0.7, aggro: 18, art: artHommeRat('rat_geant') },
   // Animaux domestiques (sprites dessinés, élevage des sites ruraux). domestic : ne bloque pas le repos ;
   // seul le taureau est agressif (aggro > 0, pas de prey), les autres fuient.
   mouton: { name: 'Mouton', hp: 8, dmg: [0, 0], acc: 0, def: 12, armor: 0, speed: 2.8, xp: 2, gold: [0, 0], h: 0.9, aggro: 0, prey: true, flee: 7, meat: 2, domestic: true, art: { kind: 'beast', body: 'mouton', fur: '#e8e4d8', belly: '#f0ece0' } },
@@ -170,8 +171,21 @@ export const MONSTERS = {
   geant_borgne: { name: 'Géant borgne', hp: 300, B: 30, F: 8, E: 7, dmg: [15, 30], acc: 60, def: 0, armor: 3, speed: 3.3, xp: 600, gold: [50, 150], h: 4.7, aggro: 30, art: artGrand('geant_borgne') },
   ungor: { name: 'Homme-bête', hp: 30, dmg: [4, 10], acc: 70, def: 10, armor: 1, speed: 4.8, xp: 34, gold: [4, 14], h: 2.0, aggro: 26, art: { kind: 'model', model: 'cornu_des_landres', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   squelette_sprite: { name: 'Squelette', hp: 18, dmg: [3, 7], acc: 65, def: 5, armor: 1, speed: 3.4, xp: 20, gold: [0, 6], h: 1.8, aggro: 20, undead: true, art: { kind: 'humanoid', skin: '#d8d2bc', body: '#bdb69e', legs: '#bdb69e', weapon: 'sword', eyes: '#40e0ff', bones: true, shield: '#5a3a2a' } },
-  skaven: { name: 'Guerrier des clans', hp: 22, dmg: [3, 8], acc: 72, def: 15, armor: 1, speed: 5.4, xp: 26, gold: [3, 12], h: 1.7, aggro: 24, art: { kind: 'model', model: 'ratier_des_cryptes', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  skaven_frondeur: { name: 'Frondeur skaven', hp: 14, dmg: [3, 7], acc: 62, def: 15, armor: 0, speed: 5.0, xp: 24, gold: [3, 10], h: 1.6, aggro: 30, ranged: 15, art: { kind: 'model', model: 'ratier_des_cryptes', tint: '#a8c890', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
+  skaven: { name: 'Guerrier des clans', hp: 22, dmg: [3, 8], acc: 72, def: 15, armor: 1, speed: 5.4, xp: 26, gold: [3, 12], h: 1.7, aggro: 24, art: artHommeRat('guerrier') },
+  skaven_frondeur: { name: 'Coureur nocturne', hp: 14, dmg: [3, 7], acc: 62, def: 15, armor: 0, speed: 5.0, xp: 24, gold: [3, 10], h: 1.6, aggro: 30, ranged: 15, art: artHommeRat('coureur') },
+  /* pack hommes-rats (A11) ; règle du jeu : 30 Blessures et Force 8 au plus. Tout ce qui s'appelle skaven est couard au combat (combat-ia.js). */
+  skaven_esclave: { name: 'Esclave homme-rat', hp: 10, dmg: [1, 5], acc: 58, def: 12, armor: 0, speed: 5.2, xp: 10, gold: [0, 2], h: 1.45, aggro: 20, art: artHommeRat('esclave') },
+  skaven_vermine: { name: 'Vermine de choc', hp: 46, dmg: [6, 12], acc: 74, def: 10, armor: 3, speed: 5.0, xp: 62, gold: [8, 24], h: 2.0, aggro: 26, art: artHommeRat('vermine') },
+  skaven_egoutier: { name: 'Coureur d’égout', hp: 18, dmg: [3, 8], acc: 74, def: 18, armor: 0, speed: 6.0, xp: 30, gold: [3, 12], h: 1.68, aggro: 28, art: artHommeRat('egoutier') },
+  skaven_assassin: { name: 'Assassin homme-rat', hp: 26, dmg: [6, 12], acc: 82, def: 22, armor: 0, speed: 6.4, xp: 80, gold: [10, 30], h: 1.8, aggro: 30, art: artHommeRat('assassin') },
+  skaven_moine: { name: 'Moine de la peste', hp: 28, dmg: [4, 10], acc: 70, def: 6, armor: 0, speed: 5.2, xp: 40, gold: [2, 10], h: 1.74, aggro: 30, art: artHommeRat('moine') },
+  skaven_encenseur: { name: 'Encenseur à peste', hp: 32, dmg: [6, 13], acc: 68, def: 6, armor: 0, speed: 5.0, xp: 60, gold: [4, 14], h: 1.8, aggro: 30, art: artHommeRat('encenseur') },
+  skaven_maitre_meute: { name: 'Maître de meute', hp: 34, dmg: [4, 10], acc: 72, def: 10, armor: 1, speed: 5.0, xp: 56, gold: [6, 20], h: 1.9, aggro: 26, art: artHommeRat('maitre_meute') },
+  skaven_technomage: { name: 'Technomage', hp: 24, dmg: [5, 12], acc: 72, def: 10, armor: 1, speed: 4.6, xp: 90, gold: [15, 45], h: 1.74, aggro: 32, ranged: 18, art: artHommeRat('technomage') },
+  skaven_tireur: { name: 'Tireur au long fusil', hp: 16, dmg: [6, 13], acc: 66, def: 10, armor: 0, speed: 4.6, xp: 50, gold: [6, 18], h: 1.7, aggro: 38, ranged: 28, art: artHommeRat('tireur') },
+  skaven_mitrailleur: { name: 'Servant de mitraille', hp: 20, dmg: [3, 8], acc: 58, def: 8, armor: 1, speed: 4.2, xp: 55, gold: [6, 18], h: 1.78, aggro: 32, ranged: 16, art: artHommeRat('mitrailleur') },
+  skaven_seigneur: { name: 'Seigneur de guerre', hp: 90, B: 22, F: 6, dmg: [8, 16], acc: 78, def: 12, armor: 3, speed: 5.0, xp: 240, gold: [40, 110], h: 2.2, aggro: 30, art: artHommeRat('seigneur') },
+  skaven_prophete: { name: 'Prophète gris', hp: 60, B: 18, dmg: [7, 15], acc: 76, def: 12, armor: 0, speed: 4.6, xp: 280, gold: [50, 140], h: 1.92, aggro: 34, ranged: 20, art: artHommeRat('prophete') },
   // Bestiaire des Landres (CC0) : créatures du marais et démons
   goule: { name: 'Goule du bourbier', hp: 42, dmg: [5, 11], acc: 66, def: 6, armor: 1, speed: 3.6, xp: 44, gold: [0, 8], h: 2.0, aggro: 22, art: artMortVivant('goule_charnier') },
   /* pack morts-vivants (A10) ; règle du jeu : 30 Blessures et Force 8 au plus. La goule et le nécromancien sont vivants. */
@@ -187,7 +201,7 @@ export const MONSTERS = {
   faucheuse: { name: 'Faucheuse de velours', hp: 34, dmg: [6, 13], acc: 76, def: 16, armor: 1, speed: 5.6, xp: 60, gold: [0, 0], h: 2.1, aggro: 28, demon: true, art: { kind: 'model', model: 'faucheuse_de_velours', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   oracle: { name: 'Oracle des éclats', hp: 28, dmg: [5, 12], acc: 70, def: 14, armor: 0, speed: 4.4, xp: 64, gold: [0, 0], h: 2.2, aggro: 32, ranged: 16, demon: true, art: { kind: 'model', model: 'oracle_des_eclats', glow: '#4060ff', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
   forgeron: { name: 'Forgeron des cendres', hp: 190, B: 26, dmg: [10, 20], acc: 78, def: 6, armor: 4, speed: 3.8, xp: 380, gold: [60, 120], h: 3.0, aggro: 30, boss: true, demon: true, art: { kind: 'model', model: 'forgeron_des_cendres', glow: '#ff5010', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  rat_ogre: { name: 'Rat-ogre', hp: 170, B: 22, E: 5, dmg: [8, 18], acc: 78, def: 5, armor: 2, speed: 4.6, xp: 320, gold: [80, 140], h: 3.4, aggro: 30, boss: true, art: { kind: 'model', model: 'ratier_des_cryptes', tint: '#b89a88', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
+  rat_ogre: { name: 'Rat-ogre', hp: 170, B: 22, E: 5, dmg: [8, 18], acc: 78, def: 5, armor: 2, speed: 4.6, xp: 320, gold: [80, 140], h: 3.4, aggro: 30, boss: true, art: artHommeRat('rat_ogre') },
 };
 
 export const HEROES = [

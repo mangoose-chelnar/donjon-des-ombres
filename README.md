@@ -121,6 +121,7 @@ zones à venir (Hirtenfeld) ; il suffit d'enregistrer une zone portant cet ident
 - Soldats de l'Empire (milicien, garde de porte, patrouilleur, hallebardier, arbalétrier, sergent, officier,
   porte-bannière) : modèles originaux fabriqués par `tools/generer-soldats.mjs` (CC0), `assets/models/sd_*.glb`
 - Pack morts-vivants (treize modèles ; `tools/generer-morts-vivants.mjs`, `assets/packs/Pack_Morts_Vivants_V1.1.zip`) : corps du Pack Brigands et goule du Bestiaire des Landres, carnations, morphologie et animations ajoutées par ce dépôt (CC0).
+- Pack hommes-rats (quinze modèles et le rat géant ; `tools/generer-hommes-rats.mjs`, `assets/packs/Pack_Hommes_Rats_V1.zip`) : corps du ratier des cryptes (Bestiaire des Landres) et rat de la Faune sauvage, morphologies, pelages, équipement et animations ajoutés par ce dépôt (CC0).
 - Pack trolls, ogres et géants (sept modèles ; `tools/generer-grands.mjs`, `assets/packs/Pack_Trolls_Ogres_Geants_V1.zip`) : trolls de la même origine ; ogres et géants dérivés de leur corps par ce dépôt (CC0).
 - Pack gobelins (douze modèles : gobelins, hobgobelins, snotlings ; `tools/generer-gobelins.mjs`, `assets/packs/Pack_Gobelins_V1.zip`) : même origine et même méthode que le pack orques, outils communs dans `tools/pack-modulaire.mjs` (CC0).
 - Pack orques (sept modèles, `tools/generer-orques.mjs`, `assets/packs/Pack_Orques_V1.zip`) : recomposé à partir des trois orques de l'Atelier ci-dessous, pièces et animations ajoutées par ce dépôt (CC0).

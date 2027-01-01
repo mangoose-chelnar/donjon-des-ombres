@@ -1,0 +1,808 @@
+{
+ "nom": "Pack hommes-rats",
+ "version": "1.0",
+ "lot": "A11",
+ "licence": "CC0 1.0",
+ "origine": "Corps : ratier des cryptes, Bestiaire des Landres v0.1 (CC0) ; rat géant : rat de la Faune sauvage v0.1 (CC0) ; morphologies, postures, pelages, équipement « mod__neuf__ » et animations cast, shoot, roar, death : ce dépôt (CC0)",
+ "squelette": {
+  "nom": "rig_homme_rat",
+  "os": 19,
+  "noms": [
+   "head",
+   "hand.L",
+   "forearm.L",
+   "upper_arm.L",
+   "hand.R",
+   "forearm.R",
+   "upper_arm.R",
+   "spine",
+   "foot.L",
+   "shin.L",
+   "thigh.L",
+   "foot.R",
+   "shin.R",
+   "thigh.R",
+   "tail.3",
+   "tail.2",
+   "tail.1",
+   "pelvis",
+   "root"
+  ]
+ },
+ "palettes": {
+  "base": {
+   "scar": [
+    0.1,
+    0.04,
+    0.035
+   ],
+   "semelle": [
+    0.03,
+    0.022,
+    0.016
+   ],
+   "malepierre": [
+    0.08,
+    0.42,
+    0.1
+   ],
+   "iron": [
+    0.045,
+    0.048,
+    0.05
+   ],
+   "edge": [
+    0.16,
+    0.15,
+    0.13
+   ],
+   "leather": [
+    0.045,
+    0.028,
+    0.018
+   ],
+   "cloth": [
+    0.07,
+    0.03,
+    0.022
+   ],
+   "mouth": [
+    0.025,
+    0.008,
+    0.008
+   ],
+   "eye": [
+    0.32,
+    0.07,
+    0.02
+   ],
+   "bone": [
+    0.36,
+    0.31,
+    0.21
+   ],
+   "hair": [
+    0.012,
+    0.012,
+    0.012
+   ],
+   "wood": [
+    0.085,
+    0.05,
+    0.028
+   ],
+   "rouille": [
+    0.12,
+    0.04,
+    0.018
+   ],
+   "sang": [
+    0.16,
+    0.012,
+    0.01
+   ],
+   "fourrure": [
+    0.05,
+    0.038,
+    0.028
+   ],
+   "corde": [
+    0.2,
+    0.16,
+    0.1
+   ]
+  },
+  "peaux": {
+   "galeux": {
+    "skin": [
+     0.12,
+     0.1,
+     0.085
+    ],
+    "skin_dark": [
+     0.05,
+     0.04,
+     0.034
+    ],
+    "cloth": [
+     0.05,
+     0.04,
+     0.03
+    ],
+    "eye": [
+     0.3,
+     0.06,
+     0.03
+    ],
+    "scar": [
+     0.14,
+     0.04,
+     0.04
+    ]
+   },
+   "brun": {
+    "skin": [
+     0.075,
+     0.055,
+     0.04
+    ],
+    "skin_dark": [
+     0.03,
+     0.022,
+     0.016
+    ],
+    "cloth": [
+     0.1,
+     0.02,
+     0.018
+    ],
+    "eye": [
+     0.38,
+     0.05,
+     0.03
+    ]
+   },
+   "roux": {
+    "skin": [
+     0.1,
+     0.055,
+     0.03
+    ],
+    "skin_dark": [
+     0.04,
+     0.022,
+     0.012
+    ],
+    "cloth": [
+     0.1,
+     0.02,
+     0.018
+    ],
+    "eye": [
+     0.38,
+     0.05,
+     0.03
+    ]
+   },
+   "noir": {
+    "skin": [
+     0.052,
+     0.048,
+     0.05
+    ],
+    "skin_dark": [
+     0.02,
+     0.019,
+     0.02
+    ],
+    "cloth": [
+     0.024,
+     0.024,
+     0.03
+    ],
+    "leather": [
+     0.015,
+     0.014,
+     0.014
+    ],
+    "eye": [
+     0.42,
+     0.04,
+     0.03
+    ]
+   },
+   "ombre": {
+    "skin": [
+     0.07,
+     0.07,
+     0.082
+    ],
+    "skin_dark": [
+     0.028,
+     0.028,
+     0.034
+    ],
+    "cloth": [
+     0.024,
+     0.024,
+     0.03
+    ],
+    "leather": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "iron": [
+     0.03,
+     0.032,
+     0.036
+    ],
+    "eye": [
+     0.5,
+     0.06,
+     0.03
+    ]
+   },
+   "peste": {
+    "skin": [
+     0.075,
+     0.082,
+     0.05
+    ],
+    "skin_dark": [
+     0.03,
+     0.034,
+     0.02
+    ],
+    "cloth": [
+     0.045,
+     0.06,
+     0.03
+    ],
+    "laine": [
+     0.035,
+     0.045,
+     0.025
+    ],
+    "eye": [
+     0.5,
+     0.45,
+     0.1
+    ],
+    "scar": [
+     0.16,
+     0.13,
+     0.04
+    ]
+   },
+   "cendre": {
+    "skin": [
+     0.09,
+     0.088,
+     0.082
+    ],
+    "skin_dark": [
+     0.036,
+     0.035,
+     0.033
+    ],
+    "cloth": [
+     0.09,
+     0.06,
+     0.03
+    ],
+    "eye": [
+     0.38,
+     0.05,
+     0.03
+    ]
+   },
+   "blanc": {
+    "skin": [
+     0.3,
+     0.29,
+     0.27
+    ],
+    "skin_dark": [
+     0.13,
+     0.12,
+     0.11
+    ],
+    "cloth": [
+     0.07,
+     0.07,
+     0.075
+    ],
+    "fourrure": [
+     0.06,
+     0.06,
+     0.066
+    ],
+    "leather": [
+     0.045,
+     0.045,
+     0.05
+    ],
+    "laine": [
+     0.05,
+     0.05,
+     0.055
+    ],
+    "eye": [
+     0.55,
+     0.05,
+     0.04
+    ]
+   },
+   "pale": {
+    "skin": [
+     0.17,
+     0.13,
+     0.11
+    ],
+    "skin_dark": [
+     0.07,
+     0.05,
+     0.042
+    ],
+    "cloth": [
+     0.1,
+     0.02,
+     0.018
+    ],
+    "eye": [
+     0.4,
+     0.05,
+     0.03
+    ],
+    "scar": [
+     0.16,
+     0.03,
+     0.03
+    ]
+   }
+  }
+ },
+ "modeles": [
+  {
+   "id": "hr_esclave",
+   "nom": "Esclave",
+   "role": "esclave",
+   "peau": "galeux",
+   "echelle": 0.86,
+   "hauteur": 1.66,
+   "taille": 1.43,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__pique",
+    "mod__neuf__chaines",
+    "mod__neuf__guenilles"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "death"
+   ],
+   "triangles": 2408,
+   "octets": 408920,
+   "cle": "esclave",
+   "archetype": "esclave",
+   "clan": "aucun",
+   "priorite": "P0"
+  },
+  {
+   "id": "hr_guerrier",
+   "nom": "Guerrier des clans",
+   "role": "guerrier",
+   "peau": "brun",
+   "echelle": 1,
+   "hauteur": 1.74,
+   "taille": 1.74,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__epee",
+    "mod__neuf__targe",
+    "mod__neuf__guenilles"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2676,
+   "octets": 458628,
+   "cle": "guerrier",
+   "archetype": "guerrier",
+   "clan": "guerre",
+   "priorite": "P0"
+  },
+  {
+   "id": "hr_vermine",
+   "nom": "Vermine de choc",
+   "role": "vermine",
+   "peau": "noir",
+   "echelle": 1.16,
+   "hauteur": 2.86,
+   "taille": 2.06,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__hallebarde",
+    "mod__neuf__plastron"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2592,
+   "octets": 437084,
+   "cle": "vermine",
+   "archetype": "vermine",
+   "clan": "guerre",
+   "priorite": "P0"
+  },
+  {
+   "id": "hr_coureur",
+   "nom": "Coureur nocturne",
+   "role": "coureur",
+   "peau": "cendre",
+   "echelle": 0.94,
+   "hauteur": 1.59,
+   "taille": 1.59,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__lame_d",
+    "mod__neuf__capuche"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "death"
+   ],
+   "triangles": 2404,
+   "octets": 406176,
+   "cle": "coureur",
+   "archetype": "coureur",
+   "clan": "ombres",
+   "priorite": "P1"
+  },
+  {
+   "id": "hr_egoutier",
+   "nom": "Coureur d’égout",
+   "role": "egoutier",
+   "peau": "ombre",
+   "echelle": 0.96,
+   "hauteur": 1.67,
+   "taille": 1.67,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__lame_d",
+    "mod__neuf__lame_g",
+    "mod__neuf__capuche",
+    "mod__neuf__guenilles"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "death"
+   ],
+   "triangles": 2560,
+   "octets": 429868,
+   "cle": "egoutier",
+   "archetype": "egoutier",
+   "clan": "ombres",
+   "priorite": "P1"
+  },
+  {
+   "id": "hr_assassin",
+   "nom": "Assassin",
+   "role": "assassin",
+   "peau": "noir",
+   "echelle": 1.02,
+   "hauteur": 1.79,
+   "taille": 1.79,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__lame_d",
+    "mod__neuf__lame_g",
+    "mod__neuf__capuche"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "death"
+   ],
+   "triangles": 2440,
+   "octets": 413176,
+   "cle": "assassin",
+   "archetype": "assassin",
+   "clan": "ombres",
+   "priorite": "P1"
+  },
+  {
+   "id": "hr_moine",
+   "nom": "Moine de la peste",
+   "role": "moine",
+   "peau": "peste",
+   "echelle": 1,
+   "hauteur": 1.74,
+   "taille": 1.74,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__lame_d",
+    "mod__neuf__linceul"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2572,
+   "octets": 439980,
+   "cle": "moine",
+   "archetype": "moine",
+   "clan": "peste",
+   "priorite": "P1"
+  },
+  {
+   "id": "hr_maitre_meute",
+   "nom": "Maître de meute",
+   "role": "maitre_meute",
+   "peau": "roux",
+   "echelle": 1.08,
+   "hauteur": 1.91,
+   "taille": 1.91,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__fouet",
+    "mod__neuf__guenilles"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2676,
+   "octets": 446448,
+   "cle": "maitre_meute",
+   "archetype": "maitre_meute",
+   "clan": "betes",
+   "priorite": "P1"
+  },
+  {
+   "id": "hr_seigneur",
+   "nom": "Seigneur de guerre",
+   "role": "seigneur",
+   "peau": "noir",
+   "echelle": 1.24,
+   "hauteur": 3.17,
+   "taille": 2.21,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__hallebarde",
+    "mod__neuf__plastron",
+    "mod__neuf__cape",
+    "mod__neuf__banniere"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2760,
+   "octets": 464920,
+   "cle": "seigneur",
+   "archetype": "seigneur",
+   "clan": "guerre",
+   "priorite": "P2"
+  },
+  {
+   "id": "hr_prophete",
+   "nom": "Prophète gris",
+   "role": "prophete",
+   "peau": "blanc",
+   "echelle": 1.1,
+   "hauteur": 2.32,
+   "taille": 1.92,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__baton",
+    "mod__neuf__cornes",
+    "mod__neuf__cape",
+    "mod__neuf__guenilles"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "cast",
+    "roar",
+    "death"
+   ],
+   "triangles": 2740,
+   "octets": 469528,
+   "cle": "prophete",
+   "archetype": "prophete",
+   "clan": "prophetes",
+   "priorite": "P2"
+  },
+  {
+   "id": "hr_technomage",
+   "nom": "Technomage",
+   "role": "technomage",
+   "peau": "cendre",
+   "echelle": 1,
+   "hauteur": 2.11,
+   "taille": 1.74,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__baton",
+    "mod__neuf__generateur",
+    "mod__neuf__guenilles"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "cast",
+    "death"
+   ],
+   "triangles": 2832,
+   "octets": 481612,
+   "cle": "technomage",
+   "archetype": "technomage",
+   "clan": "machines",
+   "priorite": "P2"
+  },
+  {
+   "id": "hr_tireur",
+   "nom": "Tireur au long fusil",
+   "role": "tireur",
+   "peau": "brun",
+   "echelle": 0.98,
+   "hauteur": 1.71,
+   "taille": 1.71,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__fusil",
+    "mod__neuf__guenilles"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "shoot",
+    "death"
+   ],
+   "triangles": 2640,
+   "octets": 451692,
+   "cle": "tireur",
+   "archetype": "tireur",
+   "clan": "machines",
+   "priorite": "P3"
+  },
+  {
+   "id": "hr_mitrailleur",
+   "nom": "Servant de mitraille",
+   "role": "mitrailleur",
+   "peau": "cendre",
+   "echelle": 1.02,
+   "hauteur": 1.78,
+   "taille": 1.78,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__mitraille",
+    "mod__neuf__generateur"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "shoot",
+    "death"
+   ],
+   "triangles": 2652,
+   "octets": 455528,
+   "cle": "mitrailleur",
+   "archetype": "mitrailleur",
+   "clan": "machines",
+   "priorite": "P3"
+  },
+  {
+   "id": "hr_encenseur",
+   "nom": "Encenseur à peste",
+   "role": "encenseur",
+   "peau": "peste",
+   "echelle": 1.04,
+   "hauteur": 1.81,
+   "taille": 1.81,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__encensoir",
+    "mod__neuf__linceul"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2668,
+   "octets": 453720,
+   "cle": "encenseur",
+   "archetype": "encenseur",
+   "clan": "peste",
+   "priorite": "P3"
+  },
+  {
+   "id": "hr_rat_ogre",
+   "nom": "Rat-ogre",
+   "role": "rat_ogre",
+   "peau": "pale",
+   "echelle": 1.55,
+   "hauteur": 2.78,
+   "taille": 2.78,
+   "modules": [
+    "mod__body__base"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2332,
+   "octets": 398052,
+   "cle": "rat_ogre",
+   "archetype": "rat_ogre",
+   "clan": "betes",
+   "priorite": "P0"
+  }
+ ],
+ "rat_geant": {
+  "id": "hr_rat_geant",
+  "octets": 153156,
+  "animations": [
+   "repos",
+   "marche",
+   "course",
+   "observation",
+   "alimentation",
+   "attaque",
+   "blessure",
+   "mort",
+   "sommeil"
+  ]
+ }
+}

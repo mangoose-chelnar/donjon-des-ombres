@@ -6,9 +6,9 @@
 // KayKit au style de figurine ; le loup funeste reprend le loup de la faune, sans fichier nouveau. Les sources (assets/packs/morts-vivants-source) ne sont jamais modifiées.
 //   node tools/generer-morts-vivants.mjs   écrit assets/models/mv_<role>.glb, la fiche du pack et src/morts-vivants-modeles.js
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { root, lire, composer, deriver, BASE } from './pack-modulaire.mjs';
+import { root, lire, composer, deriver, BASE, matiereCommune } from './pack-modulaire.mjs';
 // Matériaux d'origine → palette commune
-const matiere = (n) => (/^peau/.test(n) ? 'skin' : /^ombre/.test(n) ? 'skin_dark' : /^étoffe/.test(n) ? 'cloth' : /^laine/.test(n) ? 'laine' : /^cuir/.test(n) ? 'leather' : /^bois sombre/.test(n) ? 'semelle' : /^bois/.test(n) ? 'wood' : /^fer/.test(n) ? 'iron' : /^(orbite|creux)/.test(n) ? 'mouth' : /^(sourd blanc|yeux)/.test(n) ? 'eye' : /^(iris|cheveux)/.test(n) ? 'hair' : /^(os|dent)/.test(n) ? 'bone' : /^cicatrice/.test(n) ? 'scar' : /^accent/.test(n) ? 'cloth' : /^corde/.test(n) ? 'corde' : n);
+const matiere = matiereCommune;
 // Carnations et tenues. Quatre composantes : la dernière est l'opacité.
 const T = { laine: [0.045, 0.04, 0.034], cloth: [0.05, 0.034, 0.028] };
 const PEAUX = {

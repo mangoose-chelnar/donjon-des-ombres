@@ -794,3 +794,4 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Aucun impact dialogue : pack trolls, ogres et géants (A09) — créatures nouvelles sans fait associé ; aucune n'est encore placée dans le monde hors des bandes d'orques.
 
 - Aucun impact dialogue : pack morts-vivants (A10) — créatures d'une faction déjà nommée ; aucun fait nouveau pour les habitants.
+- Aucun impact dialogue : pack hommes-rats (A11) — créatures d'une faction souterraine déjà nommée ; aucun fait nouveau en surface pour les habitants, qui n'en savent pas plus qu'avant. Ce qu'ils en disent, taisent ou nient relève du chantier B.

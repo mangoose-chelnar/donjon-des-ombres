@@ -1235,3 +1235,82 @@ simulation et de la guerre souterraine, les cités des hommes-rats (A32).
 - **Défaut relevé, hors de ce lot.** La visionneuse refuse `assets/ia/comprendre.bin` (erreur 415, type de fichier non
   admis). Ce sont les poids du modèle de compréhension du chantier B : sur la page, la saisie libre risque de ne pas
   disposer de son modèle. À signaler au chantier B ; non corrigé ici.
+
+
+## Pack hommes-rats (A11) — V1
+
+- **Audit.** Existant : un modèle (ratier des cryptes, Bestiaire des Landres, CC0 : museau, queue à trois os, griffes), le
+  rat de la faune, trois créatures au bestiaire (guerrier, frondeur, rat-ogre : le même modèle teinté), la faction
+  `hommes-rats` de la guerre souterraine et des réseaux, le rythme nocturne (`nuit.js`), le profil « fragile » du moteur
+  tactique. Rien de tout cela n'est doublé : le pack enrichit ces sources.
+- **Modèles.** `tools/generer-hommes-rats.mjs` tire quinze hommes-rats du même corps par les outils communs
+  (`pack-modulaire.mjs` : morphologie, posture durable, pelages de clan, pièces d'équipement) et le rat géant du rat de la
+  faune (`deriver`). Seize pièces d'équipement nouvelles dans la bibliothèque commune (épée, pique, hallebarde, targe,
+  lames, fouet, long fusil, mitraille, encensoir, générateur, capuche, cornes, plastron, chaînes, guenilles) et une
+  matière luisante, `malepierre`. La correspondance des matériaux d'origine (`matiereCommune`) est désormais partagée avec
+  le pack morts-vivants. L'ancien `assets/models/ratier_des_cryptes.glb` est retiré des modèles servis ; la source reste
+  dans `assets/packs/hommes-rats-source/`.
+- **Données.** `src/hommes-rats.js` (pur) : seize archétypes (rôle, clan, priorité, habitats, cycle, combat avec
+  couardise et seuil de nombre, sens, place dans la société), six clans et leurs rivaux, hiérarchie « peur et intérêt ».
+- **Ce que le jeu en lit.** (1) Le cycle : portée de détection réduite le jour en surface, entière la nuit, jamais
+  « terré » sous terre. (2) La couardise : `combat-ia.js` prend le sang-froid d'un homme-rat dans sa fiche au lieu de la
+  valeur unique des « fragiles » — l'esclave rompt le premier, la vermine tient, moine et encenseur ne fuient pas. Le
+  rat commun se bat désormais aux côtés des hommes-rats. Aucune formule du moteur n'est modifiée.
+  (3) Le bestiaire : douze créatures nouvelles, quatre reprises ; le frondeur devient le coureur nocturne (même
+  identifiant, sauvegardes intactes). (4) Les boyaux des fouisseurs (donjons à deux niveaux) : esclave, coureur d'égout et vermine au second niveau
+  seulement ; le premier niveau, celui des sauvegardes en cours, ne change pas. Les égouts sous les quais n'ont qu'un
+  niveau : inchangés.
+- **Paquets de modèles.** Les créatures sont réparties en deux fichiers (`pack-creatures.json` : peaux-vertes et grands ;
+  `pack-creatures2.json` : morts-vivants, hommes-rats et suivants) pour rester sous la taille admise par fichier.
+- **Enregistré, non développé** (lots destinataires) : société souterraine vivante, patrouilles, travailleurs, réserves
+  (A32, A33) ; égouts comme habitat (A29) ; surnombre, fuite collective, réaction à la peur (A38) ; embuscade, trahison,
+  commandement de l'arrière, maître de meute et bêtes lâchées (A39) ; rivalités de clans et raids nocturnes (simulation,
+  A41) ; ce que les habitants en savent ou en nient (chantier B).
+- **Limites.** Une seule base anatomique : les silhouettes diffèrent par la carrure, la posture et l'équipement, pas par
+  le maillage. Oreilles rondes et jambes seulement fléchies : la base digitigrade demandée reste à faire (V2). La liste
+  de bande de surface et son meneur (`BAND`, `MENEUR`) sont prêtes mais sans emploi tant que la simulation ne produit
+  pas de groupe d'hommes-rats en surface : non vérifié en jeu.
+
+
+## Cahier des charges reçu — météo locale (réparti sur A01, A02, A03, A35, A67 et B05 ; pas de chantier nouveau)
+
+**Principe.** Le temps dépend de l'endroit, du relief, de l'altitude, de la saison et de l'heure ; la province n'a pas
+partout le même temps. Il évolue progressivement : on voit un orage approcher, on quitte une vallée brumeuse, on atteint
+la neige en montant. Pas de tirage indépendant à chaque parcelle. Le brouillard météorologique reste distinct du
+brouillard technique du rendu. Valeurs d'équilibrage fictives, non un modèle validé. **Enrichir le gestionnaire
+existant, ne pas en créer un second.**
+
+**Audit de l'existant (`src/weather.js`, lu par `game.js`).** Six temps (clair, couvert, brume, pluie, orage, neige) ;
+tirage pondéré par saison et par milieu (marais, forêt, collines, plaine, est de la province) ; manteau de neige ;
+ciel, lunes, précipitations. Manques au regard du cahier des charges : le tirage est indépendant par case de 15 km et
+par tranche de 4 h (ni front qui se déplace, ni transition) ; ni altitude, ni température, ni heure (brume du matin,
+gelée) ; pas de « partiellement nuageux » ni de grésil ; vallée, bord de rivière, ville, montagne et souterrain non
+distingués ; phénomènes localisés absents ; conséquences limitées à ce que lisent déjà bivouac, déplacement et rendu.
+
+**Milieux.** Plaine : vent, pluie, couvert, orages. Vallée : brouillard matinal, humidité, inversion. Forêt : humidité,
+vent atténué, ombre, brume. Marécage : brouillard fréquent. Collines : vent, averses, brouillard sur les hauteurs.
+Montagne : neige, gel, vents violents, orages. Haute montagne : blizzard, neige persistante. Bord de rivière : brume
+matinale, crue. Ville : vent atténué, boue, un peu plus chaud. Souterrain : température stable, humidité, courants d'air.
+
+**Saisons, basses terres (printemps / été / automne / hiver, en %).** Ensoleillé 22 / 38 / 16 / 12 ; partiellement
+nuageux 25 / 23 / 20 / 18 ; couvert 20 / 15 / 25 / 25 ; pluie 23 / 12 / 23 / 12 ; orage 5 / 10 / 4 / 1 ; brouillard
+3 / 2 / 10 / 8 ; neige ou grésil 2 / 0 / 2 / 24.
+
+**Températures de plaine (jour ; nuit).** Printemps 8 à 18 °C ; 0 à 9. Été 18 à 30 ; 10 à 18. Automne 5 à 16 ; −2 à 8.
+Hiver −5 à 6 ; −12 à 0. Environ −0,6 °C par 100 m d'altitude, avec variations locales.
+
+**Phénomènes localisés.** Gelées matinales, rosée, brouillard de vallée, neige et congères, grêle, canicule, sécheresse,
+crues et inondations, tempêtes, verglas, avalanches, phénomènes surnaturels rares liés aux événements magiques.
+
+**Trois niveaux de calcul.** Climat régional (100 à 200 km : tendances saisonnières) ; front (20 à 80 km : déplacement
+des perturbations) ; microclimat (0,5 à 5 km : altitude, forêt, rivière, exposition).
+
+**Conséquences, par système.** Déplacement (boue, neige, glissades) ; fatigue (chaleur, froid, vent) ; bivouac (sommeil,
+protection) ; combat (visibilité, tirs, mobilité) ; agriculture (rendement, sécheresse, gelées) ; transport (routes
+impraticables, retards) ; faune (migration, abris) ; hordes (itinéraires, repos) ; PNJ (vêtements, abri) ; dialogue
+(prévisions empiriques, selon l'expérience et l'horizon de chacun) ; rendu (nuages, pluie, neige, brouillard, état du sol).
+
+**Répartition.** Socle commun (dans `weather.js` : fronts, altitude, température, heure, milieux) à poser avec le premier
+complément. A01 : météo et confort du bivouac. A02 : influence sur les déplacements. A03 : variations jour et nuit.
+A35 : terrain et conditions en combat. A67 : rendu et optimisation. B05 (autre discussion) : savoir météorologique et
+réactions des PNJ. Agriculture, transport, faune et hordes : à rattacher aux lots qui portent ces systèmes.

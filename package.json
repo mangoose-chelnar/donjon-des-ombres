@@ -95,7 +95,9 @@
     "test:pack-grands": "node tools/test-pack-grands.mjs",
     "generer:grands": "node tools/generer-grands.mjs",
     "test:pack-morts-vivants": "node tools/test-pack-morts-vivants.mjs",
-    "generer:morts-vivants": "node tools/generer-morts-vivants.mjs"
+    "generer:morts-vivants": "node tools/generer-morts-vivants.mjs",
+    "test:pack-hommes-rats": "node tools/test-pack-hommes-rats.mjs",
+    "generer:hommes-rats": "node tools/generer-hommes-rats.mjs"
   },
   "donjon": {
     "depot": "mangoose-chelnar/donjon-des-ombres",
