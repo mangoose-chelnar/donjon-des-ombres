@@ -17,6 +17,7 @@ export const FAMILLES = [
   ['demons', /^dm_/, 'démons du Chaos'],
   ['humains', /^(brigand_|rogue_|barbarian$|knight$|mage$)/, 'brigands et aventuriers'],
   ['montures', /^mt_/, 'montures et véhicules'],
+  ['soldats', /^sd_/, 'soldats impériaux'],
   ['pv', /^(an_|h_|sd_|rn?_(pierre|bloc|monolithe|aiguille|falaise|eboulis|corniche|grotte|surplomb|strate|cairn|pierrier)_\d+$)/, 'faune, habitants armés et roches'],
   ['decor', /./, 'décor, mobilier, objets'],
 ];

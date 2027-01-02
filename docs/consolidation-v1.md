@@ -1456,3 +1456,38 @@ pas : bestiaire, extensions et sauvegardes ne voient aucune différence.
 - **Fichiers servis après mise à jour.** 198 fichiers ; les neuf fichiers modifiés ou ajoutés par ce lot ont, sur la page, la
   même empreinte SHA-256 que le dépôt ; les 189 autres n'ont pas changé depuis la comparaison complète d'A12. Servi sans
   fichiers `.glb`, le jeu charge les démons essayés depuis leur paquet. Rendu 3D de la page : non validé.
+
+
+## A14 — Soldats impériaux, patrouilles, cavalerie et alertes (V1)
+
+- **Audit.** Existaient : huit soldats (générateur paramétrique `tools/generer-soldats.mjs`, modèles originaux), des
+  garnisons par secteur tenues par la simulation (grand livre des recrues et des morts), des patrouilles déjà détachées de
+  leur garnison et rendues au retour, des armées envoyées par le commandement (poids figés), des gardes en ville, des
+  cavaliers et des attelages (`montures-rendu.js`). Aucun soldat n'était tiré au hasard par parcelle : les rencontres du
+  terrain excluent l'Empire. Rien n'est doublé ; tout ce qui suit enrichit ces sources.
+- **Ce qui ne respectait pas le complément « patrouilles »** : le départ se décidait par tirage (une garnison de douze
+  hommes sortait ou non selon un hasard du jour), sans mission, sans priorité des chemins, sans type ni rayon, sans
+  part de garde ni de réserve, sans cavalerie ni météo. C'est remplacé.
+- **Pack.** Trente-deux archétypes : les huit anciens, inchangés, et vingt-quatre nouveaux. Uniformes : deux couleurs
+  de province en paramètre du générateur (dix provinces, Stirland par défaut). `src/empire.js` : grades, institutions,
+  dix emplois du temps, profils de combat et sens individualisés, besoins, formations, hiérarchie, groupes,
+  infrastructures, logistique, machines, événements, relations, service selon la météo.
+- **Règles** (`src/garnisons.js`, pur, tables remplaçables pour d'autres factions organisées) : répartition garde,
+  repos, réserve, patrouille ; défense minimale ; priorité des chemins ; cinq types de sortie (effectif, rayon, durée) ;
+  compositions, commandant en tête, aucun spécialiste d'office ; vitesses à pied et monté par terrain ; chaîne d'alerte
+  (témoin, transmission, réception, mobilisation, trajet) ; sept niveaux d'urgence ; partage des moyens.
+- **Simulation** (`populations.js`). Chaque jour, chaque garnison forme ses sorties avec ce qu'elle a vraiment : les
+  hommes et les chevaux quittent la garnison au départ, y reviennent au retour, moins les pertes. Une garnison de moins
+  de six hommes ne sort pas. Tempête : seules les rondes essentielles. Alerte élevée ou siège : tout le monde aux murs.
+  Les raids de la simulation deviennent des incidents ; sans témoin ou sans garnison à portée, ils restent inconnus ;
+  sinon la réserve part, à cheval si l'écurie le permet, et peut arriver trop tard. Anciennes sauvegardes : les
+  patrouilles d'avant rentrent, les écuries sont déduites des lieux une fois.
+- **Mesures.** 197 garnisons, 3 673 hommes ; un jour ordinaire : environ 170 sorties, 19 % des hommes dehors, de 3 à
+  8 sorties montées. Sur 120 jours simulés loin du joueur : 60 incidents consignés, 29 restés inconnus, 10 secourus,
+  21 où les secours sont arrivés trop tard.
+- **En jeu.** Une sortie se montre telle que sa garnison l'a formée (composition, commandant en tête, à cheval si elle
+  est montée), seulement pendant ses heures de service, sur sa route ; elle est neutre envers le joueur.
+- **Écarts assumés.** La simulation avance au jour : une sortie part et rentre dans la journée, les escortes et
+  expéditions de plusieurs jours restent les armées du commandement existant. Les garnisons sont tenues par secteur
+  (chef-lieu), pas lieu par lieu ; les plafonds par type de lieu sont des bornes de contrôle. Les montures sont comptées,
+  pas suivies une à une. Cor, cloche et feu d'alarme sont calculables mais la simulation n'emploie que le messager.

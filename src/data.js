@@ -5,6 +5,7 @@ import { artMortVivant } from './morts-vivants-modeles.js';
 import { artHommeRat } from './hommes-rats-modeles.js';
 import { artHommeBete } from './hommes-betes-modeles.js';
 import { artDemon } from './demons-modeles.js';
+import { SOLDATS, HAUTEUR, soldat } from './soldats.js';
 import { ARCANA } from './magie-catalogue.js';
 // Données du jeu : classes, objets, sorts, bestiaire, héros de départ.
 
@@ -241,6 +242,39 @@ export const MONSTERS = {
   heraut_slaanesh: { name: 'Héraut de Slaanesh', hp: 70, B: 16, dmg: [8, 15], acc: 84, def: 24, armor: 0, speed: 7.0, xp: 280, gold: [0, 0], h: 2.1, aggro: 34, demon: true, art: artDemon('heraut_slaanesh') },
   gardien_secrets: { name: 'Gardien des secrets', hp: 230, B: 28, F: 7, dmg: [14, 24], acc: 86, def: 18, armor: 1, speed: 6.4, xp: 900, gold: [0, 0], h: 4.6, aggro: 40, boss: true, demon: true, art: artDemon('gardien_secrets') },
   prince_demon: { name: 'Prince démon', hp: 180, B: 26, F: 7, dmg: [12, 22], acc: 82, def: 12, armor: 3, speed: 5.6, xp: 700, gold: [0, 0], h: 3.05, aggro: 36, boss: true, demon: true, art: artDemon('prince_demon') },
+  /* pack soldats impériaux (A14) : des vivants, qui se fatiguent et peuvent rompre ; règle du jeu : 30 Blessures et Force 8 au plus. Présents au bestiaire pour le combat ; ils ne rôdent nulle part en ennemis. */
+  imp_milicien: { name: SOLDATS.milicien, hp: 14, dmg: [2, 6], acc: 58, def: 8, armor: 0, speed: 4.6, xp: 10, gold: [1, 2], h: HAUTEUR.milicien, aggro: 26, empire: true, art: soldat('milicien') },
+  imp_garde: { name: SOLDATS.garde, hp: 22, dmg: [3, 8], acc: 66, def: 10, armor: 2, speed: 4.8, xp: 20, gold: [1, 2], h: HAUTEUR.garde, aggro: 26, empire: true, art: soldat('garde') },
+  imp_patrouilleur: { name: SOLDATS.patrouilleur, hp: 22, dmg: [3, 8], acc: 68, def: 12, armor: 1, speed: 5.0, xp: 22, gold: [1, 2], h: HAUTEUR.patrouilleur, aggro: 26, empire: true, art: soldat('patrouilleur') },
+  imp_eclaireur: { name: SOLDATS.eclaireur, hp: 18, ranged: 20, dmg: [3, 7], acc: 70, def: 16, armor: 0, speed: 5.4, xp: 24, gold: [1, 3], h: HAUTEUR.eclaireur, aggro: 28, empire: true, art: soldat('eclaireur') },
+  imp_archer: { name: SOLDATS.archer, hp: 18, ranged: 22, dmg: [3, 8], acc: 72, def: 12, armor: 0, speed: 5.0, xp: 24, gold: [1, 3], h: HAUTEUR.archer, aggro: 28, empire: true, art: soldat('archer') },
+  imp_sergent_garde: { name: SOLDATS.sergent_garde, hp: 28, dmg: [4, 9], acc: 72, def: 12, armor: 2, speed: 4.8, xp: 36, gold: [1, 4], h: HAUTEUR.sergent_garde, aggro: 26, empire: true, art: soldat('sergent_garde') },
+  imp_lancier: { name: SOLDATS.lancier, hp: 24, dmg: [4, 9], acc: 68, def: 12, armor: 1, speed: 4.8, xp: 24, gold: [1, 3], h: HAUTEUR.lancier, aggro: 26, empire: true, art: soldat('lancier') },
+  imp_epeiste: { name: SOLDATS.epeiste, hp: 26, dmg: [4, 10], acc: 72, def: 14, armor: 2, speed: 4.8, xp: 28, gold: [1, 3], h: HAUTEUR.epeiste, aggro: 26, empire: true, art: soldat('epeiste') },
+  imp_hallebardier: { name: SOLDATS.hallebardier, hp: 28, dmg: [5, 11], acc: 72, def: 10, armor: 2, speed: 4.6, xp: 32, gold: [1, 4], h: HAUTEUR.hallebardier, aggro: 26, empire: true, art: soldat('hallebardier') },
+  imp_joueur_epee: { name: SOLDATS.joueur_epee, hp: 46, dmg: [7, 14], acc: 80, def: 12, armor: 4, speed: 4.4, xp: 90, gold: [1, 11], h: HAUTEUR.joueur_epee, aggro: 26, empire: true, art: soldat('joueur_epee') },
+  imp_arbaletrier: { name: SOLDATS.arbaletrier, hp: 20, ranged: 24, dmg: [4, 10], acc: 70, def: 8, armor: 1, speed: 4.6, xp: 30, gold: [1, 3], h: HAUTEUR.arbaletrier, aggro: 30, empire: true, art: soldat('arbaletrier') },
+  imp_arquebusier: { name: SOLDATS.arquebusier, hp: 20, ranged: 26, dmg: [5, 12], acc: 66, def: 8, armor: 1, speed: 4.6, xp: 34, gold: [1, 4], h: HAUTEUR.arquebusier, aggro: 32, empire: true, art: soldat('arquebusier') },
+  imp_banniere: { name: SOLDATS.banniere, hp: 28, dmg: [3, 8], acc: 66, def: 10, armor: 2, speed: 4.6, xp: 40, gold: [1, 5], h: HAUTEUR.banniere, aggro: 26, empire: true, art: soldat('banniere') },
+  imp_musicien: { name: SOLDATS.musicien, hp: 18, dmg: [2, 6], acc: 60, def: 10, armor: 0, speed: 4.8, xp: 16, gold: [1, 2], h: HAUTEUR.musicien, aggro: 26, empire: true, art: soldat('musicien') },
+  imp_sergent: { name: SOLDATS.sergent, hp: 34, dmg: [5, 11], acc: 76, def: 12, armor: 2, speed: 4.8, xp: 50, gold: [1, 6], h: HAUTEUR.sergent, aggro: 26, empire: true, art: soldat('sergent') },
+  imp_officier: { name: SOLDATS.officier, hp: 60, B: 14, dmg: [7, 14], acc: 80, def: 14, armor: 3, speed: 4.8, xp: 140, gold: [1, 17], h: HAUTEUR.officier, aggro: 26, empire: true, art: soldat('officier') },
+  imp_pistolier: { name: SOLDATS.pistolier, hp: 26, ranged: 12, dmg: [4, 10], acc: 70, def: 14, armor: 2, speed: 5.4, xp: 44, gold: [1, 5], h: HAUTEUR.pistolier, aggro: 28, empire: true, art: soldat('pistolier') },
+  imp_escorteur: { name: SOLDATS.escorteur, hp: 26, ranged: 24, dmg: [5, 12], acc: 68, def: 12, armor: 2, speed: 5.0, xp: 46, gold: [1, 5], h: HAUTEUR.escorteur, aggro: 30, empire: true, art: soldat('escorteur') },
+  imp_chevalier: { name: SOLDATS.chevalier, hp: 56, dmg: [8, 15], acc: 80, def: 12, armor: 4, speed: 4.6, xp: 120, gold: [1, 15], h: HAUTEUR.chevalier, aggro: 26, empire: true, art: soldat('chevalier') },
+  imp_reiksguard: { name: SOLDATS.reiksguard, hp: 66, dmg: [8, 16], acc: 84, def: 14, armor: 4, speed: 4.6, xp: 160, gold: [1, 20], h: HAUTEUR.reiksguard, aggro: 26, empire: true, art: soldat('reiksguard') },
+  imp_loup_blanc: { name: SOLDATS.loup_blanc, hp: 64, dmg: [9, 17], acc: 82, def: 10, armor: 4, speed: 4.6, xp: 160, gold: [1, 20], h: HAUTEUR.loup_blanc, aggro: 26, empire: true, art: soldat('loup_blanc') },
+  imp_demigriffon: { name: SOLDATS.demigriffon, hp: 80, B: 18, dmg: [10, 18], acc: 82, def: 10, armor: 4, speed: 4.8, xp: 200, gold: [1, 25], h: HAUTEUR.demigriffon, aggro: 26, empire: true, art: soldat('demigriffon') },
+  imp_ingenieur: { name: SOLDATS.ingenieur, hp: 20, ranged: 12, dmg: [3, 8], acc: 66, def: 10, armor: 0, speed: 4.6, xp: 40, gold: [1, 5], h: HAUTEUR.ingenieur, aggro: 28, empire: true, art: soldat('ingenieur') },
+  imp_maitre_ingenieur: { name: SOLDATS.maitre_ingenieur, hp: 30, ranged: 14, dmg: [4, 10], acc: 72, def: 12, armor: 1, speed: 4.6, xp: 90, gold: [1, 11], h: HAUTEUR.maitre_ingenieur, aggro: 28, empire: true, art: soldat('maitre_ingenieur') },
+  imp_servant: { name: SOLDATS.servant, hp: 16, dmg: [2, 6], acc: 58, def: 8, armor: 0, speed: 4.6, xp: 14, gold: [1, 2], h: HAUTEUR.servant, aggro: 26, empire: true, art: soldat('servant') },
+  imp_chirurgien: { name: SOLDATS.chirurgien, hp: 16, dmg: [1, 5], acc: 55, def: 10, armor: 0, speed: 4.6, xp: 20, gold: [1, 2], h: HAUTEUR.chirurgien, aggro: 26, empire: true, art: soldat('chirurgien') },
+  imp_pretre_sigmar: { name: SOLDATS.pretre_sigmar, hp: 50, holy: true, dmg: [7, 13], acc: 78, def: 12, armor: 2, speed: 4.8, xp: 120, gold: [1, 15], h: HAUTEUR.pretre_sigmar, aggro: 26, empire: true, art: soldat('pretre_sigmar') },
+  imp_repurgateur: { name: SOLDATS.repurgateur, hp: 40, ranged: 12, dmg: [6, 12], acc: 80, def: 16, armor: 1, speed: 5.0, xp: 130, gold: [1, 16], h: HAUTEUR.repurgateur, aggro: 28, empire: true, art: soldat('repurgateur') },
+  imp_sorcier: { name: SOLDATS.sorcier, hp: 28, ranged: 20, dmg: [6, 14], acc: 72, def: 10, armor: 0, speed: 4.4, xp: 130, gold: [1, 16], h: HAUTEUR.sorcier, aggro: 28, empire: true, art: soldat('sorcier') },
+  imp_flagellant: { name: SOLDATS.flagellant, hp: 30, dmg: [5, 12], acc: 70, def: 2, armor: 0, speed: 5.2, xp: 40, gold: [1, 5], h: HAUTEUR.flagellant, aggro: 26, empire: true, art: soldat('flagellant') },
+  imp_general: { name: SOLDATS.general, hp: 90, B: 22, dmg: [8, 16], acc: 84, def: 14, armor: 4, speed: 4.8, xp: 320, gold: [1, 40], h: HAUTEUR.general, aggro: 26, empire: true, art: soldat('general') },
+  imp_grand_maitre: { name: SOLDATS.grand_maitre, hp: 100, B: 24, dmg: [9, 18], acc: 86, def: 14, armor: 4, speed: 4.8, xp: 360, gold: [1, 45], h: HAUTEUR.grand_maitre, aggro: 26, empire: true, art: soldat('grand_maitre') },
   rat_ogre: { name: 'Rat-ogre', hp: 170, B: 22, E: 5, dmg: [8, 18], acc: 78, def: 5, armor: 2, speed: 4.6, xp: 320, gold: [80, 140], h: 3.4, aggro: 30, boss: true, art: artHommeRat('rat_ogre') },
 };
 

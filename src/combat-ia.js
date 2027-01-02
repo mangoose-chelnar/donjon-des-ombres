@@ -4,16 +4,17 @@ import { rayonUnite } from './terrain-tactique.js';
 import { archetypeHommeRat } from './hommes-rats.js';
 import { archetypeHommeBete, sangFroid } from './hommes-betes.js';
 import { sangFroidDemon } from './demons.js';
+import { sangFroidSoldat } from './empire.js';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hp=m=>clamp(m.hp/(m.def.hp||1),0,1);
 const live=m=>!m.dying&&!m.gone&&!m.def.prey&&m.hp>0;
 export function profilEnnemi(m){
- const d=m.def,t=m.type||'',f=d.undead?'morts-vivants':d.demon?'demons':/^(orque|troll|gobelin|hobgobelin|snotling)/.test(t)?'peaux-vertes':/^(brigand|pillard)/.test(t)?'brigands':/^skaven|^rat_ogre|^rat$/.test(t)?'skavens':archetypeHommeBete(t)?'hommes-betes':t==='loup'?'loups':t==='goule'?'goules':t;
+ const d=m.def,t=m.type||'',f=d.empire?'empire':d.undead?'morts-vivants':d.demon?'demons':/^(orque|troll|gobelin|hobgobelin|snotling)/.test(t)?'peaux-vertes':/^(brigand|pillard)/.test(t)?'brigands':/^skaven|^rat_ogre|^rat$/.test(t)?'skavens':archetypeHommeBete(t)?'hommes-betes':t==='loup'?'loups':t==='goule'?'goules':t;
  const fragile=/^(gobelin|snotling|skaven|brigand|loup)/.test(t), fearless=!!(d.undead||d.boss);
  const role=d.ranged?'tir':d.armor>=2||d.hp>=70||d.art?.shield||d.art?.attach?.handslotl||d.art?.hold?.some(a=>/shield/i.test(a))?'avant-garde':d.speed>=4.4||fragile?'flanc':'ligne';
  const hr=archetypeHommeRat(t); /* hommes-rats : la couardise vient de la fiche de l'archétype (src/hommes-rats.js) */
- return {faction:f,role,nerve:fearless?0:d.demon&&sangFroidDemon(t)!=null?sangFroidDemon(t) /* démons : retraite tactique rare, selon la fiche */:hr?hr.combat.couardise/100:archetypeHommeBete(t)?sangFroid(t) /* hommes-bêtes : le moral de la fiche */:fragile?.86:/^(orque|troll)/.test(t)?.22:.52, fearless,
+ return {faction:f,role,nerve:fearless?0:d.empire&&sangFroidSoldat(t)!=null?sangFroidSoldat(t) /* soldats : le moral de la fiche, du milicien à l'élite */:d.demon&&sangFroidDemon(t)!=null?sangFroidDemon(t) /* démons : retraite tactique rare, selon la fiche */:hr?hr.combat.couardise/100:archetypeHommeBete(t)?sangFroid(t) /* hommes-bêtes : le moral de la fiche */:fragile?.86:/^(orque|troll)/.test(t)?.22:.52, fearless,
   but:m.mission||(d.boss||t==='ours'||t==='sanglier'?'defendre':f==='loups'||t==='lynx'?'chasser':f==='brigands'||f==='skavens'?'piller':'attaquer')};
 }
 export function allies(a,b){
