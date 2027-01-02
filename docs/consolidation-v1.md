@@ -23,7 +23,7 @@ visée. **Travaux** = ce qu'il faut faire, du plus sûr au plus risqué. Les poi
 | Routes | Graphe de surface, chemins ruraux, réseau souterrain séparés | moyenne | 5 |
 | Bestiaire | Catalogue unique, mais listes de bandes ailleurs | faible | 5 |
 | Combat | Escarmouche dans `game.js`, formations dans `batailles.js` | forte | 6 |
-| Dialogues | Moteur commun, mais textes de service hors moteur | moyenne | au fil de l'eau |
+| Dialogues | Moteur commun unique (B01) ; textes d'étal encore hors moteur | faible | au fil de l'eau |
 
 ## 1. Assets
 
@@ -142,7 +142,7 @@ huit composantes, tirée de ce que les systèmes existants savent déjà — rie
 | Connaissances | horizon, sujets, clé de mémoire, affinité | `dialogue-horizon.js`, `METIERS`, mémoire de dialogue |
 | Localisation | lieu, domicile, travail, déplacement | foyers, sites, cités |
 | État | santé, fatigue, blessures, activité | état du foyer, emploi du temps |
-| Relations | famille, faction, réputation | registres, mémoire de dialogue |
+| Relations | famille, faction, réputation, relation personnelle (six dimensions, souvenirs, faveurs) | registres, `politique.js`, registre des relations (`memoire.js`, B03) |
 
 Un **profil** est permanent (identité, société, apparence, relations) ; un **rôle** est
 temporaire (en voyage, réfugié, de garde, en deuil, nouvel arrivant, compagnon) ; une
@@ -472,12 +472,19 @@ Fait : compréhension des questions tapées par un réseau figé (`comprendre.js
 Fait : contrat de faits complété (`lieu`, `temoin`, `certitude` déduite) dans `normalizeFact` et `dialogues.js`, sans second registre ; les relances d'enquête relisent le fait déjà su et `contactsOf`.
 Fait : missions générées dans un seul gestionnaire (`missions.js`, modèles dans `missions-modeles.js`) ; les quêtes écrites (`DB.quests`, `G.quests`) et le petit service de ration restent. Politique (`politique.js`) : réputation publique de la compagnie, loyauté, relations lues dans l'économie et la stratégie ; l'affinité et la confiance restent dans la mémoire de dialogue, sans doublon.
 Fait : initiative des PNJ (`pnj-initiative.js`) calculée à la demande sur la mémoire de dialogue, les faits connus et le gestionnaire des missions, sans état propre hors `initiatives` ; les nouvelles gardent un seul réseau (`dialogue-nouvelles.js`), désormais avec porteurs (convois, patrouilles, messagers, voyageurs), qui porte aussi les actes de la compagnie.
-Fait : interactions sociales (`social.js`, `dialogue-influence.js`) sans registre parallèle : la chance se lit dans les carrières, la mémoire, le caractère (`pnj-initiative.js`) et la réputation (`politique.js`) ; les effets passent par le gestionnaire des missions (`appliquer`), la patrouille par la simulation des populations ; seul `flags.social` (mensonges, promesses, dettes) est nouveau. Compétences : une seule source, le catalogue des carrières ; `docs/matrice-competences.md` (généré par `tools/matrice-competences.mjs`, vérifié par son test) dit quels talents, savoir-faire et caractéristiques sont reliés à quel module, avant d'en relier d'autres.
+Fait : interactions sociales (`social.js`, `dialogue-influence.js`) sans registre parallèle : la chance se lit dans les carrières, la mémoire, le caractère (`pnj-initiative.js`) et la réputation (`politique.js`) ; les effets passent par le gestionnaire des missions (`appliquer`), la patrouille par la simulation des populations ; seul `flags.social` (mensonges, promesses, dettes) est nouveau. Compétences : une seule source, le catalogue des carrières ; `docs/matrice-competences.md` (généré par `tools/matrice-competences.mjs`, vérifié par son test) dit quels talents, savoir-faire et caractéristiques sont reliés à quel module, avant d'en relier d'autres. Fait : compétences d'aventure (`competences-terrain.js`) sans simulateur ni compétence nouvelle : elles lisent la patine, les souterrains et les groupes de la simulation ; le carnet `decouvertes.js` est la seule source de ce que la compagnie a repéré (journal, carte, faits signalés) ; la matrice est régénérée par `npm run test:tout`. Parole V2 : les compétences sociales sont des noms posés sur l'existant (`competences-sociales.js`), les degrés affinent les quatre issues du lot 4 sans les remplacer ; le contrôle du sens (`sensGarde`) est la seule garde des répliques du modèle, et le banc indépendant (`tools/parole/audit/banc.mjs`, lieux réservés) la seule mesure de référence.
 
 **Cible.** Une source de connaissances alimentée par les autres systèmes ; les services
 restent des actions, mais ce qu'ils disent vient de la même source.
 
-**Travaux.** Faire lire `rumeurAuberge` et les nouvelles d'étal dans `dialogue-nouvelles.js`.
+Fait (B04) : une seule source des formules du moteur (`dialogue-voix.js` : accueil, cadres d'ouï-dire, refus, ignorance, adresse) ; les formules situées ne sont dites que si le contexte du moteur les justifie (`CONDITIONS`) ; les accueils par peuple en dur et le cadre d'ouï-dire unique sont remplacés ; voir `docs/b04-voix-pnj.md`.
+Fait (B07) : un seul assemblage de l'écran de dialogue (`ecranDialogue`, `dialogue-choix.js`), lu par l'interface et par les tests ; voir `docs/b07-choix-contextuels.md`.
+Fait (B06) : une seule mémoire des savoirs (celle du PNJ, `m.knowledge`) ; les objets d'enquête (`enquetes.js`) lisent les camps, rapports et alertes réels sans second gestionnaire ; un seul décalage de jours entre simulation et dialogue (`jourDialogue`, repris par le réseau des nouvelles) ; voir `docs/b06-savoir-revelation.md`.
+Fait (B05) : une seule table des événements militaires racontés (`dialogue-nouvelles.js`), une seule définition de la disette (`enDisette`) et du prix d'équilibre (`prixEquilibre`, `economie.js`) ; les réactions des PNJ (`dialogue-reactions.js`) lisent ces sources sans rien écrire.
+Fait (B03) : une seule mémoire des relations (`memoire.js`) par identifiant permanent ; affinité tenue là (copie de lecture dans la conversation), tirage « rancunier » partagé avec `pnj-initiative.js` ; promesses, mensonges et dettes restent dans `social.js` ; voir `docs/b03-memoire-relations.md`.
+Fait (B01) : `rumeurAuberge` lit les faits de la salle par le contrat commun ; un seul appel du moteur (`ui.js`) ; banc permanent `npm run banc:dialogues` ; voir `docs/b01-consolidation-dialogues.md`.
+
+**Travaux.** Faire passer les textes d'étal (`marches.js`) par le moteur.
 
 ## Ordre proposé
 
@@ -1491,3 +1498,5 @@ pas : bestiaire, extensions et sauvegardes ne voient aucune différence.
   expéditions de plusieurs jours restent les armées du commandement existant. Les garnisons sont tenues par secteur
   (chef-lieu), pas lieu par lieu ; les plafonds par type de lieu sont des bornes de contrôle. Les montures sont comptées,
   pas suivies une à une. Cor, cloche et feu d'alarme sont calculables mais la simulation n'emploie que le messager.
+
+Suspendu (B08) : la lecture commune des événements est le réseau des nouvelles ; inventaire dans `docs/lecture-evenements.md`, aucun code.

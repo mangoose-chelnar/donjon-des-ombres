@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import '../src/dialogue-contenu.js';
 import '../src/politique-sources.js'; // pack « politique » (lot 2)
+import '../src/decouvertes.js'; // pack « découvertes » (Compétences et aventure V1)
+import '../src/enquetes-camps.js'; // pack « enquêtes » (B06) : enrichit le sujet « sécurité », sans sujet propre
 import { TOPICS, dialoguePacks } from '../src/dialogue-registre.js';
 const journal='docs/dialogues-evolutions.md';
 export function checkEvolution(files,addedText=''){
@@ -16,7 +18,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const packs=dialoguePacks();
  for(const id of ['economie','transports','consequences','exploration','institutions','societe','cartographie','combat'])assert.ok(packs.some(p=>p.id===id));
  for(const p of packs){
-  assert.ok(p.topics.length&&p.providers.length,'Pack sans sujet ou source : '+p.id);
+  assert.ok(p.providers.length,'Pack sans source : '+p.id); // un pack peut n'enrichir que des sujets existants (B06)
   for(const id of p.topics)assert.equal(TOPICS[id].pack,p.id);
  }
  assert.ok(Object.keys(TOPICS).length>=29);

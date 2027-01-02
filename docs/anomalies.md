@@ -16,3 +16,15 @@ Une anomalie par défaut constaté hors du lot en cours. Chantier destinataire, 
 - **Pistes, non essayées.** Servir les poids sous une extension admise (par exemple `.json` en base64, comme les paquets de
   modèles), ou les découper ; vérifier aussi `parole.bin`.
 - **État** : ouverte, non corrigée par le chantier A.
+
+## ANO-002 — Les journaux d'événements du monde sont saturés en moins de vingt jours
+
+- **Destinataire** : chantier A (simulation du monde). **Ouverte** le 02/01/2027 par le chantier B, cadrage B08 (0.0.78).
+- **Constat.** Partie réelle, départ à Wurtbad, vingt jours joués : le journal militaire (`S.events`, 700 entrées,
+  `strategie/monde.js`) est plein, dont 406 migrations de faune ; le journal économique (`eco.events`, 500 entrées,
+  `economie.js`) est plein, dont 489 départs et livraisons ordinaires. Les événements plus anciens sont perdus.
+- **Conséquence.** Aucune pour les dialogues actuels : le réseau des nouvelles (B05) recopie chaque jour les faits
+  racontables avec leur identifiant. Un lecteur futur de l'histoire du monde (maître du jeu) n'aurait que quelques jours.
+- **Pistes, non essayées.** Tenir les événements fréquents et sans portée (migrations, départs) hors du journal, par
+  leurs seuls compteurs, ou donner un plafond par type. Cela touche la simulation : à décider par le chantier A.
+- **État** : ouverte.

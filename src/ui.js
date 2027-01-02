@@ -1,17 +1,23 @@
 import {carteRurale,siteRural,TYPES_RURAUX} from './sites-ruraux.js';
 // Interface : HUD, panneaux (fiche, sac, sorts, dialogue, boutique, journal, carte, menu), écran titre.
 import { DB } from './registry.js';
-import { topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, relance as dialogueRelance, taskAction, tasks as dialogueTasks } from './dialogues.js';
+import { topicOf, stateOf as dialogueState, begin as dialogueBegin, answer as dialogueAnswer, relance as dialogueRelance, taskAction, tasks as dialogueTasks, getMemory as memoireDe, profession as professionDe, skillFor as competence } from './dialogues.js';
 import { contactsOf } from './dialogue-social.js';
+import { relationLue, lecture as lectureRelation } from './memoire.js';
+import { rappelSocial, etatSocial } from './social.js';
 import { makeDialogueContext } from './dialogue-province.js';
 import { TOPICS } from './dialogue-registre.js';
-import { chargerIA, chargerComprehension, sujetDeQuestion, iaDisponible, parler } from './dialogue-ia.js';
-import { choixDialogue, pageDialogue, relancesProposees, MAX_CHOIX } from './dialogue-choix.js';
+import { chargerIA, chargerComprehension, sujetDeQuestion, intentionDeQuestion, iaDisponible, parler } from './dialogue-ia.js';
+import { choixDialogue, pageDialogue, relancesProposees, ecranDialogue } from './dialogue-choix.js';
 import { solliciter, choixMission, acteMission, mondeMissions, offreOuverteDe, etatMissions, choixTiers, acteDeTiers, acteSpontane, appliquer as appliquerMission } from './dialogue-missions.js';
 import { choisirInitiative, effetsInitiative } from './pnj-initiative.js';
-import { getMemory as memoireDe, profession as professionDe, skillFor as competence } from './dialogues.js';
 import { populationsState, demanderPatrouille } from './populations.js';
-import { choixSociaux, jouer as jouerSocial, suites as suitesSociales, detailMods } from './dialogue-influence.js';
+import { choixSociaux, jouer as jouerSocial, suites as suitesSociales, detailMods, retenue } from './dialogue-influence.js';
+import { enqueteur } from './competences-terrain.js';
+import { specialisteDe } from './competences-sociales.js';
+import { decouvertes, reperesCarte, noterDecouverte } from './decouvertes.js';
+// B06 : une confidence d'habitant sur un camp se note au journal et sur la carte, telle qu'il la connaît
+function noterPiste(res,npc){const p=res?.piste;if(!p)return;const d=noterDecouverte(G.flags,{...p,jour:Math.floor(G.time/1440),par:npc.name});if(d)log(npc.name+' : '+p.court+' — noté dans le journal et sur la carte.','good');}
 import { economieState } from './economie-province.js';
 import { RACES } from './carrieres/jeu.js';
 import { VOCATIONS, BRANCHES, CARRIERES } from './carrieres/catalogue.js';
@@ -31,6 +37,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let panel = null; // nom du panneau ouvert
 let provinceView={zoom:1,dx:0,dz:0};const mapLayers={relief:true,roads:true,water:true,towns:true,sites:true,transport:true};let miniZoom=1;
+let shopVendeur = null; /* la personne qui tient la boutique ouverte (une remise de faveur ne vaut que chez elle) */
 let carTx = 0, mapMode = 'alentours', mapZoom = 1, mapSel = null, tab = 0, dlg = null, shopId = null, shopTitle = '', onDeath = null, confirmNew = false;
 
 export function initUI() {
@@ -44,7 +51,6 @@ export function initUI() {
   const tactique=document.createElement('button');tactique.dataset.a='tactical';tactique.textContent='Tactique (T)';$('buttons').append(tactique);
   const mini=$('minimap');mini.addEventListener('wheel',e=>{e.preventDefault();miniZoom=Math.max(.6,Math.min(3,miniZoom*(e.deltaY<0?1.25:.8)));minimap();},{passive:false});
   chargerComprehension(); // le réseau de compréhension (4 Mo) ; sans lui, la recherche par mots-clés
-  chargerIA().then(()=>{if(panel==='dialogue')render();}); // le modèle de parole se charge en arrière-plan ; sans lui, les mots-clés
   showTitle();
 }
 initUI.title = () => showTitle();
@@ -81,9 +87,9 @@ const ACTIONS = {
   dialogueRelance: (v) => askRelance(v),
   dialogueMission: (v) => askMission(v),
   dialogueTiers: (v) => askTiers(v),
-  dialogueSocial: (v) => askSocial(v),
+  dialogueSocial: (v) => { const c=socialIci().find(x=>x.id===v);if(c?.parole?.length>1){dlg.menu='qui:'+v;render();}else askSocial(v); },
   dialogueDetail: () => { try{localStorage.setItem('ddo-social-detail',detailSocial()?'0':'1');}catch(e){} render(); },
-  dialogueOrateur: () => { const L=socialIci();const n=G.party.length;dlg.orateur=((dlg.orateur??L[0]?.orateur??0)+1)%n;render(); },
+  dialogueParole: (v) => { const [id,i]=String(v).split('|');dlg.orateur=+i;askSocial(id); }, // « Qui prend la parole ? » : le joueur choisit l'orateur
   dialogueMenu: (v) => {if(!dlg||panel!=='dialogue')return;dlg.menu=v;dlg.page=0;render();if(v==='keyword')$('dialogue-mot')?.focus();else $('dialogue-choix')?.querySelector('button')?.focus();},
   dialoguePage: (v) => {if(!dlg||panel!=='dialogue')return;dlg.page=Math.max(0,Number(v)||0);render();$('dialogue-choix')?.querySelector('button')?.focus();},
   mapMode: (v) => { mapMode = v; render(); },
@@ -99,9 +105,10 @@ const ACTIONS = {
     if (r === 'close' || !panel) return close();
     if(panel!=='dialogue'||!dlg)return;
     interrompre();
-    dlg.node = r && typeof r === 'object' ? r : talkNode(dlg.npc); dlg.response=null;dlg.menu='main';dlg.page=0;render();
+    dlg.node = r && typeof r === 'object' ? r : talkNode(dlg.npc); dlg.response=null;dlg.menu='main';dlg.page=0;dlg.optPage=0;render();
   },
-  buy: (v) => { const it = DB.items[v]; if (api.pay(api.prixAchat(it.price))) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
+  dialogueOptPage: (v) => { if(!dlg||panel!=='dialogue')return;dlg.optPage=Math.max(0,+v||0);render();$('dialogue-choix')?.querySelector('button')?.focus(); }, // B07 : une longue liste de services (soins) se pagine
+  buy: (v) => { const it = DB.items[v]; if (api.pay(api.prixAchat(it.price, shopVendeur))) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
   sell: (v) => { const id = G.bag[+v], it = DB.items[id]; G.bag.splice(+v, 1); G.gold += Math.floor(it.price / 2); Game.sfx('coin'); render(); },
   save: () => { Game.save(); close(); },
   importer: () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = async () => { const fichier = f.files?.[0]; if (!fichier) return; let r; try { r = Game.importerPartie(await fichier.text()); } catch (e) { r = { ok: false, raison: e.message }; }
@@ -222,7 +229,7 @@ function render() {
   const R = { carriere: () => carrierePanel(G, tab, esc, head), char: charPanel, journal: journalPanel, map: mapPanel, menu: menuPanel, bivouac: bivouacPanel, dialogue: dialoguePanel, shop: shopPanel, death: deathPanel }[panel];
   if (!R) return;
   $('panel').innerHTML = `<div class="sheet ${panel}">${R()}</div>`;
-  if (panel === 'map') { if (mapMode === 'pays') drawMap($('worldmap')); else { const cv = $('worldmap'); dessinerAlentours(cv, G, mapZoom, { lieux: [...lieuxConnus(G.flags),...carteRurale(G.flags)] }); cv.onclick = null; cv.onwheel = (e) => { e.preventDefault(); mapZoom = Math.max(0, Math.min(ECHELLES.length - 1, mapZoom + (e.deltaY > 0 ? 1 : -1))); render(); }; } }
+  if (panel === 'map') { if (mapMode === 'pays') drawMap($('worldmap')); else { const cv = $('worldmap'); dessinerAlentours(cv, G, mapZoom, { lieux: [...lieuxConnus(G.flags),...carteRurale(G.flags)], reperes: reperesCarte(G.flags) }); cv.onclick = null; cv.onwheel = (e) => { e.preventDefault(); mapZoom = Math.max(0, Math.min(ECHELLES.length - 1, mapZoom + (e.deltaY > 0 ? 1 : -1))); render(); }; } }
   if (panel === 'char') $('bigface').appendChild(portrait({ ...G.party[tab].face, cls: G.party[tab].cls }));
   if (panel === 'dialogue' && (dlg.npc.face || dlg.npc.art)) $('npcface').appendChild(portrait(dlg.npc.face || dlg.npc.art));
 }
@@ -267,7 +274,8 @@ function journalPanel() {
   const qs = Object.keys(G.quests).filter((id) => DB.quests[id]).map((id) => { const q = G.quests[id], d = DB.quests[id]; return `<li class="${q.s === 'done' ? 'done' : ''}"><b>${esc(d.name)}</b>${q.s === 'done' ? ' <small>terminée</small>' : ''}<p>${esc(d.text(q, api))}</p></li>`; }).join('');
   const e = api.economie?.(), t = e?.local, labels = {grain:'Céréales',farine:'Farine',pain:'Pain',viande:'Viande',bois:'Bois',minerai:'Minerai',outils:'Outils'};
   const marche = t ? `<section><h3>Marché de ${esc(t.nom)}</h3><p>${Math.round(t.couverture * 100)} % des besoins alimentaires couverts · ${e.convois} convois en province · ${Math.round(t.degats*100)} % dégâts économiques</p><dl class="keys">${Object.entries(t.prix).map(([k,v]) => `<dt>${esc(labels[k] || k)}</dt><dd>${v.toFixed(1)} co/lot · ${Math.floor(t.stocks[k])} lots</dd>`).join('')}</dl></section>` : '';
-  return `${head('Journal de quêtes')}<ul class="quests">${qs || '<li><em>Aucune quête pour le moment. Parlez aux habitants de Leicheberg.</em></li>'}</ul>${marche}${missionsPanel()}${personalTasksPanel()}${rumoursPanel()}`;
+  const dec=decouvertes(G.flags).slice(-12).reverse(),decs=dec.length?`<section><h3>Découvertes de la compagnie</h3><ul class="quests">${dec.map(d=>`<li><b>${esc(d.court.charAt(0).toUpperCase()+d.court.slice(1))}</b> <small>${d.certitude==='sûr'?'vu':'incertain'} · ${esc(d.par||'')}${d.corrige!=null?' · corrigé':''}${Object.keys(d.signale||{}).length?' · signalé':''}</small><p>${esc(d.texte.charAt(0).toUpperCase()+d.texte.slice(1))}</p></li>`).join('')}</ul></section>`:'';
+  return `${head('Journal de quêtes')}<ul class="quests">${qs || '<li><em>Aucune quête pour le moment. Parlez aux habitants de Leicheberg.</em></li>'}</ul>${marche}${missionsPanel()}${decs}${personalTasksPanel()}${rumoursPanel()}`;
 }
 function mapPanel() {
   const here = Game.currentSettlement(), sel = Prov.settlement(mapSel);
@@ -321,7 +329,8 @@ function dialogue(npc) {
   if(npc.role==='villager'){const su=suitesSociales(G.flags,mondeMissions({jour:ctx.day,sim:populationsState(),econ:economieState(),flags:G.flags}),ctx,npc,jeuMissions());for(const e of su)if(e.type==='reputation')log('On parle de vous : '+e.raison+'.',e.delta<0?'bad':'good');} // mensonges démentis, paroles tenues ou trahies
   // Les dialogues scénarisés et leurs services restent intacts.
   const soins=npc.role==='villager'&&!DB.npcs[npc.id]?api.soinsDe?.(npc):null; /* celui qui soigne propose ses services, en plus de la conversation */
-  const node=npc.role==='villager'&&!DB.npcs[npc.id]?{text:session.text,options:soins?.options.length?[{label:'Demander des soins…',go:()=>api.soinsDe(npc)}]:[]}:original;
+  const rappel=npc.role==='villager'?rappelSocial(etatSocial(G.flags),npc.id,ctx.day):null; /* une parole à échéance, une réparation attendue, un doute (B03) */
+  const node=npc.role==='villager'&&!DB.npcs[npc.id]?{text:session.text+(rappel?' '+rappel:''),options:soins?.options.length?[{label:'Demander des soins…',go:()=>api.soinsDe(npc)}]:[]}:original;
   const engagee=offreOuverteDe(etatMissions(G.flags),npc.id),abord=abords.get(npc.id);abords.delete(npc.id);
   let ouverture=null,mission=engagee?.statut==='acceptee'?engagee.id:null;
   if(abord){ // il est venu vers vous : il dit ce qui l'amène ; une mission passe par le gestionnaire, une prime aussi
@@ -330,6 +339,7 @@ function dialogue(npc) {
     if(abord.suite==='mission'){const m=solliciter(G.flags,npc,ctx,mondeMissions({jour:ctx.day,sim:populationsState(),econ:economieState(),flags:G.flags}),{jeu:jeuMissions()});if(m?.mission){ouverture.text+=' '+m.text;mission=m.mission;}}
   }
   dlg={npc,node,response:ouverture,memory:session.m,context:ctx,menu:'main',page:0,lastTopic:null,attente:null,mission};panel=null;open('dialogue');
+  chargerIA().then(()=>{if(panel==='dialogue')render();}); // le modèle de parole (19 Mo, ~90 Mo en mémoire) ne se charge qu'à la première conversation ; d'ici là, et sans lui, le dialogue classique répond seul
 }
 const interrompre=()=>{dlg?.attente?.abort();if(dlg)dlg.attente=null;}; // une action du joueur l'emporte sur une réponse en cours
 // Question tapée au clavier : le moteur décide de la réponse, puis le modèle de parole du jeu la met en mots.
@@ -344,9 +354,12 @@ async function direLibrement(question) {
 function askRelance(kind) {
   if(!dlg||panel!=='dialogue')return;
   interrompre();
-  dlg.response=dialogueRelance(dialogueState(G.flags),dlg.npc,dlg.context,kind,contactsOf(dlg.npc,dlg.context.roster||[]));
+  dlg.response=dialogueRelance(dialogueState(G.flags),dlg.npc,dlg.context,kind,contactsOf(dlg.npc,dlg.context.roster||[]),{enqueteur:enqueteur(G.party),specialiste:specialisteIci()});
+  if(dlg.response.specialiste)log(dlg.response.specialiste.nom+' ('+dlg.response.specialiste.specialite+') pose les bonnes questions.','info'); // savoir-faire de la compagnie
+  if(dlg.response.enqueteur)log(dlg.response.enqueteur+' (commérage) insiste avec métier : un nom de plus.','info'); // savoir-faire d'enquête
   const noted=noterIndication(G.flags,dlg.response.mapHint,dlg.npc.name,Math.floor(G.time/1440));
   if(noted)log(dlg.npc.name+' vous indique '+noted.name+' — noté sur la carte.','good');
+  noterPiste(dlg.response,dlg.npc);
   dlg.menu='main';dlg.page=0;render();$('dialogue-reponse')?.focus({preventScroll:true});
 }
 // Missions : le gestionnaire décide, le dialogue relaie. Le monde y est lu, jamais modifié, sauf par les effets convenus.
@@ -374,12 +387,14 @@ function askTiers(cle){
 // Lot 4 : convaincre, marchander, intimider… L'acte est choisi par le joueur, l'orateur aussi quand cela change quelque chose.
 const equipSocial={arme:ch=>DB.items[ch.equip?.weapon]||null,armure:ch=>DB.items[ch.equip?.armor]||null};
 const detailSocial=()=>{try{return localStorage.getItem('ddo-social-detail')==='1';}catch(e){return false;}}; // préférence d'affichage, hors sauvegarde
+const specialisteIci=()=>dlg?.memory?.dernier?.topic?specialisteDe(G.party,dlg.memory.dernier.topic):null; // le connaisseur de la compagnie pour le sujet en cours
 function socialIci(){return dlg&&!dlg.attente?choixSociaux(G.flags,dlg.npc,dlg.context,mondeIci(),G.party,{mission:dlg.mission,orateur:dlg.orateur,equipement:equipSocial,detail:detailSocial()}):[];}
 function askSocial(id){
   const e=socialIci().find(c=>c.id===id);if(!e){dlg.menu='main';render();return;}
   const r=jouerSocial(G.flags,dlg.npc,dlg.context,mondeIci(),e,{party:G.party,jeu:jeuMissions(),bourse:G.gold,equipement:equipSocial});
-  dlg.response={topic:'social',action:r.action||(r.issue==='echec'?'refus':'franc'),text:r.text,fact:r.fact||null,mapHint:r.mapHint||null}; // un fait obtenu garde sa provenance
-  if(!r.bloque&&r.chance<100)log(r.orateur+' : '+({nette:'franc succès',reussite:'réussite',partielle:'demi-succès',echec:'échec'})[r.issue]+(detailSocial()?' ('+r.chance+' %)':'')+'.',r.issue==='echec'?'bad':'info');
+  dlg.response={topic:'social',action:r.action||(r.issue==='echec'?'refus':'franc'),text:r.text,fact:r.fact||null,mapHint:r.mapHint||null,acte:e.acte,degre:r.degre||null}; // un fait obtenu garde sa provenance
+  noterPiste(r,dlg.npc);
+  if(!r.bloque&&r.chance<100)log(r.orateur+(r.competence?' ('+r.competence.toLowerCase()+')':'')+' : '+(r.degreLib||({nette:'franc succès',reussite:'réussite',partielle:'demi-succès',echec:'échec'})[r.issue])+(detailSocial()?' ('+r.chance+' %)':'')+'.',r.issue==='echec'?'bad':'info');
   dlg.menu='main';dlg.orateur=null;render();
 }
 function askMission(acte){
@@ -393,9 +408,19 @@ function askMission(acte){
   if(!choixMission(G.flags,dlg.mission).length)dlg.mission=null;
   render();$('dialogue-reponse')?.focus({preventScroll:true});
 }
+// Phrase tapée qui est nettement un acte social (convaincre, marchander, menacer…) : le moteur le joue avec la
+// compétence de la compagnie, s'il y a un enjeu et un seul possible (ou celui de la mission en cours). Sinon, aucun jet :
+// la phrase suit le dialogue classique (rend false). Le modèle de parole ne fait que redire la réponse du moteur.
+function direSocial(acte,question){
+  const L=socialIci().filter(c=>c.acte===acte),e=L.find(c=>dlg.mission&&c.mission===dlg.mission)||(L.length===1?L[0]:null);
+  if(!e)return false;
+  askSocial(e.id);if(iaDisponible()){dlg.menu='keyword';direLibrement(question);}
+  return true;
+}
 function askDialogue(topic,libre=false) {
   if(!dlg||panel!=='dialogue')return;
   interrompre();
+  const intention=libre?intentionDeQuestion(topic):null;if(intention&&direSocial(intention.acte,topic))return;
   const cible=libre?(sujetDeQuestion(topic)??topic):topic; // une question tapée : le sujet compris par le réseau, sinon les mots-clés
   if(topicOf(cible)==='aide'){ // une mission réelle passe avant le petit service ; sinon, la réponse ordinaire
     const ctxM=makeDialogueContext(G,api,dlg.npc,null);dlg.context={...dlg.context,facts:ctxM.facts};
@@ -407,6 +432,7 @@ function askDialogue(topic,libre=false) {
   dlg.lastTopic=topicId;dlg.menu='main';dlg.page=0;
   const noted=noterIndication(G.flags,dlg.response.mapHint,dlg.npc.name,Math.floor(G.time/1440));
   if(noted)log(dlg.npc.name+' vous indique '+noted.name+' — noté sur la carte.','good');
+  noterPiste(dlg.response,dlg.npc);
   const ind=ici&&topicId==='commerce'&&['franc','prudent'].includes(dlg.response.action)&&['marchand','aubergiste','artisan','habitant'].includes(dlg.memory.role)?indications(G.flags,ici,'commerce'):null;
   if(ind)log(dlg.npc.name+' vous indique : '+ind.noms.join(', ')+' — noté sur la carte.','good');
   if(libre&&iaDisponible()){dlg.menu='keyword';direLibrement(topic);return;} // le champ reste ouvert : on converse
@@ -419,22 +445,29 @@ function dialoguePanel() {
   const actions=n.options||[];
   const task=res?.task?`<button data-a="dialogueTask" data-v="${esc(res.task)}">${res.task==='accept'?'Accepter le service':'Donner une ration'}</button>`:'';
   const back=res&&actions.length?'<button data-a="dialogueReturn">Relire</button>':'';
-  const options=actions.map((o,i)=>`<button data-a="opt" data-v="${i}">${esc(o.label)}</button>`).join('');
   const button=t=>`<button data-a="dialogueTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`;
   const mis=dlg.mission&&!dlg.attente?choixMission(G.flags,dlg.mission,mode==='nego'?'nego':'main'):[];
   const tiers=!mis.length&&!dlg.attente&&mode==='main'?choixTiers(G.flags,dlg.npc,dlg.context,mondeIci(),G.gold):[];
   const misB=[...mis.map(c=>({...c,a:'dialogueMission'})),...tiers.map(c=>({...c,a:'dialogueTiers'}))].map(c=>`<button data-a="${c.a}" data-v="${esc(c.id)}">${esc(c.label)}</button>`).join('');
-  const suites=res&&!dlg.attente&&!mis.length&&!tiers.length?relancesProposees(dlg.memory,dlg.context.day??0,Math.min(2,MAX_CHOIX-actions.length-(task?1:0))):[];
-  const totalActions=actions.length+(task?1:0)+suites.length+mis.length+tiers.length;
-  const model=choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:Math.max(0,MAX_CHOIX-totalActions),lastTopic:dlg.lastTopic,lastAction:res?.action,exclude:task?['aide']:[]});
+  // B07 : l'écran principal assemblé par dialogue-choix.js (services paginés, place de la conversation, relances comprises)
+  const E=ecranDialogue({options:actions,missions:[...mis.map(c=>({...c,a:'dialogueMission'})),...tiers.map(c=>({...c,a:'dialogueTiers'}))],tache:res?.task?{id:res.task,label:res.task==='accept'?'Accepter le service':'Donner une ration'}:null,page:dlg.optPage||0,
+    relances:k=>res&&!dlg.attente?relancesProposees(dlg.memory,dlg.context.day??0,k,specialisteIci()):[],
+    sujets:k=>choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:k,lastTopic:dlg.lastTopic,lastAction:res?.action,exclude:res?.task?['aide']:[]}).suggested});
+  const model=choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:0,lastTopic:dlg.lastTopic,lastAction:res?.action,exclude:res?.task?['aide']:[]});
+  const btn=b=>`<button data-a="${b.a}" data-v="${esc(b.v)}">${esc(b.label)}</button>`,deType=t=>E.boutons.filter(b=>t.includes(b.type));
+  const servicesPager=E.pages>1?`<div class="dialogue-pager"><button data-a="dialogueOptPage" data-v="${E.page-1}" ${E.page===0?'disabled':''}>Précédent</button><small>${E.page+1} / ${E.pages}</small><button data-a="dialogueOptPage" data-v="${E.page+1}" ${E.page+1>=E.pages?'disabled':''}>Suivant</button></div>`:'';
   const group=model.groups.find(g=>mode==='g:'+g.id);
   const motCle=iaDisponible()?'Parler librement…':'Mot-clé…';
   let choices='',footer='';
   const soc=mode==='social'||mode==='main'?socialIci():[];
   if(mode==='social'){
-    const choisi=soc.find(c=>c.choix);const nom=G.party[dlg.orateur??soc[0]?.orateur??0]?.name;
     const det=detailSocial();choices='<h3>Convaincre</h3><div class="dialogue-actions opts">'+soc.map(c=>`<button data-a="dialogueSocial" data-v="${esc(c.id)}">${esc(c.label)}${det&&c.mods?.length?'<br><small>'+esc(detailMods(c.mods))+'</small>':''}</button>`).join('')+'</div>';
-    footer=(choisi&&G.party.length>1?`<button data-a="dialogueOrateur">Orateur : ${esc(nom||'')}</button>`:'')+`<button data-a="dialogueDetail" aria-pressed="${det}">${det?'Estimation simple':'Détail des chances'}</button>`+'<button data-a="dialogueMenu" data-v="main">Retour</button>';
+    footer=`<button data-a="dialogueDetail" aria-pressed="${det}">${det?'Estimation simple':'Détail des chances'}</button>`+'<button data-a="dialogueMenu" data-v="main">Retour</button>';
+  }else if(mode.startsWith('qui:')){ // chaque compagnon, avec l'estimation du moteur (le pourcentage en mode détaillé)
+    const c=socialIci().find(x=>x.id===mode.slice(4)),det=detailSocial();
+    if(!c){dlg.menu='social';return dialoguePanel();}
+    choices='<h3>Qui prend la parole ?</h3><p>'+esc(c.label.split(' — ')[0])+'</p><div class="dialogue-actions opts">'+c.parole.map(p=>`<button data-a="dialogueParole" data-v="${esc(c.id+'|'+p.i)}">${esc(p.nom)} — ${esc(p.estimation.charAt(0).toUpperCase()+p.estimation.slice(1))}${det?' ('+p.chance+' %)':''}</button>`).join('')+'</div>';
+    footer=`<button data-a="dialogueDetail" aria-pressed="${det}">${det?'Estimation simple':'Chance indicative'}</button>`+'<button data-a="dialogueMenu" data-v="social">Retour</button>';
   }else if(mode==='nego'){
     choices='<h3>Négocier</h3><div class="dialogue-actions opts">'+misB+'</div>';
     footer='<button data-a="dialogueMenu" data-v="main">Retour</button>';
@@ -450,18 +483,19 @@ function dialoguePanel() {
     footer='<button data-a="dialogueMenu" data-v="categories">Autres sujets</button><button data-a="dialogueMenu" data-v="main">Retour</button>';
   }else{
     // Les options écrites à la main et les services restent prioritaires.
-    choices=(options||task||misB?'<div class="dialogue-actions opts">'+options+misB+task+'</div>':'')+(suites.length?'<div class="dialogue-grid dialogue-suites">'+suites.map(t=>`<button data-a="dialogueRelance" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('')+'</div>':'')+(model.suggested.length?'<div class="dialogue-grid">'+model.suggested.map(button).join('')+'</div>':'');
+    const fx=deType(['service','mission','tache']),su=deType(['relance']),sj=deType(['sujet']);
+    choices=(fx.length?'<div class="dialogue-actions opts">'+fx.map(btn).join('')+'</div>'+servicesPager:'')+(su.length?'<div class="dialogue-grid dialogue-suites">'+su.map(btn).join('')+'</div>':'')+(sj.length?'<div class="dialogue-grid">'+sj.map(btn).join('')+'</div>':'');
     footer=(soc.length?'<button data-a="dialogueMenu" data-v="social">Convaincre…</button>':'')+(model.groups.length?'<button data-a="dialogueMenu" data-v="categories">Autres sujets…</button>':'')+`<button data-a="dialogueMenu" data-v="keyword">${motCle}</button>`+back;
   }
   return `<header><h2>${esc(dlg.npc.name)}</h2><button data-a="close" aria-label="Terminer la conversation">Au revoir</button></header>
-    <div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title||'')}${dlg.npc.doing?' · '+esc(dlg.npc.doing):''}</em><p id="dialogue-reponse" tabindex="-1" class="say"${dlg.attente?' aria-busy="true"':''}>${dlg.attente?'<em>'+esc(dlg.npc.name)+' réfléchit…</em>':esc(res?.text||n.text)}</p>${res?.fact&&!dlg.attente?'<p class="hint">'+esc(provenance(res.fact,res.action,res.fact.day))+'</p>':''}</div></div>
+    <div class="who"><div id="npcface"></div><div><em>${esc(dlg.npc.title||'')}${dlg.npc.doing?' · '+esc(dlg.npc.doing):''}</em>${(()=>{const L=lectureRelation(relationLue(G.flags.dialogues,dlg.npc.id),dlg.context.day,dlg.npc.id);return L.length?`<small class="relation">${esc(dlg.npc.name)} ${esc(L.join(', '))}.</small>`:'';})()}<p id="dialogue-reponse" tabindex="-1" class="say"${dlg.attente?' aria-busy="true"':''}>${dlg.attente?'<em>'+esc(dlg.npc.name)+' réfléchit…</em>':esc(res?.text?(res.reaction?res.text.replace(/ »$/,' '+res.reaction+' »'):res.text):n.text)}</p>${res?.fact&&!dlg.attente?'<p class="hint">'+esc(provenance(res.fact,res.action,res.fact.day))+'</p>':''}${(()=>{const r=res&&!dlg.attente&&['refus','prudent','ignorance'].includes(res.action)?retenue(G.flags,dlg.npc,dlg.context,G.party):null;return r?'<p class="hint">'+esc(r.texte)+'</p>':'';})()}</div></div>
     <section id="dialogue-choix" aria-label="Choix de conversation">${choices}</section>
     <div class="dialogue-footer">${footer}</div>`;
 }
 
-function shop(id, title) { shopId = id; shopTitle = title; panel = null; open('shop'); }
+function shop(id, title) { shopId = id; shopTitle = title; shopVendeur = dlg?.npc?.id || null; panel = null; open('shop'); }
 function shopPanel() {
-  const buy = Game.magicShopStock(DB.shops[shopId] || [],shopId).filter((id) => DB.items[id]).map((id) => { const it = DB.items[id]; return `<li><button data-a="buy" data-v="${id}" ${G.gold < api.prixAchat(it.price) ? 'disabled' : ''}>${esc(it.name)} <small>${itemDesc(it)}</small><span>${api.prixAchat(it.price)} co</span></button></li>`; }).join('');
+  const buy = Game.magicShopStock(DB.shops[shopId] || [],shopId).filter((id) => DB.items[id]).map((id) => { const it = DB.items[id]; return `<li><button data-a="buy" data-v="${id}" ${G.gold < api.prixAchat(it.price, shopVendeur) ? 'disabled' : ''}>${esc(it.name)} <small>${itemDesc(it)}</small><span>${api.prixAchat(it.price, shopVendeur)} co</span></button></li>`; }).join('');
   const sell = G.bag.map((id, i) => { const it = DB.items[id]; return it.type === 'quest' ? '' : `<li><button data-a="sell" data-v="${i}">${esc(it.name)}<span>${Math.floor(it.price / 2)} co</span></button></li>`; }).join('');
   return `${head(shopTitle || 'Boutique')}<p class="hint">Votre bourse : ${G.gold} couronnes.</p><div class="cols"><section><h3>Acheter</h3><ul class="bag">${buy}</ul></section><section><h3>Vendre</h3><ul class="bag">${sell || '<li><em>Rien à vendre.</em></li>'}</ul></section></div>`;
 }

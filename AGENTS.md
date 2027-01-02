@@ -43,3 +43,16 @@ des lieux et l'ordre des travaux sont dans `docs/consolidation-v1.md`. À chaque
    qu'il touche (repos, combat, sauvegarde et rechargement sous terre comme en surface),
    pas seulement par ses tests propres.
 8. Mettre à jour la ligne du domaine dans `docs/consolidation-v1.md`.
+
+## Dialogue : orientation (parole V2 et suivantes)
+1. Les dialogues classiques (sujets, mots-clés, boutons) restent le fonctionnement principal ;
+   la saisie libre est un complément.
+2. Les actes se résolvent par les compétences sociales existantes (Charme, Marchandage,
+   Intimidation, Corruption, Commandement, Commérage, Intuition ; `src/competences-sociales.js`).
+3. Une phrase tapée ne déclenche un acte que si l'intention est nette ; au moindre doute,
+   dialogue classique, sans jet de compétence.
+4. Le moteur décide seul ; le modèle de parole (V1 et contrôle de fidélité `sensGarde`) ne fait
+   que redire, et la phrase du moteur reste en cas de doute.
+5. Ne pas agrandir les réseaux ni multiplier les entraînements pour couvrir toutes les
+   formulations : IA locale, légère et rapide. Les efforts vont à la richesse des interactions,
+   aux conséquences des compétences, à la personnalité et à la mémoire des PNJ.

@@ -12,7 +12,7 @@ for k in etat:
 tenseurs, morceaux, pos = {}, [], 0
 for k, v in etat.items():
     a = v.float().numpy().astype(np.float16).ravel(); tenseurs[noms[k]] = [pos, list(v.shape)]; morceaux.append(a); pos += a.size
-tete = json.dumps({'config': {**cfg, 'V': len(J['vocab'])}, 'vocab': J['vocab'], 'fusions': J['fusions'], 'communs': J['communs'], 'metiers': J.get('metiers', []), 'tenseurs': tenseurs}, ensure_ascii=False).encode()
+tete = json.dumps({'config': {**cfg, 'V': len(J['vocab']), 'etiquette': 2}, 'vocab': J['vocab'], 'fusions': J['fusions'], 'communs': J['communs'], 'metiers': J.get('metiers', []), 'tenseurs': tenseurs}, ensure_ascii=False).encode()
 pad = (8 - (4 + len(tete)) % 8) % 8
 with open(dst, 'wb') as f:
     f.write(struct.pack('<I', len(tete))); f.write(tete); f.write(b' ' * pad)

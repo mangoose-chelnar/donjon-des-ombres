@@ -34,7 +34,19 @@ joueur, agrégat ailleurs ; fin de lot = tests ciblés, suite globale, essai en 
 
 ## Chantier B
 
-Non audité depuis cette session (lots livrés par une autre session sur la même branche : IA de parole V2, lots 1 à 4).
+IA de parole V2, lots 1 à 4 : livrés sur main (PR 8 et 9). Lots B01 à B07 : intégrés à main par la branche d'intégration de la pile.
+**B08 et suivants suspendus** (cadrage 0.0.78) : le chantier A passe d'abord, en priorité A40, A14, puis l'anomalie ANO-002.
+
+| ID | Lot | Statut | Branche | Tests | Reste à faire / limites |
+| --- | --- | --- | --- | --- | --- |
+| B01 | Consolidation des dialogues | FAIT (en revue) | PR 12 | `banc:dialogues`, suites de dialogue | Textes d'étal et guérisseurs hors moteur ; pas de sujet « loger pour la nuit ». |
+| B02 | Compétences et carrières dans les dialogues | FAIT (en revue) | PR 13 | `test:competences-dialogue`, `test-social` | Règles d'assistance, de blessures et d'interprète validées le 01/01/2027. |
+| B03 | Mémoire, engagements et relations (0.0.73) | VALIDÉ (PR ouverte) | PR 14 | `test:memoire-relations` (B03.11), `test-social`, `test-missions` | Hébergement et aide matérielle non proposés (pas de stock réel à lire) ; voir `docs/b03-memoire-relations.md`. |
+| B04 | Dialogues selon métier, peuple et rang (0.0.74) | VALIDÉ (PR ouverte) | PR 15 | `test:voix-pnj`, `banc:dialogues` | Héros sans sexe enregistré (adresse au masculin) ; voir `docs/b04-voix-pnj.md`. |
+| B05 | Réactions aux événements du monde (0.0.75) | VALIDÉ (PR ouverte) | PR 16 | `test:reactions-monde`, `banc:dialogues` | Décisions politiques non simulées (dépendance documentée) ; voir `docs/b05-reactions-monde.md`. |
+| B06 | Ce que le PNJ sait et accepte de révéler (0.0.76) | VALIDÉ (PR ouverte) | PR 17 | `test:savoir-pnj` | Camps et bandes d'abord ; missions secrètes de nobles non simulées ; voir `docs/b06-savoir-revelation.md`. |
+| B07 | Choix contextuels, relances, mots-clés et texte libre (0.0.77) | FAIT (en revue) | PR 18 | `test:choix-contextuels`, `test:dialogues-choix`, `banc:dialogues` | Répliques scénarisées d'information hors moteur ; voir `docs/b07-choix-contextuels.md`. |
+| B08 | Lecture des événements du monde (0.0.78) | SUSPENDU | — | — | Réduit à l'inventaire `docs/lecture-evenements.md` : la lecture commune existe déjà (réseau des nouvelles, B05). |
 
 ## Anomalies
 
