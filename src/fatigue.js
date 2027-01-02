@@ -78,6 +78,6 @@ export const malusSouffle = (fat) => (essouffle(fat) ? { toucher: COMBAT_FATIGUE
 // En plein combat le souffle revient mal : de ce qu'il aurait repris (avant → après), on ne garde qu'une part
 export function souffleSousPression(fat, avant) { if (fat.s > avant) fat.s = avant + (fat.s - avant) * COMBAT_FATIGUE.recuperation; return fat; }
 // Les ennemis : même règle, sans la charge ; ceux qui ne respirent pas ne se fatiguent jamais
-export const infatigable = (type, def = {}) => !!def.undead || COMBAT_FATIGUE.infatigables.test(String(type));
+export const infatigable = (type, def = {}) => !!def.undead || !!def.demon /* une manifestation ne se fatigue pas, quel que soit son nom */ || COMBAT_FATIGUE.infatigables.test(String(type));
 export function fatigueMonstre(m) { return (m.fat ||= { s: 100, e: 100 }); }
 export function reposMonstre(m, secondes) { if (m.fat && m.fat.s < 100) m.fat.s = Math.min(100, m.fat.s + COMBAT_FATIGUE.repos * secondes); }

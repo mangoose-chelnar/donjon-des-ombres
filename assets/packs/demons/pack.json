@@ -1,0 +1,1054 @@
+{
+ "nom": "Pack démons du Chaos",
+ "version": "1.0",
+ "lot": "A13",
+ "licence": "CC0 1.0",
+ "origine": "Corps : faucheuse de velours, oracle des éclats, forgeron des cendres (Bestiaire des Landres v0.1) ; loup, lynx, ours, sanglier (Faune sauvage v0.1) ; bœuf, cheval de selle (Pack Montures) — tous CC0 ; morphologies, postures, carnations, pièces « mod__neuf__ » et animations ajoutées : ce dépôt (CC0)",
+ "palettes": {
+  "base": {
+   "flamme": [
+    0.9,
+    0.5,
+    0.1
+   ],
+   "braise": [
+    0.9,
+    0.2,
+    0.5
+   ],
+   "plume": [
+    0.1,
+    0.25,
+    0.5
+   ],
+   "pus": [
+    0.5,
+    0.48,
+    0.16
+   ],
+   "tripe": [
+    0.3,
+    0.09,
+    0.1
+   ],
+   "membrane": [
+    0.09,
+    0.05,
+    0.05
+   ],
+   "pierre": [
+    0.16,
+    0.15,
+    0.14
+   ],
+   "oeil": [
+    0.5,
+    0.32,
+    0.05
+   ],
+   "scar": [
+    0.1,
+    0.04,
+    0.035
+   ],
+   "semelle": [
+    0.03,
+    0.022,
+    0.016
+   ],
+   "malepierre": [
+    0.08,
+    0.42,
+    0.1
+   ],
+   "iron": [
+    0.045,
+    0.048,
+    0.05
+   ],
+   "edge": [
+    0.16,
+    0.15,
+    0.13
+   ],
+   "leather": [
+    0.045,
+    0.028,
+    0.018
+   ],
+   "cloth": [
+    0.07,
+    0.03,
+    0.022
+   ],
+   "mouth": [
+    0.025,
+    0.008,
+    0.008
+   ],
+   "eye": [
+    0.32,
+    0.07,
+    0.02
+   ],
+   "bone": [
+    0.36,
+    0.31,
+    0.21
+   ],
+   "hair": [
+    0.012,
+    0.012,
+    0.012
+   ],
+   "wood": [
+    0.085,
+    0.05,
+    0.028
+   ],
+   "rouille": [
+    0.12,
+    0.04,
+    0.018
+   ],
+   "sang": [
+    0.16,
+    0.012,
+    0.01
+   ],
+   "fourrure": [
+    0.05,
+    0.038,
+    0.028
+   ],
+   "corde": [
+    0.2,
+    0.16,
+    0.1
+   ]
+  },
+  "peaux": {
+   "khorne": {
+    "skin": [
+     0.3,
+     0.03,
+     0.025
+    ],
+    "skin_dark": [
+     0.1,
+     0.012,
+     0.012
+    ],
+    "cloth": [
+     0.16,
+     0.1,
+     0.03
+    ],
+    "iron": [
+     0.2,
+     0.13,
+     0.04
+    ],
+    "bone": [
+     0.05,
+     0.04,
+     0.04
+    ],
+    "eye": [
+     0.9,
+     0.6,
+     0.1
+    ],
+    "leather": [
+     0.03,
+     0.02,
+     0.02
+    ],
+    "edge": [
+     0.05,
+     0.05,
+     0.055
+    ]
+   },
+   "sang": {
+    "skin": [
+     0.2,
+     0.02,
+     0.02
+    ],
+    "skin_dark": [
+     0.06,
+     0.008,
+     0.01
+    ],
+    "cloth": [
+     0.16,
+     0.1,
+     0.03
+    ],
+    "iron": [
+     0.2,
+     0.13,
+     0.04
+    ],
+    "bone": [
+     0.04,
+     0.035,
+     0.035
+    ],
+    "eye": [
+     0.95,
+     0.7,
+     0.15
+    ],
+    "leather": [
+     0.03,
+     0.02,
+     0.02
+    ],
+    "membrane": [
+     0.1,
+     0.015,
+     0.015
+    ]
+   },
+   "rose": {
+    "skin": [
+     0.55,
+     0.17,
+     0.33
+    ],
+    "skin_dark": [
+     0.25,
+     0.06,
+     0.17
+    ],
+    "cloth": [
+     0.1,
+     0.16,
+     0.4
+    ],
+    "bone": [
+     0.75,
+     0.7,
+     0.45
+    ],
+    "eye": [
+     0.9,
+     0.85,
+     0.2
+    ],
+    "oeil": [
+     0.9,
+     0.85,
+     0.2
+    ]
+   },
+   "bleu": {
+    "skin": [
+     0.08,
+     0.16,
+     0.42
+    ],
+    "skin_dark": [
+     0.03,
+     0.06,
+     0.2
+    ],
+    "cloth": [
+     0.4,
+     0.1,
+     0.3
+    ],
+    "bone": [
+     0.6,
+     0.6,
+     0.45
+    ],
+    "eye": [
+     0.9,
+     0.85,
+     0.2
+    ],
+    "oeil": [
+     0.9,
+     0.5,
+     0.15
+    ]
+   },
+   "feu": {
+    "skin": [
+     0.5,
+     0.16,
+     0.12
+    ],
+    "skin_dark": [
+     0.22,
+     0.06,
+     0.1
+    ],
+    "cloth": [
+     0.1,
+     0.16,
+     0.4
+    ],
+    "bone": [
+     0.75,
+     0.7,
+     0.45
+    ],
+    "eye": [
+     0.9,
+     0.85,
+     0.2
+    ],
+    "oeil": [
+     0.95,
+     0.8,
+     0.2
+    ]
+   },
+   "changeant": {
+    "skin": [
+     0.1,
+     0.2,
+     0.45
+    ],
+    "skin_dark": [
+     0.04,
+     0.08,
+     0.22
+    ],
+    "cloth": [
+     0.5,
+     0.42,
+     0.08
+    ],
+    "bone": [
+     0.7,
+     0.6,
+     0.2
+    ],
+    "eye": [
+     0.9,
+     0.85,
+     0.2
+    ],
+    "membrane": [
+     0.4,
+     0.14,
+     0.4
+    ],
+    "plume": [
+     0.5,
+     0.42,
+     0.08
+    ],
+    "wood": [
+     0.25,
+     0.2,
+     0.08
+    ]
+   },
+   "peste": {
+    "skin": [
+     0.2,
+     0.24,
+     0.1
+    ],
+    "skin_dark": [
+     0.08,
+     0.1,
+     0.04
+    ],
+    "cloth": [
+     0.1,
+     0.08,
+     0.04
+    ],
+    "bone": [
+     0.4,
+     0.37,
+     0.22
+    ],
+    "eye": [
+     0.7,
+     0.7,
+     0.25
+    ],
+    "oeil": [
+     0.75,
+     0.7,
+     0.3
+    ],
+    "iron": [
+     0.12,
+     0.08,
+     0.04
+    ],
+    "edge": [
+     0.14,
+     0.1,
+     0.05
+    ]
+   },
+   "lilas": {
+    "skin": [
+     0.5,
+     0.42,
+     0.55
+    ],
+    "skin_dark": [
+     0.2,
+     0.14,
+     0.26
+    ],
+    "cloth": [
+     0.03,
+     0.02,
+     0.04
+    ],
+    "bone": [
+     0.08,
+     0.06,
+     0.1
+    ],
+    "eye": [
+     0.2,
+     0.9,
+     0.7
+    ],
+    "leather": [
+     0.03,
+     0.02,
+     0.04
+    ],
+    "fourrure": [
+     0.05,
+     0.03,
+     0.08
+    ],
+    "hair": [
+     0.9,
+     0.85,
+     0.9
+    ]
+   },
+   "indivis": {
+    "skin": [
+     0.09,
+     0.05,
+     0.08
+    ],
+    "skin_dark": [
+     0.03,
+     0.02,
+     0.03
+    ],
+    "cloth": [
+     0.1,
+     0.02,
+     0.03
+    ],
+    "iron": [
+     0.04,
+     0.04,
+     0.05
+    ],
+    "bone": [
+     0.3,
+     0.26,
+     0.2
+    ],
+    "eye": [
+     0.9,
+     0.2,
+     0.1
+    ],
+    "membrane": [
+     0.06,
+     0.03,
+     0.05
+    ],
+    "fourrure": [
+     0.03,
+     0.02,
+     0.03
+    ]
+   }
+  }
+ },
+ "modeles": [
+  {
+   "id": "dm_sanguinaire",
+   "nom": "Sanguinaire",
+   "role": "sanguinaire",
+   "peau": "khorne",
+   "echelle": 0.72,
+   "hauteur": 2.21,
+   "taille": 1.95,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__cornes_bouc",
+    "mod__neuf__epee"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2644,
+   "octets": 410804,
+   "cle": "sanguinaire",
+   "base": "humanoïde cornu",
+   "puissance": "khorne"
+  },
+  {
+   "id": "dm_heraut_khorne",
+   "nom": "Héraut de Khorne",
+   "role": "heraut_khorne",
+   "peau": "sang",
+   "echelle": 0.84,
+   "hauteur": 3.75,
+   "taille": 2.29,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__grandes_cornes",
+    "mod__neuf__epee",
+    "mod__neuf__banniere",
+    "mod__neuf__collier"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2844,
+   "octets": 443124,
+   "cle": "heraut_khorne",
+   "base": "humanoïde cornu",
+   "puissance": "khorne"
+  },
+  {
+   "id": "dm_prince_demon",
+   "nom": "Prince démon",
+   "role": "prince_demon",
+   "peau": "indivis",
+   "echelle": 1.16,
+   "hauteur": 4.1,
+   "taille": 3.07,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__grandes_cornes",
+    "mod__neuf__ailes",
+    "mod__neuf__couperet",
+    "mod__neuf__pointes",
+    "mod__neuf__trophees"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 3168,
+   "octets": 489988,
+   "cle": "prince_demon",
+   "base": "humanoïde cornu",
+   "puissance": "indivis"
+  },
+  {
+   "id": "dm_buveur_sang",
+   "nom": "Buveur de sang",
+   "role": "buveur_sang",
+   "peau": "sang",
+   "echelle": 1.85,
+   "hauteur": 5.22,
+   "taille": 4.85,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__cornes_taureau",
+    "mod__neuf__ailes",
+    "mod__neuf__hache",
+    "mod__neuf__plastron",
+    "mod__neuf__trophees"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 3132,
+   "octets": 484432,
+   "cle": "buveur_sang",
+   "base": "démon colossal",
+   "puissance": "khorne"
+  },
+  {
+   "id": "dm_horreur_rose",
+   "nom": "Horreur rose",
+   "role": "horreur_rose",
+   "peau": "rose",
+   "echelle": 0.66,
+   "hauteur": 1,
+   "taille": 1,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__gueule_ventre"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "cast",
+    "death"
+   ],
+   "triangles": 2050,
+   "octets": 341356,
+   "cle": "horreur_rose",
+   "base": "corps mutant",
+   "puissance": "tzeentch"
+  },
+  {
+   "id": "dm_horreur_bleue",
+   "nom": "Horreur bleue",
+   "role": "horreur_bleue",
+   "peau": "bleu",
+   "echelle": 0.42,
+   "hauteur": 0.61,
+   "taille": 0.61,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__gueule_ventre"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "cast",
+    "death"
+   ],
+   "triangles": 2050,
+   "octets": 341348,
+   "cle": "horreur_bleue",
+   "base": "corps mutant",
+   "puissance": "tzeentch"
+  },
+  {
+   "id": "dm_incendiaire",
+   "nom": "Incendiaire",
+   "role": "incendiaire",
+   "peau": "feu",
+   "echelle": 0.74,
+   "hauteur": 1.56,
+   "taille": 1.04,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__gueule_ventre",
+    "mod__neuf__flammes"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "cast",
+    "death"
+   ],
+   "triangles": 2158,
+   "octets": 357456,
+   "cle": "incendiaire",
+   "base": "corps mutant",
+   "puissance": "tzeentch"
+  },
+  {
+   "id": "dm_duc_changement",
+   "nom": "Duc du changement",
+   "role": "duc_changement",
+   "peau": "changeant",
+   "echelle": 1.72,
+   "hauteur": 5.69,
+   "taille": 4.52,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__bec",
+    "mod__neuf__ailes",
+    "mod__neuf__baton"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "cast",
+    "roar",
+    "death"
+   ],
+   "triangles": 2502,
+   "octets": 410572,
+   "cle": "duc_changement",
+   "base": "démon colossal",
+   "puissance": "tzeentch"
+  },
+  {
+   "id": "dm_portepeste",
+   "nom": "Portepeste",
+   "role": "portepeste",
+   "peau": "peste",
+   "echelle": 0.68,
+   "hauteur": 1.81,
+   "taille": 1.77,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__oeil_unique",
+    "mod__neuf__cornes_courtes",
+    "mod__neuf__pustules",
+    "mod__neuf__epee"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2164,
+   "octets": 367168,
+   "cle": "portepeste",
+   "base": "corps putréfié",
+   "puissance": "nurgle"
+  },
+  {
+   "id": "dm_nurgling",
+   "nom": "Nurgling",
+   "role": "nurgling",
+   "peau": "peste",
+   "echelle": 0.2,
+   "hauteur": 0.49,
+   "taille": 0.49,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__pustules"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "death"
+   ],
+   "triangles": 2632,
+   "octets": 404872,
+   "cle": "nurgling",
+   "base": "petites créatures",
+   "puissance": "nurgle"
+  },
+  {
+   "id": "dm_grand_immonde",
+   "nom": "Grand Immonde",
+   "role": "grand_immonde",
+   "peau": "peste",
+   "echelle": 1.7,
+   "hauteur": 4.72,
+   "taille": 3.61,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__bois",
+    "mod__neuf__pustules",
+    "mod__neuf__epee"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2408,
+   "octets": 398452,
+   "cle": "grand_immonde",
+   "base": "démon colossal",
+   "puissance": "nurgle"
+  },
+  {
+   "id": "dm_demonette",
+   "nom": "Démonette",
+   "role": "demonette",
+   "peau": "lilas",
+   "echelle": 0.8,
+   "hauteur": 1.83,
+   "taille": 1.83,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__collier"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2304,
+   "octets": 367980,
+   "cle": "demonette",
+   "base": "humanoïde élancé",
+   "puissance": "slaanesh"
+  },
+  {
+   "id": "dm_heraut_slaanesh",
+   "nom": "Héraut de Slaanesh",
+   "role": "heraut_slaanesh",
+   "peau": "lilas",
+   "echelle": 0.92,
+   "hauteur": 2.54,
+   "taille": 2.12,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__cornes_bouc",
+    "mod__neuf__fouet",
+    "mod__neuf__collier",
+    "mod__neuf__trophees",
+    "mod__neuf__pointes"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2700,
+   "octets": 428600,
+   "cle": "heraut_slaanesh",
+   "base": "humanoïde élancé",
+   "puissance": "slaanesh"
+  },
+  {
+   "id": "dm_gardien_secrets",
+   "nom": "Gardien des secrets",
+   "role": "gardien_secrets",
+   "peau": "lilas",
+   "echelle": 2,
+   "hauteur": 5.22,
+   "taille": 4.62,
+   "modules": [
+    "mod__body__base",
+    "mod__neuf__cornes_taureau",
+    "mod__neuf__bras_sup",
+    "mod__neuf__collier",
+    "mod__neuf__trophees"
+   ],
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "roar",
+    "death"
+   ],
+   "triangles": 2664,
+   "octets": 422108,
+   "cle": "gardien_secrets",
+   "base": "démon colossal",
+   "puissance": "slaanesh"
+  }
+ ],
+ "origines": [
+  {
+   "id": "dm_faucheuse",
+   "octets": 374444,
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "death"
+   ],
+   "cle": "faucheuse",
+   "nom": "Faucheuse de velours",
+   "base": "humanoïde élancé",
+   "puissance": "indivis"
+  },
+  {
+   "id": "dm_oracle",
+   "octets": 393624,
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "death"
+   ],
+   "cle": "oracle",
+   "nom": "Oracle des éclats",
+   "base": "corps mutant",
+   "puissance": "indivis"
+  },
+  {
+   "id": "dm_forgeron",
+   "octets": 420324,
+   "animations": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "death"
+   ],
+   "cle": "forgeron",
+   "nom": "Forgeron des cendres",
+   "base": "humanoïde cornu",
+   "puissance": "indivis"
+  }
+ ],
+ "betes": [
+  {
+   "id": "dm_chien_khorne",
+   "octets": 217700,
+   "animations": [
+    "repos",
+    "marche",
+    "course",
+    "observation",
+    "alimentation",
+    "attaque",
+    "blessure",
+    "mort",
+    "sommeil"
+   ],
+   "cle": "chien_khorne",
+   "nom": "Chien de Khorne",
+   "base": "bête de chasse",
+   "puissance": "khorne"
+  },
+  {
+   "id": "dm_bete_slaanesh",
+   "octets": 221324,
+   "animations": [
+    "repos",
+    "marche",
+    "course",
+    "observation",
+    "alimentation",
+    "attaque",
+    "blessure",
+    "mort",
+    "sommeil"
+   ],
+   "cle": "bete_slaanesh",
+   "nom": "Bête de Slaanesh",
+   "base": "bête de chasse",
+   "puissance": "slaanesh"
+  },
+  {
+   "id": "dm_bete_nurgle",
+   "octets": 199692,
+   "animations": [
+    "repos",
+    "marche",
+    "course",
+    "observation",
+    "alimentation",
+    "attaque",
+    "blessure",
+    "mort",
+    "sommeil"
+   ],
+   "cle": "bete_nurgle",
+   "nom": "Bête de Nurgle",
+   "base": "bête amorphe",
+   "puissance": "nurgle"
+  },
+  {
+   "id": "dm_hurleur",
+   "octets": 204696,
+   "animations": [
+    "repos",
+    "marche",
+    "course",
+    "observation",
+    "alimentation",
+    "attaque",
+    "blessure",
+    "mort",
+    "sommeil"
+   ],
+   "cle": "hurleur",
+   "nom": "Hurleur",
+   "base": "créature volante",
+   "puissance": "tzeentch"
+  },
+  {
+   "id": "dm_mouche_peste",
+   "octets": 238240,
+   "animations": [
+    "repos",
+    "marche",
+    "course",
+    "observation",
+    "alimentation",
+    "attaque",
+    "blessure",
+    "mort",
+    "sommeil"
+   ],
+   "cle": "mouche_peste",
+   "nom": "Mouche de la peste",
+   "base": "créature volante",
+   "puissance": "nurgle"
+  },
+  {
+   "id": "dm_equarrisseur",
+   "octets": 110724,
+   "animations": [
+    "idle",
+    "walk",
+    "run",
+    "graze",
+    "rest",
+    "attack",
+    "hit",
+    "death"
+   ],
+   "cle": "equarrisseur",
+   "nom": "Équarrisseur",
+   "base": "monture monstrueuse",
+   "puissance": "khorne"
+  },
+  {
+   "id": "dm_veneuse",
+   "octets": 100292,
+   "animations": [
+    "idle",
+    "walk",
+    "run",
+    "graze",
+    "rest",
+    "attack",
+    "hit",
+    "death"
+   ],
+   "cle": "veneuse",
+   "nom": "Veneuse",
+   "base": "monture monstrueuse",
+   "puissance": "slaanesh"
+  }
+ ]
+}

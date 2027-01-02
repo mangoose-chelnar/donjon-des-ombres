@@ -4,6 +4,7 @@ import { artGrand } from './grands.js';
 import { artMortVivant } from './morts-vivants-modeles.js';
 import { artHommeRat } from './hommes-rats-modeles.js';
 import { artHommeBete } from './hommes-betes-modeles.js';
+import { artDemon } from './demons-modeles.js';
 import { ARCANA } from './magie-catalogue.js';
 // Données du jeu : classes, objets, sorts, bestiaire, héros de départ.
 
@@ -215,9 +216,31 @@ export const MONSTERS = {
   necromancien: { name: 'Nécromancien', hp: 30, dmg: [5, 11], acc: 72, def: 8, armor: 0, speed: 3.8, xp: 110, gold: [20, 60], h: 1.78, aggro: 32, ranged: 18, art: artMortVivant('necromancien') },
   vampire: { name: 'Seigneur vampire', hp: 150, B: 26, F: 7, E: 5, dmg: [9, 18], acc: 80, def: 12, armor: 2, speed: 5.0, xp: 400, gold: [100, 220], h: 1.95, aggro: 34, boss: true, undead: true, art: artMortVivant('vampire') },
   loup_funeste: { name: 'Loup funeste', hp: 22, dmg: [4, 9], acc: 68, def: 12, armor: 0, speed: 6.6, xp: 24, gold: [0, 0], h: 1.1, aggro: 30, group: 3, undead: true, art: artMortVivant('loup_funeste') },
-  faucheuse: { name: 'Faucheuse de velours', hp: 34, dmg: [6, 13], acc: 76, def: 16, armor: 1, speed: 5.6, xp: 60, gold: [0, 0], h: 2.1, aggro: 28, demon: true, art: { kind: 'model', model: 'faucheuse_de_velours', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  oracle: { name: 'Oracle des éclats', hp: 28, dmg: [5, 12], acc: 70, def: 14, armor: 0, speed: 4.4, xp: 64, gold: [0, 0], h: 2.2, aggro: 32, ranged: 16, demon: true, art: { kind: 'model', model: 'oracle_des_eclats', glow: '#4060ff', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
-  forgeron: { name: 'Forgeron des cendres', hp: 190, B: 26, dmg: [10, 20], acc: 78, def: 6, armor: 4, speed: 3.8, xp: 380, gold: [60, 120], h: 3.0, aggro: 30, boss: true, demon: true, art: { kind: 'model', model: 'forgeron_des_cendres', glow: '#ff5010', clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit' } } },
+  faucheuse: { name: 'Faucheuse de velours', hp: 34, dmg: [6, 13], acc: 76, def: 16, armor: 1, speed: 5.6, xp: 60, gold: [0, 0], h: 2.1, aggro: 28, demon: true, art: artDemon('faucheuse') },
+  oracle: { name: 'Oracle des éclats', hp: 28, dmg: [5, 12], acc: 70, def: 14, armor: 0, speed: 4.4, xp: 64, gold: [0, 0], h: 2.2, aggro: 32, ranged: 16, demon: true, art: artDemon('oracle') },
+  forgeron: { name: 'Forgeron des cendres', hp: 190, B: 26, dmg: [10, 20], acc: 78, def: 6, armor: 4, speed: 3.8, xp: 380, gold: [60, 120], h: 3.0, aggro: 30, boss: true, demon: true, art: artDemon('forgeron') },
+  /* pack démons du Chaos (A13) ; règle du jeu : 30 Blessures et Force 8 au plus. Tous marqués « demon » : sans fatigue, vulnérables au sacré. Les trois ci-dessus sont les démons d'origine du projet, inchangés. */
+  sanguinaire: { name: 'Sanguinaire', hp: 34, dmg: [6, 13], acc: 78, def: 10, armor: 1, speed: 5.6, xp: 70, gold: [0, 0], h: 1.95, aggro: 30, demon: true, art: artDemon('sanguinaire') },
+  chien_khorne: { name: 'Chien de Khorne', hp: 30, dmg: [6, 12], acc: 74, def: 14, armor: 1, speed: 7.4, xp: 60, gold: [0, 0], h: 1.2, aggro: 40, demon: true, art: artDemon('chien_khorne') },
+  equarrisseur: { name: 'Équarrisseur', hp: 120, B: 20, F: 6, dmg: [10, 19], acc: 74, def: 6, armor: 4, speed: 6.4, xp: 260, gold: [0, 0], h: 2.6, aggro: 32, demon: true, art: artDemon('equarrisseur') },
+  heraut_khorne: { name: 'Héraut de Khorne', hp: 90, B: 20, F: 6, dmg: [9, 17], acc: 82, def: 12, armor: 2, speed: 5.4, xp: 300, gold: [0, 0], h: 2.3, aggro: 32, demon: true, art: artDemon('heraut_khorne') },
+  buveur_sang: { name: 'Buveur de sang', hp: 260, B: 30, F: 8, dmg: [15, 26], acc: 84, def: 8, armor: 3, speed: 5.6, xp: 900, gold: [0, 0], h: 4.8, aggro: 40, boss: true, demon: true, art: artDemon('buveur_sang') },
+  horreur_rose: { name: 'Horreur rose', hp: 26, dmg: [5, 11], acc: 70, def: 12, armor: 0, speed: 4.8, xp: 60, gold: [0, 0], h: 1.3, aggro: 32, ranged: 16, demon: true, art: artDemon('horreur_rose') },
+  horreur_bleue: { name: 'Horreur bleue', hp: 12, dmg: [3, 7], acc: 66, def: 14, armor: 0, speed: 5.0, xp: 24, gold: [0, 0], h: 0.8, aggro: 30, ranged: 12, group: 2, demon: true, art: artDemon('horreur_bleue') },
+  incendiaire: { name: 'Incendiaire', hp: 30, dmg: [7, 14], acc: 66, def: 10, armor: 0, speed: 4.4, xp: 90, gold: [0, 0], h: 1.5, aggro: 36, ranged: 20, demon: true, art: artDemon('incendiaire') },
+  hurleur: { name: 'Hurleur', hp: 24, dmg: [5, 11], acc: 74, def: 22, armor: 0, speed: 8.5, xp: 50, gold: [0, 0], h: 1.6, aggro: 42, demon: true, art: artDemon('hurleur') },
+  duc_changement: { name: 'Duc du changement', hp: 220, B: 28, F: 7, dmg: [12, 22], acc: 80, def: 14, armor: 1, speed: 5.0, xp: 900, gold: [0, 0], h: 4.5, aggro: 44, ranged: 24, boss: true, demon: true, art: artDemon('duc_changement') },
+  portepeste: { name: 'Portepeste', hp: 60, dmg: [4, 10], acc: 68, def: 4, armor: 2, speed: 3.8, xp: 70, gold: [0, 0], h: 1.77, aggro: 26, demon: true, art: artDemon('portepeste') },
+  nurgling: { name: 'Nurgling', hp: 8, dmg: [1, 4], acc: 60, def: 12, armor: 0, speed: 4.6, xp: 8, gold: [0, 0], h: 0.5, aggro: 24, group: 5, demon: true, art: artDemon('nurgling') },
+  bete_nurgle: { name: 'Bête de Nurgle', hp: 110, B: 18, dmg: [6, 13], acc: 66, def: 2, armor: 2, speed: 3.6, xp: 180, gold: [0, 0], h: 1.5, aggro: 28, demon: true, art: artDemon('bete_nurgle') },
+  mouche_peste: { name: 'Mouche de la peste', hp: 40, dmg: [5, 11], acc: 70, def: 18, armor: 1, speed: 7.0, xp: 90, gold: [0, 0], h: 2.0, aggro: 38, demon: true, art: artDemon('mouche_peste') },
+  grand_immonde: { name: 'Grand Immonde', hp: 300, B: 30, F: 7, dmg: [12, 22], acc: 72, def: 2, armor: 3, speed: 3.2, xp: 900, gold: [0, 0], h: 3.6, aggro: 36, boss: true, demon: true, art: artDemon('grand_immonde') },
+  demonette: { name: 'Démonette', hp: 26, dmg: [6, 12], acc: 82, def: 24, armor: 0, speed: 7.2, xp: 70, gold: [0, 0], h: 1.83, aggro: 34, demon: true, art: artDemon('demonette') },
+  veneuse: { name: 'Veneuse', hp: 60, dmg: [7, 14], acc: 80, def: 20, armor: 1, speed: 8.4, xp: 150, gold: [0, 0], h: 2.6, aggro: 38, demon: true, art: artDemon('veneuse') },
+  bete_slaanesh: { name: 'Bête de Slaanesh', hp: 34, dmg: [6, 12], acc: 78, def: 20, armor: 0, speed: 8.0, xp: 80, gold: [0, 0], h: 1.1, aggro: 40, demon: true, art: artDemon('bete_slaanesh') },
+  heraut_slaanesh: { name: 'Héraut de Slaanesh', hp: 70, B: 16, dmg: [8, 15], acc: 84, def: 24, armor: 0, speed: 7.0, xp: 280, gold: [0, 0], h: 2.1, aggro: 34, demon: true, art: artDemon('heraut_slaanesh') },
+  gardien_secrets: { name: 'Gardien des secrets', hp: 230, B: 28, F: 7, dmg: [14, 24], acc: 86, def: 18, armor: 1, speed: 6.4, xp: 900, gold: [0, 0], h: 4.6, aggro: 40, boss: true, demon: true, art: artDemon('gardien_secrets') },
+  prince_demon: { name: 'Prince démon', hp: 180, B: 26, F: 7, dmg: [12, 22], acc: 82, def: 12, armor: 3, speed: 5.6, xp: 700, gold: [0, 0], h: 3.05, aggro: 36, boss: true, demon: true, art: artDemon('prince_demon') },
   rat_ogre: { name: 'Rat-ogre', hp: 170, B: 22, E: 5, dmg: [8, 18], acc: 78, def: 5, armor: 2, speed: 4.6, xp: 320, gold: [80, 140], h: 3.4, aggro: 30, boss: true, art: artHommeRat('rat_ogre') },
 };
 

@@ -1424,3 +1424,32 @@ pas : bestiaire, extensions et sauvegardes ne voient aucune différence.
 - **Outils prêts.** `pack-modulaire.mjs` (morphologie, posture, pièces, animations ajoutées, matière luisante),
   famille de paquets `demons` déjà séparée, météo surnaturelle disponible (`meteoA().magie`) pour y lier leur venue.
 - **En attente.** Le cahier des charges du lot (bestiaire, comportement, liens avec la magie et la météo surnaturelle).
+
+
+## Pack démons du Chaos (A13) — V1
+
+- **Les trois d'origine.** Faucheuse de velours, oracle des éclats, forgeron des cendres : identifiants, maillages et
+  couleurs inchangés ; une animation de bannissement leur est ajoutée. Affiliation : Chaos indivis, avec un penchant
+  noté (Slaanesh, Tzeentch, Khorne) d'après leur allure. Ils servent de corps aux autres.
+- **Vingt-quatre modèles, dix bases** (`tools/generer-demons.mjs`). Cornus de Khorne et putréfiés de Nurgle : le
+  forgeron ; élancés de Slaanesh : la faucheuse ; mutants de Tzeentch : l'oracle (tête effacée, gueule au ventre,
+  bras trop longs, incendiaire sans jambes). Bêtes de chasse, bête amorphe et volants : loup, lynx, ours, sanglier.
+  Montures : bœuf et cheval de selle, cavalier posé sur le dos. Démons majeurs : ailes et hache ; bec, ailes et bâton ;
+  ventre et bois ; quatre bras.
+- **Outils communs enrichis** (`pack-modulaire.mjs`) : carrures absolues, échelle des pièces et emprise désormais
+  partagées avec le pack hommes-bêtes (modèles de ce pack inchangés) ; pelage repeint sommet par sommet ; chute de la
+  racine pour une mort sur un modèle dérivé ; cinq pièces nouvelles.
+- **Données** (`src/demons.js`, pur) : cinq affiliations (domaine, cycle, capacités, rivaux, milieu), vingt-quatre
+  archétypes aux sens individualisés, hiérarchie, huit habitats, sept ressources, quinze événements, chaîne de la
+  simulation à venir, prototype d'instabilité.
+- **Implémenté.** Bestiaire (vingt et une créatures nouvelles) ; tout ce qui est marqué `demon` ne se fatigue plus
+  (avant, seuls les noms contenant « demon » : les trois d'origine se fatiguaient) ; moral lu par le moteur tactique ;
+  portée de détection selon le cycle de la puissance, renforcée par le temps surnaturel du gestionnaire météo ;
+  venue des démons dans les poches de magie (`ecology.magie` → `manifestationSauvage`), par la puissance qu'appelle le
+  milieu (marais : Nurgle ; hauteurs : Khorne ; forêt : Tzeentch ; plaine : Slaanesh), un démon majeur pour
+  vingt-cinq venues dans une poche forte ; sanctuaires occultes peuplés de démons mineurs au second niveau, un héraut
+  au fond d'un sur deux ; portepeste au dernier rang des rôdeurs des marais.
+- **Pas de faction dans la simulation des populations** : c'est voulu. Leur présence dépend du temps surnaturel, non
+  d'un effectif qui croît ; les territoires corrompus, les ancrages et les failles sont au lot A41.
+- **Paquets.** Famille `demons` (`dm_`, 24 modèles) ; les trois anciens fichiers sont retirés des modèles servis,
+  leurs sources restent dans `assets/packs/demons-source/`.

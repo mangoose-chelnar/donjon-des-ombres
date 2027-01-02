@@ -14,7 +14,7 @@ export const FAMILLES = [
   ['morts-vivants', /^(mv_|skeleton_|goule_du_bourbier$)/, 'morts-vivants'],
   ['hommes-rats', /^hr_/, 'hommes-rats'],
   ['hommes-betes', /^hb_/, 'hommes-bêtes'],
-  ['demons', /^(forgeron_des_cendres|oracle_des_eclats|faucheuse_de_velours)$/, 'démons'],
+  ['demons', /^dm_/, 'démons du Chaos'],
   ['humains', /^(brigand_|rogue_|barbarian$|knight$|mage$)/, 'brigands et aventuriers'],
   ['montures', /^mt_/, 'montures et véhicules'],
   ['pv', /^(an_|h_|sd_|rn?_(pierre|bloc|monolithe|aiguille|falaise|eboulis|corniche|grotte|surplomb|strate|cairn|pierrier)_\d+$)/, 'faune, habitants armés et roches'],

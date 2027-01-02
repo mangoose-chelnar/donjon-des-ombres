@@ -35,6 +35,7 @@ import { modeleDuLieu } from './lieux-remarquables-modeles.js';
 export { ROCK_MODELS, HYDRO_MODELS };
 import { landAt, landColor, landName, crownOf, CROWN_MAX } from './farmland.js';
 import { HARDE_TYPE, monstreErrant } from './hommes-betes.js';
+import { manifestationSauvage } from './demons.js';
 
 export const CHUNK = 96, RES = 24, RADIUS = 3;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -136,7 +137,7 @@ function deckAt(gx, gz) { const r = riverNear(gx, gz); return r && r.d < r.w + 9
 export const ecology = { threat: null, herd: null, epoch: null, sites: null }; // sites(gx0, gz0) : campements et bivouacs de la parcelle
 const BANDS = { orques: ['orque', 'orque_pillard', 'orque_archer', 'orque_eclaireur', 'orque_brute', 'orque', 'orque_chaman', 'troll', 'ogre'], gobelins: ['gobelin', 'gobelin_archer', 'snotling', 'gobelin_pillard', 'hobgobelin', 'snotling_pillard', 'gobelin_eclaireur', 'gobelin_chaman', 'hobgobelin_archer', 'snotling_eclaireur'], brigands: ['brigand', 'brigand_tireur', 'pillard', 'brigand'], hommes_betes: HARDE_TYPE /* src/hommes-betes.js : seule source de la composition d'une harde */, morts_vivants: ['squelette', 'squelette_archer', 'squelette', 'goule'] };
 const GREEN = { hills: ['orque', 'gobelin', 'gobelin_archer', 'orque_pillard', 'orque_eclaireur', 'troll'], forest: ['gobelin', 'snotling', 'gobelin_archer', 'snotling_pillard', 'gobelin_pillard', 'hobgobelin'], plain: ['hobgobelin', 'hobgobelin_eclaireur', 'hobgobelin_pillard'], mount: ['orque', 'troll', 'orque_pillard', 'troll_pillard'] };
-const WILD = { marsh: ['squelette', 'goule', 'squelette_archer', 'goule', 'faucheuse'], hills: ['pillard', 'brigand', 'gor'], forest: ['brigand', 'brigand_tireur', 'gor', 'brigand'] /* l'ancien « homme-bête » de ces rencontres avait la force d'un gor : c'en est un (A12) */, plain: ['brigand', 'brigand'] };
+const WILD = { marsh: ['squelette', 'goule', 'squelette_archer', 'goule', 'faucheuse', 'portepeste'], hills: ['pillard', 'brigand', 'gor'], forest: ['brigand', 'brigand_tireur', 'gor', 'brigand'] /* l'ancien « homme-bête » de ces rencontres avait la force d'un gor : c'en est un (A12) */, plain: ['brigand', 'brigand'] };
 
 // anchor : { gx, gz } en mètres · roads : tronçons locaux { ax, az, bx, bz, w } · mats : matériaux partagés
 // shape(h, lx, lz) : retouche locale du relief par la zone (une colline dessinée à la main, par exemple)
@@ -433,6 +434,8 @@ export function createStreamer(anchor, group, mats, roads, shape = (h) => h, veg
     // Quand les populations de la province sont suivies, les rencontres en dépendent : la faction qui tient le secteur
     // fournit la bande, d'autant plus souvent qu'elle est nombreuse ; un secteur nettoyé ou bien gardé devient sûr.
     const th = ecology.threat ? ecology.threat(mx + ax, mz + az) : null, ep = ecology.epoch ? Math.floor(ecology.epoch() / 20) : 0;
+    /* manifestations : là où le temps est surnaturel, une bande de la puissance qu'appelle le milieu, ou — très rarement — un démon majeur */
+    const mg = ecology.magie ? ecology.magie(mx + ax, mz + az) : null; if (mg && clear(mx, mz, 140) && !landOf(mx, mz)) { const venus = manifestationSauvage(mg, biomeName(mx + ax, mz + az), hash(cx * 0.91 + 13 + ep * 0.23, cz * 1.37 + 29), hash(cx + 11, cz + 3)); if (venus) venus.forEach((type, k) => fresh.push({ id: `d${cx}_${cz}_${k}_${ep}`, type, x: mx + (hash(cx + k, cz + 2) - 0.5) * 14, z: mz + (hash(cx + 2, cz + k) - 0.5) * 14, wild: true })); }
     if (th && clear(mx, mz, 140) && dry(mx, mz, 30) && !landOf(mx, mz)) { const p = (0.03 + 0.2 * th.level) * (1 - 0.6 * Math.min(1, th.security || 0)) * (biomeAt(mx + ax, mz + az).mount > 0.3 ? 0.6 : 1);
       if (hash(cx * 1.3 + 7 + ep * 0.37, cz * 2.1 + 3) < p) { const list = th.faction && th.level > 0.1 && BANDS[th.faction] ? BANDS[th.faction] : WILD[biomeName(mx + ax, mz + az)], nb = 1 + Math.floor(hash(cx, cz + 8) * Math.min(list.length, 2 + Math.round(th.level * 4)));
         for (let k = 0; k < nb; k++) fresh.push({ id: `w${cx}_${cz}_${k}_${ep}`, type: list[k % list.length], x: mx + (hash(cx + k, cz) - 0.5) * 16, z: mz + (hash(cx, cz + k) - 0.5) * 16, wild: true }); }

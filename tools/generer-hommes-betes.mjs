@@ -8,7 +8,7 @@
 // Les sources (assets/packs/hommes-betes-source) ne sont jamais modifiées.
 //   node tools/generer-hommes-betes.mjs   écrit assets/models/hb_<role>.glb, la fiche et src/hommes-betes-modeles.js
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { root, lire, composer, deriver, BASE, matiereCommune } from './pack-modulaire.mjs';
+import { root, lire, composer, deriver, BASE, matiereCommune, morphAbs, moyenne, sansAbs } from './pack-modulaire.mjs';
 const SRC = root + 'assets/packs/hommes-betes-source/', OUTIL = 'tools/generer-hommes-betes.mjs';
 const matiere = (n) => (/^os/.test(n) ? 'corne' : matiereCommune(n)); /* cornes et griffes d'origine à part des dents : on peut les ôter pour poser les siennes */
 const CORNE = [0.2, 0.17, 0.11], BRUN = [0.05, 0.03, 0.02], OCRE = [0.13, 0.07, 0.03], SANG = [0.12, 0.02, 0.015];
@@ -27,10 +27,7 @@ const J = (a, b, c) => ({ 'thigh.L': [-a, 0, 0], 'thigh.R': [-a, 0, 0], 'shin.L'
 const P = (dos, tete, jambes = J(32, 62, 34), plus = {}) => ({ spine: [dos, 0, 0], head: [tete, 0, 0], ...jambes, ...plus });
 // Carrures en valeurs absolues : morph() les convertit en échelles d'os relatives (un os hérite de l'échelle de son parent,
 // le bras de celle du tronc, la main de celle de l'avant-bras). On garde ces valeurs (abs) pour tailler l'équipement.
-const tri = (v) => (Array.isArray(v) ? v : [v, v, v]), div = (a, b) => tri(a).map((v, i) => +(v / tri(b)[i]).toFixed(3));
-function morph(A) { const a = { tronc: 1, tete: 1, bras: 1, avant: 1, main: 1, cuisse: 1, canon: [0.8, 1.12, 0.8], pied: [0.8, 1.25, 0.9], ...A }, m = { spine: { s: tri(a.tronc) }, head: { s: div(a.tete, a.tronc) } };
-  for (const c of ['L', 'R']) { m['upper_arm.' + c] = { s: div(a.bras, a.tronc) }; m['forearm.' + c] = { s: div(a.avant, a.bras) }; m['hand.' + c] = { s: div(a.main, a.avant) }; m['thigh.' + c] = { s: tri(a.cuisse) }; m['shin.' + c] = { s: div(a.canon, a.cuisse) }; m['foot.' + c] = { s: div(a.pied, a.canon) }; } return Object.assign(m, { abs: a }); }
-const moyenne = (v) => tri(v).reduce((x, y) => x + y, 0) / 3;
+const morph = (A) => morphAbs(A, { canon: [0.8, 1.12, 0.8], pied: [0.8, 1.25, 0.9] }); /* canon long et sec, pied allongé */
 const MAIGRE = morph({ tronc: [0.8, 0.96, 0.78], tete: 1.05, bras: [0.74, 1, 0.74], avant: [0.72, 1, 0.72], main: 0.9, cuisse: [0.78, 1, 0.78], canon: [0.66, 1.12, 0.66], pied: [0.7, 1.25, 0.8] });
 const MASSIF = morph({ tronc: [1.1, 1.02, 1.12], tete: 1, bras: 1.08, avant: 1.05, main: 1.05 });
 const LOURD = morph({ tronc: [1.24, 1.06, 1.28], tete: 1, bras: [1.25, 1.03, 1.25], avant: [1.2, 1, 1.2], main: 1.1, cuisse: [1.14, 1, 1.14], canon: [0.92, 1.12, 0.92], pied: [0.9, 1.25, 1] });
@@ -55,7 +52,6 @@ const CAPRINS = [
 const SOURCES = { cornu: lire(SRC + 'cornu_des_landres.glb'), eclaireuse: lire(SRC + 'brigand_eclaireuse.glb') };
 /* une pièce hérite de l'échelle de l'os qui la porte : on la taille pour qu'elle garde sa proportion au corps (1,3 : le cornu fait 2,55 m, les pièces sont dessinées pour 1,9 m) */
 const X = (D) => ({ sources: SOURCES, peaux: PEAUX, prefixe: 'hb_', rig: 'rig_homme_bete', outil: OUTIL, matiere, echelleNeuf: (d, k, ancre) => { if (D.eN) return D.eN; const a = D.morpho?.abs || {}, porte = ancre === 'tete' ? a.tete : ancre === 'D' || ancre === 'G' ? a.main : ancre === 'dos' ? a.tronc : 1; return +((D.arme && (ancre === 'D' || ancre === 'G') ? D.arme : 1.3) / moyenne(porte ?? 1)).toFixed(3); } });
-const sansAbs = (m) => Object.fromEntries(Object.entries(m || {}).filter(([k]) => k !== 'abs'));
 const fiche = CAPRINS.map((D) => ({ ...composer(D.cle, { role: D.cle, ...D, morpho: sansAbs(D.morpho) }, X(D)), cle: D.cle, base: D.base }));
 // Humanoïde ailé : l'éclaireuse désarmée, décharnée, penchée en vol, les jambes pendantes
 const HARPIE = { cle: 'harpie', nom: 'Harpie', base: 'humanoïde ailé', source: 'eclaireuse', corps: 'brigand_eclaireuse', modules: [], peau: 'harpie', echelle: 0.96, eN: 1, sans: ['wood', 'iron', 'corde', 'semelle'], clips: ['roar', 'death'], neuf: ['ailes', 'serres'],

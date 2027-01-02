@@ -36,7 +36,7 @@ export const DONJONS = {
     monstres: [['rat', 5, 1], ['skaven', 4, 1], ['skaven_frondeur', 2, 1], ['goule', 1, 2]], chef: 'rat_ogre',
     decor: ['rubble_half', 't_barrel', 't_bucket', 'skull', 'ribcage'] },
   sanctuaire: { nom: 'Sanctuaire occulte', trace: 'salles', taille: [28, 20], look: { wall: ['stone', 2, 0x8a7898], floor: ['flag', 1, 0x6c6078], ceil: ['rock', 1, 0x4a3e58] }, wallH: 5, ambient: 0.05, torch: 0xb070ff,
-    monstres: [['gor', 4, 1], ['goule', 3, 1], ['squelette_mage', 2, 1], ['squelette_garde', 2, 2]], chef: 'faucheuse',
+    monstres: [['gor', 4, 1], ['goule', 3, 1], ['squelette_mage', 2, 1], ['squelette_garde', 2, 2], ['horreur_rose', 2, 2], ['demonette', 2, 2], ['sanguinaire', 1, 2]], chef: 'faucheuse', chefs: ['faucheuse', 'faucheuse', 'heraut_slaanesh', 'heraut_khorne'], /* sanctuaires d'invocation : des démons mineurs au second niveau, un héraut au fond d'un sanctuaire sur deux (A13) */
     decor: ['pillar', 'candle_triple', 'shrine_candles', 'skull', 'q_bookstand', 'ribcage'] },
 };
 
