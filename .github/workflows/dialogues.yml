@@ -25,8 +25,18 @@ jobs:
       - run: npm run test:dialogues-province
       - run: npm run test:parole
       - run: npm run test:comprendre
+      - run: npm run test:parole-fidelite
+      - run: npm run banc:dialogues
+      - run: npm run test:competences-dialogue
+      - run: npm run test:memoire-relations
+      - run: npm run test:voix-pnj
+      - run: npm run test:reactions-monde
+      - run: npm run test:savoir-pnj
+      - run: npm run test:choix-contextuels
       - run: npm run test:dialogues-relances
       - run: npm run test:missions
       - run: npm run test:initiative
       - run: npm run test:social
+      - run: npm run test:aventure
+      - run: node tools/test-matrice-competences.mjs
       - run: npm run verifier:dialogues -- --base "${{ github.event.pull_request.base.sha }}"

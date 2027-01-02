@@ -102,6 +102,7 @@ small { opacity: .75; } .hint { font-size: 14px; opacity: .8; margin: 6px 0; }
 .sheet.dialogue .who {gap:10px;}
 .sheet.dialogue .who>div:last-child {min-width:0;flex:1;}
 .sheet.dialogue .who em {font-size:14px;}
+.sheet.dialogue .who .relation {display:block;font-size:13px;opacity:.8;margin-top:2px;} /* la relation en mots (B03), jamais en chiffres */
 .sheet.dialogue .say {font-size:17px;margin:4px 0 8px;overflow-wrap:anywhere;}
 .sheet.dialogue .say:focus {outline:none;}
 .sheet.dialogue .hint {font-size:12px;margin:2px 0 7px;}

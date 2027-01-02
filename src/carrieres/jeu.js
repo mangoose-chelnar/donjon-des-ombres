@@ -44,9 +44,16 @@ export const EFFETS = {
   // Interactions sociales (social.js) : points de pourcentage aux tests de conversation
   'R-TRO-01': [{ ancrage: 'tromperie', v: 5 }], 'R-TRO-03': [{ ancrage: 'persuasion', v: 5 }], 'R-TRO-06': [{ ancrage: 'tromperie', v: 5 }], 'R-TRO-10': [{ ancrage: 'tromperie', v: 10 }],
   'L-THE-03': [{ ancrage: 'persuasion', v: 5 }], 'L-THE-09': [{ ancrage: 'autorite', v: 10 }], 'G-TAC-05': [{ ancrage: 'autorite', v: 10 }, { ancrage: 'intimidation', v: 5 }], 'R-RES-10': [{ ancrage: 'marchandage', v: 5 }],
+  // Terrain (competences-terrain.js) : perception et recherche (pp), portée de vue (%), danger (pp), fatigue de marche et de
+  // météo (% en moins), bruit (% en moins), connaissances (pp), récolte et repos de camp. Valeurs du catalogue.
+  'F-PIS-01': [{ ancrage: 'perception', v: 5 }], 'F-PIS-03': [{ ancrage: 'vue', v: 15 }], 'F-PIS-05': [{ ancrage: 'recherche', v: 10 }], 'F-PIS-06': [{ ancrage: 'danger', v: 10 }],
+  'F-PIS-10': [{ ancrage: 'recherche', v: 10 }], 'F-SUR-01': [{ ancrage: 'cueillette', v: 1 }], 'F-SUR-06': [{ ancrage: 'fatigueMeteo', v: 20 }],
+  'F-SUR-07': [{ ancrage: 'reposCamp', v: 1 }], 'F-MOB-01': [{ ancrage: 'fatigueMarche', v: 10 }], 'F-MOB-08': [{ ancrage: 'fatigueMarche', v: 15 }], 'F-MOB-06': [{ ancrage: 'bruitNature', v: 20 }],
+  'R-FUR-03': [{ ancrage: 'bruit', v: 15 }], 'R-FUR-10': [{ ancrage: 'bruit', v: 10 }],
+  'L-ERU-02': [{ ancrage: 'histoire', v: 10 }], 'L-ERU-05': [{ ancrage: 'archives', v: 10 }], 'L-ERU-08': [{ ancrage: 'ruines', v: 10 }],
 };
 export const relie = (talentId) => !!EFFETS[talentId];
-export function effet(ch, ancrage) { const p = ch?.prog; if (!p) return 0; let v = 0; for (const id of p.learnedTalentIds) for (const e of EFFETS[id] || []) if (e.ancrage === ancrage) v += e.v; return ancrage === 'reduction' ? Math.min(50, v) : Math.max(-30, Math.min(30, v)); }
+export function effet(ch, ancrage) { const p = ch?.prog; if (!p) return 0; let v = 0; for (const id of p.learnedTalentIds) for (const e of EFFETS[id] || []) if (e.ancrage === ancrage) v += e.v; return ancrage === 'reduction' ? Math.min(50, v) : Math.max(-30, Math.min(ancrage === 'bruit' || ancrage === 'bruitNature' ? 40 : 30, v)); }
 // Le meilleur de la compagnie, pour ce qui se négocie à plusieurs (prix marchands)
 export const effetCompagnie = (party, ancrage) => party.reduce((b, c) => { const v = effet(c, ancrage); return Math.abs(v) > Math.abs(b) ? v : b; }, 0);
 

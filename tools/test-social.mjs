@@ -57,7 +57,7 @@ acteMission(flags, brandt, ctx(), M(), o.id, 'accepter', jeu);
 const ech = etatSocial(flags).promesses[0].echeance, aff0 = mem(brandt).affinity;
 const eff = suites(flags, M(ech + 1), ctx(ech + 1), brandt, jeu);
 assert.ok(eff.some((e) => e.type === 'reputation' && e.delta < 0), 'parole trahie : la réputation baisse');
-assert.equal(etatSocial(flags).promesses[0].etat, 'trahie'); assert.ok(mem(brandt, ech + 1).affinity < aff0);
+assert.equal(etatSocial(flags).promesses[0].etat, 'rompu'); assert.ok(mem(brandt, ech + 1).affinity < aff0);
 assert.equal(suites(flags, M(ech + 2), ctx(ech + 2), brandt, jeu).length, 0, 'une seule fois');
 assert.ok(etatSocial(flags).parjures >= 1 && chance(P[2], 'engager', C(brandt, ech + 2)) < chance(P[2], 'engager', C(brandt)), 'un parjure pèse sur les promesses suivantes');
 
@@ -67,7 +67,7 @@ joue(brandt, choixSociaux(flags, brandt, ctx(), M(), P, { mission: o3.id }).find
 acteMission(flags, brandt, ctx(), M(), o3.id, 'accepter', jeu); S.spots[0].pop = 0; S.spots[0].status = 'detruit'; flags.coupsContre = { C7: 5 };
 avancer(etatMissions(flags), M(11)); acteMission(flags, brandt, ctx(11), M(11), o3.id, 'compte', jeu);
 assert.equal(etatMissions(flags).offres[o3.id].statut, 'accomplie');
-assert.ok(suites(flags, M(11), ctx(11), brandt, jeu).some((e) => e.type === 'reputation' && e.delta > 0)); assert.equal(etatSocial(flags).promesses[0].etat, 'tenue');
+assert.ok(suites(flags, M(11), ctx(11), brandt, jeu).some((e) => e.type === 'reputation' && e.delta > 0)); assert.equal(etatSocial(flags).promesses[0].etat, 'respecte');
 
 // 4. Intimidation ratée : la marchande refuse tout, le bourg le sait, elle s'en souvient
 neuf(); parle(greta); const sg = solliciter(flags, greta, ctx(), M(), { jeu }); const og = etatMissions(flags).offres[sg.mission];
@@ -154,9 +154,9 @@ assert.ok(!etatSocial(flags).mensonges[0].decouvert, 'rien ne dément ce qui est
 
 // 12. Les affaires non réglées survivent aux bornes : promesses en cours, dettes, même si la mémoire du PNJ est effacée
 { neuf(); const S = etatSocial(flags); noterPromesse(S, { id: 'p:vieille', npc: brandt.id, nom: 'Konrad', lieu: 'leicheberg', mission: 'x', echeance: 99, jour: 1 });
-  for (let k = 0; k < 60; k++) { noterPromesse(S, { id: 'p:' + k, npc: otto.id, nom: 'Otto', lieu: 'leicheberg', mission: 'y', echeance: 2, jour: 1 }); S.promesses.at(-1).etat = 'tenue'; }
+  for (let k = 0; k < 60; k++) { noterPromesse(S, { id: 'p:' + k, npc: otto.id, nom: 'Otto', lieu: 'leicheberg', mission: 'y', echeance: 2, jour: 1 }); S.promesses.at(-1).etat = 'respecte'; }
   noterPromesse(S, { id: 'p:fin', npc: otto.id, nom: 'Otto', lieu: 'leicheberg', mission: 'y', echeance: 2, jour: 1 });
-  assert.ok(S.promesses.some((p) => p.id === 'p:vieille'), 'la promesse en cours la plus ancienne reste'); assert.ok(S.promesses.filter((p) => p.etat !== 'en_cours').length <= 40);
+  assert.ok(S.promesses.some((p) => p.id === 'p:vieille'), 'la promesse en cours la plus ancienne reste'); assert.ok(S.promesses.filter((p) => !['accepte', 'en_cours', 'renegocie'].includes(p.etat)).length <= 40);
   S.dettes[brandt.id] = 25; delete flags.dialogues.npcs[brandt.id]; parle(brandt); or = 0;
   const rb = choixSociaux(flags, brandt, ctx(), M(), P).find((c) => c.acte === 'rembourser'); assert.ok(rb, 'la dette survit à l’oubli du PNJ');
   joue(brandt, rb, 50, 10); assert.equal(or, -25); assert.equal(S.dettes[brandt.id], 0); assert.ok(!choixSociaux(flags, brandt, ctx(), M(), P).some((c) => c.acte === 'rembourser')); }

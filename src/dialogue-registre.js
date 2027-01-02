@@ -2,7 +2,7 @@
 // Aucun accès au moteur de rendu, aucune dépendance au registre du jeu.
 export const TOPICS={
  quotidien:{label:'Le quotidien',words:'quotidien travail journee vie occupation nouvelles personnelles'},
- metier:{label:'Votre métier',words:'metier profession travail atelier savoir faire'},
+ metier:{label:'Votre métier',words:'metier profession travail atelier savoir faire gagne-pain',aliases:['vous faites dans la vie','que faites vous dans la vie','vous faites quoi comme travail','quel travail faites vous','de quoi vivez vous']},
  famille:{label:'Vos proches',words:'famille enfants proches parents foyer maison'},
  commerce:{label:'Commerce et vivres',words:'commerce prix pain famine vivres nourriture ration argent marche farine'},
  routes:{label:'Routes et voyages',words:'route chemin voyage diligence bateau gué trajet carrefour ville transport'},

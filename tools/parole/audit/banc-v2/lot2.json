@@ -1,0 +1,2380 @@
+[
+ {
+  "id": 1,
+  "moteur": "« On m’a dit que wolfsbach et Eitweg ne s’entendent pas sur le grain. Je n’en suis pas certain. »",
+  "question": "Qui fait la loi par ici ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« On m'a dit que langwald et Eitweg ne s'entendent pas sur le grain. Je n'en suis pas certain. »",
+  "sources": [
+   "v2.json",
+   "v2.json"
+  ]
+ },
+ {
+  "id": 2,
+  "moteur": "« J’en sais rien du tout. Faut demander à mon père Werner. »",
+  "question": "Des légendes sur les galeries d'en dessous ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Je dois demander à mon père Werner. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 3,
+  "moteur": "« Wurzerln et Moulin Steiner ne s’entendent pas sur le grain. »",
+  "question": "Qui fait la loi par ici ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Wurzerln et Moulin Steiner ne s'entendent pas sur le grain. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 4,
+  "moteur": "« Le pain se négocie autour de 5.1 couronnes le lot. Les vivres manquent aux foyers. »",
+  "question": "Où est-ce que je peux acheter des vivres ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Le pain se négocie autour de 5.1 couronnes. Les vivres manquent aux foyers. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 5,
+  "moteur": "« On m’a dit que le chemin vers Ysper m’est familier. Je n’en suis pas certain. »",
+  "question": "Pour aller à la prochaine ville, je passe par où ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je n'en suis pas certaine. On m'a dit que le chemin vers Ysper m'est familier. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 6,
+  "moteur": "« Je n’en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "question": "Il y a des bêtes sauvages dans la forêt ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je n’en sais rien de sûr. Quelqu'un d'autre pourra peut-être vous renseigner. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 7,
+  "moteur": "« Je sais pas, moi. Faut demander à mon père Lukas. »",
+  "question": "À quelle heure part la diligence ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Il faut demander à mon père. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 8,
+  "moteur": "« Je n’en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "question": "Pour aller à la prochaine ville, je passe par où ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr. Quelqu'un d’autre pourra peut-être vous renseigner. »",
+  "sources": [
+   "v2b.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 9,
+  "moteur": "« Les repas sont maigres en ce moment. Le temps : pluie. »",
+  "question": "Ça roule pour vous aujourd'hui ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Les repas sont maigres en ce moment. Le temps est neige. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 10,
+  "moteur": "« Je n’en sais rien de sûr. La garde en saura peut-être davantage. »",
+  "question": "Le comte est-il un bon seigneur ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr. La garde en saura peut-être davantage. »",
+  "sources": [
+   "v1.json",
+   "v1.json",
+   "v1.json",
+   "v1c2.json",
+   "v1c2.json",
+   "v1c2.json",
+   "v2.json",
+   "v1c3.json",
+   "v1c3.json",
+   "v1c3.json",
+   "v2b.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 11,
+  "moteur": "« On m’a dit qu’apetlon et Moulin Richter ne s’entendent pas sur le grain. Je n’en suis pas certain. »",
+  "question": "Qui fait la loi par ici ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Les fermes et Moulin Richter ne s'entendent pas sur le grain. Je n'en suis pas certain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 12,
+  "moteur": "« Nous sommes en printemps. Les travaux suivent la saison. »",
+  "question": "Les bois sont giboyeux par ici ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Les récoltes sont bonnes. Les travaux suivent la saison. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 13,
+  "moteur": "« On m’a dit qu’apetlon et Moulin Richter ne s’entendent pas sur le grain. Je n’en suis pas certain. »",
+  "question": "Qui fait la loi par ici ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je n'en suis pas certain de Moulin Richter. On m'a dit qu'un de notre région. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 14,
+  "moteur": "« On n’arrête pas aujourd’hui. Le temps : beau temps. »",
+  "question": "Ça roule pour vous aujourd'hui ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je n'arrête pas aujourd'hui. Le temps est beau. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 15,
+  "moteur": "« On m’a dit que le chemin vers Murau m’est familier. Je n’en suis pas certain. »",
+  "question": "La route du sud est-elle en bon état ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je ne suis pas certain du coin. On m'a dit que le chemin vers Murau m'est familier. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 16,
+  "moteur": "« On m’a dit que le chemin vers Netzen m’est familier. Je n’en suis pas certain. »",
+  "question": "Le chemin vers le prochain village est praticable ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« On m'a dit que le chemin vers Netzen m'est familier. Je n'en suis pas certain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 17,
+  "moteur": "« On m’a dit qu’on parle de Moulin Müller. Je n’en suis pas certain. »",
+  "question": "La route du sud est-elle en bon état ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je n'en suis pas sûre. On m'a dit qu'on parlait de Moulin Müller. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 18,
+  "moteur": "« Mon métier ? Vigneron. La terre et les bêtes ne laissent guère de répit. »",
+  "question": "C'est quoi votre gagne-pain ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je suis vigneron. La terre et les bêtes ne laissent guère de répit. »",
+  "sources": [
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 19,
+  "moteur": "« Ça, c’est des affaires de grands. Faut demander à mon père Oskar. »",
+  "question": "La voiture publique s'arrête ici ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je n'en sais pas. C'est des affaires de grands. Il faut demander à mon père. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 20,
+  "moteur": "« J’ai pas de métier, j’ai un an ! Mon père, c’est fermier. Je l’aide, des fois. »",
+  "question": "Vous gagnez votre vie comment ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je n'ai pas de métier, j'ai un an. Je l’aide, c’aide, des fois. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 21,
+  "moteur": "« On regarde à deux fois avant de dépenser sa ration. Le temps : ciel couvert. »",
+  "question": "Vous êtes de bonne humeur ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je regarde à deux fois avant de dépenser sa ration. Le temps est couvert. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 22,
+  "moteur": "« Le pays produit surtout des draps et des outils. »",
+  "question": "On cultive quoi autour du village ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Nous produisons surtout des draps et des outils ici. C'est tout ce que nous avons des outils. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 23,
+  "moteur": "« Demandez plutôt à la garde. »",
+  "question": "Je devrais demander à qui ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Demandez plutôt à la garde. C'est tout ce que la garde. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 24,
+  "moteur": "« Le temps des travaux change avec la saison. »",
+  "question": "La forêt d'à côté est-elle grande ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Le temps des travaux change avec la saison. Soyez prudents. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 25,
+  "moteur": "« Je connais Clara Koch, Aïeule. C’est quelqu’un de ma maison. »",
+  "question": "Qui sont vos voisins ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« J'ai Clara Koch, il est ma maison. Elle est de ma maison. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 26,
+  "moteur": "« Je n’en sais rien de sûr. Voyez les marchands. »",
+  "question": "Le blé coûte combien cette saison ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je n'en sais rien de sûr. Voyez les marchands. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 27,
+  "moteur": "« Je sais pas, moi. Faut demander à mon père Jorg. »",
+  "question": "On risque quoi la nuit dehors ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Il faut demander à mon père. »",
+  "sources": [
+   "v1.json",
+   "v1.json"
+  ]
+ },
+ {
+  "id": 28,
+  "moteur": "« Pappenheim et Moulin Lang ne s’entendent pas sur le grain. »",
+  "question": "Vous vous entendez avec le village voisin ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Pappenheim et Moulin Lang ne s'entendent pas sur le grain. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 29,
+  "moteur": "« Je connais Fritz Lehmann, Blanchisseur. C’est quelqu’un de ma maison. »",
+  "question": "Vous connaissez le forgeron ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je connais Fritz Lehmann, le blanchisseur. C'est quelqu'un de ma maison. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 30,
+  "moteur": "« Nous venons à peine de faire connaissance. »",
+  "question": "On peut être amis, vous et moi ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Nous venons à peine de faire connaissance. Il faut faire connaissance. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 31,
+  "moteur": "« Je n’en sais rien de sûr. La garde en saura peut-être davantage. »",
+  "question": "Le comte est-il un bon seigneur ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je n'en sais rien de sûr. La garde en saura peut-être davantage. »",
+  "sources": [
+   "v2.json",
+   "v2.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 32,
+  "moteur": "« Je n’en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "question": "Des légendes sur les galeries d'en dessous ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr. Quelqu'un d'autre pourra peut-être vous renseigner. »",
+  "sources": [
+   "v1.json",
+   "v1.json",
+   "v1c2.json",
+   "v1c2.json",
+   "v1c3.json",
+   "v1c3.json",
+   "v2b.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 33,
+  "moteur": "« Les repas sont maigres en ce moment. Le temps : ciel couvert. Aujourd’hui, c’est la fête de Sigmar. »",
+  "question": "Quoi de beau depuis ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Les repas sont maigres en ce moment. Le temps est ciel couvert. Aujourd’hui, c’est la fête de Sigmar. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 34,
+  "moteur": "« On m’a dit que les vivres deviennent difficiles à trouver. Je n’en suis pas certain. »",
+  "question": "On murmure quelque chose sur le moulin ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je ne sais pas si vous avez besoin de connaître les vivres. On m'a dit que les vivres deviennent difficiles à trouver. Je n'en suis pas certain. »",
+  "sources": [
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 35,
+  "moteur": "« Aucun arrivage en route n’est enregistré pour aujourd’hui. »",
+  "question": "Le marché a été livré cette semaine ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Non, il n’est enregistré pour aujourd’hui. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 36,
+  "moteur": "« Je n’en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "question": "Les collines sont hautes par ici ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "sources": [
+   "v1.json",
+   "v1.json",
+   "v1.json",
+   "v1c2.json",
+   "v1c2.json",
+   "v1c2.json",
+   "v2.json",
+   "v2.json",
+   "v2.json",
+   "v2.json",
+   "v1c3.json",
+   "v1c3.json",
+   "v1c3.json",
+   "v2b.json",
+   "v2b.json",
+   "v2b.json",
+   "v2b.json",
+   "v2b.json",
+   "v2b.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 37,
+  "moteur": "« Je me souviens de vous. Nous nous sommes déjà parlé. »",
+  "question": "Vous me faites confiance ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je me souviens de vous. Nous nous sommes déjà parlé de vous. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 38,
+  "moteur": "« On m’a dit qu’on parle de Moulin Müller. Je n’en suis pas certain. »",
+  "question": "La route du sud est-elle en bon état ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« On m'a dit qu'on parle de Moulin Müller. Je n'en suis pas certain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 39,
+  "moteur": "« Je n’en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "question": "On a bonne presse au village ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr. Il n'un d’autre pourra peut-être vous renseigner. »",
+  "sources": [
+   "v2.json",
+   "v2.json"
+  ]
+ },
+ {
+  "id": 40,
+  "moteur": "« J’ai des proches dans les environs. Les temps sont durs pour tout le monde. »",
+  "question": "Combien d'enfants avez-vous ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« J'ai des proches dans les environs. Les temps sont durs pour tout le monde. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 41,
+  "moteur": "« Allez voir Emil Hoffmann, charretier. C’est de la famille : dites que vous venez de ma part. »",
+  "question": "Quelqu’un d’autre en saurait plus ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Allez voir Emil Hoffmann, charretier. Elle est dites que vous venez de ma part. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 42,
+  "moteur": "« Aujourd’hui, c’est la nuit des Mystères. »",
+  "question": "Le prêtre du coin est comment ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Ce jour, c'est la nuit des Mystères. Il n'y a pas grand-vous. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 43,
+  "moteur": "« Le pain se négocie autour de 5.8 couronnes le lot. Le marché couvre les besoins ordinaires. »",
+  "question": "Racontez-moi ça plus en détail.",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Le pain est celui de 5.8 couronnes. Le marché couvre les besoins ordinaires. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 44,
+  "moteur": "« Ce n’est pas encore fait, à ce que je sais. Il faudrait que ce soit fait d’ici 6 jours. »",
+  "question": "On en a fini avec eux.",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Ce n'est pas encore fait. Il faudrait que je sais. » faudrait que ce soit fait d’ici 6 jours. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 45,
+  "moteur": "« Je me souviens de vous. Nous nous sommes déjà parlé. »",
+  "question": "Vous me faites confiance ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Oui, je vous. Nous nous sommes déjà parlé. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 46,
+  "moteur": "« On m’a dit qu’il reste des animaux dans le canton. Je n’en suis pas certain. »",
+  "question": "L'hiver a été rude ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je ne suis pas sûre de savoir ce coin. On m'a dit qu'il reste des animaux dans le canton. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 47,
+  "moteur": "« Certains en font toute une histoire. Königstein et Murieste ne s’entendent pas sur le grain. Ne me demandez pas de confirmer. »",
+  "question": "Qui fait la loi par ici ?",
+  "action": "deforme",
+  "degre": null,
+  "modele": "« Certains en font toute une histoire. Ça ne s’entendent pas sur le grain. Ne me demandez pas de confirmer. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 48,
+  "moteur": "« On m’a dit que les vivres deviennent difficiles à trouver. Je n’en suis pas certain. »",
+  "question": "On murmure quelque chose sur le moulin ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je ne sais pas comment se passe à savoir. On m'a dit que les vivres deviennent difficiles à tenir. Je n'en suis pas certain. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 49,
+  "moteur": "« Aujourd’hui, c’est la nuit des Mystères. »",
+  "question": "Le prêtre du coin est comment ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Aujourd’hui, c’hui, c’est la nuit des Mystères. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 50,
+  "moteur": "« Ce n’est pas encore fait, à ce que je sais. Il faudrait que ce soit fait d’ici 6 jours. »",
+  "question": "L’affaire est réglée.",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Ce n'est pas encore fait que je sais. Il faudrait que ce soit fait d’ici 6 jours. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 51,
+  "moteur": "« Mon métier ? Moine. Je tiens la salle et j’écoute les gens de passage. »",
+  "question": "Vous faites quoi comme travail ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je suis Moine. Je tiens la salle et j'écoute les gens de passage. C'est ainsi que je fais mon travail. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 52,
+  "moteur": "« Je connais le chemin vers Ferme Brauer, environ 1 km. »",
+  "question": "Racontez-moi ça plus en détail.",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je connais le chemin vers Ferme Racontez-moi. C'est un endroit où vous pouvez y aller. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 53,
+  "moteur": "« On m’a dit qu’il reste des animaux dans le canton. Je n’en suis pas certain. »",
+  "question": "La forêt d'à côté est-elle grande ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« On m'a dit qu'il reste des animaux dans le canton de familier, mais je n’en suis pas certain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 54,
+  "moteur": "« On m’a dit qu’on parle de Ferme Hoffmann. Je n’en suis pas certain. »",
+  "question": "Où est le nord ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je ne sais pas où vous pouvez aller. On m'a dit de Ferme Hoffmann, mais je n'en suis pas sûre. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 55,
+  "moteur": "« Il faut bien avancer dans son ouvrage. Le temps : pluie. Aujourd’hui, c’est le jour de Taal. »",
+  "question": "Vous avez beaucoup à faire aujourd'hui ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Il faut bien avancer dans son ouvrage. Le temps est pluvieux, et j'ai encore. Aujourd'hui, c'est le jour de Taal. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 56,
+  "moteur": "« J’en sais rien du tout. Faut demander à mon père Manfred. »",
+  "question": "On répare les maisons incendiées ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Je dois demander à mon père. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 57,
+  "moteur": "« Soit. On m’a dit que les étals sont approvisionnés. Je n’en suis pas certain. »",
+  "question": "Écoutez-moi, c’est pour le bien de tous.",
+  "action": "rumeur",
+  "degre": "bonne",
+  "modele": "« Soit. On m'a dit que les étals sont sûrs. Je n'en suis pas certain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 58,
+  "moteur": "« On connaît Gibet du Fer · Château de Nachthafen, à environ 5 km à vol d’oiseau. »",
+  "question": "Un lieu à ne pas manquer par ici ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Vous pouvez aller voir le Château de Nachthafen, à environ 5 km à vol d'autre. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 59,
+  "moteur": "« Nous venons à peine de faire connaissance. »",
+  "question": "On peut être amis, vous et moi ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« NousNous venons à peine de faire connaissance. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 60,
+  "moteur": "« Gardez votre argent. Pour qui me prenez-vous ? Cette conversation est terminée. »",
+  "question": "Une petite pièce pour votre peine ?",
+  "action": "refus",
+  "degre": "catastrophe",
+  "modele": "« Gardez votre argent qui me prenez-vous ? Cette conversation est terminée. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 61,
+  "moteur": "« Non. N’insistez pas. »",
+  "question": "Écoutez-moi, c’est pour le bien de tous.",
+  "action": "refus",
+  "degre": "echec",
+  "modele": "« Non. Je ne sais pas. »",
+  "sources": [
+   "v2.json",
+   "v2.json"
+  ]
+ },
+ {
+  "id": 62,
+  "moteur": "« On m’a parlé de Kaltstedt, vers le nord-ouest. Je ne saurais garantir le chemin. »",
+  "question": "Racontez-moi ça plus en détail.",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Les caprices de Kaltstedt, vers le nord-ouest. Je ne saurais garantir le chemin. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 63,
+  "moteur": "« Non. 32 couronnes, c’est mon dernier mot. Cette conversation est terminée. »",
+  "question": "Votre prix est trop haut.",
+  "action": "refus",
+  "degre": "catastrophe",
+  "modele": "« Non. 32 couronnes. C'est mon dernier mot. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 64,
+  "moteur": "« J’ai pas de métier, j’ai un an ! Mon père, c’est fermier. Je l’aide, des fois. »",
+  "question": "Vous gagnez votre vie comment ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je n'ai pas de métier. J'ai un an. Mon père est fermier. Je l'aide à vendre. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 65,
+  "moteur": "« On n’arrête pas aujourd’hui. Le temps : beau temps. »",
+  "question": "Vous êtes de bonne humeur ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« On n'arrête pas aujourd’hui. Le temps est beau. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 66,
+  "moteur": "« On m’a dit qu’il existe un lieu ancien dans les environs. Je n’en suis pas certain. »",
+  "question": "Des lumières bizarres la nuit, ça vous dit quelque chose ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« On m'a dit qu'aucun existe un lieu ancien dans les environs. Je n’en suis pas certain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 67,
+  "moteur": "« On m’a dit que la garde signale des mouvements inquiétants. Je n’en suis pas certain. »",
+  "question": "Il se raconte quoi à la taverne ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je ne suis pas certain de la garde. On m'a dit que la garde signale des mouvements inquiétants. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 68,
+  "moteur": "« Bon… entre nous, alors. Le pain se négocie autour de 5.5 couronnes le lot. Le marché couvre les besoins ordinaires. »",
+  "question": "Une petite pièce pour votre peine ?",
+  "action": "franc",
+  "degre": "marginale",
+  "modele": "« Bon, alors. Le pain se négocie autour de 5.5 couronnes le lot. Le marché couvre les besoins ordinaires. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 69,
+  "moteur": "« Je connais Fritz Lehmann, Blanchisseur. C’est quelqu’un de ma maison. »",
+  "question": "Vous connaissez le forgeron ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je connais Fritz Lehmann, il est ma maison. C'un de ma maison. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 70,
+  "moteur": "« Soit. On m’a dit que le bourg a subi un pillage récent. Je n’en suis pas certain. »",
+  "question": "Écoutez-moi, c’est pour le bien de tous.",
+  "action": "rumeur",
+  "degre": "bonne",
+  "modele": "« Soit. On m'a dit que le bourg a subi un pillage récent. Je n’en suis pas certain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 71,
+  "moteur": "« Demandez plutôt aux marchands. »",
+  "question": "Quelqu’un d’autre en saurait plus ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Demandez plutôt aux marchands. Ça se trouve ici. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 72,
+  "moteur": "« Une patrouille a connu une escarmouche dans le canton de Blutdorf. »",
+  "question": "Vous avez entendu des histoires bizarres ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Une patrouille a connu une escarmouche dans le canton de Blutdorf. Il faut se battent. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 73,
+  "moteur": "« Demandez plutôt à la garde. »",
+  "question": "Je devrais demander à qui ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Je dois demander à ma maison. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 74,
+  "moteur": "« On m’a dit que des familles sinistrées ont trouvé refuge ici. Je n’en suis pas certain. »",
+  "question": "Il se raconte quoi à la taverne ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je crois. On m'a dit que des familles sinistrées ont trouvé refuge ici. Je n'en suis pas certaine. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 75,
+  "moteur": "« Soit. Je ne vous dirai pas tout. Le bourg a subi un pillage récent. »",
+  "question": "Écoutez-moi, c’est pour le bien de tous.",
+  "action": "prudent",
+  "degre": "echec_marginal",
+  "modele": "« Soit. Je ne vous dirai pas. Le bourg a subi un pillage récent. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 76,
+  "moteur": "« Je préfère ne pas en parler. »",
+  "question": "Qui fait la loi par ici ?",
+  "action": "refus",
+  "degre": null,
+  "modele": "« Je préfère ne pas en parler. C'est une façon de choses. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 77,
+  "moteur": "« Dehors ! Je trouverai quelqu’un d’autre, et tout le bourg saura comment vous traitez les gens. »",
+  "question": "Ne me forcez pas à me fâcher.",
+  "action": "refus",
+  "degre": "echec",
+  "modele": "« Dehors. Je trouverai quelqu’un d’autre, et tout le bourg saura comment vous traitez les gens. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 78,
+  "moteur": "« Je connais Fritz Schäfer. »",
+  "question": "Vous connaissez le forgeron ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Je connais Fritz Schäfer. Elle est de chez moi. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 79,
+  "moteur": "« Je n’en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "question": "Il y a des caves ou des galeries sous la ville ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je n’en sais rien de sûr. Quelqu’un d'autre pourra peut-être vous renseigner. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 80,
+  "moteur": "« On m’a dit qu’il existe un lieu ancien dans les environs. Je n’en suis pas certain. »",
+  "question": "Des lumières bizarres la nuit, ça vous dit quelque chose ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je n'en suis pas certain. On m'a dit qu'il existe un lieu où on m'autre. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 81,
+  "moteur": "« Ça, c’est des affaires de grands. Faut demander à mon père Dieter. »",
+  "question": "Vous vous entendez avec le village voisin ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Faut demander à mon père. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 82,
+  "moteur": "« Demandez plutôt aux marchands. »",
+  "question": "Je devrais demander à qui ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Demandez plutôt aux marchands. Il y a un marchands. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 83,
+  "moteur": "« On m’a dit que le chemin vers Netzen m’est familier. Je n’en suis pas certain. »",
+  "question": "Le chemin vers le prochain village est praticable ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je ne suis pas sûre de savoir. On m'a dit que le chemin vers Netzen m'est familier. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 84,
+  "moteur": "« Le pain se négocie autour de 4.9 couronnes le lot. Les vivres manquent aux foyers. »",
+  "question": "Le blé coûte combien cette saison ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Le pain se négocie autour de 4.9 couronnes le lot. Les gens manquent aux foyers. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 85,
+  "moteur": "« Salechstadt et Nulheim ne s’entendent pas sur le grain. »",
+  "question": "Qui fait la loi par ici ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Salechstadt et Nulheim ne s'entendent pas sur le grain. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 86,
+  "moteur": "« Les repas sont maigres en ce moment. Le temps : beau temps. Aujourd’hui, c’est la nuit des Mystères. »",
+  "question": "Quoi de beau depuis ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Les repas sont maigres en ce moment. Le temps est beau, et il pleut. Aujourd'hui, c'est la nuit des Mystères. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 87,
+  "moteur": "« Le pain se négocie autour de 5.5 couronnes le lot. Le marché couvre les besoins ordinaires. »",
+  "question": "Ça se vend bien, le grain, en ce moment ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Le pain se négocie autour de 5.5 couronnes. Le marché couvre les besoins ordinaires. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 88,
+  "moteur": "« Je n’en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "question": "Les gens parlent de nous ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je n'en sais rien de sûr. Quelqu’un d'autre pourra peut-être vous renseigner. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v2.json",
+   "v2.json",
+   "v1c3.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 89,
+  "moteur": "« On m’a dit qu’on parle de Moulin Müller. Je n’en suis pas certain. »",
+  "question": "La route du sud est-elle en bon état ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je ne sais pas si les chemins de Moulin Müller, mais je n'en suis pas certain. Les chemins. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 90,
+  "moteur": "« Je connais le chemin vers Niederau, environ 2 km. »",
+  "question": "Comment ça ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je connais le chemin vers Niederau, c'est tout ce que je sais. Il y a pas grand-chose d'autre. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 91,
+  "moteur": "« Non. 88 couronnes, c’est mon dernier mot. »",
+  "question": "Baissez un peu, et on s’entend.",
+  "action": "refus",
+  "degre": "echec",
+  "modele": "« Je ne sais pas. C'est une fille. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 92,
+  "moteur": "« Ça, c’est des affaires de grands. Faut demander à mon père Emil. »",
+  "question": "Quelles sont les spécialités du pays ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Faut demander à mon père. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 93,
+  "moteur": "« Allez voir Elsa Keller, tisserande. C’est de la famille : dites que vous venez de ma part. »",
+  "question": "Quelqu’un d’autre en saurait plus ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Allez voir Elsa Keller, tisserande. Elle est famille est dites que vous venez de la famille. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 94,
+  "moteur": "« Les repas sont maigres en ce moment. Le temps : beau temps. »",
+  "question": "Vous êtes de bonne humeur ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Les repas sont maigres en ce moment. Le temps est beau. Tout va bien. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 95,
+  "moteur": "« Non. N’insistez pas. Cette conversation est terminée. »",
+  "question": "Vous gagneriez à nous aider.",
+  "action": "refus",
+  "degre": "catastrophe",
+  "modele": "« Je ne sais pas ce que vous donner pas. C'est tout ce que je fais. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 96,
+  "moteur": "« Ça, c’est des affaires de grands. Faut demander à mon père Manfred. »",
+  "question": "Ce bourg est grand ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Faut demander à mon père. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 97,
+  "moteur": "« On m’a dit que la garde signale des mouvements inquiétants. Je n’en suis pas certain. »",
+  "question": "Il se raconte quoi à la taverne ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je n'en suis pas certain. On m'a dit que la garde signale des mouvements inquiétants. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 98,
+  "moteur": "« Je n’en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "question": "La rivière se traverse à gué ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr. Il faut demander à peu pourra peut-être vous renseigner. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 99,
+  "moteur": "« Il faut bien avancer dans son ouvrage. Le temps : ciel couvert. »",
+  "question": "Alors, cette journée, elle se passe comment ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Il y a avancer dans son ouvrage. Le temps est brouillard. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 100,
+  "moteur": "« On m’a dit qu’il reste des animaux dans le canton. Je n’en suis pas certain. »",
+  "question": "La forêt d'à côté est-elle grande ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je n'en suis pas certain. On m'a dit qu'il reste des animaux dans le canton. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 101,
+  "moteur": "« Certains en font toute une histoire. Le chemin vers Moulin Schmied m’est familier. Ne me demandez pas de confirmer. »",
+  "question": "Où est le nord ?",
+  "action": "deforme",
+  "degre": null,
+  "modele": "« Certains en font toute une histoire. Schmied m'est familier. Ne me demandez pas de confirmer. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 102,
+  "moteur": "« D’où je le tiens ? Connaissance des environs, aujourd’hui. Ça a pu changer depuis. »",
+  "question": "Et ça, vous le savez par qui ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« D'où je le tiens ? Connaissance des environs, aujourd’hui. Ça a pu changer depuis. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 103,
+  "moteur": "« Il faut bien avancer dans son ouvrage. Le temps : pluie. Aujourd’hui, c’est le jour de Taal. »",
+  "question": "Vous avez beaucoup à faire aujourd'hui ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« La journée est brouillard. Le temps est brouillard. Aujourd’hui, c’est le jour de Taal. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 104,
+  "moteur": "« Mon métier ? Fermier. La terre et les bêtes ne laissent guère de répit. »",
+  "question": "Vous faites quoi comme travail ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je fais le fermier. La terre et les bêtes ne laissent guère de répit. C'est mon métier. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 105,
+  "moteur": "« Les repas sont maigres en ce moment. Le temps : beau temps. Aujourd’hui, c’est la nuit des Mystères. »",
+  "question": "Ça roule pour vous aujourd'hui ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Les repas sont maigres en ce moment. Le temps est beau. Aujourd’hui, c’est la nuit des Mystères. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 106,
+  "moteur": "« D’accord, d’accord ! Le bourg a subi un pillage récent. »",
+  "question": "Parle, ou ça va mal finir.",
+  "action": "franc",
+  "degre": "marginale",
+  "modele": "« D’accord ! Le bourg a subi un pillage récent. Cetd ! »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 107,
+  "moteur": "« Allez voir Brunhilde Richter, tisserande. C’est de la famille : dites que vous venez de ma part. »",
+  "question": "Quelqu’un d’autre en saurait plus ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Allez voir Brunhilde Richter, tisserande. Elle est famille : dites que vous venez de la famille. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 108,
+  "moteur": "« On m’a dit que pas de bateau régulier ici. Je n’en suis pas certain. »",
+  "question": "Combien coûte le passage par le fleuve ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« On m'a dit que pas de bateau régulier ici. Je n’en suis pas certain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 109,
+  "moteur": "« Je connais Heinrich Brandt. »",
+  "question": "Avec qui êtes-vous ami ici ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Je connais Heinrich Brandt. Il n'y a pas de monde ici. Soyez prudent. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 110,
+  "moteur": "« Je n’en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "question": "Quel saint fête-t-on bientôt ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je n'en sais rien de sûr. Quelqu'un d'autre pourra peut-être vous renseigner. »",
+  "sources": [
+   "v1.json",
+   "v1.json",
+   "v1.json",
+   "v1.json",
+   "v1.json",
+   "v1.json",
+   "v1.json",
+   "v1c2.json",
+   "v1c2.json",
+   "v1c2.json",
+   "v1c2.json",
+   "v1c2.json",
+   "v1c2.json",
+   "v1c2.json",
+   "v1c3.json",
+   "v1c3.json",
+   "v1c3.json",
+   "v1c3.json",
+   "v1c3.json",
+   "v1c3.json",
+   "v1c3.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 111,
+  "moteur": "« On m’a dit qu’on parle de Ferme Hoffmann. Je n’en suis pas certain. »",
+  "question": "Où est le nord ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je ne sais pas où aller. On m'a dit qu'on parle de Ferme Hoffmann, mais je n'en suis pas certain. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 112,
+  "moteur": "« Nous sommes en hiver. Les travaux suivent la saison. »",
+  "question": "Les bois sont giboyeux par ici ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Les récoltes sont bonnes. Les travaux suivent la saison. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 113,
+  "moteur": "« C’est un lieu où vivent des familles et des gens de métier. »",
+  "question": "Ce bourg est grand ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« C'est un lieu où vivent des familles et des gens de métier. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 114,
+  "moteur": "« Mon métier ? Aïeul. La terre et les bêtes ne laissent guère de répit. »",
+  "question": "C'est dur, votre ouvrage ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Mon ouvrage. La terre et les bêtes ne laissent guère de répit. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 115,
+  "moteur": "« Les repas sont maigres en ce moment. Le temps : beau temps. Aujourd’hui, c’est la nuit des Mystères. »",
+  "question": "Quoi de beau depuis ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Les repas sont maigres en ce moment. Le temps est beau temps. Aujourd’hui, c’est la nuit des Mystères. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 116,
+  "moteur": "« D’accord, d’accord ! Le pain se négocie autour de 5.0 couronnes le lot. Le marché couvre les besoins ordinaires. »",
+  "question": "Parle, ou ça va mal finir.",
+  "action": "franc",
+  "degre": "bonne",
+  "modele": "« D’accord ! Vous trouverez les besoins ordinaires. Le pain se négocie autour de 5.0 couronnes le lot. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 117,
+  "moteur": "« Je connais le chemin vers Abbaye de saint Anselme, environ 4 km. »",
+  "question": "Vous pourriez me dessiner le chemin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je connais le chemin vers Abbaye de saint Anselme, voyez devant vous. C'est tout ce que je sais. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 118,
+  "moteur": "« Les repas sont maigres en ce moment. Le temps : ciel couvert. Aujourd’hui, c’est la fête de Sigmar. »",
+  "question": "Quoi de beau depuis ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je vais comme toujours, mais la journée est couvert. Le ciel est couvert. Aujourd'hui, c'est la fête de Sigmar. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 119,
+  "moteur": "« Mon métier ? Vigneron. La terre et les bêtes ne laissent guère de répit. »",
+  "question": "C'est quoi votre gagne-pain ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je suis vigneron. La terre et les bêtes ne laissent guère de répit. C'est tout ce que je sais. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 120,
+  "moteur": "« Je n’en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "question": "Des légendes sur les galeries d'en dessous ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je n'en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "sources": [
+   "v2.json",
+   "v2.json",
+   "v2.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 121,
+  "moteur": "« Unterwold et Moulin Fischer ne s’entendent pas sur le grain. »",
+  "question": "Qui fait la loi par ici ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Unterwold et Moulin Fischer ne s'entendent pas sur le grain. »",
+  "sources": [
+   "v2.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 122,
+  "moteur": "« Demandez plutôt à la garde. »",
+  "question": "Quelqu’un d’autre en saurait plus ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Demandez plutôt à la garde. Il faut observer. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 123,
+  "moteur": "« Soit. On m’a dit que le chemin vers Ferme Wirth m’est familier. Je n’en suis pas certain. »",
+  "question": "Vous gagneriez à nous aider.",
+  "action": "rumeur",
+  "degre": "marginale",
+  "modele": "« Je ne suis pas certaine. On m'a dit que le chemin vers Ferme Wirth m'est familier. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 124,
+  "moteur": "« Vous ! Vous avez l’air de savoir vous battre. J’ai besoin d’aide, et vite. »",
+  "question": "(il vient vers vous)",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Vous. J'ai besoin d'aide, et vite. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 125,
+  "moteur": "« Wördern et Nussbach ne s’entendent pas sur le grain. »",
+  "question": "Vous vous entendez avec le village voisin ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Wördern et Nussbach ne s'entendent pas sur le grain. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 126,
+  "moteur": "« Attendez ! Le bourg a subi un pillage récent. Soyez sur vos gardes. »",
+  "question": "(il vient vers vous)",
+  "action": "franc",
+  "degre": null,
+  "modele": "« du bourg a subi un pillage récent. Soyez sur vos gardes. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 127,
+  "moteur": "« On m’a dit que des familles sinistrées ont trouvé refuge ici. Je n’en suis pas certain. »",
+  "question": "Il se raconte quoi à la taverne ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je n'en suis pas sûre. On m'a dit que des familles sinistrées ont trouvé refuge ici. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 128,
+  "moteur": "« Je préfère garder ces choses-là pour moi. »",
+  "question": "Vous vivez seul ou avec les vôtres ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Je préfère garder les choses-là pour moi. Je ne pas vous dites. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 129,
+  "moteur": "« Je sais pas, moi. Faut demander à mon père Ludwig. »",
+  "question": "Qu'est-ce qu'on dit de moi ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Il faut demander à mon père. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 130,
+  "moteur": "« Le pays produit surtout du blé et de la bière. »",
+  "question": "Les récoltes ont été bonnes ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Le pays produit surtout du blé et de la bière ici. C'est ce que nous faisons ici. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 131,
+  "moteur": "« Certains en font toute une histoire. Les produits dépendent du terroir. Ne me demandez pas de confirmer. »",
+  "question": "Les récoltes ont été bonnes ?",
+  "action": "deforme",
+  "degre": null,
+  "modele": "« Ça en font toute une histoire. Les produits dépendent du terroir. Ne me demandez pas de confirmer. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 132,
+  "moteur": "« Les stocks de bois, de minerai et d’outils varient. »",
+  "question": "Le fer est-il cher en ce moment ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Les stocks de bois, de minerai et d'outils varient. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 133,
+  "moteur": "« Marché conclu. Revenez me voir quand ce sera fait. »",
+  "question": "C’est d’accord.",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Marché conclu. Revenez me voir quand ce sera fait d'ici. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 134,
+  "moteur": "« Ça, c’est des affaires de grands. Faut demander à mon père Stefan. »",
+  "question": "D'où vient le fromage qu'on mange ici ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Il faut demander à mon père. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 135,
+  "moteur": "« Le pain se négocie autour de 5.8 couronnes le lot. Les vivres manquent aux foyers. »",
+  "question": "Quels bruits courent au village ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Le marché est autour de 5.8 couronnes le lot. Les vivres manquent aux foyers. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 136,
+  "moteur": "« C’est mon dernier mot : 45 couronnes. »",
+  "question": "Ajoutez quelques pièces.",
+  "action": "franc",
+  "degre": null,
+  "modele": "« C'est mon dernier mot : 45 couronnes. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 137,
+  "moteur": "« J’ai pas de métier, j’ai au berceau ! Mon père, c’est berger. Je l’aide, des fois. »",
+  "question": "Vous faites quoi comme travail ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je n'ai pas de métier. J'ai au berceau. Mon père est berger. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 138,
+  "moteur": "« Ça, c’est des affaires de grands. Faut demander à mon père Manfred. »",
+  "question": "Il y a des caves ou des galeries sous la ville ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Faut demander à mon père Manfred. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 139,
+  "moteur": "« On m’a dit qu’on parle de Ferme Hoffmann. Je n’en suis pas certain. »",
+  "question": "Où est le nord ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je ne sais pas où vous parlez. On m'a dit qu'on parlait de Ferme Hoffmann, mais je n'en suis pas certain. »",
+  "sources": [
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 140,
+  "moteur": "« On regarde à deux fois avant de dépenser sa ration. Le temps : ciel couvert. »",
+  "question": "Vous êtes de bonne humeur ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je regarde à deux fois avant de dépenser sa ration. Le temps est brouillard. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 141,
+  "moteur": "« Je préfère garder ces choses-là pour moi. »",
+  "question": "Combien d'enfants avez-vous ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Je préfère garder ces choses-là pour moi. Il faut regarder. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 142,
+  "moteur": "« On m’a dit que königstein et Murieste ne s’entendent pas sur le grain. Je n’en suis pas certain. »",
+  "question": "Qui fait la loi par ici ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« On m'a dit que langwald et Murieste ne s'entendent pas sur le grain. Je n'en suis pas certain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 143,
+  "moteur": "« Je n’en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "question": "Que racontent les habitants sur notre groupe ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr. Quelqu’un d'autre pourra peut-être vous renseigner. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 144,
+  "moteur": "« J’en sais rien du tout. Faut demander à mon père Gunther. »",
+  "question": "Le seigneur est aimé ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Je dois demander à mon père. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 145,
+  "moteur": "« Je sais pas, moi. Faut demander à mon père Stefan. »",
+  "question": "On murmure quelque chose sur le moulin ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Il faut demander à mon père. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 146,
+  "moteur": "« Puisque vous le prenez ainsi… On m’a dit que le bourg a subi un pillage récent. Je n’en suis pas certain. »",
+  "question": "Calmez-vous, nous sommes là pour aider.",
+  "action": "rumeur",
+  "degre": "marginale",
+  "modele": "« Puisque. On m'a dit que vous vous le bourg a subi un pillage récent. Je n'en suis pas certain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 147,
+  "moteur": "« Je n’en sais rien de sûr. Demandez plutôt à un érudit ou à un prêtre. »",
+  "question": "Il y a un endroit maudit pas loin ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr. Il faut demander à mon père. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 148,
+  "moteur": "« On n’arrête pas aujourd’hui. Le temps : beau temps. »",
+  "question": "Vous êtes de bonne humeur ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je ne m'arrête pas aujourd'hui. Le temps est beau. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 149,
+  "moteur": "« Mon métier ? Vigneron. La terre et les bêtes ne laissent guère de répit. »",
+  "question": "C'est quoi votre gagne-pain ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Mon métier, et les bêtes ne laissent guère de répit. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 150,
+  "moteur": "« Les repas sont maigres en ce moment. Le temps : pluie. »",
+  "question": "Quoi de beau depuis ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Les repas sont maigres en ce moment. Le temps est brouillard. Il faut bien, mais ce moment. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 151,
+  "moteur": "« Le pain se négocie autour de 5.0 couronnes le lot. Les vivres manquent aux foyers. »",
+  "question": "Comment ça ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Le marché est autour de 5.0 couronnes. Les vivres manquent aux foyers. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 152,
+  "moteur": "« Wördern et Nussbach ne s’entendent pas sur le grain. »",
+  "question": "Vous vous entendez avec le village voisin ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Nussbach ne s'entendent pas sur le grain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 153,
+  "moteur": "« Il faut bien avancer dans son ouvrage. Le temps : ciel couvert. »",
+  "question": "Alors, cette journée, elle se passe comment ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Il faut bien avancer dans son ouvrage. Le temps est couvert. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 154,
+  "moteur": "« Certains en font toute une histoire. Les stocks de bois, de minerai et d’outils varient. Ne me demandez pas de confirmer. »",
+  "question": "Où acheter des planches et des clous ?",
+  "action": "deforme",
+  "degre": null,
+  "modele": "« Certains en font toute une histoire. Les stocks de bois, de bois. Ne me demandez pas de confirmer. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 155,
+  "moteur": "« Le pain se négocie autour de 5.8 couronnes le lot. Le marché couvre les besoins ordinaires. »",
+  "question": "Racontez-moi ça plus en détail.",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Nous avons du pain se négocie autour de 5.8 couronnes le lot. Le marché couvre les besoins ordinaires. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 156,
+  "moteur": "« Ce n’est pas encore fait, à ce que je sais. Il faudrait que ce soit fait d’ici 10 jours. »",
+  "question": "L’affaire est réglée.",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Ce n'est pas encore fait que je sais. Il faudrait que ce soit fait d’ici 10 jours. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 157,
+  "moteur": "« Tant pis. Je trouverai quelqu’un d’autre. »",
+  "question": "Sans nous.",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Tant pis. Je trouverai quelqu'un d'autre. »",
+  "sources": [
+   "v2.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 158,
+  "moteur": "« On m’a dit que les vivres deviennent difficiles à trouver. Je n’en suis pas certain. »",
+  "question": "On murmure quelque chose sur le moulin ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« On m'a dit que les vivres deviennent difficiles à trouver. Je n'en suis pas certain. »",
+  "sources": [
+   "v2.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 159,
+  "moteur": "« J’ai des proches dans les environs. Les temps sont durs pour tout le monde. »",
+  "question": "Combien d'enfants avez-vous ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« J'ai un site de proches dans les environs. Les temps sont durs pour tout le monde. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 160,
+  "moteur": "« Mon métier ? Fermier. La terre et les bêtes ne laissent guère de répit. »",
+  "question": "Vous faites quoi comme travail ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je fais le fermier. La terre et les bêtes ne laissent guère de répit. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 161,
+  "moteur": "« Demandez plutôt à l’aubergiste. »",
+  "question": "Je devrais demander à qui ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Je dois demander à ma maison. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 162,
+  "moteur": "« Je n’en sais rien de sûr. Demandez plutôt à un érudit ou à un prêtre. »",
+  "question": "Il y a un endroit maudit pas loin ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je n'en sais rien de sûr. Demandez plutôt à un érudit ou à un prêtre. »",
+  "sources": [
+   "v1.json",
+   "v1.json",
+   "v1c2.json",
+   "v1c2.json",
+   "v1c3.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 163,
+  "moteur": "« Je ne paie qu’une fois le travail fait. Je ne vous connais pas assez. »",
+  "question": "Payez une part d’abord.",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je ne paie qu'une fois le travail est question de travail fait. Je ne vous connais pas assez. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 164,
+  "moteur": "« Je n’en sais rien de sûr. Voyez les marchands. »",
+  "question": "Où est-ce que je peux acheter des vivres ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr. Voyez les marchands. Vous voulez trouver. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 165,
+  "moteur": "« Les repas sont maigres en ce moment. Le temps : pluie. »",
+  "question": "Ça roule pour vous aujourd'hui ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Les repas sont maigres en ce moment. Le temps est pluvieux. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 166,
+  "moteur": "« On joue ! Vous voulez voir ? Et aujourd’hui c’est la nuit des Mystères ! »",
+  "question": "Quoi de beau depuis ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Ma journée est bien. Aujourd'hui c'est la nuit des choses à voir. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 167,
+  "moteur": "« J’ai pas de métier, j’ai un an ! Mon père, c’est fermier. Je l’aide, des fois. »",
+  "question": "Vous gagnez votre vie comment ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je n'ai pas de métier. J'ai un an. Mon père est fermier. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 168,
+  "moteur": "« Je préfère garder ces choses-là pour moi. »",
+  "question": "Vous vivez seul ou avec les vôtres ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Je préfère garder ces choses-là, moi. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 169,
+  "moteur": "« Aucun arrivage en route n’est enregistré pour aujourd’hui. »",
+  "question": "Le marché a été livré cette semaine ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Aucun arrivage en route n'est enregistré pour aujourd’hui. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 170,
+  "moteur": "« On m’a dit que le chemin vers Murau m’est familier. Je n’en suis pas certain. »",
+  "question": "La route du sud est-elle en bon état ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je ne suis pas sûr de connaître les chemins du chemin. On m'a dit que le chemin vers Murau m'est familier. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 171,
+  "moteur": "« Puisque vous le prenez ainsi… On m’a dit que le bourg a subi un pillage récent. Je n’en suis pas certain. Revenez me voir quand vous voudrez. »",
+  "question": "Calmez-vous, nous sommes là pour aider.",
+  "action": "rumeur",
+  "degre": "exceptionnelle",
+  "modele": "« Puisque Revenez. On m’a dit que le prenez ainsi a subi un pillage récent. Je n’en suis pas certain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 172,
+  "moteur": "« On n’arrête pas aujourd’hui. Le temps : beau temps. »",
+  "question": "Ça roule pour vous aujourd'hui ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« On n'arrête pas aujourd’hui. Le temps est beau temps. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 173,
+  "moteur": "« Le pain se négocie autour de 4.8 couronnes le lot. Les vivres manquent aux foyers. »",
+  "question": "Comment ça ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Le marché est autour de 4.8 couronnes. Les vivres manquent aux foyers. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 174,
+  "moteur": "« Je sais pas, moi. Faut demander à mon père Dieter. »",
+  "question": "On murmure quelque chose sur le moulin ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais pas. Il faut demander à mon père. »",
+  "sources": [
+   "v1.json",
+   "v1.json",
+   "v1.json"
+  ]
+ },
+ {
+  "id": 175,
+  "moteur": "« Tout le monde le dit, voilà tout. »",
+  "question": "D’où tenez-vous cela ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Tout le dit, voilà tout. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 176,
+  "moteur": "« Mon métier ? Aïeul. La terre et les bêtes ne laissent guère de répit. »",
+  "question": "C'est dur, votre ouvrage ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« C'est dur, il se passe en dur, voyez-vous. La terre et les bêtes ne me laissent guère de répit. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 177,
+  "moteur": "« On craint que les réserves ne s’épuisent bientôt. »",
+  "question": "Comment ça ?",
+  "action": "deforme",
+  "degre": null,
+  "modele": "« On craint que les réserves ne s'épuisent bientôt. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v1c3.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 178,
+  "moteur": "« Je n’en sais rien de sûr. Demandez plutôt à un érudit ou à un prêtre. »",
+  "question": "Il y a un endroit maudit pas loin ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr à un érudit ou à un prêtre. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 179,
+  "moteur": "« On m’a dit que des familles sinistrées ont trouvé refuge ici. Je n’en suis pas certain. »",
+  "question": "Il se raconte quoi à la taverne ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je n'en suis pas certain. On m'a dit que des familles sinistrées ont trouvé refuge ici. »",
+  "sources": [
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 180,
+  "moteur": "« Je connais Fritz Lehmann, Blanchisseur. C’est quelqu’un de ma maison. »",
+  "question": "Vous connaissez le forgeron ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je connais Fritz Lehmann, elle est ma maison. Elle est quelqu'un de ma maison. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 181,
+  "moteur": "« Je connais le chemin vers Moulin Krüger, environ 2 km. »",
+  "question": "Vous pourriez me dessiner le chemin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je connais le chemin vers Moulin Krüger, c'est tout. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 182,
+  "moteur": "« Puisque vous le prenez ainsi… On m’a dit que le bourg a subi un pillage récent. Je n’en suis pas certain. »",
+  "question": "Calmez-vous, nous sommes là pour aider.",
+  "action": "rumeur",
+  "degre": "marginale",
+  "modele": "« Puisque vous le prenez ainsi… On m'a dit que le bourg a subi un pillage récent. Je n'en suis pas certain. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 183,
+  "moteur": "« J’ai pas de métier, j’ai au berceau ! Mon père, c’est berger. Je l’aide, des fois. »",
+  "question": "Vous faites quoi comme travail ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je n'ai pas de métier. J'ai au berceau. Mon père est berger. Je l'aide parfois. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 184,
+  "moteur": "« Mon métier ? Vigneron. La terre et les bêtes ne laissent guère de répit. »",
+  "question": "C'est quoi votre gagne-pain ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je gagne ma vie sur les légumes. La terre et les bêtes ne me laissent guère de répit. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 185,
+  "moteur": "« Je n’en sais rien de sûr. Voyez les marchands. »",
+  "question": "Où est-ce que je peux acheter des vivres ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr. Voyez les marchands. Vous pouvez quelque chose. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 186,
+  "moteur": "« Bon… entre nous, alors. Le pain se négocie autour de 5.5 couronnes le lot. Le marché couvre les besoins ordinaires. »",
+  "question": "Une petite pièce pour votre peine ?",
+  "action": "franc",
+  "degre": "marginale",
+  "modele": "« Il y a du pain se négocie autour de 5.5 couronnes. Le marché couvre les besoins ordinaires. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json"
+  ]
+ },
+ {
+  "id": 187,
+  "moteur": "« On trouve Bergerie Vanhaldenhof — 131 à environ 0.4 km vers le est. Un chemin quitte la route pour y aller. »",
+  "question": "Il y a des fermes isolées dans les environs ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Il y a un moulin près d'ici. Vous pouvez y aller voir un chemin qui sort de la route. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 188,
+  "moteur": "« Certains en font toute une histoire. Moulin Brauer et Holzenberg ne s’entendent pas sur le grain. Ne me demandez pas de confirmer. »",
+  "question": "Vous vous entendez avec le village voisin ?",
+  "action": "deforme",
+  "degre": null,
+  "modele": "« Certains en font toute une histoire. Brauer et Holzenberg ne s’entendent pas sur le grain. Ne me demandez pas de confirmer. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 189,
+  "moteur": "« Je m’ennuie pas, moi. Et aujourd’hui c’est la nuit des Mystères ! »",
+  "question": "Quoi de beau depuis ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je m'ennuie pas. Aujourd'hui c'est la nuit des Mystères. »",
+  "sources": [
+   "v1.json"
+  ]
+ },
+ {
+  "id": 190,
+  "moteur": "« Non. N’insistez pas. Cette conversation est terminée. »",
+  "question": "Écoutez-moi, c’est pour le bien de tous.",
+  "action": "refus",
+  "degre": "catastrophe",
+  "modele": "« Non. Cette conversation est terminée. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 191,
+  "moteur": "« Je n’en sais rien de sûr. Demandez plutôt à un érudit ou à un prêtre. »",
+  "question": "Il y a des sorciers dans la région ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr de sûr à un érudit ou à un prêtre. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 192,
+  "moteur": "« On m’a dit qu’il reste des animaux dans le canton. Je n’en suis pas certain. »",
+  "question": "La forêt d'à côté est-elle grande ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« La campagne est longue, mais je ne suis pas certaine. On m'a dit qu'il reste des animaux dans le canton. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 193,
+  "moteur": "« Non. N’insistez pas. »",
+  "question": "Calmez-vous, nous sommes là pour aider.",
+  "action": "refus",
+  "degre": "echec",
+  "modele": "« Non. Je ne vois pas. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 194,
+  "moteur": "« On m’a dit que le chemin vers Ysper m’est familier. Je n’en suis pas certain. »",
+  "question": "Pour aller à la prochaine ville, je passe par où ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« On m'a dit que le chemin vers Ysper m'est familier. Je n'en suis pas certain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 195,
+  "moteur": "« Je n’en sais rien de sûr. Quelqu’un d’autre pourra peut-être vous renseigner. »",
+  "question": "Pour aller à la prochaine ville, je passe par où ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr. Il n’un d’autre pourra peut-être vous renseigner. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 196,
+  "moteur": "« Salechstadt et Nulheim ne s’entendent pas sur le grain. »",
+  "question": "Qui fait la loi par ici ?",
+  "action": "prudent",
+  "degre": null,
+  "modele": "« Nulheim qui ne s'entendent pas sur le grain. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 197,
+  "moteur": "« Les repas sont maigres en ce moment. Le temps : beau temps. »",
+  "question": "Vous êtes de bonne humeur ce matin ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Les repas sont maigres en ce moment. Le temps est beau. »",
+  "sources": [
+   "v1.json",
+   "v1c2.json",
+   "v2.json",
+   "v1c3.json"
+  ]
+ },
+ {
+  "id": 198,
+  "moteur": "« On m’a dit que le chemin vers Ysper m’est familier. Je n’en suis pas certain. »",
+  "question": "Pour aller à la prochaine ville, je passe par où ?",
+  "action": "rumeur",
+  "degre": null,
+  "modele": "« Je ne suis pas sûr de connaître les chemins. On m'a dit que le chemin vers Ysper m'est familier, mais je ne saurais garantir. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 199,
+  "moteur": "« Non. N’insistez pas. Cette conversation est terminée. »",
+  "question": "Vous gagneriez à nous aider.",
+  "action": "refus",
+  "degre": "catastrophe",
+  "modele": "« Non. Je ne vois pas. »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 200,
+  "moteur": "« Je n’en sais rien de sûr. Voyez les marchands. »",
+  "question": "Où est-ce que je peux acheter des vivres ?",
+  "action": "ignorance",
+  "degre": null,
+  "modele": "« Je ne sais rien de sûr. Voyez les marchands. »",
+  "sources": [
+   "v2.json",
+   "v1c3.json",
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 201,
+  "moteur": "« Soit. On m’a dit que le bourg a subi un pillage récent. Je n’en suis pas certain. »",
+  "question": "Écoutez-moi, c’est pour le bien de tous.",
+  "action": "rumeur",
+  "degre": "bonne",
+  "modele": "« Je ne suis pas certaine. On m'a dit que le bourg a subi un pillage récent. »",
+  "sources": [
+   "v2b.json"
+  ]
+ },
+ {
+  "id": 202,
+  "moteur": "« Gardez votre argent. Pour qui me prenez-vous ? »",
+  "question": "Une petite pièce pour votre peine ?",
+  "action": "refus",
+  "degre": "echec",
+  "modele": "« Gardez votre argent qui me prenez-vous ? »",
+  "sources": [
+   "v2.json"
+  ]
+ },
+ {
+  "id": 203,
+  "moteur": "« Les repas sont maigres en ce moment. Le temps : beau temps. Aujourd’hui, c’est la nuit des Mystères. »",
+  "question": "Ça roule pour vous aujourd'hui ?",
+  "action": "franc",
+  "degre": null,
+  "modele": "« Je peux vous ai aucune repas sont maigres en ce moment. Le temps est beau. Aujourd'hui, c’est la nuit des Mystères. »",
+  "sources": [
+   "v1.json"
+  ]
+ }
+]

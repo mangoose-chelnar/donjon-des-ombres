@@ -5,7 +5,8 @@
 import { etatMissions, avancer, proposer, negocier, accepter, refuser, renoncer, rendreCompte, offreOuverteDe, missionDeConnaissance, appliquerEffets, DEMANDES, solderSansAccord, actesTiers, acteTiers, OUVERTES } from './missions.js';
 import './missions-modeles.js';
 import { etatPolitique, inscrire, entite, reputationConnue } from './politique.js';
-import { getMemory, profession, skillFor, confiance } from './dialogues.js';
+import { getMemory, profession, skillFor, confiance, stateOf } from './dialogues.js';
+import { ajuster, retenir, transmettre, relation } from './memoire.js';
 import { horizon } from './dialogue-horizon.js';
 import { enPenurie, voisinAbondant, livraisonConvenue, GOODS } from './economie-province.js';
 import { convoiExpose, sortDuConvoi, primeEscorte } from './transport.js';
@@ -23,6 +24,7 @@ export function mondeMissions({ jour, sim = null, econ = null, flags = {}, x = n
     abondance: (id) => voisinAbondant(econ, id),
     penurie: (id) => enPenurie(econ, id),
     arrivee: (id) => flags.arrivees?.[id],
+    mort: (pid) => Object.values(flags.dyn?.lieux || {}).some((reg) => !!reg?.morts?.[pid]), // registres des dynasties : une promesse faite à un mort devient impossible
     /* convois réels de l'économie (transport.js) : celui qu'un marchand du lieu voudrait voir escorté, son sort, et le dernier jour où la compagnie marchait avec lui */
     convoiExpose: (lieu) => decrireConvoi(econ, convoiExpose(econ, lieu, (seg) => { const e = econ?.edges?.find((x) => x.id === seg); return e ? Math.min(.95, (e.risk || 0) + (e.manualRisk || 0)) : 0; })),
     convoiEnRoute: (id) => { const c = econ?.convoys?.find((q) => q.id === id && q.status === 'route'); if (!c) return null; const e = econ.edges?.find((x) => x.id === c.path?.[c.index]?.id); return decrireConvoi(econ, { id: c.id, de: c.from, vers: c.to, bien: c.good, lots: c.qty, risque: Math.max(e ? (e.risk || 0) + (e.manualRisk || 0) : 0, c.attaque != null ? .5 : 0), etapes: Math.max(1, (c.path?.length || 1) - (c.index || 0)) }); },
@@ -48,7 +50,11 @@ export function appliquer(flags, effets, jeu, ctx, npc) {
   return appliquerEffets(st, effets, {
     or: (n) => jeu.or?.(n),
     objet: (id) => jeu.objet?.(id),
-    affinite: (id, d) => { const m = flags.dialogues?.npcs?.['p:' + id] || (id === npc.id ? getMemory(flags.dialogues, npc, ctx).m : null); if (m) m.affinity = Math.max(-1, Math.min(1, m.affinity + d)); }, // la mémoire du PNJ concerné, s'il en a une
+    affinite: (id, d) => ajuster(stateOf(flags), id === npc?.id ? npc : id, d, ctx.day), // le registre des relations (memoire.js) ; la mémoire de conversation en reçoit la valeur
+    // Un souvenir (référentiel EVENEMENTS) : retenu par le PNJ concerné, puis répété à ses proches par ouï-dire
+    souvenir: (e) => { const D = stateOf(flags), qui = e.npc === npc?.id ? npc : (ctx.roster || []).find((n) => n.id === e.npc) || e.npc; retenir(D, qui, e.evenement, { jour: ctx.day, ref: e.ref });
+      if (typeof qui === 'object') transmettre(D, qui, e.evenement, { jour: ctx.day, roster: ctx.roster || [], role: profession(qui), ref: e.ref }); },
+    rupture: (e) => { const r = relation(stateOf(flags), e.npc, ctx.day); if (r && r.rupture == null) { r.rupture = ctx.day; r.ruptureRef = e.ref; } }, // mensonge grave : plus d'acte social avec lui avant réparation
     reputation: (e) => { const p = jeu.lieuXZ?.(e.ref) || {}; inscrire(pol, { id: e.id, entite: entite(e.niveau, e.ref), delta: e.delta, jour: ctx.day, x: p.x ?? null, z: p.z ?? null, lieu: ['village', 'ville'].includes(e.niveau) ? e.ref : ctx.placeId, raison: e.raison }); },
     economie: (e) => { if (e.action === 'livraison') livraisonConvenue(jeu.econ, e.de, e.vers, e.bien, e.qte); },
     securite: (e) => jeu.securite?.(e), // une patrouille demandée : la simulation la fait venir (patrolReport)

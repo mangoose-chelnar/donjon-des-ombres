@@ -53,11 +53,13 @@ export function demasquer(texte, carte) {
 }
 
 // Le profil tel que le modèle le lit. profil : { metier, peuple, age, lien, titre }, déjà calculés par le jeu.
-export const LIEN = (m = {}) => ((m.affinity || 0) >= .25 ? 'ami' : (m.visits || 0) > 1 ? 'revu' : 'inconnu');
 export function invite(profil, action, masque, mode = 'libre') {
   return `<p>${profil.metier} ${profil.peuple || 'humain'} ${profil.age || 'adulte'} ${profil.lien || 'inconnu'} ${bas(profil.titre || 'habitant').slice(0, 40)}<t>${action}<m>${mode}<s>${masque.fait}<q>${masque.question}<r>`;
 }
 
+// L'étiquette de la réponse telle que le modèle la lit (modèles V2 : l'acte social et son degré, que la réplique doit
+// exprimer sans les changer ; un modèle V1 ne lit que l'action)
+export const etiquette = (r = {}) => (r.action || 'franc') + (r.acte && r.degre ? ' ' + r.acte + ' ' + r.degre : '');
 // --------------------------------------------------------------------------- Le réseau
 // Poids : en-tête JSON (config, vocabulaire, fusions, communs, tenseurs) puis float16, dans un seul fichier.
 const f16 = (h) => { const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023; return e === 0 ? s * 2 ** -14 * (f / 1024) : e === 31 ? (f ? NaN : s * Infinity) : s * 2 ** (e - 15) * (1 + f / 1024); };
@@ -73,6 +75,9 @@ function norme(x, g, b, y, d) { let m = 0; for (let i = 0; i < d; i++) m += x[i]
 
 // Confiance minimale (log-probabilité moyenne par jeton) en dessous de laquelle la réplique est écartée
 export const SEUIL = -0.5;
+// Pire jeton admis (log-probabilité) : au-dessous, un mot a été tiré contre l'avis du modèle (« c’hui », « NousNous »)
+export const SEUIL_JETON = -3;
+const finir = (it) => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
 export class Modele {
   constructor(config, T, jetons, communs) { Object.assign(this, { c: config, T, jetons, communs }); }
   // Logits du jeton suivant ; cache : clés et valeurs déjà calculées, couche par couche
@@ -96,30 +101,39 @@ export class Modele {
     norme(x, T['lnf.g'], T['lnf.b'], y, d); const logits = new Float32Array(V); lin(T.wte, null, y, logits, d, V); return logits;
   }
   // Génère la réplique masquée. interdits : jetons à ne jamais produire (fentes absentes de la carte, balises)
-  generer(ids, { interdits = new Set(), temperature = 0.7, k = 20, graine = 1, max = LIMITES.jetons } = {}) {
+  generer(ids, options) { return finir(this.genererPas(ids, options)); }
+  // Même calcul, pas à pas : le worker reprend la main entre deux jetons (annulation réelle d'une réplique en cours)
+  *genererPas(ids, { interdits = new Set(), temperature = 0.7, k = 20, graine = 1, max = LIMITES.jetons } = {}) {
     const { d, L } = this.c, n = Math.min(this.c.ctx, ids.length + max), cache = Array.from({ length: L }, () => ({ k: new Float32Array(n * d), v: new Float32Array(n * d) }));
     let s = graine >>> 0 || 1; const alea = () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 >>> 0) / 4294967296);
     if (ids.length >= this.c.ctx - 8) return null;
-    let logits; for (let i = 0; i < ids.length; i++) logits = this.pas(ids[i], i, cache);
-    const out = [], fin = this.jetons.id.get('<f>'); let somme = 0;
+    let logits; for (let i = 0; i < ids.length; i++) { logits = this.pas(ids[i], i, cache); if (i % 16 === 15) yield; }
+    const out = [], fin = this.jetons.id.get('<f>'); let somme = 0, pire = 0;
     for (let pos = ids.length; pos < n; pos++) {
       for (const i of interdits) logits[i] = -Infinity;
       const ordre = [...logits.keys()].sort((a, b) => logits[b] - logits[a]).slice(0, k), m = logits[ordre[0]], w = ordre.map((i) => Math.exp((logits[i] - m) / temperature)), z = w.reduce((a, b) => a + b, 0);
       let r = alea() * z, choix = ordre[0]; for (let j = 0; j < ordre.length; j++) { r -= w[j]; if (r <= 0) { choix = ordre[j]; break; } }
       let lz = 0; for (let i = 0; i < logits.length; i++) if (logits[i] > -Infinity) lz += Math.exp(logits[i] - m);
-      somme += logits[choix] - m - Math.log(lz); // log-probabilité du jeton choisi, sans température
-      if (choix === fin) { out.confiance = somme / (out.length + 1); return out; }
-      out.push(choix); logits = this.pas(choix, pos, cache);
+      const lp = logits[choix] - m - Math.log(lz); somme += lp; if (lp < pire) pire = lp; // log-probabilité du jeton choisi, sans température
+      if (choix === fin) { out.confiance = somme / (out.length + 1); out.pire = pire; return out; }
+      out.push(choix); logits = this.pas(choix, pos, cache); yield;
     }
     return null; // trop long : pas de réplique
   }
     // Demande complète : rend la réplique à afficher, ou null
-  repondre({ profil, question, reponse, npc = {}, ctx = {} }, options = {}) {
-    const masque = masquer({ npc, ctx, question, reponse }, this.communs), ids = this.jetons.encode(invite(profil, reponse.action, masque));
+  repondre(demande, options = {}) { return finir(this.repondrePas(demande, options)); }
+  // Vitesse de la machine : millisecondes par jeton, mesurées sur quelques pas (le délai d'attente s'y adapte)
+  vitesse(n = 24) { const { d, L } = this.c, cache = Array.from({ length: L }, () => ({ k: new Float32Array(n * d), v: new Float32Array(n * d) })), t = performance.now(); for (let i = 0; i < n; i++) this.pas(5, i, cache); return (performance.now() - t) / n; }
+  *repondrePas({ profil, question, reponse, npc = {}, ctx = {} }, options = {}) {
+    const masque = masquer({ npc, ctx, question, reponse }, this.communs), ids = this.jetons.encode(invite(profil, this.c.etiquette >= 2 ? etiquette(reponse) : reponse.action, masque));
     const interdits = new Set([...BALISES.filter((b) => b !== '<f>'), ...FENTES.filter((f) => !masque.carte.has(f))].map((t) => this.jetons.id.get(t)).filter((i) => i !== undefined));
-    const sortie = this.generer(ids, { ...options, interdits }); if (!sortie) return null;
+    const sortie = yield* this.genererPas(ids, { ...options, interdits }); if (!sortie) return null;
     this.confiance = sortie.confiance; if (sortie.confiance < (options.seuil ?? SEUIL)) return null; // le modèle hésite : phrase douteuse
-    const texte = demasquer(this.jetons.decode(sortie).trim(), masque.carte);
+    if (sortie.pire < (options.seuilJeton ?? SEUIL_JETON)) return null; // un seul mot tiré au hasard suffit à fausser la phrase
+    const brut = this.jetons.decode(sortie).trim();
+    // Chaque nom et chaque nombre que le moteur a dits doit être redit : une réplique qui en perd un change le fait
+    for (const f of new Set(masque.fait.match(/@[NL1-6]|#[1-4]/g) || [])) if (!brut.includes(f)) return null;
+    const texte = demasquer(brut, masque.carte);
     return texte && validerReplique(texte, { npc, ctx, question, reponse }, { lexique: this.communs, metiers: this.metiers });
   }
 }
@@ -134,6 +148,28 @@ const NOMBRES = new Set('deux trois quatre cinq six sept huit neuf dix onze douz
 const CREATURES = /\b(gobelin|orque|orc|vampire|mort-vivant|morts-vivants|squelette|goule|zombie|homme-bete|hommes-betes|skaven|troll|ogre|dragon|nain|elfe|sorcier|sorciere|necromancien|loup|loups|bandit|brigand|mutant|demon|chaos)s?\b/g;
 const bigrammes = (n) => n.split(/[.!?]+/).some((ph) => { const w = ph.split(/[^a-z0-9]+/).filter(Boolean), vus = new Set(); for (let i = 0; i + 1 < w.length; i++) { if (Math.max(w[i].length, w[i + 1].length) < 5) continue; const k = w[i] + ' ' + w[i + 1]; if (vus.has(k)) return true; vus.add(k); } return false; });
 const triplets = (n) => { const w = n.split(/[^a-z0-9]+/).filter(Boolean), vus = new Set(); for (let i = 0; i + 2 < w.length; i++) { const k = w[i] + ' ' + w[i + 1] + ' ' + w[i + 2]; if (vus.has(k)) return true; vus.add(k); } return false; };
+// Contrôle du sens : la réplique garde la polarité (négations), le degré de certitude (ouï-dire, doute), les repères
+// de lieu et de temps du moteur, et n'ajoute presque rien. En cas de doute, c'est la phrase du moteur qui reste.
+const NEGATIONS = /\b(pas|jamais|rien|aucun|aucune|nul|nulle|guere|non|point)\b/g;
+const DOUTES = /\b(dit-on|on dit|dit que|on raconte|parait|paraitrait|raconte|racontent|rumeur|rumeurs|murmure|murmurent|peut-etre|semble|sembl|croi[st]|crois|pense|suppose|entendu|oui-dire|pretend|pretendent|selon|bruit|bruits|sais pas trop|sur de rien)\b/;
+const REPERES = /\b(nord|sud|ouest|l.est|nord-est|nord-ouest|sud-est|sud-ouest|hier|demain|aujourd.hui|avant-hier|ce matin|ce soir|cette nuit|la nuit|semaine|semaines|mois|an|ans|annee|annees|lune|lunes|printemps|ete|automne|hiver)\b/g;
+const compte = (n, re) => (n.match(re) || []).length;
+const METEO = { pluie: 'pluie', pluvieux: 'pluie', pluvieuse: 'pluie', pleut: 'pluie', neige: 'neige', neigeux: 'neige', neiger: 'neige', brouillard: 'brouillard', brume: 'brouillard', couvert: 'couvert', nuageux: 'couvert', soleil: 'beau', ensoleille: 'beau', beau: 'beau', vent: 'vent', venteux: 'vent', orage: 'orage', gel: 'froid', froid: 'froid', glacial: 'froid' };
+const meteo = (n) => new Set((n.match(/[a-z]+/g) || []).map((w) => METEO[w]).filter(Boolean));
+export function sensGarde(t, reponse = {}, question = '') {
+  const n = norm(t), m = norm(reponse.text), q = norm(question);
+  const nm = compte(m, NEGATIONS), nt = compte(n, NEGATIONS);
+  if ((nm > 0) !== (nt > 0) || nt < nm - 1) return false; // un refus devenu accord, un « pas de raid » devenu « un raid »
+  if (DOUTES.test(m) !== DOUTES.test(n)) return false; // un ouï-dire devenu certitude, ou l'inverse
+  const rm = new Set(m.match(REPERES) || []), rt = new Set(n.match(REPERES) || []), rq = new Set(q.match(REPERES) || []);
+  for (const r of rm) if (!rt.has(r)) return false; // « au nord » perdu
+  for (const r of rt) if (!rm.has(r) && !rq.has(r)) return false; // un repère inventé
+  const mt = meteo(m), nt2 = meteo(n); if (mt.size !== nt2.size || [...mt].some((x) => !nt2.has(x))) return false; // « pluie » devenue « neige »
+  if (/\b(\p{L}{2,})\1\b/iu.test(t) || /\b[cdjlmnst][’'](?![aeiouyhéèêàâîôû])/iu.test(t) || /\bc[’'](?!(est|était|étaient|en|eût|es)\b)/iu.test(t) || /\bn[’'](?=un|une)\b/iu.test(t)) return false; // mot redoublé collé, élision impossible
+  const ajout = [...cles(t)].filter((w) => !cles(reponse.text + ' ' + question).has(w)), base = cles(t).size;
+  if (reponse.action === 'inconnu' ? false : reponse.action === 'ignorance' ? ajout.length > 3 : reponse.action === 'refus' ? ajout.length > 2 : ajout.length > Math.max(2, base / 2)) return false; // il en ajoute trop
+  return true;
+}
 // lexique : mots connus du modèle (communs) ; metiers : noms de métier, qu'il ne doit pas attribuer de lui-même
 export function validerReplique(brut, { npc = {}, ctx = {}, question = '', reponse = {} } = {}, { lexique = null, metiers = null } = {}) {
   let t = sansGuillemets(String(brut ?? '').replace(/\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').trim());
@@ -151,7 +187,11 @@ export function validerReplique(brut, { npc = {}, ctx = {}, question = '', repon
   for (const c of n.match(CREATURES) || []) if (!origine.includes(c.replace(/s$/, ''))) return null; // créature ou ennemi inventé
   if (lexique) for (const w of t.match(/[\p{L}\p{M}]+/gu) || []) if (w === w.toLocaleLowerCase('fr') && !lexique.has(w) && !mots.has(norm(w))) return null; // mot inexistant
   for (const phrase of t.split(/[.!?…:;«»]+\s*/)) for (const m of phrase.trim().split(/[\s,'’()-]+/).slice(1)) if (/^\p{Lu}\p{Ll}/u.test(m) && !mots.has(norm(m))) return null;
-  if (AVEC_FAIT.has(reponse.action)) { const voulus = cles(reponse.text), dits = cles(t); let k = 0; for (const w of voulus) if (dits.has(w)) k++; if (k < voulus.size / 3) return null; }
+  if (AVEC_FAIT.has(reponse.action) || reponse.action === 'refus') { const voulus = cles(reponse.text), dits = cles(t); let k = 0; for (const w of voulus) if (dits.has(w)) k++; if (k < voulus.size * (AVEC_FAIT.has(reponse.action) ? 2 / 3 : 1 / 2)) return null; }
+  if (!sensGarde(t, reponse, question)) return null;
   if (reponse.action === 'refus' && t.length > 200) return null;
+  const phrases = (x) => String(x).split(/[.!?…]+/).filter((p) => p.trim().length > 1).length;
+  if (phrases(t) > phrases(sansGuillemets(reponse.text)) + (['franc', 'ignorance', 'inconnu'].includes(reponse.action) ? 1 : 0)) return null; // une phrase de trop : un fait ajouté
+  if (metiers) { const dits = new Set(n.split(/[^a-z0-9]+/)); for (const w of norm(reponse.text).split(/[^a-z0-9]+/)) if (metiers.has(w) && !dits.has(w)) return null; } // le métier dit par le moteur est redit
   return '« ' + t + ' »';
 }

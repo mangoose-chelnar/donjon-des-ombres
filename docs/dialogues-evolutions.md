@@ -720,6 +720,53 @@ Sauvegardes : `flags.social` (mensonges, promesses, parjures, dettes) et `memoir
 optionnels ; les anciennes parties se relisent sans migration. Corpus : `tools/parole/entrees-actes.mjs` y ajoute les actes
 sociaux joués par la compagnie du jeu (`corpus-v2/`), sans réentraîner. Test : `npm run test:social`.
 
+## Parole V2 : fidélité au moteur
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Compétences sociales | Les actes se lisent sous un nom de compétence (Charme, Marchandage, Intimidation, Corruption, Commandement, Savoir ; Commérage pour « Qui d’autre ? », Intuition pour la retenue) ; le PNJ oppose Calme, Intuition ou Évaluation selon son caractère, avec les poids des règles V1 (un bonus par métier attend une décision d’équilibrage) | `src/competences-sociales.js` ; rien de nouveau n'est acheté ni stocké : caractéristique acquise, talents et savoir-faire existants |
+| Degrés | Six nuances, de la réussite exceptionnelle (une faveur de plus) à l'échec catastrophique (conversation rompue pour la journée, scandale si l'on a menacé, acheté ou trompé la garde ou un notable) | Les quatre issues du lot 4 en restent la lecture courte, aux mêmes seuils |
+| Phrases tapées (complément) | Les dialogues classiques et les mots-clés restent la règle. Une phrase tapée ne joue un acte social que si l'intention est nette (réseau très sûr, ou réseau et indice sûr d'accord) et qu'un seul enjeu s'y prête (ou celui de la mission en cours) ; sinon, dialogue classique, sans jet | Réseau de compréhension existant, réentraîné avec neuf intentions sociales, même taille ; le modèle de parole ne fait que redire |
+| Répliques | Contrôle du sens : noms, nombres et métier redits, négations, ouï-dire, repères de lieu, de temps et de météo gardés, aucune phrase ni presque aucun mot ajouté, aucun mot tiré contre l'avis du modèle ; sinon, la phrase du moteur | Banc indépendant : 1,1 % de répliques fausses affichées, contre 19,5 % au départ (`tools/parole/audit/README.md`) |
+| Rumeurs | Un nom de lieu en tête d'un fait rapporté garde sa majuscule (« On m’a dit que Wolfsbach… ») | `minusculeInitiale` (`src/dialogues.js`) |
+
+Le modèle de parole livré reste la V1 : réentraîné puis affiné sur le corpus V2 (actes sociaux et degrés), il reformulait
+davantage mais une réplique acceptée sur trois restait fautive. Tests : `npm run test:parole-fidelite`, `npm run test:social`.
+
+### Réunion avec la base (transports, vie nocturne, bivouac V2)
+- Les sujets ajoutés depuis l'entraînement (montures, signalements) ne décident plus seuls. Ils passent par les mots-clés,
+  et le réseau est relu parmi ses classes apprises. Ils ne masquent plus une intention sociale.
+- Oppositions des PNJ : les poids des règles V1 sont rétablis à l'identique, y compris −20 pour intimider la garde.
+  Aucun bonus de métier n'est ajouté sans décision d'équilibrage.
+
+## Compétences et aventure V1
+
+| Système | Enrichissement | Sources et limites |
+| --- | --- | --- |
+| Lieux remarquables | Sept lectures selon la compagnie : âge (érudition), facture naine, ce qui dort dessous (observation), qui le hante (érudition ou formation religieuse ou arcanique), second accès (infiltration ou escalade), ce qu'on voit d'une tour ou d'un refuge, traces alentour (pistage) | Patine du lieu, souterrain du lieu et ses monstres, groupes réels de la simulation ; demi-succès incomplet ou faux (noté incertain), échec retentable le lendemain ou par un autre compagnon |
+| Carnet des découvertes | Journal (« Découvertes de la compagnie »), repères sur la carte (pointillés si incertain), correction d'une lecture fausse par une meilleure | `flags.decouvertes`, optionnel ; l'exactitude n'est jamais montrée |
+| Contrat de faits | Une découverte signalée à un habitant devient un fait de ce lieu (ouï-dire de la compagnie, nouvelle si c'est un camp), dans son sujet et dans le sujet « Ce que des voyageurs ont signalé » | Pack `decouvertes` (`src/decouvertes.js`) ; rien n'est connu avant d'être dit ; une lecture fausse se répète, mais ne porte aucune référence et ne fait lever aucune mission |
+| Quêtes | Un camp signalé à la garde ou à un notable fait proposer une traque ; signaler le repaire d'une traque acceptée rend l'appel à l'autorité plus sûr (+20) et la patrouille plus forte | Modèle `traque_bande` existant ; la bande doit exister dans la simulation |
+| Confidence ou ignorance | Un compagnon attentif sent si le PNJ retient ce qu'il sait (on peut le convaincre) ou n'y a pas accès | Mémoire réelle du PNJ ; aucun indice sans œil exercé |
+| Enquête | Un enquêteur de la compagnie (enquête, commérage, contacts) obtient un nom de plus à « Qui d'autre pourrait savoir ? » | Contacts réels du voisinage |
+
+Effets continus sans test pendant la marche : fatigue (Marche, Infatigable, Résistance climatique), discrétion face aux
+monstres (Pas silencieux, Ombre, Marche silencieuse ; la compagnie se repère à son membre le plus bruyant), portée de
+découverte (Vue perçante), repérage à distance d'un lieu (une fois par lieu et par jour), pièges sentis sous terre (Sens du
+danger). Bivouac : un savoir-faire acquis ouvre une carte de classe (pistage, pièges, formations) ; cueillette au
+fourrage, sens du danger au guet, abri amélioré, camp bien monté. Test : `node tools/test-competences-aventure.mjs`.
+Matrice : `docs/matrice-competences.md`, avec la nature de chaque usage (registre `src/competences-usages.js`, vérifié).
+
+### Réunion avec transports, vie nocturne et bivouac V2
+- Les deux ajouts au dialogue coexistent : 12 packs (transports et découvertes) et 33 sujets (montures et signalements).
+- Fatigue de marche : Survie extrême (transports) neutralise la météo. Résistance climatique ne s'y ajoute donc pas une
+  seconde fois. Les talents de marche et l'équitation s'appliquent tous les deux.
+- Traces et horizon se relisent un autre jour, parce que les groupes bougent. L'expérience n'est donnée qu'à la première
+  lecture réussie.
+- L'effectif annoncé suit le groupe réel : quelques-uns, une demi-douzaine, une dizaine, une vingtaine ou plusieurs dizaines.
+- La discrétion est recalculée à chaque changement de zone.
+- L'entrée par le second accès ne vaut que pour cette descente. Elle se perd en ressortant, ou en revenant par un autre chemin.
+
 ## Pack Montures et Transport V1 : modèles et bêtes visibles
 
 Aucun impact dialogue : modèles, animations et affichage des bêtes de la compagnie. Les services d'écurie et de ferrage
@@ -763,6 +810,33 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
   les autres disent où ils dormiront, d'après ce que leur destination offre réellement (auberge, relais, temple).
 - Contrôle de contenu et d'accès : `test-nuit.mjs` N01, N02 et N09.
 
+## B01 : consolidation des dialogues
+- Rumeurs d'auberge et de nuit : elles lisent les faits de la salle (contrat commun), jamais l'état omniscient des voisins.
+- Une question reposée le même jour garde l'attitude et le fait de la première réponse. Dès la troisième fois : « Je vous l'ai déjà dit. »
+- Une expression-clé exacte prime sur le réseau de compréhension. Le sujet « métier » a reçu des expressions.
+- Un pack enregistré tard reçoit son prototype à la première question. Le modèle de parole se charge à la première conversation.
+- Banc permanent : `npm run banc:dialogues`. Détail dans `docs/b01-consolidation-dialogues.md`.
+
+## B02 : compétences et carrières dans les dialogues
+- Douze domaines sociaux raccordés aux actes et aux talents existants (Tromperie, Négociation, Interrogatoire et Étiquette s'ajoutent aux noms).
+- « Qui prend la parole ? » : chaque compagnon, avec l'estimation du moteur.
+- Assistance d'un compagnon qualifié : +10.
+- Interprète du peuple du PNJ, et orateur blessé : −10.
+- Relance « question de connaisseur » ouverte par les savoir-faire acquis (`SPECIALITES`) : le fait tel que le PNJ le sait, jamais un secret devant un inconnu.
+- Détail dans `docs/b02-competences-dialogue.md`.
+
+## B03 : mémoire, engagements et relations
+- Registre des relations (`src/memoire.js`) par identifiant permanent : l'affinité survit à l'éviction de la conversation et au déménagement.
+- Accueil selon le souvenir le plus marquant ; rappel d'une parole à échéance, d'une réparation due, d'un doute.
+- Nouveaux enjeux : réparer une parole rompue, avouer un mensonge, renégocier un délai, demander un service dû.
+- Relation en mots dans le panneau, jamais en chiffres. Ouï-dire chez les proches, le lendemain au plus tôt ; le confidentiel ne circule pas.
+- Aucun fait nouveau n'entre au contrat de faits : un mensonge reste une déclaration. Détail dans `docs/b03-memoire-relations.md`.
+
+## B04 : voix selon métier, peuple et rang
+- Registre des voix (`src/dialogue-voix.js`) : 13 profils, quelques particularités de métier, quatre peuples, tempérament et mémoire (B03).
+- Accueil, ouï-dire, prudence, refus et ignorance prennent la voix du PNJ ; le fait, son doute, ses négations et sa source restent ceux du moteur.
+- Le rang de l'orateur ne change que la formule d'adresse. Sujets du métier en tête des suggestions (métier lu aussi dans le titre).
+- Détail dans `docs/b04-voix-pnj.md`.
 ## Vie nocturne, second lot : guet, voyageurs au bivouac, matériel
 
 - Gardes : ce qu'ils disent faire suit leur quart réel (« vient prendre la relève », « dort, son quart fini », « fait sa
@@ -798,3 +872,61 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
 - Météo locale (socle, A01–A03) : le sujet existant du temps qu'il fait lit toujours le libellé du temps réel du lieu (`weatherDialogue`), désormais local et plus varié (ciel partagé, grésil, brouillard, tempête, blizzard). Aucun fait nouveau n'est donné aux habitants : prévisions empiriques, signes reconnus selon le métier et l'horizon relèvent de B05 ; `meteoA`, `effetsMeteo` et `risquesDuLieu` leur sont ouverts en lecture.
 - Aucun impact dialogue : pack hommes-bêtes (A12) — créatures d'une faction déjà nommée et déjà présente dans les bois ; aucun fait nouveau pour les habitants. Ce qu'ils savent des hardes, de leurs chefs et de leurs pierres relève du chantier B.
 - Aucun impact dialogue : pack démons du Chaos (A13) — aucune faction nouvelle dans la simulation, aucun fait donné aux habitants ; les noms des Puissances et l'existence des démons restent hors des faits publics. Ce qu'un prêtre, un répurgateur ou un cultiste en sait relève du chantier B.
+
+### B04, correctif de revue : formules situées
+
+- Les refus et accueils qui évoquent un lieu, une activité ou une situation ne sont dits que si le contexte du moteur le justifie
+  (`CONDITIONS` : travail, salle, secret). L’aubergiste ne dit « Ce qui se dit dans ma salle ne sort pas d’ici. » que pour une
+  confidence reçue chez lui, à son poste ; sinon, refus générique du registre.
+- Test : `test-voix-pnj` vérifie que toute formule située porte une condition, qu’aucune n’est permise sans contexte, et, par le
+  moteur (`answer`), qu’un aubergiste refusant un fait vu de ses yeux, ou hors de son auberge, ne parle pas de sa salle.
+
+## B05 : réactions aux événements du monde (0.0.75)
+
+- Réseau des nouvelles : événements économiques déjà enregistrés (pertes, blocages, pillages, convois dégagés, routes
+  fermées) et fins d'événements (`fin:<id>`) qui voyagent comme les autres ; patrouilles réelles vues sur place.
+- Réactions (`dialogue-reactions.js`) : une phrase d'attitude selon l'enjeu du profil et les objectifs existants, le
+  tempérament, la relation (B03) et le registre (B04) ; jamais un fait, au conditionnel sur une rumeur, rien ne change
+  dans le monde. Accès : seulement après un fait que le PNJ connaît.
+- Test : `test-reactions-monde`. Détail : `docs/b05-reactions-monde.md`.
+
+### B05, correctif de revue : fins après expiration
+
+- Une fin d'événement ne dépend plus de la présence de la nouvelle initiale : les épisodes ouverts (disette, route fermée,
+  convoi, bande) sont suivis par leurs identifiants jusqu'à leur fin réelle (`suivis` dans `dialogueNews`), puis clos.
+- Tests : disette et route plus longues que leur nouvelle, convoi dégagé et camp détruit tardifs, PNJ éloigné, sauvegarde
+  relue en plein épisode, partie antérieure sans suivi.
+
+## B06 : ce que le PNJ sait et accepte de révéler (0.0.76)
+
+- Objets d'enquête (`enquetes.js`, réutilisable), avec un premier type : les camps (`enquetes-camps.js`, pack
+  « enquetes » sur le sujet « Sécurité »).
+- Niveaux de précision d'un même camp réel : traces (hommes des bois du secteur), secteur des recherches (garnison, après
+  un rapport de patrouille), rapport (autorité du secteur, après une alerte réelle), emplacement (contrebandier proche,
+  éligible mais pas forcément informé).
+- Le tirage est déterministe, la date est réelle, le secret est gradué (0,3, 0,5, 0,8 et 0,85), et ces faits ne sont
+  jamais des nouvelles.
+- Moteur :
+  - un fait d'enquête est déjà propre au PNJ ;
+  - une fin reçue (B05) clôt ce qu'on savait du camp ;
+  - un fait clos ne se révèle plus ;
+  - « Où exactement ? » n'est jamais plus précis que le savoir, ni ne montre un secret devant un inconnu ;
+  - « Qui d'autre pourrait savoir ? » oriente vers un métier mieux placé.
+- Confidence : elle est notée au journal et sur la carte (`decouvertes.js`, type « piste »), avec la position et la
+  précision connues du PNJ, jamais la position réelle.
+- `verifier-dialogues` : un pack peut n'enrichir que des sujets existants.
+- Test : `test-savoir-pnj`. Détail : `docs/b06-savoir-revelation.md`.
+
+## B07 : choix contextuels (0.0.77)
+
+- L'écran principal est assemblé par `ecranDialogue` (`dialogue-choix.js`), que `ui.js` affiche et que les tests
+  comptent.
+- Un habitant a 4 choix, un enfant 3. La 5e place garde la conversation quand des services occupent les autres places.
+- Les relances (deux au plus) sont comprises dans le compte, et aucune n'est proposée après un refus.
+- Les listes de services se paginent : soins, diligences du relais. Rien n'est supprimé, aucun choix n'est inventé.
+- Aucune réponse, connaissance ni sauvegarde ne change.
+- Test : `test-choix-contextuels`. Détail : `docs/b07-choix-contextuels.md`.
+
+## B08 : lecture des événements du monde (0.0.78)
+
+- Cadrage prudent, réduit à la documentation (`docs/lecture-evenements.md`) ; aucun code. Chantier B suspendu après B07.

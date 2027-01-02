@@ -111,7 +111,7 @@ export function assurerEmplacements() { if (!S) return null; S.sites = S.sites |
   for (const p of S.spots) { if (p.kind !== 'camp' || !(p.pop > 0) || Array.isArray(S.sites[p.id])) continue; const seed = p.id.length * 31 + (+p.id.replace(/\D/g, '') || 0), f = p.faction === 'empire' ? null : p.faction, sec = S.sectors[p.sector], n = p.pop; let at = null;
     if ((at = findSite(sec, seed, f, 0, 240))) bilan.places++; else if ((at = findSite(sec, seed, f, 1, 240))) bilan.assouplis++;
     else { for (const niveau of [0, 1]) { for (const v of sec.neighbors) { at = findSite(S.sectors[v], seed, f, niveau, 240); if (at) { deplacerCamp(S, p.id, v); bilan.deplaces++; break; } } if (at) break; } }
-    if (at) { S.sites[p.id] = at; bilan.combattants += n; continue; }
+    if (at) { S.sites[p.id] = at; p.depuis = S.day; /* B06 : jour d'installation à cet emplacement */ bilan.combattants += n; continue; }
     S.sites[p.id] = null; for (const c of S.spots.filter((q) => q !== p && q.kind === 'camp' && q.faction === p.faction && q.status !== 'detruit' && Array.isArray(S.sites[q.id]) && q.capacity > q.pop).sort((a, b) => (a.sector === p.sector ? 0 : 1) - (b.sector === p.sector ? 0 : 1) || (b.capacity - b.pop) - (a.capacity - a.pop))) { if (!(p.pop > 0)) break; if (rattacherCamp(S, p.id, c.id)) bilan.rattaches++; }
     if (p.pop > 0) { evacuerCamp(S, p.id); bilan.hordes++; } bilan.combattants += n; }
   if (bilan.combattants) siteDay = -1; /* l'index des emplacements est à refaire ; une horde née ici prend la route à la prochaine marche */ return bilan; }
@@ -120,7 +120,7 @@ function sites() {
   if (siteIndex && siteDay === S.day) return siteIndex; siteDay = S.day; siteIndex = new Map(); S.sites = S.sites || {};
   for (const p of S.spots) { if (p.kind !== 'camp') continue; const camp = true; // (hordes et détachements : voir march et groupsNear)
     const key = camp ? p.id : p.id + ':' + Math.floor(S.day / 3); let at = S.sites[key];
-    if (at === undefined) { at = findSite(S.sectors[p.sector], camp ? p.id.length * 31 + (+p.id.replace(/\D/g, '') || 0) : (+p.id.replace(/\D/g, '') || 0) * 7 + Math.floor(S.day / 3), p.faction === 'empire' ? null : p.faction) || null; S.sites[key] = at; if (!camp) for (const k of Object.keys(S.sites)) if (k.startsWith(p.id + ':') && k !== key) delete S.sites[k]; }
+    if (at === undefined) { at = findSite(S.sectors[p.sector], camp ? p.id.length * 31 + (+p.id.replace(/\D/g, '') || 0) : (+p.id.replace(/\D/g, '') || 0) * 7 + Math.floor(S.day / 3), p.faction === 'empire' ? null : p.faction) || null; S.sites[key] = at; if (camp && at) p.depuis = S.day; /* B06 : jour d'installation (absent d'une ancienne sauvegarde : installé de longue date) */ if (!camp) for (const k of Object.keys(S.sites)) if (k.startsWith(p.id + ':') && k !== key) delete S.sites[k]; }
     if (!at) continue; const ck = Math.floor(at[0] / 96) + ',' + Math.floor(at[1] / 96);
     if (!siteIndex.has(ck)) siteIndex.set(ck, []); siteIndex.get(ck).push({ id: p.id, kind: p.kind, faction: p.faction, pop: p.pop, status: p.status, gx: at[0], gz: at[1], cap: p.capacity }); }
   return siteIndex;

@@ -138,15 +138,17 @@ export function rendreCompte(state, id, monde) {
   return { ok: true, offre: o, effets };
 }
 // Conséquences déclarées par le modèle : { succes: [effets], echec: [effets] } ; chaque effet a un identifiant stable
-function consequences(o, cas) { return (o.consequences[cas] || []).map((e, i) => ({ ...e, id: o.id + ':' + cas + ':' + i })); }
+// Chaque issue laisse aussi un souvenir au commanditaire (memoire.js) : une affaire réglée, ou pas
+const SOUVENIR_ISSUE = { succes: 'mission_accomplie', echec: 'mission_echouee' };
+function consequences(o, cas) { return [...(o.consequences[cas] || []).map((e, i) => ({ ...e, id: o.id + ':' + cas + ':' + i })), ...(SOUVENIR_ISSUE[cas] && o.commanditaire?.id ? [{ type: 'souvenir', npc: o.commanditaire.id, evenement: SOUVENIR_ISSUE[cas], ref: o.id, id: o.id + ':' + cas + ':souvenir' }] : [])]; }
 
-// Applique des effets par les gestionnaires concernés. `appliquer` : { or(n), objet(id), affinite(npc, d), reputation(acte), economie(effet) }.
+// Applique des effets par les gestionnaires concernés. `appliquer` : { or(n), objet(id), affinite(npc, d), reputation(acte), economie(effet), souvenir(e), rupture(e) }.
 // Idempotent : un effet déjà appliqué (même identifiant) ne l'est plus.
 export function appliquerEffets(state, effets, appliquer) {
   state.appliques ??= {}; let n = 0;
   for (const e of effets || []) {
     if (!e?.id || state.appliques[e.id]) continue;
-    const f = { or: () => appliquer.or?.(e.montant), objet: () => appliquer.objet?.(e.objet), affinite: () => appliquer.affinite?.(e.npc, e.delta), reputation: () => appliquer.reputation?.(e), economie: () => appliquer.economie?.(e), securite: () => appliquer.securite?.(e), dette: () => appliquer.dette?.(e) }[e.type];
+    const f = { or: () => appliquer.or?.(e.montant), objet: () => appliquer.objet?.(e.objet), affinite: () => appliquer.affinite?.(e.npc, e.delta), reputation: () => appliquer.reputation?.(e), economie: () => appliquer.economie?.(e), securite: () => appliquer.securite?.(e), dette: () => appliquer.dette?.(e), souvenir: () => appliquer.souvenir?.(e), rupture: () => appliquer.rupture?.(e) }[e.type];
     if (!f) continue; f(); state.appliques[e.id] = 1; n++;
   }
   const cles = Object.keys(state.appliques); if (cles.length > 600) for (const k of cles.slice(0, cles.length - 600)) delete state.appliques[k];

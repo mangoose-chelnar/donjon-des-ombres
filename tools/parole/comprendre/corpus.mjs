@@ -7,7 +7,7 @@ const [,, src, dst] = process.argv, ici = (f) => new URL(f, import.meta.url);
 const intentions = JSON.parse(readFileSync(ici('./intentions.json'), 'utf8')), questions = JSON.parse(readFileSync(ici('../questions.json'), 'utf8'));
 const classes = [...Object.keys(TOPICS), ...Object.keys(intentions)];
 const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const tests = new Set(['../audit/comprehension.json', '../audit/comprehension-2.json'].flatMap((f) => JSON.parse(readFileSync(ici(f), 'utf8')).map(([q]) => norm(q))));
+const tests = new Set(['../audit/comprehension.json', '../audit/comprehension-2.json', '../audit/intentions-sociales.json', '../audit/intentions-sociales-2.json'].flatMap((f) => JSON.parse(readFileSync(ici(f), 'utf8')).map(([q]) => norm(q))));
 const vus = new Map(), ex = [];
 const ajouter = (p, c) => { const k = norm(p); if (!k || tests.has(k)) return; if (vus.has(k)) { if (vus.get(k) !== c) vus.set(k, null); return; } vus.set(k, c); ex.push([p, c]); };
 for (const l of readFileSync(src, 'utf8').split('\n').filter(Boolean)) { const { classe, phrases } = JSON.parse(l); for (const p of phrases) ajouter(p, classe); }
