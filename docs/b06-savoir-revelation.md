@@ -99,6 +99,25 @@ Confidentialité : le secret protège le réseau public. Il n'empêche pas une c
 - Les chances de découverte (0,55, 0,4, 0,7, 0,55 et 0,3) sont des paramètres de contenu nouveaux, à revoir au besoin.
   Elles ne touchent pas l'équilibrage des compétences.
 
+## Essai en jeu (Stirland, 9e jour)
+
+- Le monde compte 48 camps. Les patrouilles en ont signalé 2, dans 15 secteurs renseignés.
+- Aucune localité de 1 000 habitants ou plus n'est à moins de 13 km d'un camp. Seules 3 localités sur 396 sont à moins de
+  6 km d'un camp.
+- À Krähwinkel et Holzenberg, deux hameaux du secteur d'un camp de brigands signalé, trois bergers ont trouvé des traces,
+  et chacun des deux bergers de Krähwinkel un indice différent :
+  - un berger le dit prudemment, puis franchement après une réussite nette en Charme (« au nord-ouest, à 6 km d'ici
+    environ ») ;
+  - la piste est notée au journal et sur la carte avec un rayon de 3 km, à 370 m et 595 m du camp réel ;
+  - un fermier ignorant ne révèle rien, même sur une réussite nette ;
+  - après une sauvegarde relue, les savoirs, les actions et les phrases sont identiques.
+- Ni le monde (camps, emplacements, renseignement, alertes) ni les nouvelles ne sont modifiés.
+- Aucune erreur de page.
+- Garde, notable et contrebandier ne sont vérifiés que par les tests : dans cette partie, aucun bourg qui en a n'est assez
+  près d'un camp signalé. Avec les conditions validées (secteur ou voisin, propre secteur, 6 km), ces niveaux seront rares
+  en jeu. Piste possible, à valider : le garde d'une localité dont une patrouille a réellement traversé le secteur du
+  camp.
+
 ## Tests
 
 `npm run test:savoir-pnj` couvre :
