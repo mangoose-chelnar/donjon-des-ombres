@@ -32,6 +32,7 @@ jobs:
       - run: npm run test:voix-pnj
       - run: npm run test:reactions-monde
       - run: npm run test:savoir-pnj
+      - run: npm run test:choix-contextuels
       - run: npm run test:dialogues-relances
       - run: npm run test:missions
       - run: npm run test:initiative

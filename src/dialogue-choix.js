@@ -2,7 +2,9 @@
 import { METIERS, fonctionDe } from './metiers.js';
 import { topicsFor, profession, skillFor, relancesPossibles, RELANCES_FAIT } from './dialogues.js';
 
-export const MAX_CHOIX = 4;
+export const MAX_CHOIX = 4; // habitant ordinaire : quatre choix (un enfant n'a que trois sujets)
+export const MAX_ECRAN = 5; // B07 : la cinquième place ne sert qu'à garder la conversation quand les services remplissent l'écran
+export const MAX_RELANCES = 2;
 export const TAILLE_PAGE = 6;
 const PRIORITES = {
   aubergiste:['rumeurs','commerce','routes','localite','metier','convois'],
@@ -141,3 +143,24 @@ export function relancesProposees(m,day,max=2,specialiste=null){
  return ordre.filter(k=>ok.includes(k)).slice(0,max).map(id=>({id,label:id==='expert'&&specialiste?specialiste.nom+' ('+specialiste.specialite+') : une question de connaisseur':RELANCES_FAIT[id]}));
 }
 
+
+// B07 : l'écran principal d'une conversation, assemblé en un seul endroit (ui.js l'affiche tel quel, les tests le comptent).
+// Un choix contextuel fait avancer la conversation : service scénarisé, choix de mission ou de tiers, service personnel,
+// relance, sujet proposé. La navigation (Convaincre…, Autres sujets…, Mot-clé…, Relire, pages) et les sous-menus ne comptent
+// pas. Rien n'est supprimé : services, missions et service personnel sont toujours là ; une longue liste de services se
+// pagine (quatre par page). Quatre choix pour un habitant, la cinquième place seulement pour garder au moins un choix de
+// conversation quand les services occupent les autres ; les relances (deux au plus) sont comprises dans le compte et
+// cèdent la place aux missions ; aucun choix n'est inventé pour remplir l'écran.
+export const SERVICES_PAGE = 4;
+export function ecranDialogue({ options = [], missions = [], tache = null, page = 0, parle = true, relances = () => [], sujets = () => [] } = {}) {
+  const taille = Math.max(1, Math.min(SERVICES_PAGE, MAX_ECRAN - (parle ? 1 : 0) - missions.length - (tache ? 1 : 0))); // la place de la conversation est gardée
+  const pages = Math.max(1, Math.ceil(options.length / taille)), p = Math.max(0, Math.min(pages - 1, Math.floor(Number(page) || 0)));
+  const vus = options.map((o, i) => ({ a: 'opt', v: String(i), label: o.label, type: 'service' })).slice(p * taille, (p + 1) * taille);
+  const fixes = [...vus, ...missions.map((c) => ({ a: c.a, v: c.id, label: c.label, type: 'mission' })), ...(tache ? [{ a: 'dialogueTask', v: tache.id, label: tache.label, type: 'tache' }] : [])];
+  const place = Math.max(parle ? 1 : 0, MAX_CHOIX - fixes.length), conversation = Math.max(0, Math.min(place, MAX_ECRAN - fixes.length));
+  const su = missions.length ? [] : relances(Math.min(MAX_RELANCES, conversation)).slice(0, Math.min(MAX_RELANCES, conversation)).map((t) => ({ a: 'dialogueRelance', v: t.id, label: t.label, type: 'relance' }));
+  // Une seule place : elle va au sujet de son métier (les rumeurs pour l'aubergiste) plutôt qu'à « Comment va la journée ? »
+  const k = Math.max(0, conversation - su.length), l0 = sujets(k === 1 ? 2 : k), l = k === 1 && l0.length > 1 && l0[0].id === 'quotidien' ? l0.slice(1) : l0;
+  const sj = l.slice(0, k).map((t) => ({ a: 'dialogueTopic', v: t.id, label: t.label, type: 'sujet' }));
+  return { boutons: [...fixes, ...su, ...sj], page: p, pages, fixes: fixes.length };
+}

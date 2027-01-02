@@ -8,7 +8,7 @@ import { rappelSocial, etatSocial } from './social.js';
 import { makeDialogueContext } from './dialogue-province.js';
 import { TOPICS } from './dialogue-registre.js';
 import { chargerIA, chargerComprehension, sujetDeQuestion, intentionDeQuestion, iaDisponible, parler } from './dialogue-ia.js';
-import { choixDialogue, pageDialogue, relancesProposees, MAX_CHOIX } from './dialogue-choix.js';
+import { choixDialogue, pageDialogue, relancesProposees, ecranDialogue } from './dialogue-choix.js';
 import { solliciter, choixMission, acteMission, mondeMissions, offreOuverteDe, etatMissions, choixTiers, acteDeTiers, acteSpontane, appliquer as appliquerMission } from './dialogue-missions.js';
 import { choisirInitiative, effetsInitiative } from './pnj-initiative.js';
 import { populationsState, demanderPatrouille } from './populations.js';
@@ -105,8 +105,9 @@ const ACTIONS = {
     if (r === 'close' || !panel) return close();
     if(panel!=='dialogue'||!dlg)return;
     interrompre();
-    dlg.node = r && typeof r === 'object' ? r : talkNode(dlg.npc); dlg.response=null;dlg.menu='main';dlg.page=0;render();
+    dlg.node = r && typeof r === 'object' ? r : talkNode(dlg.npc); dlg.response=null;dlg.menu='main';dlg.page=0;dlg.optPage=0;render();
   },
+  dialogueOptPage: (v) => { if(!dlg||panel!=='dialogue')return;dlg.optPage=Math.max(0,+v||0);render();$('dialogue-choix')?.querySelector('button')?.focus(); }, // B07 : une longue liste de services (soins) se pagine
   buy: (v) => { const it = DB.items[v]; if (api.pay(api.prixAchat(it.price, shopVendeur))) { G.bag.push(v); log(`Acheté : ${it.name}.`); } render(); },
   sell: (v) => { const id = G.bag[+v], it = DB.items[id]; G.bag.splice(+v, 1); G.gold += Math.floor(it.price / 2); Game.sfx('coin'); render(); },
   save: () => { Game.save(); close(); },
@@ -444,14 +445,17 @@ function dialoguePanel() {
   const actions=n.options||[];
   const task=res?.task?`<button data-a="dialogueTask" data-v="${esc(res.task)}">${res.task==='accept'?'Accepter le service':'Donner une ration'}</button>`:'';
   const back=res&&actions.length?'<button data-a="dialogueReturn">Relire</button>':'';
-  const options=actions.map((o,i)=>`<button data-a="opt" data-v="${i}">${esc(o.label)}</button>`).join('');
   const button=t=>`<button data-a="dialogueTopic" data-v="${esc(t.id)}">${esc(t.label)}</button>`;
   const mis=dlg.mission&&!dlg.attente?choixMission(G.flags,dlg.mission,mode==='nego'?'nego':'main'):[];
   const tiers=!mis.length&&!dlg.attente&&mode==='main'?choixTiers(G.flags,dlg.npc,dlg.context,mondeIci(),G.gold):[];
   const misB=[...mis.map(c=>({...c,a:'dialogueMission'})),...tiers.map(c=>({...c,a:'dialogueTiers'}))].map(c=>`<button data-a="${c.a}" data-v="${esc(c.id)}">${esc(c.label)}</button>`).join('');
-  const suites=res&&!dlg.attente&&!mis.length&&!tiers.length?relancesProposees(dlg.memory,dlg.context.day??0,Math.min(2,MAX_CHOIX-actions.length-(task?1:0)),specialisteIci()):[];
-  const totalActions=actions.length+(task?1:0)+suites.length+mis.length+tiers.length;
-  const model=choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:Math.max(0,MAX_CHOIX-totalActions),lastTopic:dlg.lastTopic,lastAction:res?.action,exclude:task?['aide']:[]});
+  // B07 : l'écran principal assemblé par dialogue-choix.js (services paginés, place de la conversation, relances comprises)
+  const E=ecranDialogue({options:actions,missions:[...mis.map(c=>({...c,a:'dialogueMission'})),...tiers.map(c=>({...c,a:'dialogueTiers'}))],tache:res?.task?{id:res.task,label:res.task==='accept'?'Accepter le service':'Donner une ration'}:null,page:dlg.optPage||0,
+    relances:k=>res&&!dlg.attente?relancesProposees(dlg.memory,dlg.context.day??0,k,specialisteIci()):[],
+    sujets:k=>choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:k,lastTopic:dlg.lastTopic,lastAction:res?.action,exclude:res?.task?['aide']:[]}).suggested});
+  const model=choixDialogue(dlg.npc,dlg.memory,dlg.context,{limit:0,lastTopic:dlg.lastTopic,lastAction:res?.action,exclude:res?.task?['aide']:[]});
+  const btn=b=>`<button data-a="${b.a}" data-v="${esc(b.v)}">${esc(b.label)}</button>`,deType=t=>E.boutons.filter(b=>t.includes(b.type));
+  const servicesPager=E.pages>1?`<div class="dialogue-pager"><button data-a="dialogueOptPage" data-v="${E.page-1}" ${E.page===0?'disabled':''}>Précédent</button><small>${E.page+1} / ${E.pages}</small><button data-a="dialogueOptPage" data-v="${E.page+1}" ${E.page+1>=E.pages?'disabled':''}>Suivant</button></div>`:'';
   const group=model.groups.find(g=>mode==='g:'+g.id);
   const motCle=iaDisponible()?'Parler librement…':'Mot-clé…';
   let choices='',footer='';
@@ -479,7 +483,8 @@ function dialoguePanel() {
     footer='<button data-a="dialogueMenu" data-v="categories">Autres sujets</button><button data-a="dialogueMenu" data-v="main">Retour</button>';
   }else{
     // Les options écrites à la main et les services restent prioritaires.
-    choices=(options||task||misB?'<div class="dialogue-actions opts">'+options+misB+task+'</div>':'')+(suites.length?'<div class="dialogue-grid dialogue-suites">'+suites.map(t=>`<button data-a="dialogueRelance" data-v="${esc(t.id)}">${esc(t.label)}</button>`).join('')+'</div>':'')+(model.suggested.length?'<div class="dialogue-grid">'+model.suggested.map(button).join('')+'</div>':'');
+    const fx=deType(['service','mission','tache']),su=deType(['relance']),sj=deType(['sujet']);
+    choices=(fx.length?'<div class="dialogue-actions opts">'+fx.map(btn).join('')+'</div>'+servicesPager:'')+(su.length?'<div class="dialogue-grid dialogue-suites">'+su.map(btn).join('')+'</div>':'')+(sj.length?'<div class="dialogue-grid">'+sj.map(btn).join('')+'</div>':'');
     footer=(soc.length?'<button data-a="dialogueMenu" data-v="social">Convaincre…</button>':'')+(model.groups.length?'<button data-a="dialogueMenu" data-v="categories">Autres sujets…</button>':'')+`<button data-a="dialogueMenu" data-v="keyword">${motCle}</button>`+back;
   }
   return `<header><h2>${esc(dlg.npc.name)}</h2><button data-a="close" aria-label="Terminer la conversation">Au revoir</button></header>

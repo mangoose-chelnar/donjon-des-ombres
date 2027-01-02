@@ -700,7 +700,7 @@ function soinsDe(npc, dit) { const P = PRATICIENS[npc?.fonction]; if (!P) return
     if (b.essai === Math.floor(G.time / 1440)) { O.push({ label: `${c.name} : ${b.nom.toLowerCase()} — à retenter demain`, go: () => retour('« Laissez la plaie reposer. Revenez demain. »') }); continue; }
     O.push({ label: `Faire opérer ${c.name} : ${b.nom.toLowerCase()} (${prix} co)`, go: () => { if (!api.pay(prix)) return retour('« Je ne travaille pas pour rien. »'); const r = operer(b, { competence: P.competence, forme: true, chirurgie: true, equipe: true }, rand(1, 100)); if (!r.reussi) b.essai = Math.floor(G.time / 1440); save(true); return retour(r.reussi ? `L'opération réussit. ${c.name} guérira en ${b.repos} nuit${b.repos > 1 ? 's' : ''} de repos, et souffre déjà moins.` : r.rate ? `L'opération tourne mal : la plaie de ${c.name} mettra plus longtemps à guérir. « Je vous l’avais dit, c’était vilain. »` : `« Je n’ai rien pu faire de mieux aujourd’hui. Revenez demain. » ${c.name} reste comme il était.`); } }); }
   if (P.pansements) O.push({ label: `Acheter des pansements (${P.pansements} co)`, go: () => { if (api.pay(P.pansements)) G.bag.push('pansement'); return retour('« Gardez-les au sec. »'); } });
-  return { text: dit || P.dit, options: O.slice(0, 6) }; }
+  return { text: dit || P.dit, options: O }; } // B07 : tous les actes ; l'écran les pagine (dialogue-choix.js)
 
 export function useItem(idx, ci) {
   const id = G.bag[idx], it = item(id), ch = G.party[ci];

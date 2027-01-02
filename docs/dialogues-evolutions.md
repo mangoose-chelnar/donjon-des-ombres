@@ -908,3 +908,13 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
   précision connues du PNJ, jamais la position réelle.
 - `verifier-dialogues` : un pack peut n'enrichir que des sujets existants.
 - Test : `test-savoir-pnj`. Détail : `docs/b06-savoir-revelation.md`.
+
+## B07 : choix contextuels (0.0.77)
+
+- L'écran principal est assemblé par `ecranDialogue` (`dialogue-choix.js`), que `ui.js` affiche et que les tests
+  comptent.
+- Un habitant a 4 choix, un enfant 3. La 5e place garde la conversation quand des services occupent les autres places.
+- Les relances (deux au plus) sont comprises dans le compte, et aucune n'est proposée après un refus.
+- Les listes de services se paginent : soins, diligences du relais. Rien n'est supprimé, aucun choix n'est inventé.
+- Aucune réponse, connaissance ni sauvegarde ne change.
+- Test : `test-choix-contextuels`. Détail : `docs/b07-choix-contextuels.md`.

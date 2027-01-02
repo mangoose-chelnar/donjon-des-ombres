@@ -478,6 +478,7 @@ Fait : interactions sociales (`social.js`, `dialogue-influence.js`) sans registr
 restent des actions, mais ce qu'ils disent vient de la même source.
 
 Fait (B04) : une seule source des formules du moteur (`dialogue-voix.js` : accueil, cadres d'ouï-dire, refus, ignorance, adresse) ; les formules situées ne sont dites que si le contexte du moteur les justifie (`CONDITIONS`) ; les accueils par peuple en dur et le cadre d'ouï-dire unique sont remplacés ; voir `docs/b04-voix-pnj.md`.
+Fait (B07) : un seul assemblage de l'écran de dialogue (`ecranDialogue`, `dialogue-choix.js`), lu par l'interface et par les tests ; voir `docs/b07-choix-contextuels.md`.
 Fait (B06) : une seule mémoire des savoirs (celle du PNJ, `m.knowledge`) ; les objets d'enquête (`enquetes.js`) lisent les camps, rapports et alertes réels sans second gestionnaire ; un seul décalage de jours entre simulation et dialogue (`jourDialogue`, repris par le réseau des nouvelles) ; voir `docs/b06-savoir-revelation.md`.
 Fait (B05) : une seule table des événements militaires racontés (`dialogue-nouvelles.js`), une seule définition de la disette (`enDisette`) et du prix d'équilibre (`prixEquilibre`, `economie.js`) ; les réactions des PNJ (`dialogue-reactions.js`) lisent ces sources sans rien écrire.
 Fait (B03) : une seule mémoire des relations (`memoire.js`) par identifiant permanent ; affinité tenue là (copie de lecture dans la conversation), tirage « rancunier » partagé avec `pnj-initiative.js` ; promesses, mensonges et dettes restent dans `social.js` ; voir `docs/b03-memoire-relations.md`.
