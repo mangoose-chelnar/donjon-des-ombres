@@ -1453,3 +1453,6 @@ pas : bestiaire, extensions et sauvegardes ne voient aucune différence.
   d'un effectif qui croît ; les territoires corrompus, les ancrages et les failles sont au lot A41.
 - **Paquets.** Famille `demons` (`dm_`, 24 modèles) ; les trois anciens fichiers sont retirés des modèles servis,
   leurs sources restent dans `assets/packs/demons-source/`.
+- **Fichiers servis après mise à jour.** 198 fichiers ; les neuf fichiers modifiés ou ajoutés par ce lot ont, sur la page, la
+  même empreinte SHA-256 que le dépôt ; les 189 autres n'ont pas changé depuis la comparaison complète d'A12. Servi sans
+  fichiers `.glb`, le jeu charge les démons essayés depuis leur paquet. Rendu 3D de la page : non validé.
