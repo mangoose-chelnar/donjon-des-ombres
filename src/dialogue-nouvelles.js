@@ -1,5 +1,6 @@
 import {siteRural} from './sites-ruraux.js';
 import {GOODS,enDisette} from './economie.js';
+import {jourDialogue} from './enquetes.js';
 // Courrier et bouche-à-oreille provinciaux. Etat sérialisable dans la province.
 // Les porteurs sont abstraits : ils empruntent les vrais tronçons, pas des PNJ visibles.
 export const FACTION={hommes_rats:'hommes-rats',orques:'orques',gobelins:'gobelins',brigands:'brigands',hommes_betes:'hommes-bêtes',morts_vivants:'morts-vivants',empire:'soldats impériaux'};
@@ -79,7 +80,7 @@ export function advanceNews(sim,day,places,extra=[]){
   edges.set(e.id,e);
   for(const [a,b] of [[e.a,e.b],[e.b,e.a]]){if(!adj.has(a))adj.set(a,[]);adj.get(a).push({to:b,e});}
  }
- const day0=sim.day0??(day-sim.day);
+ const day0=jourDialogue(sim,day,0);
  const byName=new Map(places.map(p=>[p.name,p.id]));
  const porteurs={jour:day,convois:new Set((sim.economie?.convoys||[]).filter(c=>c.status==='route').flatMap(c=>(c.path||[]).map(x=>x.id))),
   patrouilles:new Set((sim.patrols||[]).filter(q=>byName.has(q.de)&&byName.has(q.vers)).flatMap(q=>[byName.get(q.de)+'>'+byName.get(q.vers),byName.get(q.vers)+'>'+byName.get(q.de)])),

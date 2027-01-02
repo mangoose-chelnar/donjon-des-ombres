@@ -13,6 +13,7 @@ import { enDisette } from './economie.js';
 import { socialFacts, seedLocalConversations } from './dialogue-social.js';
 import { mentalMap, orientationFacts, horizon } from './dialogue-horizon.js';
 import { contextePolitique } from './politique-sources.js';
+import './enquetes-camps.js'; // B06 : ce que chaque habitant sait d'un camp caché (traces, secteur, rapport, emplacement)
 import './decouvertes.js'; // pack « découvertes » : ce que la compagnie a repéré et raconté
 import { nouvelleDActe } from './politique.js';
 import { boatLines } from './province.js';

@@ -105,7 +105,7 @@ export function jouer(flags, npc, ctx, monde, e, { party = [], d100 = Math.floor
     else if (e.cible === 'renseigner') { fait = revelerFait(flags.dialogues, npc, ctx, e.fait, 'nette', 'persuader'); t = fait && fait.action !== 'refus' ? 'Je vous le dois bien. ' + fait.text.replace(/^« | »$/g, '') : 'Je voudrais vous aider, mais je n’en sais pas plus.'; }
     else if (e.cible === 'intervenir') { appliquer(flags, [{ type: 'reputation', niveau: 'village', ref: ctx.placeId, delta: .04, raison: nom + ' a parlé en votre faveur', id: f.id + ':intervention' }], jeu, ctx, npc); t = 'Je dirai un mot pour vous. On m’écoute, ici.'; }
     else if (e.cible === 'presenter') { const k = (ctx.roster || []).find((n) => n.id === e.contact); if (k) { retenir(flags.dialogues, k, 'presentation', { jour: j, ref: f.id }); ajuster(flags.dialogues, k, .1, j); } t = 'Allez voir ' + e.contactNom + ' de ma part. Je lui dirai que vous êtes des gens sérieux.'; }
-    return { text: q(t), issue: 'reussite', chance: 100, orateur: ch?.name || 'vous', ...(fait && fait.action !== 'refus' ? { action: fait.action, fact: fait.fact, mapHint: fait.mapHint } : {}) }; }
+    return { text: q(t), issue: 'reussite', chance: 100, orateur: ch?.name || 'vous', ...(fait && fait.action !== 'refus' ? { action: fait.action, fact: fait.fact, mapHint: fait.mapHint, piste: fait.piste } : {}) }; }
   if (e.sur) { if (bourse < e.montant) return { text: q('Revenez quand vous aurez de quoi.'), issue: 'echec', chance: 100, orateur: ch?.name || 'vous' };
     if (e.acte === 'reparer') { if (!reparer(S, e.promesse, j)) return { text: q('C’est déjà réglé.'), issue: 'echec', chance: 100, orateur: ch?.name || 'vous', bloque: true };
       finRupture(); appliquer(flags, [{ type: 'or', montant: -e.montant, id: e.promesse + ':reparation' }, { type: 'affinite', npc: npc.id, delta: .1, id: e.promesse + ':reparation:a' }, sv('reparation', e.promesse, 'reparation')], jeu, ctx, npc);
@@ -194,7 +194,7 @@ export function jouer(flags, npc, ctx, monde, e, { party = [], d100 = Math.floor
     if (AUTORITES.includes(c.role) && ['intimider', 'corrompre', 'mentir'].includes(e.acte)) rep(-.05, 'a fait scandale chez ' + nom, 'scandale');
     text += ' Cette conversation est terminée.'; }
   appliquer(flags, eff, jeu, ctx, npc);
-  return { text: q(text), issue: I, degre: Dg, degreLib: libelleDegre(Dg), competence: nomCompetence(e.acte), chance: ch0, orateur: qui, ...(fait ? { action: fait.action, fact: fait.fact, mapHint: fait.mapHint } : {}) };
+  return { text: q(text), issue: I, degre: Dg, degreLib: libelleDegre(Dg), competence: nomCompetence(e.acte), chance: ch0, orateur: qui, ...(fait ? { action: fait.action, fact: fait.fact, mapHint: fait.mapHint, piste: fait.piste } : {}) };
 }
 // Les suites qui mûrissent : mensonges démentis, promesses tenues ou trahies (appelé à chaque conversation)
 export function suites(flags, monde, ctx, npc, jeu = {}) {

@@ -12,7 +12,7 @@ const RANG = { 'sûr': 2, incertain: 1 };
 // Une même chose se note une fois ; une meilleure lecture remplace une moins bonne (une erreur peut être corrigée).
 export function noterDecouverte(flags, d) {
   const S = etatDecouvertes(flags), i = S.liste.findIndex((x) => x.cle === d.cle);
-  if (i >= 0) { const v = S.liste[i]; if (RANG[d.certitude] < RANG[v.certitude] || (RANG[d.certitude] === RANG[v.certitude] && (v.exact || !d.exact))) return null; S.liste[i] = { ...v, ...d, corrige: !v.exact && d.exact ? d.jour : v.corrige, signale: v.signale }; return S.liste[i]; }
+  if (i >= 0) { const v = S.liste[i]; if (RANG[d.certitude] < RANG[v.certitude] || (RANG[d.certitude] === RANG[v.certitude] && (v.exact || !d.exact) && !(d.rayon < v.rayon))) return null; /* B06 : une indication plus précise de la même source remplace la plus vague */ S.liste[i] = { ...v, ...d, corrige: !v.exact && d.exact ? d.jour : v.corrige, signale: v.signale }; return S.liste[i]; }
   S.liste.push(d); if (S.liste.length > 200) S.liste.splice(S.liste.findIndex((x) => x.type !== 'passage'), 1); return d;
 }
 export const decouvertes = (flags, type = null) => (flags.decouvertes?.liste || []).filter((d) => !type || d.type === type);
@@ -25,8 +25,9 @@ export function signaler(flags, cle, lieu, jour) { const d = decouverte(flags, c
 export function faitsSignales(c) {
   const lieu = c.here?.id ?? c.placeId, out = [];
   for (const d of c.decouvertes?.liste || []) { const j = d.signale?.[lieu]; if (j == null || j > c.day) continue;
-    out.push({ key: 'cie:' + d.cle, topic: d.topic, day: j, quality: d.certitude === 'sûr' ? .8 : .55, ttl: 20, hops: 1, source: 'la compagnie (conversation)', news: d.type === 'camp', secret: .1, urgency: d.type === 'camp' ? .7 : .3,
-      detail: 'Des voyageurs l’ont vu de leurs yeux : ' + d.texte, short: 'Des voyageurs parlent de ' + d.court + '.', lieu: d.lieuNom || undefined, ref: d.ref && d.exact ? { ...d.ref } : undefined }); } // une lecture fausse se répète, mais ne fait lever aucune mission
+    // Une confidence d'habitant (B06) redite par la compagnie reste un ouï-dire de seconde main, qui ne court pas le pays
+    out.push({ key: 'cie:' + d.cle, topic: d.topic, day: j, quality: d.ouidire ? .5 : d.certitude === 'sûr' ? .8 : .55, ttl: 20, hops: d.ouidire ? 2 : 1, source: 'la compagnie (conversation)', news: d.type === 'camp', secret: d.ouidire ? .3 : .1, urgency: d.type === 'camp' ? .7 : .3,
+      detail: (d.ouidire ? 'Des voyageurs le tiennent de quelqu’un : ' : 'Des voyageurs l’ont vu de leurs yeux : ') + d.texte, short: 'Des voyageurs parlent de ' + d.court + '.', lieu: d.lieuNom || undefined, ref: d.ref && d.exact ? { ...d.ref } : undefined }); } // une lecture fausse se répète, mais ne fait lever aucune mission
   return out;
 }
 registerDialoguePack({ id: 'decouvertes', description: 'Ce que la compagnie a repéré et raconté aux habitants (camps, traces, souterrains)',

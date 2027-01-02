@@ -15,7 +15,9 @@ import { populationsState, demanderPatrouille } from './populations.js';
 import { choixSociaux, jouer as jouerSocial, suites as suitesSociales, detailMods, retenue } from './dialogue-influence.js';
 import { enqueteur } from './competences-terrain.js';
 import { specialisteDe } from './competences-sociales.js';
-import { decouvertes, reperesCarte } from './decouvertes.js';
+import { decouvertes, reperesCarte, noterDecouverte } from './decouvertes.js';
+// B06 : une confidence d'habitant sur un camp se note au journal et sur la carte, telle qu'il la connaît
+function noterPiste(res,npc){const p=res?.piste;if(!p)return;const d=noterDecouverte(G.flags,{...p,jour:Math.floor(G.time/1440),par:npc.name});if(d)log(npc.name+' : '+p.court+' — noté dans le journal et sur la carte.','good');}
 import { economieState } from './economie-province.js';
 import { RACES } from './carrieres/jeu.js';
 import { VOCATIONS, BRANCHES, CARRIERES } from './carrieres/catalogue.js';
@@ -356,6 +358,7 @@ function askRelance(kind) {
   if(dlg.response.enqueteur)log(dlg.response.enqueteur+' (commérage) insiste avec métier : un nom de plus.','info'); // savoir-faire d'enquête
   const noted=noterIndication(G.flags,dlg.response.mapHint,dlg.npc.name,Math.floor(G.time/1440));
   if(noted)log(dlg.npc.name+' vous indique '+noted.name+' — noté sur la carte.','good');
+  noterPiste(dlg.response,dlg.npc);
   dlg.menu='main';dlg.page=0;render();$('dialogue-reponse')?.focus({preventScroll:true});
 }
 // Missions : le gestionnaire décide, le dialogue relaie. Le monde y est lu, jamais modifié, sauf par les effets convenus.
@@ -389,6 +392,7 @@ function askSocial(id){
   const e=socialIci().find(c=>c.id===id);if(!e){dlg.menu='main';render();return;}
   const r=jouerSocial(G.flags,dlg.npc,dlg.context,mondeIci(),e,{party:G.party,jeu:jeuMissions(),bourse:G.gold,equipement:equipSocial});
   dlg.response={topic:'social',action:r.action||(r.issue==='echec'?'refus':'franc'),text:r.text,fact:r.fact||null,mapHint:r.mapHint||null,acte:e.acte,degre:r.degre||null}; // un fait obtenu garde sa provenance
+  noterPiste(r,dlg.npc);
   if(!r.bloque&&r.chance<100)log(r.orateur+(r.competence?' ('+r.competence.toLowerCase()+')':'')+' : '+(r.degreLib||({nette:'franc succès',reussite:'réussite',partielle:'demi-succès',echec:'échec'})[r.issue])+(detailSocial()?' ('+r.chance+' %)':'')+'.',r.issue==='echec'?'bad':'info');
   dlg.menu='main';dlg.orateur=null;render();
 }
@@ -427,6 +431,7 @@ function askDialogue(topic,libre=false) {
   dlg.lastTopic=topicId;dlg.menu='main';dlg.page=0;
   const noted=noterIndication(G.flags,dlg.response.mapHint,dlg.npc.name,Math.floor(G.time/1440));
   if(noted)log(dlg.npc.name+' vous indique '+noted.name+' — noté sur la carte.','good');
+  noterPiste(dlg.response,dlg.npc);
   const ind=ici&&topicId==='commerce'&&['franc','prudent'].includes(dlg.response.action)&&['marchand','aubergiste','artisan','habitant'].includes(dlg.memory.role)?indications(G.flags,ici,'commerce'):null;
   if(ind)log(dlg.npc.name+' vous indique : '+ind.noms.join(', ')+' — noté sur la carte.','good');
   if(libre&&iaDisponible()){dlg.menu='keyword';direLibrement(topic);return;} // le champ reste ouvert : on converse

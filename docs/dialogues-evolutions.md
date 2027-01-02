@@ -888,3 +888,23 @@ Aucun impact dialogue : aspect de l'attelage des convois ; ce que dit le marchan
   convoi, bande) sont suivis par leurs identifiants jusqu'à leur fin réelle (`suivis` dans `dialogueNews`), puis clos.
 - Tests : disette et route plus longues que leur nouvelle, convoi dégagé et camp détruit tardifs, PNJ éloigné, sauvegarde
   relue en plein épisode, partie antérieure sans suivi.
+
+## B06 : ce que le PNJ sait et accepte de révéler (0.0.76)
+
+- Objets d'enquête (`enquetes.js`, réutilisable), avec un premier type : les camps (`enquetes-camps.js`, pack
+  « enquetes » sur le sujet « Sécurité »).
+- Niveaux de précision d'un même camp réel : traces (hommes des bois du secteur), secteur des recherches (garnison, après
+  un rapport de patrouille), rapport (autorité du secteur, après une alerte réelle), emplacement (contrebandier proche,
+  éligible mais pas forcément informé).
+- Le tirage est déterministe, la date est réelle, le secret est gradué (0,3, 0,5, 0,8 et 0,85), et ces faits ne sont
+  jamais des nouvelles.
+- Moteur :
+  - un fait d'enquête est déjà propre au PNJ ;
+  - une fin reçue (B05) clôt ce qu'on savait du camp ;
+  - un fait clos ne se révèle plus ;
+  - « Où exactement ? » n'est jamais plus précis que le savoir, ni ne montre un secret devant un inconnu ;
+  - « Qui d'autre pourrait savoir ? » oriente vers un métier mieux placé.
+- Confidence : elle est notée au journal et sur la carte (`decouvertes.js`, type « piste »), avec la position et la
+  précision connues du PNJ, jamais la position réelle.
+- `verifier-dialogues` : un pack peut n'enrichir que des sujets existants.
+- Test : `test-savoir-pnj`. Détail : `docs/b06-savoir-revelation.md`.
